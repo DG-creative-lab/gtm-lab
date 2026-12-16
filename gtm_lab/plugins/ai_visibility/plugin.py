@@ -6,6 +6,7 @@ from .catalogue import INSTRUCTIONS, MANIFEST, SKILLS
 from .domain.study import Study
 from .evaluators.answers import LESSONS, assess_output
 from .evaluators.coverage import coverage
+from .planning import execution_plan
 from .routing import route
 from .tools.registry import bind
 
@@ -45,6 +46,9 @@ class Visibility:
             "knowledge": self.study.knowledge,
             "revision": self.study.revision,
             "coverage": self.coverage(entries),
+            "strategy": execution_plan(self.study.data)
+            if self.study.data.brief.get("platforms")
+            else None,
             "plan": self.study.plan,
             "entries": entries,
         }

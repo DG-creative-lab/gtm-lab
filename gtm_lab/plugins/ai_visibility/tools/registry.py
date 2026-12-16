@@ -7,6 +7,7 @@ from ..domain.study import Study
 from ..evaluators import fit
 from ..evaluators.coverage import coverage
 from ..experiments import wording
+from ..planning import planning_report
 
 
 class Tools:
@@ -16,6 +17,9 @@ class Tools:
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def plan_campaign(self):
+        return planning_report(self.study, self.stats)
 
     def read_brief(self):
         return {
@@ -80,6 +84,7 @@ class Tools:
 HANDLERS = {
     method.__name__: method
     for method in (
+        Tools.plan_campaign,
         Tools.read_brief,
         Tools.inspect_coverage,
         Tools.check_sources,

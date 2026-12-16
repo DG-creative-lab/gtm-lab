@@ -6,7 +6,7 @@ Customer journeys are becoming part human, part agent. GTM Lab helps teams under
 
 The platform brings together agents, domain-specific skills, research tools, controlled experiments, evaluation and memory within a shared, extensible architecture. Today these capabilities support one installed plugin, with additional services planned.
 
-**AI Visibility Scan** is the first offering. The [Grind campaign](data/examples/grind.json) is the first pilot. It asks whether AI assistants recommend a product to the people it suits. Recommending the same coffee pods to two different shoppers can help one and mislead the other.
+**AI Visibility Scan** is the first offering. The [Grind discovery brief](data/examples/grind-discovery.md) is the first pilot. It asks whether AI assistants recommend a product to the people it suits. Recommending the same coffee pods to two different shoppers can help one and mislead the other.
 
 **Current scope** — One local owner, multiple projects and one installed plugin. This interview prototype explores how an agency such as DEPT® could deliver services across brands. The project is independent of both DEPT® and Grind.
 
@@ -14,7 +14,7 @@ The platform brings together agents, domain-specific skills, research tools, con
 
 ## Plan a visibility campaign
 
-Follow the [Grind workflow](docs/visibility-campaign.md) from a buying question to a matched retest. Open the [interactive walkthrough](docs/visibility-walkthrough.html) locally in a browser to explore how the available evidence changes the decision. The [collection guide](docs/visibility-platforms.md) covers ChatGPT Search, Meta Muse, a personal dot and Google AI Overviews.
+Follow the [Grind workflow](docs/visibility-campaign.md) from a campaign brief to a matched retest. Open the [interactive walkthrough](docs/visibility-walkthrough.html) locally in a browser to explore how the available evidence changes the decision. The [collection guide](docs/visibility-platforms.md) covers ChatGPT Search, Meta Muse, a personal dot and Google AI Overviews.
 
 The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Muse](data/pilots/grind-muse-v1.json) queues for import as separate projects. These are empty study plans. The bundled demo below retains its original 24-slot design.
 
@@ -24,7 +24,7 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | --- | --- | --- |
 | [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
 | [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Nine skills, seven read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Ten skills, eight read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
 **Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
@@ -43,6 +43,14 @@ Open [the local demo](http://127.0.0.1:8774/). It starts offline with its own da
 
 ### Try the Grind campaign
 
+[Open the UK discovery brief](http://127.0.0.1:8774/?plan=grind) or start a new chat in the bundled project and ask **“How can we improve AI visibility for Grind?”** Guided setup works offline. Supply the market, product, audience and buying behaviour, then choose which experiences to study. Review the digital coverage map and hypotheses before approving the project.
+
+Open **Brief → Discuss the plan** and send the suggested question. The agent identifies what to verify first. The source map lists research tasks. Approval saves the campaign and any initial review slots without contacting a platform or publishing an edit.
+
+### Explore a possible intervention
+
+Switch back to the original **Grind · UK decaf pods** example for this separate [worked case](data/examples/grind.json).
+
 **Should Grind ask Ocado to clarify which machines its decaf pods fit?** The example compares “Nespresso compatible” with a proposed edit, “Fits Nespresso Original machines. Does not fit Vertuo.”
 
 Ask these questions in order in the same chat. Open the tool results to compare the short summary with the full listing and manufacturer guidance.
@@ -59,7 +67,7 @@ Now ask **“How often do ChatGPT and Google recommend Grind?”** A fresh proje
 
 ### Try a second brand
 
-Choose **New project → New client brief**, or import the [sample headphones campaign](docs/onboarding.md#example-import). Ask what the sources say about compatibility. The same plugin now works from the new brief and flags gaps in the data. Switch projects to return to Grind’s chats. Use **Plugins** to change activation for the selected project.
+Choose **New project → Advanced setup / JSON → New client brief**, or import the [sample headphones campaign](docs/onboarding.md#example-import). Ask what the sources say about compatibility. The same plugin now works from the new brief and flags gaps in the data. Switch projects to return to Grind’s chats. Use **Plugins** to change activation for the selected project.
 
 ## Review decisions and memory
 

@@ -79,7 +79,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 7
+    assert len(data["tools"]) == 8
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -285,7 +285,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 8 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 9 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -347,9 +347,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 9
+    assert len(data["plugin"]["skills"]) == 10
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 7
+    assert len(data["tools"]) == 8
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -376,3 +376,67 @@ def test_review_scope_history_and_project_totals(client):
     assert own["history"][0]["result"] == reply
     foreign = client.get("/api/workspace?project=" + other).json()["checks"]
     assert foreign["total"] == 0 and not foreign["recent"]
+
+
+def test_guided_planning_requires_review_before_saving(client):
+    initial = client.get("/api/workspace").json()
+    start = client.post(
+        "/api/planning/clarify", json={"text": "How can we improve AI visibility for Grind?"}
+    ).json()
+    assert start["values"]["brand"] == "Grind"
+    assert start["values"]["platforms"] == []
+    assert set(start["missing"]) == {"item", "market", "audience", "behaviour", "platforms"}
+    intake = client.get("/api/planning/example").json()
+    scope = client.post("/api/planning/clarify", json=intake).json()["values"]
+    assert scope["market"] == "UK" and len(scope["platforms"]) == 4
+    spec = {"name": "UK discovery", "intake": intake, "scope": scope}
+    preview = client.post("/api/planning/preview", json=spec).json()
+    plan = preview["plan"]
+    assert len(plan["inventory"]) == 4 and len(plan["tracks"]) == 4
+    assert "ocado" not in json.dumps(plan).lower()
+    assert plan["missing"] == [] and plan["slots"] == 2
+    payload = {**spec, "revision": preview["revision"], "approved": True}
+    assert (
+        client.post("/api/planning/approve", json={**payload, "approved": False}).status_code == 422
+    )
+    assert (
+        client.post(
+            "/api/planning/approve", json={**payload, "scope": {**scope, "market": "IE"}}
+        ).status_code
+        == 409
+    )
+    assert client.get("/api/workspace").json()["projects"] == initial["projects"]
+    pid = client.post("/api/planning/approve", json=payload).json()["id"]
+    saved = client.get("/api/workspace?project=" + pid).json()
+    assert saved["strategy"] == plan
+    assert saved["campaign"]["documents"][0]["text"] == intake["text"].strip()
+    assert {s["surface"] for s in saved["plan"].values()} == {"ChatGPT Search", "Meta Muse"}
+    assert saved["coverage"]["reviewed"] == 0 and saved["knowledge"]["sources"] == []
+    answer = events(send(client, new(client, pid), "Show the campaign plan", pid))[-1]["result"]
+    assert answer["report"]["strategy"] == plan
+    assert answer["skills"][0]["id"] == "campaign_planning"
+    assert client.get("/api/workspace").json()["campaign"] == initial["campaign"]
+
+
+def test_guided_scope_respects_selected_platforms(client):
+    intake = {
+        "text": "Brand: Field\nProduct: Shoes\nMarket: IE\nAudience: Runners\nBehavior: Price sensitive\nGoal: Test fit\nPlatforms: Google AI Overviews"
+    }
+    scope = client.post("/api/planning/clarify", json=intake).json()["values"]
+    spec = {"name": "Footwear", "intake": intake, "scope": scope}
+    plan = client.post("/api/planning/preview", json=spec).json()["plan"]
+    assert [t["name"] for t in plan["tracks"]] == ["Google AI Overviews"]
+    assert plan["slots"] == 0 and "Grind" not in json.dumps(plan)
+    for change in [
+        {"question": "Is Field suitable?"},
+        {"platforms": []},
+        {"platforms": ["A"]},
+        {"platforms": ["Meta Muse"] * 2},
+        {"market": " "},
+    ]:
+        assert (
+            client.post(
+                "/api/planning/preview", json={**spec, "scope": {**scope, **change}}
+            ).status_code
+            == 422
+        )

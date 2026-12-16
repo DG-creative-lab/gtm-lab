@@ -1,8 +1,20 @@
 # AI Visibility Scan · Grind pilot
 
-**Workflow proposal v1 · 16 December 2026**  |  [Interactive walkthrough](visibility-walkthrough.html) · [Platform evidence](visibility-platforms.md) · [Collection schedule](../data/pilots/grind-fieldwork-v1.csv) · [Offer log](../data/pilots/grind-offers-v1.csv)
+**Workflow proposal v2 · 16 December 2026**  |  [Interactive walkthrough](visibility-walkthrough.html) · [Platform evidence](visibility-platforms.md) · [Collection schedule](../data/pilots/grind-fieldwork-v1.csv) · [Offer log](../data/pilots/grind-offers-v1.csv)
 
 ## The decision for the ecommerce lead
+
+**When do UK shoppers looking for decaf eco pods see Grind, when is it a suitable choice, and what could improve that outcome?** Start with the [editable discovery brief](../data/examples/grind-discovery.md). The product description and audience are working assumptions. Confirm the exact UK variant, supported machines and composting claims.
+
+| Stage | What the lead and agent produce | Decision before continuing |
+| --- | --- | --- |
+| Clarify | Objective, product, market, shopper needs, optional demographics and selected platforms | Lead approves scope. Keep a question open if it changes who should receive a recommendation. |
+| Map coverage | Dated inventory of brand pages, retailer offers, reviews and public discussions | Identify matching variants and contradictions. A page’s existence alone cannot establish that an assistant retrieved it. |
+| Design the baseline | One relevant task plus an ambiguous and a wrong-fit control, with repeats and a held-out paraphrase | Verify fit, access, consent and budget. Keep surface-specific denominators. |
+| Diagnose | Compare suitable recommendations, factual accuracy, competing offers and destination by shopper | Investigate wrong-fit results first. For recurring misses check stock, price and source coverage. |
+| Choose a test | Smallest reversible change with a named owner, comparison, prediction and stop condition | Require a credible signal and a counterexample check. Allow a decision to make no change. |
+
+**Example of how to narrow the question.** If the exact product is available but absent across several services, check eligibility and source coverage. If it appears but a seller link points to another variant, investigate the offer mapping. Only pursue copy when the relevant description could plausibly be the problem. The pilot below works through that last branch.
 
 Should Grind ask Ocado to move machine compatibility into the short description of its decaf ten-pack? Would that help Original owners choose a suitable box while helping Vertuo owners avoid it? **Hold the retailer request until we verify the exact pack and find a relevant error or uncertainty in a real answer.** No consumer results are asserted here.
 
@@ -14,7 +26,8 @@ This is the first application of [The Invisible Shortlist](https://ai-knowledge-
 
 ```mermaid
 flowchart TD
-  A[Agree the decision and freeze the study] --> B[Collect first answers and record gaps]
+  Q[Clarify brief and select platforms] --> R[Map brand, retail and independent sources]
+  R --> A[Approve baseline and freeze the study] --> B[Collect first answers and record gaps]
   B --> C[Verify products, sellers and claims]
   C --> D{Can we locate a problem?}
   D -->|Missing evidence| B
@@ -32,11 +45,11 @@ flowchart TD
 
 **Two kinds of evidence enter this loop.** Observations tell us how a named service answered under recorded conditions. Interventions in a local environment tell us what changes under our assumptions. Freeze a prediction before looking at the next real observation. A simulation can suggest a field test. Only field evidence can support a claim about the service.
 
-## First collection, ready to run
+## Worked study after discovery
 
 The original [24-slot study](../data/plan.csv) remains a separate design for ChatGPT Search and Google AI Mode. These new inputs create independent snapshots. They contain no answers. **Start with V1-G-B-1 and V1-G-C-1**. Review them before expanding. If the procedure changes, close that pilot and version the plan again.
 
-1. In **New project → Import campaign JSON**, use [ChatGPT Search](../data/pilots/grind-chatgpt-v1.json). Name the project “Grind · Search · W1”. Use [Muse](../data/pilots/grind-muse-v1.json) in another project named “Grind · Muse · W1”. Each contains the existing dated source material. The import defines a queue, without connecting to a provider.
+1. In **New project → Advanced setup / JSON → Import campaign JSON**, use [ChatGPT Search](../data/pilots/grind-chatgpt-v1.json). Name the project “Grind · Search · W1”. Use [Muse](../data/pilots/grind-muse-v1.json) in another project named “Grind · Muse · W1”. Each contains the existing dated source material. The import defines a queue, without connecting to a provider.
 2. Keep a private copy of the [fieldwork CSV](../data/pilots/grind-fieldwork-v1.csv) and [offer log](../data/pilots/grind-offers-v1.csv) under `.local/`. Use the schedule order within each platform. Follow [the collection instructions](visibility-platforms.md). Keep credentials, private account context and raw exports out of the repository. Redact before review and store a private reference to the capture.
 3. Use **Evidence → Capture queue** for the two imported studies. Save the first completed answer once after checking its slot and setup. The current UI locks a single review label per answer. Keep ranked offers and any corrections in the separate log. A provider export and the personal dot case stay outside these queues. The app does not ingest these CSV logs yet.
 4. Close a wave with all planned IDs accounted for, including failed, unavailable and skipped cases. Recheck unresolved labels. A new wave gets a new project, dated sources and its own log with the same matched IDs. Preserve the initial evidence.
@@ -65,11 +78,11 @@ All consumer tasks specify the UK, decaf, one box of ten under £6 before delive
 
 ## What the agent needs
 
-The [manifest](../gtm_lab/plugins/ai_visibility/manifest.yaml) already supplies nine skills and seven read-only tools. The analyst selects procedures and explains uncertainty. The host validates identities, permissions, budgets, calculations and writes. Each row below describes one or more turns within the existing limits. Names under **Next capability** are proposals.
+The [manifest](../gtm_lab/plugins/ai_visibility/manifest.yaml) already supplies ten skills and eight read-only tools. The analyst selects procedures and explains uncertainty. The host validates identities, permissions, budgets, calculations and writes. Each row below describes one or more turns within the existing limits. Names under **Next capability** are proposals.
 
 | Campaign step and input | Current tool and skill | Next capability and decision owner |
 | --- | --- | --- |
-| 1. Agree the product, market, buyer, budget and possible action | `read_brief` · campaign brief + audience research | `check_design` flags missing controls, ambiguous outcomes and prompts that name the target. Lead freezes plan, measures and spending. |
+| 1. Agree the product, market, buyer, budget and possible action | `plan_campaign` · campaign planning + `read_brief` · campaign brief + audience research | `check_design` flags missing controls, ambiguous outcomes and prompts that name the target. Lead freezes plan, measures and spending. |
 | 2. Generate the next task from a missing slot | `next_capture` · product discovery | `prepare_capture` returns mode, permissions, context and prompt. Operator selects the account and records the answer. A separate adapter handles Google. |
 | 3. Review the redacted first answer, sources and cards | `check_sources` · representation analysis | `inspect_answer` proposes ordered products and quoted support. `resolve_offer` matches seller, variant, size and price against independent sources. Reviewer confirms ambiguous matches. |
 | 4. Find the missed opportunity | `inspect_coverage`, `compare_offers` · visibility measurement + competitive analysis | `score_shortlist` computes eligible wins, harms, alternatives and seller destinations from verified rows. It returns denominators and example IDs. |

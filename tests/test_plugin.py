@@ -13,6 +13,7 @@ from gtm_lab.bootstrap import default_plugin
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
 from gtm_lab.plugins.ai_visibility import catalogue
+from gtm_lab.plugins.ai_visibility.planning import planning_report
 from gtm_lab.workspace.settings import SEED
 
 ROOT = Path(catalogue.__file__).parent
@@ -21,6 +22,7 @@ ROOT = Path(catalogue.__file__).parent
 def test_installed_analyst():
     plugin = default_plugin()
     expected = {
+        "plan_campaign",
         "read_brief",
         "inspect_coverage",
         "check_sources",
@@ -36,6 +38,7 @@ def test_installed_analyst():
     ]
     skills = {s.id for s in plugin.manifest.skills}
     assert skills == {
+        "campaign_planning",
         "campaign_brief",
         "audience_research",
         "product_discovery",
@@ -116,3 +119,14 @@ def test_skill_revision_cannot_replay_or_reuse_stale_context(tmp_path, monkeypat
     assert "context" not in follow
     assert follow["events"][0]["tool"] == "read_brief"
     assert len(store.history()) == 2
+
+
+def test_campaign_plan_prioritises_harm_before_exposure():
+    study = default_plugin().study
+    rows = [
+        {"surface": "Search", "shopper": "Owner", "labels": {"absent": 2}},
+        {"surface": "Assistant", "shopper": "Other machine", "labels": {"incompatible": 1}},
+    ]
+    report = planning_report(study, {"rows": rows, "reviewed": 3})
+    assert "incompatible recommendation on Assistant" in report["answer"]
+    assert report["strategy"]["missing"]

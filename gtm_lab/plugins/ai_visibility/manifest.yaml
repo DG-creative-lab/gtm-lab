@@ -1,8 +1,11 @@
 id: ai_visibility
-version: 3
+version: 4
 name: AI Visibility Scan
-description: Check product fit, compare offers and plan a retest.
+description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
+  - id: campaign_planning
+    label: Campaign planning
+    description: Scope a visibility study, map digital coverage and design platform-specific tests before recommending interventions.
   - id: campaign_brief
     label: Campaign brief
     description: Objective, product and missing brief details.
@@ -31,6 +34,10 @@ skills:
     label: Presentation
     description: Executive summaries and analyst reports.
 tools:
+  - id: plan_campaign
+    label: Plan campaign
+    description: Generate a campaign execution plan, identify missing scope and prioritise research across the selected platforms.
+    skill: campaign_planning
   - id: read_brief
     label: Read project brief
     description: Read the campaign objective and audience.

@@ -10,6 +10,7 @@ import {
   Evidence,
   Sources,
 } from "./plugins/ai_visibility/visualisations/Reports";
+import { Planner, StrategyView } from "./plugins/ai_visibility/Planner";
 import { Onboarding } from "./Onboarding";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef, ReactNode } from "react";
@@ -117,6 +118,7 @@ function Answer({
             </>
           )}
           {r?.commentary && a.slot && <p className="prompt">{a.answer}</p>}
+          {a.strategy && <StrategyView plan={a.strategy} />}
           <Findings a={a} campaign={campaign} />
           {a.slot && (
             <>
@@ -301,7 +303,18 @@ function App() {
   function hide() {
     if (window.innerWidth <= 760) setSide(false);
   }
+  const [setup, setSetup] = useState({
+    initial: "",
+    example: false,
+    advanced: false,
+  });
+  function startCampaign(initial = "", example = false) {
+    open("New project");
+    setSetup({ initial, example, advanced: false });
+  }
   function open(m: Modal) {
+    if (m === "New project")
+      setSetup({ initial: "", example: false, advanced: false });
     hide();
     setChoice(route);
     setModal(m);
@@ -323,7 +336,13 @@ function App() {
     setBuyer(data?.campaign.default_case || "");
     setTimeout(() => input.current?.focus(), 30);
   }
-  async function load(p: string, t: string, enter = false, init = false) {
+  async function load(
+    p: string,
+    t: string,
+    enter = false,
+    init = false,
+    landing: Page = "Chat",
+  ) {
     const ticket = ++latest.current;
     try {
       const res = await fetch(
@@ -345,8 +364,13 @@ function App() {
         go(
           init && new URLSearchParams(window.location.search).has("evaluation")
             ? "Evaluation"
-            : "Chat",
+            : landing,
         );
+        if (
+          init &&
+          new URLSearchParams(window.location.search).get("plan") === "grind"
+        )
+          startCampaign("", true);
         setThread(t);
         setDraft("");
         const last = t && next.history[0]?.question.case;
@@ -423,6 +447,16 @@ function App() {
     if (/sk-[a-zA-Z0-9_-]{20,}/.test(text)) {
       setDraft("");
       setError("Use the model menu for keys. That message wasn’t sent.");
+      return;
+    }
+    if (
+      !thread &&
+      !data?.strategy &&
+      /\b(?:improve|increase|measure|assess|explore|boost)\b.{0,45}\b(?:ai )?visibility\b/i.test(
+        text,
+      )
+    ) {
+      startCampaign(text);
       return;
     }
     if (
@@ -777,19 +811,33 @@ function App() {
               {composer}
               {active && (
                 <div className="starters">
-                  {suggested.map(({ icon: Icon, text, ask }) => (
-                    <button
-                      key={text}
-                      onClick={() => {
-                        setDraft(ask);
-                        input.current?.focus();
-                      }}
-                    >
-                      <Icon />
-                      <span>{text}</span>
+                  {pid === data.default_project && !data.strategy && (
+                    <button onClick={() => startCampaign("", true)}>
+                      <ClipboardList />
+                      <span>Plan a UK campaign for Grind decaf pods</span>
                       <ArrowUpRight />
                     </button>
-                  ))}
+                  )}
+                  {suggested
+                    .filter(
+                      (s) =>
+                        pid !== data.default_project ||
+                        data.strategy ||
+                        s.ask !== requests.test_copy,
+                    )
+                    .map(({ icon: Icon, text, ask }) => (
+                      <button
+                        key={text}
+                        onClick={() => {
+                          setDraft(ask);
+                          input.current?.focus();
+                        }}
+                      >
+                        <Icon />
+                        <span>{text}</span>
+                        <ArrowUpRight />
+                      </button>
+                    ))}
                 </div>
               )}
             </div>
@@ -950,6 +998,25 @@ function App() {
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
+                  {data.strategy && (
+                    <>
+                      <p>{data.strategy.goal}</p>
+                      <h3>Campaign execution plan</h3>
+                      <StrategyView plan={data.strategy} />
+                      <button
+                        className="primary"
+                        onClick={() => fresh(requests.plan_campaign)}
+                      >
+                        Discuss the plan <ArrowUpRight />
+                      </button>
+                      {!!data.strategy.slots && (
+                        <button onClick={() => go("Capture queue")}>
+                          Review queue
+                        </button>
+                      )}
+                      <h3>Confirmed brief</h3>
+                    </>
+                  )}
                   {Object.entries(data.knowledge.brief).map(([k, v]) => (
                     <p key={k}>
                       <small>{k}</small>
@@ -1044,12 +1111,26 @@ function App() {
               {chats.length ? chats : <p className="sub">No matching chats.</p>}
             </>
           )}
-          {modal === "New project" && (
-            <Onboarding
-              templates={data.templates}
-              created={(id) => load(id, "", true)}
-            />
-          )}
+          {modal === "New project" &&
+            (setup.advanced ? (
+              <>
+                <button onClick={() => setSetup({ ...setup, advanced: false })}>
+                  <ArrowLeft />
+                  Guided setup
+                </button>
+                <Onboarding
+                  templates={data.templates}
+                  created={(id) => load(id, "", true)}
+                />
+              </>
+            ) : (
+              <Planner
+                initial={setup.initial}
+                example={setup.example}
+                manual={() => setSetup({ ...setup, advanced: true })}
+                created={(id) => load(id, "", true, false, "Project brief")}
+              />
+            ))}
           {modal === "Context" && (
             <>
               {Object.keys(data.campaign.profiles).length > 1 && (

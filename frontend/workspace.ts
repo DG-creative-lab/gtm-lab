@@ -38,7 +38,18 @@ export type Count = {
   planned: number;
   labels: Record<string, number>;
 };
+export type Strategy = {
+  goal: string;
+  steps: [string, string][];
+  inventory: [string, string][];
+  tracks: { name: string; method: string; hypothesis: string }[];
+  missing: string[];
+  slots: number;
+  question: string;
+  outcome: string;
+};
 export type Report = {
+  strategy?: Strategy;
   title: string;
   answer: string;
   rows?: Row[];
@@ -103,6 +114,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  strategy: Strategy | null;
   checks: {
     total: number;
     checked: number;

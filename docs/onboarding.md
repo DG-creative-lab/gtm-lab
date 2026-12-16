@@ -1,10 +1,20 @@
 # Add a campaign
 
-Choose **New project → New client brief**. Name the project and describe the decision you want to make. Open **Brand, product and reference documents** to add market details, a source claim or approved policy text. Open **Shopper questions and wording test** to define the shoppers, prompts and the copy you want to test. You can start with just a project name. The agent will flag missing evidence.
+## Start with a question or brief
+
+1. Choose **New project**. Paste a question, upload UTF-8 Markdown or plain text (12,000 characters), or use [the Grind example](../data/examples/grind-discovery.md). Keep private shopper information and credentials out of the project. An optional live model turn later includes the brief and reference material.
+2. Choose **Review scope**. Local rules suggest values for labelled lines like `Product: Decaf pods` and `Market: UK`. For loose requests, check the suggested goal and brand. The form asks for missing details. Confirm the audience and shopping behaviour separately. Leave demographics unspecified if irrelevant.
+3. Choose one or more platforms. ChatGPT Search, Meta Muse and Google AI Mode can have one manual pilot slot each if you supply an unbranded question. ChatGPT Dots needs a disclosed, consented case. Google AI Overviews needs its own search sample. Both appear in the plan only.
+4. Choose **Preview plan** and edit any assumption before **Approve & create project**. The original request stays with the project. Confirmed fields guide analysis. Use **Brief** to revisit the plan or ask for it in chat.
+5. Verify the product and record dated sources before judging fit. A shopper with unclear fit cannot receive a verified endorsement label. Use an export and a new project to add sources, set confirmed fit, introduce unsuitable controls and schedule matched repeats before formal scoring. The single pilot question tests the workflow.
+
+## Advanced setup
+
+Choose **New project → Advanced setup / JSON → New client brief**. Name the project and describe the decision you want to make. Open **Brand, product and reference documents** to add market details, a source claim or approved policy text. Open **Shopper questions and wording test** to define the shoppers, prompts and the copy you want to test. You can start with just a project name. The agent will flag missing evidence.
 
 ## Example import
 
-Save this as a JSON file and choose **New project → Import campaign JSON**. The project name is entered separately. This example is synthetic.
+Save this as a JSON file and choose **New project → Advanced setup / JSON → Import campaign JSON**. The project name is entered separately. This example is synthetic.
 
 ```json
 {

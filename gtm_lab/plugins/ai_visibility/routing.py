@@ -8,6 +8,11 @@ def route(study, question, observations, previous=None):
     used = {o["tool"] for o in observations}
     if previous and re.search(r"^(same|repeat|again|what about|and for)\b", q):
         path = [previous["last_tool"]]
+    elif re.search(
+        r"campaign plan|plan (?:a |the |our )?(?:campaign|study|visibility)|execution plan|digital (?:coverage|footprint)|improve (?:ai )?visibility",
+        q,
+    ):
+        path = ["plan_campaign"]
     elif re.search(r"retest|measure the change|next steps?", q):
         path = ["inspect_coverage", "test_copy", "plan_retest"]
     elif re.search(r"next|collect|capture|prompt", q):

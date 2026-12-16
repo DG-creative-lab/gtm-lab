@@ -41,6 +41,7 @@ export function shopperFor(text: string, previous: string, campaign: Campaign) {
 export function suggestions(campaign: Campaign) {
   const brand = campaign.brief.brand;
   const requests: Record<string, string> = {
+    plan_campaign: "Walk me through the campaign plan and what to check first.",
     read_brief: "Walk me through this project brief.",
     inspect_coverage:
       "How often do assistants recommend " +
@@ -85,10 +86,12 @@ export function suggestions(campaign: Campaign) {
         }
       : {
           icon: FlaskConical,
-          text: "Plan a visibility test",
-          ask: requests.plan_retest,
+          text: "Show the campaign plan",
+          ask: requests.plan_campaign,
         },
   ];
+  if (campaign.brief.platforms && !campaign.offers.length)
+    starters.unshift(starters.pop()!);
   return { requests, starters };
 }
 export function price(amount: number, code: string) {

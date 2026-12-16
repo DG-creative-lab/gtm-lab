@@ -109,7 +109,7 @@
       }
       nav {
         display: grid;
-        grid-template-columns: repeat(6, 1fr);
+        grid-template-columns: repeat(7, 1fr);
         margin: 30px 0 0;
         border-top: 1px solid var(--line);
       }
@@ -321,10 +321,10 @@
           01</span
         >
       </header>
-      <h1>Should Grind change the first line of its Ocado listing?</h1>
+      <h1>When do UK shoppers discover Grind’s decaf pods?</h1>
       <p>
-        Follow the campaign from a shopper’s question to a retail decision. Then
-        test when a clearer description could make a difference.
+        Start with the product, audience and available sources. Explore one
+        possible finding below and test when a clearer retail description could help.
       </p>
       <nav aria-label="Campaign stages" id="stages"></nav>
       <article aria-live="polite">
@@ -413,11 +413,19 @@
       const steps = [
         [
           "Brief",
-          "Who should choose these pods?",
-          "A shopper wants ten decaf pods for under £6 before delivery, without a subscription. A good answer depends on the machine. The wrong recommendation could waste a purchase.",
-          "Exact retail pack, manufacturer guidance, price and four buyer situations.",
-          "Read the brief. Separate the hard machine constraint from a preference for home composting.",
-          "The ecommerce lead agrees what counts as success and what would harm a shopper.",
+          "Which UK shoppers should discover Grind?",
+          "Start with the decaf eco pods. Check what the shopper needs, what would rule the product out and which platforms matter. Leave the choice of intervention open.",
+          "Campaign brief, market, audience, buying behaviour and platform choices.",
+          "Ask about missing details and propose a research plan with one hypothesis per platform.",
+          "The ecommerce lead checks the assumptions and approves the scope.",
+        ],
+        [
+          "Map",
+          "Where can a shopper find this product?",
+          "Identify Grind’s own pages, retail listings, independent reviews and public discussions. Different packs may share a name. Check before combining evidence.",
+          "Dated pages, exact product, machine compatibility, price, stock and compostability claims.",
+          "Compare sources and flag contradictions. The example that follows explores a ten-pack under £6 without a subscription.",
+          "The lead confirms the product and controls before collection.",
         ],
         [
           "Observe",
@@ -482,7 +490,7 @@
       }
       function stage(i) {
         highlight("stages", i);
-        el("counter").textContent = "Stage 0" + (i + 1) + " / 06";
+        el("counter").textContent = "Stage 0" + (i + 1) + " / 0" + steps.length;
         ["question", "explain", "evidence", "agent", "owner"].forEach(
           (id, j) => (el(id).textContent = steps[i][j + 1]),
         );

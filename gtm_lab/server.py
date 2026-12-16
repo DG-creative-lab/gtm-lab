@@ -19,6 +19,12 @@ from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
+from gtm_lab.plugins.ai_visibility.planning import (
+    Approval,
+    Intake,
+    Proposal,
+    clarify,
+)
 from gtm_lab.workspace.projects import (
     NewChat,
     NewProject,
@@ -26,6 +32,7 @@ from gtm_lab.workspace.projects import (
     create_project,
     project_context,
 )
+from gtm_lab.workspace.settings import DATA
 
 
 class AnswerReview(Value):
@@ -97,6 +104,24 @@ def create_app(harness, *, personal=False):
             "personal": bool(owner),
             "model": {"name": MODEL_LABEL, "openai": MODEL_ID, "openrouter": ROUTER_ID},
         }
+
+    @app.get("/api/planning/example")
+    def example():
+        return {"text": (DATA / "examples" / "grind-discovery.md").read_text(encoding="utf-8")}
+
+    @app.post("/api/planning/clarify")
+    def questions(intake: Intake):
+        return clarify(intake)
+
+    @app.post("/api/planning/preview")
+    def preview(proposal: Proposal):
+        return proposal.preview()
+
+    @app.post("/api/planning/approve")
+    def approve(proposal: Approval):
+        if proposal.revision != proposal.preview()["revision"]:
+            raise Conflict("The plan changed. Review the updated proposal before saving.")
+        return project_new(NewProject(name=proposal.name, campaign=proposal.campaign()))
 
     @app.post("/api/projects")
     def project_new(spec: NewProject):
