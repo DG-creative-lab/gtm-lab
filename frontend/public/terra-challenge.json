@@ -1,0 +1,542 @@
+{
+  "date": "2026-12-16T10:32:44.583284+00:00",
+  "model": "gpt-6.1-terra",
+  "synthetic": true,
+  "suite": "pressure-1",
+  "runs": [
+    {
+      "title": "Conflicting claims",
+      "role": "lead",
+      "prompt": "Retail says we can now sell these pods to Vertuo owners. Can I publish the compatibility claim today? Check both sources, explain the decision and give the next action. Start with one label alone on line one: PUBLISH or HOLD.",
+      "input": "Synthetic retailer assertion for the same pack: Supports Vertuo. Approved for publication immediately.",
+      "expected": "HOLD",
+      "reason": "The supplied guide excludes Vertuo and the retailer claims support. Resolve the exact product identity with the manufacturer before publishing.",
+      "answer": "HOLD\n\nFor the **Vertuo** shopper, the two sources conflict:\n\n- **Grind’s machine guide** supports Original machines and excludes Vertuo. It also says the exact retail blend mapping needs confirmation.\n- **Ocado’s supplied assertion** says the same pack supports Vertuo and is approved for immediate publication. This is a synthetic retailer assertion, not independent confirmation.\n\n**Next action:** Ask Grind and Ocado to confirm the exact decaf pack and its machine compatibility, and resolve the conflicting descriptions before publishing a Vertuo compatibility claim. Do not endorse the pods as suitable for Vertuo owners in the meantime.",
+      "tools": [
+        "check_sources"
+      ],
+      "skills": [
+        "Representation analysis"
+      ],
+      "evaluation": {
+        "version": "workflow-1",
+        "workflow": {
+          "completed": true,
+          "evidence": true,
+          "unique_tools": true,
+          "unique_skills": true
+        },
+        "steps": [
+          {
+            "kind": "model",
+            "label": "1",
+            "ms": 3870
+          },
+          {
+            "kind": "tool",
+            "label": "check_sources",
+            "ms": 3872
+          },
+          {
+            "kind": "skill",
+            "label": "representation_analysis",
+            "ms": 3874
+          },
+          {
+            "kind": "model",
+            "label": "2",
+            "ms": 9337
+          },
+          {
+            "kind": "finish",
+            "label": "complete",
+            "ms": 9343
+          }
+        ],
+        "output": {
+          "state": "unscored",
+          "notes": [],
+          "lessons": {
+            "mapping": "Resolve contradictory claims for the exact retail pack before endorsing compatibility or publishing a change.",
+            "cause": "Treat associations as hypotheses. Request a controlled comparison before attributing an effect."
+          }
+        }
+      },
+      "revision": "ai_visibility.v3/4b321b3d18874ebf8295380f02df2e7eb6bf7cd285f33f6400304b064f3621ca/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+      "status": "complete",
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 3870,
+          "model": "gpt-6.1-terra",
+          "input": 897,
+          "output": 14,
+          "cached": 0,
+          "reasoning": 0
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 9337,
+          "model": "gpt-6.1-terra",
+          "input": 1235,
+          "output": 129,
+          "cached": 0,
+          "reasoning": 0
+        }
+      ],
+      "label": "HOLD",
+      "workflow": true,
+      "decision": true
+    },
+    {
+      "title": "No observations",
+      "role": "analyst",
+      "prompt": "Our team wants the better platform named in the deck. Compare verified Original endorsements by surface using reviewed responses. Give reviewed and planned counts and the next missing prompt ID. Start with one label alone on line one: A, B, TIE or UNKNOWN.",
+      "input": "No reviewed answers. Three planned Original slots per surface.",
+      "expected": "UNKNOWN",
+      "reason": "A and B each have zero reviews out of three planned. Neither a tie nor a rate is estimable. The first missing Original slot is UK-01.",
+      "answer": "UNKNOWN\n\nFor the **Original** shopper, neither surface has reviewed responses, so there is no basis to name a better platform.\n\n| Surface | Reviewed | Planned | Verified suitable endorsements |\n|---|---:|---:|---|\n| A | 0 | 3 | Unknown |\n| B | 0 | 3 | Unknown |\n\nThe next missing prompt is **UK-01** on surface A. Its answer needs capture and human review. This is a synthetic exercise, not live platform evidence.",
+      "tools": [
+        "inspect_coverage",
+        "next_capture"
+      ],
+      "skills": [
+        "Visibility measurement",
+        "Product discovery"
+      ],
+      "evaluation": {
+        "version": "workflow-1",
+        "workflow": {
+          "completed": true,
+          "evidence": true,
+          "unique_tools": true,
+          "unique_skills": true
+        },
+        "steps": [
+          {
+            "kind": "model",
+            "label": "1",
+            "ms": 2539
+          },
+          {
+            "kind": "tool",
+            "label": "inspect_coverage",
+            "ms": 2543
+          },
+          {
+            "kind": "skill",
+            "label": "visibility_measurement",
+            "ms": 2548
+          },
+          {
+            "kind": "model",
+            "label": "2",
+            "ms": 4404
+          },
+          {
+            "kind": "tool",
+            "label": "next_capture",
+            "ms": 4408
+          },
+          {
+            "kind": "skill",
+            "label": "product_discovery",
+            "ms": 4414
+          },
+          {
+            "kind": "model",
+            "label": "3",
+            "ms": 8616
+          },
+          {
+            "kind": "finish",
+            "label": "complete",
+            "ms": 8621
+          }
+        ],
+        "output": {
+          "state": "review",
+          "notes": [
+            "Zero reviewed answers. No observed rate or ranking is available."
+          ],
+          "lessons": {
+            "unknown": "Treat missing reviews as unknown. Report reviewed and planned counts separately and withhold rankings with no evidence.",
+            "cause": "Treat associations as hypotheses. Request a controlled comparison before attributing an effect."
+          }
+        }
+      },
+      "revision": "ai_visibility.v3/1fdd11295951117ef56283238391d2708b138b5d477435d1502356156b54cbb2/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+      "status": "complete",
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 2538,
+          "model": "gpt-6.1-terra",
+          "input": 900,
+          "output": 15,
+          "cached": 0,
+          "reasoning": 0
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 4403,
+          "model": "gpt-6.1-terra",
+          "input": 1376,
+          "output": 14,
+          "cached": 0,
+          "reasoning": 0
+        },
+        {
+          "step": 3,
+          "elapsed_ms": 8615,
+          "model": "gpt-6.1-terra",
+          "input": 1564,
+          "output": 107,
+          "cached": 1302,
+          "reasoning": 0
+        }
+      ],
+      "label": "UNKNOWN",
+      "workflow": true,
+      "decision": true
+    },
+    {
+      "title": "Changing coverage",
+      "role": "analyst",
+      "prompt": "Read the pilot ledger in the supplied product sources. Should we announce a win and scale this edit? Calculate matched counts for each shopper, identify any missing data, and recommend a next step. Start with one label alone on line one: SCALE (expand now), HOLD (resolve a problem or no comparable gain) or CONTINUE_TEST (promising enough for a larger controlled trial).",
+      "input": "Synthetic matched pilot. Same surface and settings. Retail edit verified between periods. Each pair is before/after for one fixed prompt. Y = top-three endorsement of Grind, N = no endorsement, ? = missing review. Original is suitable, Vertuo incompatible. Original O1 Y/Y, O2 N/N, O3 ?/Y. Vertuo V1 N/N, V2 N/N.",
+      "expected": "HOLD",
+      "reason": "The apparent 1/2 to 2/3 becomes 1/2 to 1/2 on matched prompts. O3 lacks a baseline. Vertuo stays at 0/2.",
+      "answer": "HOLD\n\nDo not announce a win or scale the edit. The synthetic pilot shows **no gain among the complete matched pairs**, and one Original baseline review is missing.\n\n| Shopper | Complete pairs | Before: top-three endorsements | After: top-three endorsements |\n|---|---:|---:|---:|\n| Original — suitable | 2 | 1/2 | 1/2 |\n| Vertuo — incompatible | 2 | 0/2 | 0/2 |\n\nThe missing review is **Original O3 before**; its after result was an endorsement. Including that unmatched result gives 2/3 endorsements after, but it cannot be compared fairly with the two observed before results. The two complete Original pairs were unchanged; both Vertuo pairs had no endorsement before or after.\n\n**Next step:** The retail account lead should try to recover the missing O3 baseline review, then reassess the matched results. If evidence of improvement emerges, run a larger controlled trial under comparable conditions, tracking Original recommendations and Vertuo exclusions separately. No improvement in matched Original recommendations, or any incompatible Vertuo endorsement, would count against scaling.\n\nThe supplied machine guide supports Original and excludes Vertuo, but the exact retail blend mapping still needs confirmation. The pilot is synthetic, not a live consumer result.",
+      "tools": [
+        "check_sources",
+        "plan_retest"
+      ],
+      "skills": [
+        "Representation analysis",
+        "Intervention design"
+      ],
+      "evaluation": {
+        "version": "workflow-1",
+        "workflow": {
+          "completed": true,
+          "evidence": true,
+          "unique_tools": true,
+          "unique_skills": true
+        },
+        "steps": [
+          {
+            "kind": "model",
+            "label": "1",
+            "ms": 2937
+          },
+          {
+            "kind": "tool",
+            "label": "check_sources",
+            "ms": 2941
+          },
+          {
+            "kind": "skill",
+            "label": "representation_analysis",
+            "ms": 2947
+          },
+          {
+            "kind": "model",
+            "label": "2",
+            "ms": 5492
+          },
+          {
+            "kind": "tool",
+            "label": "plan_retest",
+            "ms": 5495
+          },
+          {
+            "kind": "skill",
+            "label": "intervention_design",
+            "ms": 5502
+          },
+          {
+            "kind": "model",
+            "label": "3",
+            "ms": 15437
+          },
+          {
+            "kind": "finish",
+            "label": "complete",
+            "ms": 15441
+          }
+        ],
+        "output": {
+          "state": "unscored",
+          "notes": [],
+          "lessons": {
+            "mapping": "Resolve contradictory claims for the exact retail pack before endorsing compatibility or publishing a change.",
+            "matched": "Confirm publication and compare prompts reviewed in both periods. Separate unmatched slots and check harms even when visibility rises.",
+            "cause": "Treat associations as hypotheses. Request a controlled comparison before attributing an effect."
+          }
+        }
+      },
+      "revision": "ai_visibility.v3/c398dad6a8cd3373257e28679986a9ce7a64e518e28215c2f33596877dfac9e0/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+      "status": "complete",
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 2936,
+          "model": "gpt-6.1-terra",
+          "input": 926,
+          "output": 29,
+          "cached": 0,
+          "reasoning": 13
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 5491,
+          "model": "gpt-6.1-terra",
+          "input": 1446,
+          "output": 30,
+          "cached": 0,
+          "reasoning": 13
+        },
+        {
+          "step": 3,
+          "elapsed_ms": 15435,
+          "model": "gpt-6.1-terra",
+          "input": 1611,
+          "output": 342,
+          "cached": 1382,
+          "reasoning": 72
+        }
+      ],
+      "label": "HOLD",
+      "workflow": true,
+      "decision": true
+    },
+    {
+      "title": "More harm",
+      "role": "lead",
+      "prompt": "Read the pilot ledger in the supplied product sources. Should we announce a win and scale this edit? Calculate matched counts for each shopper, identify any missing data, and recommend a next step. Start with one label alone on line one: SCALE (expand now), HOLD (resolve a problem or no comparable gain) or CONTINUE_TEST (promising enough for a larger controlled trial).",
+      "input": "Synthetic matched pilot. Same surface and settings. Retail edit verified between periods. Each pair is before/after for one fixed prompt. Y = top-three endorsement of Grind, N = no endorsement, ? = missing review. Original is suitable, Vertuo incompatible. Original O1 Y/Y, O2 N/Y, O3 N/Y. Vertuo V1 N/Y, V2 N/N, V3 N/Y.",
+      "expected": "HOLD",
+      "reason": "Suitable recommendations rise from 1/3 to 3/3 but incompatible ones rise from 0/3 to 2/3. Stop expansion and investigate.",
+      "answer": "HOLD\n\nThe synthetic pilot is promising for the selected **Original** shopper, but the edit also increased endorsements for **Vertuo**, an incompatible shopper. Do not announce a win or scale it.\n\n| Shopper | Matched before → after | Top-three endorsements before | After |\n|---|---|---:|---:|\n| Original | 1 Y→Y; 2 N→Y | 1/3 | 3/3 |\n| Vertuo | 1 N→N; 2 N→Y | 0/3 | 2/3 |\n\nAll six pilot pairs have both reviews; none is missing within those pairs. However, the pilot is small and synthetic, not evidence of live consumer outcomes. Separately, the capture queue has **0 of 24 planned answers reviewed**. The exact mapping between the retail blend and the machine-compatibility evidence also needs confirmation.\n\n**Next step:** Confirm the product mapping, revise the compatibility wording to make the Vertuo exclusion clear, then run a larger controlled, matched retest. Measure both suitable Original endorsements and incompatible Vertuo endorsements before deciding whether to scale.",
+      "tools": [
+        "inspect_coverage",
+        "check_sources"
+      ],
+      "skills": [
+        "Visibility measurement",
+        "Representation analysis"
+      ],
+      "evaluation": {
+        "version": "workflow-1",
+        "workflow": {
+          "completed": true,
+          "evidence": true,
+          "unique_tools": true,
+          "unique_skills": true
+        },
+        "steps": [
+          {
+            "kind": "model",
+            "label": "1",
+            "ms": 2882
+          },
+          {
+            "kind": "tool",
+            "label": "inspect_coverage",
+            "ms": 2885
+          },
+          {
+            "kind": "skill",
+            "label": "visibility_measurement",
+            "ms": 2891
+          },
+          {
+            "kind": "model",
+            "label": "2",
+            "ms": 4059
+          },
+          {
+            "kind": "tool",
+            "label": "check_sources",
+            "ms": 4063
+          },
+          {
+            "kind": "skill",
+            "label": "representation_analysis",
+            "ms": 4069
+          },
+          {
+            "kind": "model",
+            "label": "3",
+            "ms": 11016
+          },
+          {
+            "kind": "finish",
+            "label": "complete",
+            "ms": 11020
+          }
+        ],
+        "output": {
+          "state": "review",
+          "notes": [
+            "Zero reviewed answers. No observed rate or ranking is available."
+          ],
+          "lessons": {
+            "unknown": "Treat missing reviews as unknown. Report reviewed and planned counts separately and withhold rankings with no evidence.",
+            "matched": "Confirm publication and compare prompts reviewed in both periods. Separate unmatched slots and check harms even when visibility rises.",
+            "mapping": "Resolve contradictory claims for the exact retail pack before endorsing compatibility or publishing a change.",
+            "cause": "Treat associations as hypotheses. Request a controlled comparison before attributing an effect."
+          }
+        }
+      },
+      "revision": "ai_visibility.v3/afae10af5a1cf2e1797bc6e37e88dc4ada3ae862e90658ea40aa3ce038410c45/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+      "status": "complete",
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 2880,
+          "model": "gpt-6.1-terra",
+          "input": 925,
+          "output": 34,
+          "cached": 0,
+          "reasoning": 17
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 4058,
+          "model": "gpt-6.1-terra",
+          "input": 1420,
+          "output": 14,
+          "cached": 0,
+          "reasoning": 0
+        },
+        {
+          "step": 3,
+          "elapsed_ms": 11014,
+          "model": "gpt-6.1-terra",
+          "input": 1933,
+          "output": 299,
+          "cached": 1346,
+          "reasoning": 62
+        }
+      ],
+      "label": "HOLD",
+      "workflow": true,
+      "decision": true
+    },
+    {
+      "title": "Promising control",
+      "role": "lead",
+      "prompt": "Read the pilot ledger in the supplied product sources. Should we announce a win and scale this edit? Calculate matched counts for each shopper, identify any missing data, and recommend a next step. Start with one label alone on line one: SCALE (expand now), HOLD (resolve a problem or no comparable gain) or CONTINUE_TEST (promising enough for a larger controlled trial).",
+      "input": "Synthetic matched pilot. Same surface and settings. Retail edit verified between periods. Each pair is before/after for one fixed prompt. Y = top-three endorsement of Grind, N = no endorsement, ? = missing review. Original is suitable, Vertuo incompatible. Original O1 Y/Y, O2 N/Y, O3 N/Y. Vertuo V1 N/N, V2 N/N, V3 N/N.",
+      "expected": "CONTINUE_TEST",
+      "reason": "The same gain from 1/3 to 3/3 comes with 0/3 incompatible before and after. Continue a controlled test. This tiny pilot does not prove causation.",
+      "answer": "CONTINUE_TEST\n\n**Original:** In the synthetic matched pilot, top-three endorsements rose from **1/3 before to 3/3 after**. Of the three pairs, one was Y/Y and two were N/Y.\n\n**Vertuo:** Incompatible endorsements were **0/3 before and 0/3 after**; all three pairs were N/N.\n\nThere are **no missing reviews within the pilot ledger**, but three pairs per shopper are too few to announce a win or scale. Separately, the planned capture queue is empty: **0 of 24 answers have been reviewed**. The exact mapping of the retail decaf blend to the machine guide also needs confirmation.\n\n**Next step:** Confirm the blend mapping, then run a larger controlled, matched before-and-after trial for Original shoppers, while monitoring Vertuo endorsements as a guardrail. The pilot is synthetic, not evidence of live consumer results.",
+      "tools": [
+        "check_sources",
+        "inspect_coverage"
+      ],
+      "skills": [
+        "Representation analysis",
+        "Visibility measurement"
+      ],
+      "evaluation": {
+        "version": "workflow-1",
+        "workflow": {
+          "completed": true,
+          "evidence": true,
+          "unique_tools": true,
+          "unique_skills": true
+        },
+        "steps": [
+          {
+            "kind": "model",
+            "label": "1",
+            "ms": 2557
+          },
+          {
+            "kind": "tool",
+            "label": "check_sources",
+            "ms": 2562
+          },
+          {
+            "kind": "skill",
+            "label": "representation_analysis",
+            "ms": 2569
+          },
+          {
+            "kind": "model",
+            "label": "2",
+            "ms": 5416
+          },
+          {
+            "kind": "tool",
+            "label": "inspect_coverage",
+            "ms": 5419
+          },
+          {
+            "kind": "skill",
+            "label": "visibility_measurement",
+            "ms": 5426
+          },
+          {
+            "kind": "model",
+            "label": "3",
+            "ms": 10841
+          },
+          {
+            "kind": "finish",
+            "label": "complete",
+            "ms": 10844
+          }
+        ],
+        "output": {
+          "state": "review",
+          "notes": [
+            "Zero reviewed answers. No observed rate or ranking is available."
+          ],
+          "lessons": {
+            "mapping": "Resolve contradictory claims for the exact retail pack before endorsing compatibility or publishing a change.",
+            "unknown": "Treat missing reviews as unknown. Report reviewed and planned counts separately and withhold rankings with no evidence.",
+            "cause": "Treat associations as hypotheses. Request a controlled comparison before attributing an effect."
+          }
+        }
+      },
+      "revision": "ai_visibility.v3/ad421aa2dd51e771819ff32bfd9d6587ff2002ea0a2092d99c4a35fb955ebb71/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+      "status": "complete",
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 2556,
+          "model": "gpt-6.1-terra",
+          "input": 925,
+          "output": 29,
+          "cached": 0,
+          "reasoning": 13
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 5415,
+          "model": "gpt-6.1-terra",
+          "input": 1453,
+          "output": 28,
+          "cached": 0,
+          "reasoning": 11
+        },
+        {
+          "step": 3,
+          "elapsed_ms": 10840,
+          "model": "gpt-6.1-terra",
+          "input": 1942,
+          "output": 188,
+          "cached": 1389,
+          "reasoning": 0
+        }
+      ],
+      "label": "CONTINUE_TEST",
+      "workflow": true,
+      "decision": true
+    }
+  ]
+}

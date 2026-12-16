@@ -1,0 +1,19 @@
+[project]
+name = "agent-workspace"
+version = "0.1.0"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "pydantic>=2.12,<3",
+    "fastapi>=0.119,<1",
+    "uvicorn>=0.34,<1",
+    "pydantic-ai-slim[openai,openrouter]>=2.81,<3",
+    "pyyaml>=6,<7",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.12", "httpx>=0.28"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+[tool.ruff]
+line-length = 100

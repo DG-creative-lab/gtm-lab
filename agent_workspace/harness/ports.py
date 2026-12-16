@@ -1,0 +1,44 @@
+"""Contracts for the loop, scoped storage and installed plugins."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal, Protocol
+
+from pydantic import Field
+
+from agent_workspace.contracts import Value
+
+from .skills import InstalledSkill
+
+
+class Question(Value):
+    text: str = Field(min_length=1, max_length=800)
+    case: str = Field(default="", max_length=48)
+    view: Literal["lead", "analyst"] = "lead"
+
+
+@dataclass(frozen=True)
+class Capability:
+    name: str
+    description: str
+    call: Callable[[], dict]
+    skill: str | None = None
+
+
+class Plugin(Protocol):
+    version: str
+    instructions: str
+    skills: tuple[InstalledSkill, ...]
+
+    def context(self, question: Question) -> dict: ...
+    def tools(self, question: Question, reviewed: list[dict]) -> list[Capability]: ...
+    def route(
+        self, question: Question, observations: list[dict], previous: dict | None
+    ) -> str | None: ...
+
+
+class Store(Protocol):
+    def start(self, key: str, request: dict) -> dict | None: ...
+    def finish(self, key: str, result: dict) -> None: ...
+    def captures(self) -> list[dict]: ...
+    def history(self) -> list[dict]: ...

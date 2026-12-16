@@ -1,0 +1,50 @@
+"""Bind one installed AI Visibility plugin to a single campaign."""
+
+from hashlib import sha256
+
+from .catalogue import INSTRUCTIONS, MANIFEST, SKILLS
+from .domain.study import Study
+from .evaluators.answers import LESSONS, assess_output
+from .evaluators.coverage import coverage
+from .routing import route
+from .tools.registry import bind
+
+
+class Visibility:
+    lessons = LESSONS
+    assess_output = staticmethod(assess_output)
+    manifest = MANIFEST
+    instructions = INSTRUCTIONS
+    skills = SKILLS
+
+    def __init__(self, study: Study):
+        self.study = study
+        fingerprint = sha256(
+            (study.revision + self.instructions + MANIFEST.model_dump_json()).encode()
+        )
+        self.version = f"{MANIFEST.id}.v{MANIFEST.version}/{fingerprint.hexdigest()}"
+
+    def route(self, question, observations, previous=None):
+        return route(self.study, question, observations, previous)
+
+    def context(self, question):
+        return self.study.context(self.study.case_for(question.case))
+
+    def tools(self, question, reviewed):
+        return bind(self.study, question, reviewed, self.manifest.tools)
+
+    def coverage(self, entries):
+        return coverage(self.study, entries)
+
+    def overview(self, entries):
+        """Public catalogue and study data for the workspace and evidence views."""
+        return {
+            "campaign": self.study.data.model_dump(mode="json"),
+            "plugin": self.manifest.model_dump(exclude={"tools"}),
+            "tools": [t.model_dump() for t in self.manifest.tools],
+            "knowledge": self.study.knowledge,
+            "revision": self.study.revision,
+            "coverage": self.coverage(entries),
+            "plan": self.study.plan,
+            "entries": entries,
+        }

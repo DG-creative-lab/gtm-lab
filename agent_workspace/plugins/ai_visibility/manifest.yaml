@@ -1,0 +1,61 @@
+id: ai_visibility
+version: 3
+name: AI Visibility Scan
+description: Check product fit, compare offers and plan a retest.
+skills:
+  - id: campaign_brief
+    label: Campaign brief
+    description: Objective, product and missing brief details.
+  - id: audience_research
+    label: Audience research
+    description: Target segments and unsuitable shoppers.
+  - id: product_discovery
+    label: Product discovery
+    description: Finding products and planning new observations.
+  - id: representation_analysis
+    label: Representation analysis
+    description: Claim accuracy and brand policy checks.
+  - id: shopper_simulation
+    label: Shopper simulation
+    description: Wording tests across evidence levels.
+  - id: competitive_analysis
+    label: Competitive analysis
+    description: Eligible competitors and price comparisons.
+  - id: intervention_design
+    label: Intervention design
+    description: Proposed changes and matched retests.
+  - id: visibility_measurement
+    label: Visibility measurement
+    description: Recommendation frequency and denominators.
+  - id: presentation
+    label: Presentation
+    description: Executive summaries and analyst reports.
+tools:
+  - id: read_brief
+    label: Read project brief
+    description: Read the campaign objective and audience.
+    skill: campaign_brief
+  - id: inspect_coverage
+    label: Review consumer answers
+    description: Count actual reviewed recommendations by surface and case.
+    skill: visibility_measurement
+  - id: check_sources
+    label: Check product sources
+    description: Check current research evidence for a listing claim.
+    skill: representation_analysis
+  - id: compare_offers
+    label: Compare offers
+    description: Inspect matching alternatives and competitor pricing.
+    skill: competitive_analysis
+  - id: test_copy
+    label: Test wording
+    description: Compare current and proposed summaries using a deterministic fit rule.
+    skill: shopper_simulation
+  - id: next_capture
+    label: Find the next question
+    description: Find the next missing consumer question for this case.
+    skill: product_discovery
+  - id: plan_retest
+    label: Plan a retest
+    description: Draft the follow-up measurement and owner.
+    skill: intervention_design

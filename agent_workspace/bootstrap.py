@@ -1,0 +1,19 @@
+"""Bind the installed plugin to one validated campaign snapshot."""
+
+from .campaigns.snapshots import initial_snapshot, load_snapshot
+from .plugins.ai_visibility.domain.study import Study
+from .plugins.ai_visibility.plugin import Visibility
+from .workspace.settings import SEED
+
+
+def for_project(project):
+    cfg, prev = initial_snapshot(project)
+    return Visibility(Study(cfg, prev))
+
+
+def default_plugin():
+    return for_project(vars(SEED))
+
+
+def load_plugin(view):
+    return Visibility(Study(*load_snapshot(view)))

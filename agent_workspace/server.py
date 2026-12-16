@@ -1,0 +1,204 @@
+"""Single-owner loopback workspace. Only --personal can read the owner's key."""
+
+import asyncio
+import json
+import re
+from pathlib import Path
+from typing import Literal
+from uuid import UUID
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from agent_workspace.adapters.models import MODEL_ID, MODEL_LABEL, ROUTER_ID, live
+from agent_workspace.adapters.sqlite import Conflict
+from agent_workspace.bootstrap import load_plugin
+from agent_workspace.contracts import Value
+from agent_workspace.harness import Harness
+from agent_workspace.harness.ports import Question
+from agent_workspace.plugins.ai_visibility.domain.observation import Capture
+from agent_workspace.workspace.projects import (
+    NewChat,
+    NewProject,
+    Toggle,
+    create_project,
+    project_context,
+)
+
+
+class AnswerReview(Value):
+    verdict: Literal["ready", "revise", "clear"]
+    lesson: str | None = None
+    expected_seq: int
+
+
+class Turn(Question):
+    route: Literal["offline", "personal", "openai", "openrouter"] = "offline"
+
+
+def personal_key():
+    path = Path(__file__).resolve().parents[1] / ".env.local"
+    if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
+        return None
+    match = re.search(
+        r"^OPENAI_API_KEY=(sk-[a-zA-Z0-9_-]{30,512})$", path.read_text(), re.MULTILINE
+    )
+    return match[1] if match else None
+
+
+def create_app(harness, *, personal=False):
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+    store = harness.store
+    owner = personal_key() if personal else None
+    tasks = set()
+    running = set()
+
+    @app.middleware("http")
+    async def local(request: Request, call_next):
+        if request.method != "GET" and (
+            request.headers.get("origin") != str(request.base_url).rstrip("/")
+            or request.headers.get("content-type") != "application/json"
+        ):
+            return JSONResponse({"detail": "Local JSON requests only"}, status_code=403)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+        )
+        return response
+
+    @app.exception_handler(Conflict)
+    async def conflict(request, exc):
+        return JSONResponse({"detail": str(exc)}, status_code=409)
+
+    def scope(project, thread=None):
+        try:
+            return store.scoped(project, thread)
+        except LookupError:
+            raise HTTPException(404, "Unknown project or chat") from None
+
+    def setup(view):
+        try:
+            return view.project_record(), load_plugin(view)
+        except (KeyError, ValueError, OSError):
+            raise HTTPException(409, "The saved campaign data is unavailable or invalid.") from None
+
+    @app.get("/api/workspace")
+    def workspace(project: str = store.default_project, thread: str | None = None):
+        view = scope(project, thread)
+        spec, plugin = setup(view)
+        return {
+            **project_context(store, view, spec, thread),
+            **plugin.overview(view.captures()),
+            "checks": view.overview_checks(),
+            "personal": bool(owner),
+            "model": {"name": MODEL_LABEL, "openai": MODEL_ID, "openrouter": ROUTER_ID},
+        }
+
+    @app.post("/api/projects")
+    def project_new(spec: NewProject):
+        try:
+            return {"id": create_project(store, spec)}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/projects/{project}/chats")
+    def chat_new(project: str, spec: NewChat):
+        return {"id": scope(project).create_chat(spec.title)}
+
+    @app.post("/api/projects/{project}/visibility")
+    def toggle(project: str, spec: Toggle):
+        scope(project).toggle(spec.active)
+        return {"active": spec.active}
+
+    @app.post("/api/ask/{operation}")
+    async def ask(operation: UUID, question: Question):
+        _, plugin = setup(store)
+        try:
+            case = plugin.study.case_for(question.case)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return await Harness(plugin, store, harness.offline_model).ask(
+            str(operation), question.model_copy(update={"case": case})
+        )
+
+    @app.post("/api/projects/{project}/chats/{thread}/{operation}")
+    async def chat(project: str, thread: str, operation: UUID, turn: Turn, request: Request):
+        view = scope(project, thread)
+        spec, plugin = setup(view)
+        if not spec["active"]:
+            raise Conflict("Activate AI Visibility in this project first.")
+        if thread in running:
+            raise Conflict("An answer is already in progress.")
+        try:
+            case = plugin.study.case_for(turn.case)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        model = None
+        if turn.route == "personal":
+            if not owner:
+                raise HTTPException(403, "Local model access is disabled.")
+            model = live("openai", key=owner)
+        elif turn.route != "offline":
+            raw = request.headers.get("authorization", "")
+            if not re.fullmatch(r"Bearer sk-[A-Za-z0-9_-]{20,512}", raw):
+                raise HTTPException(401, "Connect a key for this provider.")
+            model = live(turn.route, key=raw[7:])
+        question = Question(text=turn.text, case=case, view=turn.view)
+        engine = Harness(plugin, view, harness.offline_model)
+        updates = asyncio.Queue()
+
+        async def run():
+            try:
+                answer = await engine.ask(
+                    str(operation), question, model, emit=updates.put_nowait, route=turn.route
+                )
+                updates.put_nowait({"result": answer})
+            except Conflict as exc:
+                updates.put_nowait({"error": str(exc)})
+            except Exception:  # noqa: BLE001 - keep provider diagnostics private
+                updates.put_nowait(
+                    {"error": "Unable to confirm completion. Check this chat before resending."}
+                )
+            finally:
+                running.discard(thread)
+                updates.put_nowait(None)
+
+        async def stream():
+            while (event := await updates.get()) is not None:
+                yield json.dumps(event) + "\n"
+
+        running.add(thread)
+        task = asyncio.create_task(run())
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
+        return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+    @app.post("/api/projects/{project}/chats/{thread}/reviews/{operation}")
+    async def review_answer(project: str, thread: str, operation: UUID, review: AnswerReview):
+        view = scope(project, thread)
+        if thread in running:
+            raise Conflict("Wait for the active turn before changing recall.")
+        return view.review_answer(
+            str(operation), review.verdict, review.lesson, review.expected_seq
+        )
+
+    @app.post("/api/review")
+    def record(capture: Capture, project: str = store.default_project):
+        view = scope(project)
+        spec, plugin = setup(view)
+        study = plugin.study
+        if not study.plan or not spec["active"]:
+            raise Conflict("This project has no active capture plan.")
+        try:
+            return {"inserted": view.add(study.review(capture))}
+        except ValueError as exc:
+            raise HTTPException(422, detail=str(exc)) from exc
+
+    dist = Path(__file__).parents[1] / "frontend" / "dist"
+    if dist.is_dir():
+        app.mount("/", StaticFiles(directory=dist, html=True))
+    return app

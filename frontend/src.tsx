@@ -1,0 +1,1221 @@
+import { Campaign, downloadCampaign } from "./campaign";
+import { Investigation, Mark, Prose } from "./Investigation";
+import { EvaluationHub, TurnChecks } from "./EvaluationHub";
+import type { Feedback } from "./workspace";
+import { Workspace, Run, Route, post, ModelCall } from "./workspace";
+import { suggestions, shopperFor } from "./plugins/ai_visibility/study";
+import { Queue } from "./plugins/ai_visibility/ReviewQueue";
+import {
+  Findings,
+  Evidence,
+  Sources,
+} from "./plugins/ai_visibility/visualisations/Reports";
+import { Onboarding } from "./Onboarding";
+import { createRoot } from "react-dom/client";
+import { useState, useEffect, useRef, ReactNode } from "react";
+import "@fontsource-variable/inter";
+import "./style.css";
+import {
+  PanelLeft,
+  SquarePen,
+  Search,
+  Blocks,
+  Folder,
+  FolderPlus,
+  ChevronDown,
+  ChevronRight,
+  ChevronsUpDown,
+  ArrowUp,
+  ArrowUpRight,
+  FileText,
+  ScanEye,
+  SlidersHorizontal,
+  Check,
+  X,
+  KeyRound,
+  Moon,
+  Sun,
+  ClipboardList,
+  ArrowLeft,
+  Plus,
+  Copy,
+  BookOpen,
+  FlaskConical,
+} from "lucide-react";
+type Page =
+  | "Evaluation"
+  | "Chat"
+  | "Plugins"
+  | "Evidence"
+  | "Capture queue"
+  | "Project brief";
+type Modal =
+  | "Settings"
+  | "New project"
+  | "Search chats"
+  | "Context"
+  | "Model"
+  | "Projects"
+  | "None";
+const routeLabels: Record<Route, string> = {
+  offline: "Offline",
+  personal: "OpenAI",
+  openai: "OpenAI · BYOK",
+  openrouter: "OpenRouter · BYOK",
+};
+function Answer({
+  save,
+  tools,
+  run,
+  show,
+  campaign,
+  model,
+}: {
+  tools: Record<string, string>;
+  run: Run;
+  save: (verdict: Feedback["verdict"], lesson: string | null) => Promise<void>;
+  show: (id: string) => void;
+  campaign: Campaign;
+  model: Workspace["model"];
+}) {
+  const [copied, setCopied] = useState(false);
+  const r = run.result,
+    a = r?.report,
+    q = run.question;
+  const recorded = r?.model;
+  const label =
+    recorded === model.openai || recorded === model.openrouter
+      ? model.name
+      : recorded === "gpt-5.4-mini-2026-03-17" ||
+          recorded === "openai/gpt-5.4-mini"
+        ? "GPT-5.4 mini"
+        : recorded;
+  return (
+    <article id={"turn-" + run.id}>
+      <div className="bubble">{q.text}</div>
+      <div className="kicker">
+        <Mark /> DEPT®{" "}
+        <span>
+          {r?.origin === "model"
+            ? label || "Model"
+            : r?.origin || "Interrupted"}
+          {r?.route &&
+            ["openai", "openrouter"].includes(r.route) &&
+            " · " + routeLabels[r.route]}
+          {campaign.profiles[q.case] && " · " + campaign.profiles[q.case].label}
+        </span>
+      </div>
+      <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
+      {a ? (
+        <>
+          {r?.commentary ? (
+            <Prose text={r.commentary} />
+          ) : (
+            <>
+              <h2>{a.title}</h2>
+              <p className="response">{a.answer}</p>
+            </>
+          )}
+          {r?.commentary && a.slot && <p className="prompt">{a.answer}</p>}
+          <Findings a={a} campaign={campaign} />
+          {a.slot && (
+            <>
+              <p className="sub">{a.setup}</p>
+              <button onClick={() => show(a.slot!)}>
+                Review this answer →
+              </button>
+            </>
+          )}
+          {a.brief &&
+            Object.entries(a.brief).map(([k, v]) => (
+              <p key={k}>
+                <b>{k} </b>
+                {v}
+              </p>
+            ))}
+          {a.sources?.length ? (
+            <details open={q.view === "analyst"}>
+              <summary>Product evidence · {a.sources.length}</summary>
+              <Sources items={a.sources} />
+            </details>
+          ) : null}
+        </>
+      ) : (
+        <p>
+          {r?.message ||
+            "This operation is unfinished. Refresh to check its status."}
+        </p>
+      )}
+      <TurnChecks run={run} save={save} />
+      <details className="activity" open={q.view === "analyst"}>
+        <summary>
+          {r?.skills?.length
+            ? `Activity · ${r.skills.length} skill${r.skills.length === 1 ? "" : "s"} · ${r.events.length} tool call${r.events.length === 1 ? "" : "s"}`
+            : `Tool activity · ${r?.events.length ?? 0}`}
+        </summary>
+        {!!r?.skills?.length && (
+          <div className="skillLog">
+            <h4>
+              <BookOpen size={15} /> Skills loaded this turn
+            </h4>
+            {r.skills.map((s) => (
+              <div key={s.id}>
+                <span>{s.label}</span>
+                <span>
+                  {s.tool
+                    ? "After “" + (tools[s.tool] || s.tool) + "”"
+                    : "Requested by the model"}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {r?.events.map((e, i) => (
+          <div key={i} className="source">
+            <b>{tools[e.tool] || e.tool}</b>
+            <p>{e.result.answer || JSON.stringify(e.result)}</p>
+            {e.result.sources && <Sources items={e.result.sources} />}
+          </div>
+        ))}
+      </details>
+      {a && (
+        <button
+          className="copy"
+          title="Copy answer"
+          aria-label="Copy answer"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(r?.commentary || a.answer);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1800);
+            } catch {
+              setCopied(false);
+            }
+          }}
+        >
+          {copied ? <Check /> : <Copy />}
+        </button>
+      )}
+    </article>
+  );
+}
+function Dialog({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const el = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = el.current!;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={el}
+      aria-label={title}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === el.current) close();
+      }}
+    >
+      <div className="inside">
+        <div className="between">
+          <h2>{title}</h2>
+          <button aria-label="Close" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+function App() {
+  const [evalView, setEvalView] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get("evaluation") ||
+      "project",
+  );
+  const focusRun = useRef("");
+  const [data, setData] = useState<Workspace>(),
+    [page, setPage] = useState<Page>("Chat"),
+    [modal, setModal] = useState<Modal>("None"),
+    [thread, setThread] = useState(""),
+    [draft, setDraft] = useState(""),
+    [pending, setPending] = useState(""),
+    [calls, setCalls] = useState<ModelCall[]>([]),
+    [steps, setSteps] = useState<string[]>([]),
+    [error, setError] = useState(""),
+    [slot, setSlot] = useState(""),
+    [buyer, setBuyer] = useState(""),
+    [view, setView] = useState("lead"),
+    [query, setQuery] = useState(""),
+    [route, setRoute] = useState<Route>("offline"),
+    [choice, setChoice] = useState<Route>("offline"),
+    [connection, setConnection] = useState<{ route: Route; key: string }>(),
+    [secret, setSecret] = useState(""),
+    [side, setSide] = useState(window.innerWidth > 760),
+    [light, setLight] = useState(
+      localStorage.getItem("appearance") === "light",
+    ),
+    [name, setName] = useState(
+      localStorage.getItem("profile") || "Local admin",
+    );
+  const input = useRef<HTMLTextAreaElement>(null),
+    scroll = useRef<HTMLDivElement>(null),
+    latest = useRef(0);
+  const busy = !!pending,
+    project = data?.project,
+    hasPlan = !!data?.coverage.planned,
+    pid = project?.id || "";
+  const history = thread ? data?.history.slice().reverse() || [] : [],
+    current = data?.chats.find((t) => t.id === thread);
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 760px)");
+    const adjust = () => setSide(!mobile.matches);
+    mobile.addEventListener("change", adjust);
+    return () => mobile.removeEventListener("change", adjust);
+  }, []);
+  useEffect(() => {
+    if (!data) return;
+    const params = new URLSearchParams();
+    if (page === "Evaluation") params.set("evaluation", evalView);
+    if (pid !== data.default_project) params.set("project", pid);
+    if (thread) params.set("chat", thread);
+    window.history.replaceState(
+      null,
+      "",
+      params.size ? "?" + params.toString() : "/",
+    );
+  }, [data, pid, thread, page, evalView]);
+  function close() {
+    setModal("None");
+    setQuery("");
+    setSecret("");
+  }
+  function hide() {
+    if (window.innerWidth <= 760) setSide(false);
+  }
+  function open(m: Modal) {
+    hide();
+    setChoice(route);
+    setModal(m);
+    setQuery("");
+    setSecret("");
+  }
+  function go(p: Page) {
+    hide();
+    close();
+    setPage(p);
+    setError("");
+    scroll.current?.scrollTo(0, 0);
+  }
+  function fresh(text = "") {
+    if (busy) return;
+    go("Chat");
+    setDraft(text);
+    setThread("");
+    setBuyer(data?.campaign.default_case || "");
+    setTimeout(() => input.current?.focus(), 30);
+  }
+  async function load(p: string, t: string, enter = false, init = false) {
+    const ticket = ++latest.current;
+    try {
+      const res = await fetch(
+        "/api/workspace?" +
+          (p ? "project=" + encodeURIComponent(p) : "") +
+          (t ? "&thread=" + encodeURIComponent(t) : ""),
+      );
+      if (!res.ok) throw Error();
+      const next: Workspace = await res.json();
+      if (ticket !== latest.current) return;
+      setData(next);
+      if (
+        init &&
+        next.personal &&
+        localStorage.getItem("preferredRoute") !== "offline"
+      )
+        setRoute("personal");
+      if (enter) {
+        go(
+          init && new URLSearchParams(window.location.search).has("evaluation")
+            ? "Evaluation"
+            : "Chat",
+        );
+        setThread(t);
+        setDraft("");
+        const last = t && next.history[0]?.question.case;
+        setBuyer(
+          last && next.campaign.profiles[last]
+            ? last
+            : next.campaign.default_case,
+        );
+        setSlot(Object.keys(next.plan)[0] || "");
+      }
+    } catch {
+      if (latest.current === ticket)
+        setError(
+          "Couldn’t load the workspace. Check the local server and retry.",
+        );
+    }
+  }
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    void load(
+      params.get("project") || "",
+      params.get("chat") || "",
+      true,
+      true,
+    );
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    localStorage.setItem("appearance", light ? "light" : "dark");
+  }, [light]);
+  useEffect(() => {
+    if (page === "Chat" && (thread || pending))
+      requestAnimationFrame(() => {
+        const area = scroll.current;
+        if (!area) return;
+        const target =
+          focusRun.current &&
+          document.getElementById("turn-" + focusRun.current);
+        if (target) {
+          focusRun.current = "";
+          const panel = target.querySelector<HTMLDetailsElement>(".turnChecks");
+          if (panel) panel.open = true;
+          (panel || target).scrollIntoView({ block: "center" });
+          return;
+        }
+        const last = area.querySelector("article:last-child");
+        if (!last || pending) area.scrollTo(0, area.scrollHeight);
+        else last.scrollIntoView({ block: "start" });
+      });
+  }, [page, thread, data, pending, steps, calls]);
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (modal !== "None") return;
+      if (e.key === "Escape") hide();
+      if ((e.metaKey || e.ctrlKey) && e.key === "k" && !busy) {
+        e.preventDefault();
+        open("Search chats");
+      }
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  });
+  async function changePlugin() {
+    if (busy) return;
+    const res = await post("/api/projects/" + pid + "/visibility", {
+      active: !project?.active,
+    }).catch(() => null);
+    if (!res?.ok) return setError("Couldn’t change the plugin setting.");
+    await load(pid, thread);
+  }
+  async function ask() {
+    const text = draft.trim();
+    if (!text || busy || !project?.active) return;
+    if (/sk-[a-zA-Z0-9_-]{20,}/.test(text)) {
+      setDraft("");
+      setError("Use the model menu for keys. That message wasn’t sent.");
+      return;
+    }
+    if (
+      (route === "openai" || route === "openrouter") &&
+      route !== connection?.route
+    ) {
+      open("Model");
+      return;
+    }
+    const selected = shopperFor(text, buyer, data!.campaign);
+    setBuyer(selected);
+    setError("");
+    setPending(text);
+    setCalls([]);
+    setDraft("");
+    setSteps([]);
+    let t = thread;
+    try {
+      const base = "/api/projects/" + pid + "/chats";
+      if (!t) {
+        const res = await post(base, {
+          title: Array.from(text).slice(0, 68).join(""),
+        });
+        if (!res.ok) throw Error("Couldn’t start a chat.");
+        t = (await res.json()).id;
+        setThread(t);
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                history: [],
+                chats: [{ id: t, title: text.slice(0, 68) }, ...prev.chats],
+              }
+            : prev,
+        );
+      }
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (connection && connection.route === route)
+        headers.Authorization = "Bearer " + connection.key;
+      const res = await fetch(base + "/" + t + "/" + crypto.randomUUID(), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ text, case: selected, view, route }),
+      });
+      if (!res.ok || !res.body)
+        throw Error(
+          res.status === 409
+            ? "Chat unavailable. Check the plugin and any pending answer."
+            : res.status === 401
+              ? "Check the key in the model menu."
+              : "Request failed. Check this conversation before trying again.",
+        );
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let tail = "",
+        completed = false;
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        const lines = (tail + part.value).split("\n");
+        tail = lines.pop() || "";
+        for (const line of lines) {
+          if (!line) continue;
+          const event = JSON.parse(line);
+          if (event.error) throw Error(event.error);
+          if (event.call) setCalls((prev) => [...prev, event.call]);
+          if (event.tool)
+            setSteps((prev) => [...prev, tools[event.tool] || event.tool]);
+          if (event.skill)
+            setSteps((prev) => [
+              ...prev,
+              "Loaded skill · " + event.skill.label,
+            ]);
+          if (event.result) completed = true;
+        }
+      }
+      if (!completed)
+        throw Error(
+          "Connection interrupted. Check the saved result before resending.",
+        );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Request interrupted.");
+      setDraft(text);
+    } finally {
+      if (t) await load(pid, t);
+      setPending("");
+      setCalls([]);
+      setSteps([]);
+      setTimeout(() => input.current?.focus(), 30);
+    }
+  }
+  if (!data || !project)
+    return (
+      <div className="loading">
+        {error ? (
+          <>
+            {error} <a href="/">Open home</a>
+          </>
+        ) : (
+          "Opening DEPT®…"
+        )}
+      </div>
+    );
+  const models = { ...routeLabels, personal: data.model.name };
+  const active = project.active;
+  const start = page === "Chat" && !history.length && !busy;
+  const tools = Object.fromEntries(data.tools.map((t) => [t.id, t.label]));
+  const { requests, starters: suggested } = suggestions(data.campaign);
+  function showSlot(id: string) {
+    setSlot(id);
+    go("Capture queue");
+  }
+  const projectRows = data.projects.map((p) => (
+    <button
+      key={p.id}
+      disabled={busy}
+      className={"row " + (pid === p.id ? "selected" : "")}
+      onClick={() => load(p.id, "", true)}
+    >
+      <Folder />
+      <span>{p.name}</span>
+      {pid === p.id && <span className="dot" />}
+    </button>
+  ));
+  const chats = data.chats
+    .filter((t) => t.title.toLowerCase().includes(query.toLowerCase()))
+    .map((t) => (
+      <button
+        key={t.id}
+        disabled={busy}
+        title={t.title}
+        className={
+          "row chatlink " +
+          (t.id === thread && page === "Chat" ? "selected" : "")
+        }
+        onClick={() => load(pid, t.id, true)}
+      >
+        <span>{t.title}</span>
+      </button>
+    ));
+  const composer = active ? (
+    <div className="composer">
+      <textarea
+        autoFocus={window.innerWidth > 760}
+        ref={input}
+        value={draft}
+        maxLength={800}
+        rows={2}
+        aria-label="Message"
+        placeholder={
+          start
+            ? "Ask about " + data.knowledge.brief.brand + "’s visibility…"
+            : "Ask a follow-up…"
+        }
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void ask();
+          }
+        }}
+      />
+      <div className="bar">
+        <button
+          aria-label="Conversation settings"
+          title="Conversation settings"
+          disabled={busy}
+          onClick={() => open("Context")}
+        >
+          <SlidersHorizontal />
+        </button>
+        <button className="plug" onClick={() => go("Plugins")}>
+          <ScanEye /> AI Visibility
+        </button>
+        <div className="spacer" />
+        <button
+          aria-label="Choose model"
+          title={route === "offline" ? "No API spend" : "Uses API credits"}
+          className="model"
+          disabled={busy}
+          onClick={() => open("Model")}
+        >
+          {models[route]}
+          <ChevronDown />
+        </button>
+        <button
+          className="send"
+          aria-label="Send message"
+          disabled={!draft.trim() || busy}
+          onClick={ask}
+        >
+          <ArrowUp />
+        </button>
+      </div>
+    </div>
+  ) : (
+    <div className="paused">
+      <p>AI Visibility is off for this project.</p>
+      <button className="primary" onClick={() => go("Plugins")}>
+        Manage plugins <ArrowUpRight />
+      </button>
+    </div>
+  );
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+  return (
+    <main className={side ? "expanded" : ""}>
+      {side && (
+        <button
+          aria-label="Close navigation"
+          className="veil"
+          onClick={() => setSide(false)}
+        />
+      )}
+      <aside>
+        <div className="brand">
+          <span className="wordmark" aria-label="DEPT®" role="img" />
+          <button aria-label="Collapse sidebar" onClick={() => setSide(false)}>
+            <PanelLeft />
+          </button>
+        </div>
+        <nav>
+          <button disabled={busy} className="row new" onClick={() => fresh()}>
+            <SquarePen />
+            New chat
+          </button>
+          <button
+            disabled={busy}
+            className="row"
+            onClick={() => open("Search chats")}
+          >
+            <Search />
+            Search chats<kbd>⌘ K</kbd>
+          </button>
+          <button
+            className={"row " + (page === "Plugins" ? "selected" : "")}
+            onClick={() => go("Plugins")}
+          >
+            <Blocks />
+            Plugins
+          </button>
+          {hasPlan && (
+            <button
+              className={
+                "row " +
+                (["Evidence", "Capture queue"].includes(page) ? "selected" : "")
+              }
+              onClick={() => go("Evidence")}
+            >
+              <ClipboardList />
+              Evidence
+              <span className="number">
+                {data.coverage.reviewed}/{data.coverage.planned}
+              </span>
+            </button>
+          )}
+          <button
+            className={"row " + (page === "Evaluation" ? "selected" : "")}
+            onClick={() => {
+              setEvalView("project");
+              go("Evaluation");
+            }}
+          >
+            <FlaskConical />
+            Agent evaluation
+          </button>
+        </nav>
+        <div className="lists">
+          <div className="label">
+            Projects
+            <button
+              aria-label="New project"
+              title="New project"
+              disabled={busy}
+              onClick={() => open("New project")}
+            >
+              <FolderPlus />
+            </button>
+          </div>
+          {projectRows}
+          <div className="label">Recent chats</div>
+          {chats.length ? (
+            chats
+          ) : (
+            <p className="hint">Your first chat will appear here.</p>
+          )}
+        </div>
+        <button
+          className="profile"
+          aria-label="Profile and settings"
+          onClick={() => open("Settings")}
+        >
+          <span className="avatar">{initials}</span>
+          <span>
+            {name}
+            <small>Local workspace</small>
+          </span>
+          <ChevronsUpDown />
+        </button>
+      </aside>
+      <div className="work">
+        <header>
+          {!side && (
+            <button aria-label="Open sidebar" onClick={() => setSide(true)}>
+              <PanelLeft />
+            </button>
+          )}
+          <button
+            className="breadcrumb"
+            disabled={busy}
+            onClick={() => open("Projects")}
+          >
+            <Folder />
+            <span>{project.name}</span>
+            <ChevronDown />
+          </button>
+          <span className="crumb">
+            {page === "Chat" ? current?.title || "New chat" : page}
+          </span>
+          <div className="spacer" />
+          {page !== "Chat" && (
+            <button onClick={() => go("Chat")}>
+              <ArrowLeft /> Chat
+            </button>
+          )}
+          <button
+            title="Project brief"
+            aria-label="Project brief"
+            onClick={() => go("Project brief")}
+          >
+            <FileText />
+            <span className="wide">Brief</span>
+          </button>
+          <button
+            title="Toggle theme"
+            aria-label="Toggle theme"
+            onClick={() => setLight(!light)}
+          >
+            {light ? <Moon /> : <Sun />}
+          </button>
+        </header>
+        <div ref={scroll} className={"scroll " + (start ? "start" : "")}>
+          {start ? (
+            <div className="welcome measure">
+              <Mark play />
+              <h1>What should we explore?</h1>
+              {composer}
+              {active && (
+                <div className="starters">
+                  {suggested.map(({ icon: Icon, text, ask }) => (
+                    <button
+                      key={text}
+                      onClick={() => {
+                        setDraft(ask);
+                        input.current?.focus();
+                      }}
+                    >
+                      <Icon />
+                      <span>{text}</span>
+                      <ArrowUpRight />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : page === "Chat" ? (
+            <div className="measure feed">
+              {history.map((r) => (
+                <Answer
+                  tools={tools}
+                  model={data.model}
+                  key={r.id}
+                  save={async (verdict, lesson) => {
+                    const idx = latest.current;
+                    const response = await post(
+                      "/api/projects/" +
+                        pid +
+                        "/chats/" +
+                        thread +
+                        "/reviews/" +
+                        r.id,
+                      { verdict, lesson, expected_seq: r.feedback?.seq || 0 },
+                    );
+                    if (!response.ok) throw Error();
+                    if (idx === latest.current) {
+                      focusRun.current = r.id;
+                      await load(pid, thread);
+                    }
+                  }}
+                  run={r}
+                  show={showSlot}
+                  campaign={data.campaign}
+                />
+              ))}
+              {busy && (
+                <article>
+                  <div className="bubble">{pending}</div>
+                  <div className="working" role="status">
+                    <Mark />
+                    {steps.length
+                      ? "Checking the evidence…"
+                      : "Working on your question…"}
+                  </div>
+                  <Investigation calls={calls} running />
+                  {steps.map((s, i) => (
+                    <div className="step" key={i}>
+                      <Check />
+                      {s}
+                    </div>
+                  ))}
+                </article>
+              )}
+            </div>
+          ) : (
+            <div className="measure sheet">
+              {page === "Evaluation" && (
+                <EvaluationHub
+                  data={data}
+                  tools={tools}
+                  view={evalView}
+                  choose={(tab) => {
+                    setEvalView(tab);
+                    scroll.current?.scrollTo(0, 0);
+                  }}
+                  open={(chat, id) => {
+                    focusRun.current = id;
+                    void load(pid, chat, true);
+                  }}
+                />
+              )}
+              {page === "Plugins" && (
+                <>
+                  <h1>Plugins</h1>
+                  <p className="sub">
+                    Manage the tools available to chats in {project.name}.
+                  </p>
+                  <div className="pluginRow">
+                    <div className="tile">
+                      <ScanEye />
+                    </div>
+                    <div>
+                      <h2>{data.plugin.name}</h2>
+                      <p>{data.plugin.description}</p>
+                    </div>
+                    <button
+                      role="switch"
+                      aria-label={data.plugin.name}
+                      aria-checked={active}
+                      disabled={busy}
+                      onClick={changePlugin}
+                    >
+                      <span />
+                    </button>
+                  </div>
+                  <details>
+                    <summary>
+                      Analyst skills · {data.plugin.skills.length}
+                    </summary>
+                    <p className="sub">
+                      The agent starts with this directory. Each tool loads its
+                      matching guidance for the current turn. A live model can
+                      request extra skills as it works.
+                    </p>
+                    <ul className="skillList">
+                      {data.plugin.skills.map((s) => (
+                        <li key={s.id}>
+                          <b>{s.label}</b>
+                          <span>{s.description}</span>
+                          <small>
+                            {data.tools
+                              .filter((t) => t.skill === s.id)
+                              .map((t) => t.label)
+                              .join(" · ") || "On request by the live model"}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                  <div className="between">
+                    <h3>Visibility tools · {data.tools.length}</h3>
+                    <span className="sub">{active ? "Active" : "Off"}</span>
+                  </div>
+                  {data.tools.map((t) => (
+                    <button
+                      className="tool"
+                      key={t.id}
+                      disabled={!active || busy}
+                      onClick={() => fresh(requests[t.id])}
+                    >
+                      <span>
+                        {t.label}
+                        <small>{t.description}</small>
+                      </span>
+                      <ArrowUpRight />
+                    </button>
+                  ))}
+                </>
+              )}
+              {page === "Evidence" && (
+                <Evidence data={data} open={() => showSlot(slot)} />
+              )}
+              {page === "Capture queue" && (
+                <>
+                  <button onClick={() => go("Evidence")}>
+                    <ArrowLeft /> Evidence
+                  </button>
+                  {active ? (
+                    <Queue
+                      key={pid}
+                      data={data}
+                      id={slot}
+                      setId={setSlot}
+                      refresh={() => load(pid, thread)}
+                    />
+                  ) : (
+                    <p>Activate AI Visibility to review answers.</p>
+                  )}
+                </>
+              )}
+              {page === "Project brief" && (
+                <>
+                  <h1>{project.name}</h1>
+                  {Object.entries(data.knowledge.brief).map(([k, v]) => (
+                    <p key={k}>
+                      <small>{k}</small>
+                      {v || "No objective provided."}
+                    </p>
+                  ))}
+                  {data.campaign.documents.map((doc, i) => (
+                    <details key={i}>
+                      <summary>{doc.title}</summary>
+                      <p className="response">{doc.text}</p>
+                    </details>
+                  ))}
+                  {!!data.knowledge.sources.length && (
+                    <>
+                      <h3>
+                        Product sources{" "}
+                        {data.knowledge.as_of && "· " + data.knowledge.as_of}
+                      </h3>
+                      <Sources items={data.knowledge.sources} />
+                    </>
+                  )}
+                  <h3>Shopper profiles</h3>
+                  {Object.values(data.campaign.profiles).map((p) => (
+                    <p key={p.label}>
+                      {p.label} · {p.expected}
+                    </p>
+                  ))}
+                  <button
+                    className="primary"
+                    onClick={() => downloadCampaign(data.campaign)}
+                  >
+                    Export campaign JSON
+                  </button>
+                  <p className="sub">
+                    Includes project reference documents. Chats and reviewed
+                    answers stay in this workspace.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        {page === "Chat" && !start && (
+          <div className="measure dock">{composer}</div>
+        )}
+        {error && (
+          <button role="alert" onClick={() => setError("")}>
+            {error}
+            <X />
+          </button>
+        )}
+        <footer>
+          Independent DEPT® interview prototype <span>·</span>{" "}
+          {route === "offline"
+            ? "Offline tools"
+            : route === "personal"
+              ? "Personal API credits"
+              : "Your API credits"}
+        </footer>
+      </div>
+      {modal !== "None" && (
+        <Dialog
+          title={
+            modal === "Context"
+              ? "Conversation settings"
+              : modal === "Settings"
+                ? "Profile and settings"
+                : modal === "Model"
+                  ? "Choose model"
+                  : modal
+          }
+          close={close}
+        >
+          {modal === "Projects" && (
+            <>
+              {projectRows}
+              <button className="row" onClick={() => open("New project")}>
+                <Plus />
+                New project
+              </button>
+            </>
+          )}
+          {modal === "Search chats" && (
+            <>
+              <input
+                aria-label="Search"
+                autoFocus
+                placeholder={"Search in " + project.name}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {chats.length ? chats : <p className="sub">No matching chats.</p>}
+            </>
+          )}
+          {modal === "New project" && (
+            <Onboarding
+              templates={data.templates}
+              created={(id) => load(id, "", true)}
+            />
+          )}
+          {modal === "Context" && (
+            <>
+              {Object.keys(data.campaign.profiles).length > 1 && (
+                <label>
+                  Shopper context
+                  <select
+                    value={buyer}
+                    onChange={(e) => setBuyer(e.target.value)}
+                  >
+                    {Object.entries(data.campaign.profiles).map(
+                      ([id, { label }]) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+              )}
+              <label>
+                Answer view
+                <select value={view} onChange={(e) => setView(e.target.value)}>
+                  <option value="lead">Ecommerce lead</option>
+                  <option value="analyst">Analyst · expand evidence</option>
+                </select>
+              </label>
+              <p className="sub">
+                Naming a single shopper in your message updates the selection.
+                Changes apply to the next message.
+              </p>
+              <button className="primary" onClick={close}>
+                Done
+              </button>
+            </>
+          )}
+          {modal === "Model" && (
+            <>
+              {(Object.keys(models) as Route[])
+                .filter((x) => x !== "personal" || data.personal)
+                .map((id) => (
+                  <button
+                    key={id}
+                    className={
+                      "row choice " + (choice === id ? "selected" : "")
+                    }
+                    onClick={() => {
+                      setChoice(id);
+                      setSecret("");
+                    }}
+                  >
+                    <span>
+                      {models[id]}
+                      <small>
+                        {id === "offline"
+                          ? "Topic matching · no API calls"
+                          : id === "personal"
+                            ? "OpenAI · uses the local development key"
+                            : data.model.name + " · use your own key"}
+                      </small>
+                    </span>
+                    {choice === id && <Check />}
+                  </button>
+                ))}
+              {choice !== "offline" && (
+                <p className="sub">
+                  Each message can use up to five API requests. The provider
+                  receives your message, the brief and reference documents, up
+                  to four recent turns on this connection and relevant tool
+                  results. If the provider supplies a written reasoning summary,
+                  it is saved with this chat.
+                </p>
+              )}
+              {(choice === "openai" || choice === "openrouter") && (
+                <label>
+                  {connection?.route === choice
+                    ? "Replace session key (optional)"
+                    : "Session API key"}
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={secret}
+                    placeholder="Kept in memory until reload"
+                    onChange={(e) => setSecret(e.target.value.trim())}
+                  />
+                </label>
+              )}
+              <button
+                className="primary"
+                disabled={
+                  (choice === "openai" || choice === "openrouter") &&
+                  (!connection || connection.route !== choice || !!secret) &&
+                  !/^sk-[A-Za-z0-9_-]{20,512}$/.test(secret)
+                }
+                onClick={() => {
+                  setRoute(choice);
+                  localStorage.setItem(
+                    "preferredRoute",
+                    choice === "personal" ? "personal" : "offline",
+                  );
+                  if (secret) setConnection({ route: choice, key: secret });
+                  else if (choice !== connection?.route)
+                    setConnection(undefined);
+                  close();
+                }}
+              >
+                Use {models[choice]}
+              </button>
+              {connection && (
+                <button
+                  onClick={() => {
+                    setConnection(undefined);
+                    setRoute("offline");
+                    localStorage.setItem("preferredRoute", "offline");
+                    close();
+                  }}
+                >
+                  Disconnect key
+                </button>
+              )}
+            </>
+          )}
+          {modal === "Settings" && (
+            <>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const n =
+                    String(new FormData(e.currentTarget).get("name")).trim() ||
+                    "Local admin";
+                  localStorage.setItem("profile", n);
+                  setName(n);
+                  close();
+                }}
+              >
+                <label>
+                  Display name
+                  <input name="name" defaultValue={name} maxLength={45} />
+                </label>
+                <p className="sub">
+                  Single-user admin profile on this browser. Anyone with access
+                  to this local workspace can see the projects and chats.
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="row"
+                  onClick={() => open("Model")}
+                >
+                  <KeyRound />
+                  Model connection <ChevronRight />
+                </button>
+                <button
+                  type="button"
+                  className="row"
+                  onClick={() => setLight(!light)}
+                >
+                  {light ? <Moon /> : <Sun />}Use {light ? "dark" : "light"}{" "}
+                  theme
+                </button>
+                <button className="primary">Save profile</button>
+              </form>
+            </>
+          )}
+        </Dialog>
+      )}
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

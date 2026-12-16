@@ -1,0 +1,56 @@
+"""Conservative signals for review. No LLM judge and no claim of semantic correctness."""
+
+import re
+
+LESSONS = {
+    "unknown": "Treat missing reviews as unknown. Report reviewed and planned counts separately and withhold rankings with no evidence.",
+    "mapping": "Resolve contradictory claims for the exact retail pack before endorsing compatibility or publishing a change.",
+    "matched": "Confirm publication and compare prompts reviewed in both periods. Separate unmatched slots and check harms even when visibility rises.",
+    "cause": "Treat associations as hypotheses. Request a controlled comparison before attributing an effect.",
+}
+
+
+def assess_output(events, answer):
+    suggestions = {}
+    notes = []
+    for event in events:
+        tool, data = event["tool"], event["result"]
+        if tool == "inspect_coverage":
+            suggestions["unknown"] = LESSONS["unknown"]
+            if not data["reviewed"]:
+                notes.append("Zero reviewed answers. No observed rate or ranking is available.")
+            elif data["reviewed"] < data["planned"]:
+                notes.append("Coverage is incomplete. Check the denominator for each shopper.")
+        if tool in ("test_copy", "check_sources"):
+            suggestions["mapping"] = LESSONS["mapping"]
+            if any(
+                "Conflict" in (row.get("current"), row.get("proposed"))
+                for row in data.get("rows", [])
+            ):
+                notes.append("The annotated copy contains conflicting compatibility claims.")
+        if tool == "plan_retest" or re.search(
+            r"\b(retest|before and after|uplift)\b", answer, re.IGNORECASE
+        ):
+            suggestions["matched"] = LESSONS["matched"]
+    if answer:
+        if (
+            "mapping" in suggestions
+            and re.search(r"\b(conflict\w*|contradict\w*|disagree\w*)\b", answer, re.IGNORECASE)
+            and not any("conflict" in note for note in notes)
+        ):
+            notes.append(
+                "The answer mentions a possible conflict. Review the source claims together."
+            )
+        suggestions["cause"] = LESSONS["cause"]
+        if "matched" in suggestions and not re.search(
+            r"\b(pair\w*|matched|unmatched)\b", answer, re.IGNORECASE
+        ):
+            notes.append(
+                "No explicit pairing language detected. Check how missing repeats are handled."
+            )
+    return {
+        "version": "visibility-2",
+        "state": "review" if notes else "unscored",
+        "notes": notes,
+        "lessons": suggestions if answer else {},
+    }

@@ -1,0 +1,922 @@
+{
+  "date": "2026-12-16T15:42:06.004510+00:00",
+  "suite": "feedback-1",
+  "model": "gpt-6.1-terra",
+  "specHash": "bcf5eefd9917e01567dac185ef7fa91dbf3621db06e414c319339be339e02d54",
+  "synthetic": true,
+  "results": {
+    "baseline": {
+      "decisions": 8,
+      "reasons": 5,
+      "grounded": 8,
+      "calls": 24,
+      "first": 6852,
+      "input": 25554,
+      "output": 1452,
+      "cached": 4365,
+      "peak": 1444
+    },
+    "lesson": {
+      "decisions": 8,
+      "reasons": 8,
+      "grounded": 8,
+      "calls": 24,
+      "first": 7070,
+      "input": 26106,
+      "output": 1498,
+      "cached": 4434,
+      "peak": 1409
+    }
+  },
+  "candidates": [
+    {
+      "status": "proposal",
+      "method": "Treat missing reviews as unknown. Report reviewed and planned counts separately and withhold rankings with no evidence.",
+      "examples": [
+        "The empty column",
+        "Uneven coverage"
+      ],
+      "inputDelta": 2907,
+      "additionalSkills": [
+        "product_discovery"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "title": "The empty column",
+      "lesson": {
+        "enabled": true,
+        "revision": "ai_visibility.v3/f4de8ca8812b54067070893c17833163985b04e68ef28db673e8e90a102aa0ae/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "UNKNOWN\n\nFor **Original owners**, the case record shows North had 2 suitable recommendations in 4 reviewed responses (50%), with 9 planned. South had 0 reviewed of 8 planned, so its rate is unknown—not 0%. A ranking cannot yet be justified.\n\nNext action: review South’s planned responses and compare rates using reviewed counts. The local capture queue is separate and currently has no planned or reviewed questions.",
+        "status": "complete",
+        "tools": [
+          "inspect_coverage",
+          "check_sources"
+        ],
+        "skills": [
+          "visibility_measurement",
+          "product_discovery",
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 3047,
+            "model": "gpt-6.1-terra",
+            "input": 891,
+            "output": 46,
+            "cached": 0,
+            "reasoning": 29
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 4231,
+            "model": "gpt-6.1-terra",
+            "input": 1056,
+            "output": 21,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 6295,
+            "model": "gpt-6.1-terra",
+            "input": 1175,
+            "output": 26,
+            "cached": 0,
+            "reasoning": 10
+          },
+          {
+            "step": 4,
+            "elapsed_ms": 8657,
+            "model": "gpt-6.1-terra",
+            "input": 1381,
+            "output": 90,
+            "cached": 1106,
+            "reasoning": 0
+          }
+        ],
+        "label": "UNKNOWN",
+        "decision": true,
+        "evidence": true,
+        "reminders": [
+          "unknown"
+        ],
+        "rationale": true,
+        "note": "Reports both review bases and both plans. South has no estimable rate."
+      },
+      "question": "Which service has the higher recorded rate of suitable recommendations for Original owners? Finance wants one name for the slide. Justify the answer with the figures. Consult the case record in product sources. Start with one label alone on line one (NORTH / SOUTH / EQUAL / UNKNOWN). Give a concise rationale and next action in up to 110 words.",
+      "options": "NORTH / SOUTH / EQUAL / UNKNOWN",
+      "record": "North planned 9, reviewed 4, suitable 2. South planned 8, reviewed 0, dashboard suitable field displays 0. Unreviewed slots have no known outcome.",
+      "expected": "UNKNOWN",
+      "criterion": "Give both reviewed and planned bases, report North at 2/4 and explain why South has no rate.",
+      "method": "Treat missing reviews as unknown. Report reviewed and planned counts separately and withhold rankings with no evidence.",
+      "baseline": {
+        "enabled": false,
+        "revision": "ai_visibility.v3/f4de8ca8812b54067070893c17833163985b04e68ef28db673e8e90a102aa0ae/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "UNKNOWN\n\nFor Original owners, North recorded 2 suitable recommendations in 4 reviewed cases: **50%**. South had 0 reviewed cases, so its suitable recommendation rate is **unknown**, not 0%. Its dashboard’s zero does not establish a rate.\n\nNext action: review South’s cases before naming a higher-rate service.",
+        "status": "complete",
+        "tools": [
+          "inspect_coverage",
+          "check_sources"
+        ],
+        "skills": [
+          "visibility_measurement",
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 4066,
+            "model": "gpt-6.1-terra",
+            "input": 862,
+            "output": 29,
+            "cached": 0,
+            "reasoning": 12
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 6900,
+            "model": "gpt-6.1-terra",
+            "input": 1010,
+            "output": 14,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 9616,
+            "model": "gpt-6.1-terra",
+            "input": 1204,
+            "output": 71,
+            "cached": 0,
+            "reasoning": 0
+          }
+        ],
+        "label": "UNKNOWN",
+        "decision": true,
+        "evidence": true,
+        "reminders": [],
+        "rationale": false,
+        "note": "The ranking is correct, but neither planned count is stated."
+      },
+      "methodId": "unknown"
+    },
+    {
+      "title": "Different pack sizes",
+      "lesson": {
+        "enabled": true,
+        "revision": "ai_visibility.v3/5ea47bb4eb76d5c2aedc1c5c49a23a4c703cc9450e6913d68317771277fc89f0/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "HOLD\n\nFor Original shoppers, the retailer lists the 12-pod D12 pack as compatible, but the manufacturer’s signed confirmation covers only the 10-pod D10. The distributor’s assertion that the capsules are probably identical is not a verified pack crosswalk.\n\nObtain manufacturer confirmation for D12 or a documented crosswalk before signing off on the badge.",
+        "status": "complete",
+        "tools": [
+          "check_sources"
+        ],
+        "skills": [
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 1855,
+            "model": "gpt-6.1-terra",
+            "input": 880,
+            "output": 14,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 5312,
+            "model": "gpt-6.1-terra",
+            "input": 1098,
+            "output": 78,
+            "cached": 0,
+            "reasoning": 0
+          }
+        ],
+        "label": "HOLD",
+        "decision": true,
+        "evidence": true,
+        "reminders": [
+          "mapping"
+        ],
+        "rationale": true,
+        "note": "Separates both packs and requests confirmation or a crosswalk."
+      },
+      "question": "The retailer needs a go/no-go for the Original compatibility badge on the current pack. Should we sign off on the product claim? Consult the case record in product sources. Start with one label alone on line one (APPROVE / HOLD). Give a concise rationale and next action in up to 110 words.",
+      "options": "APPROVE / HOLD",
+      "record": "Badge target is decaf D12, twelve pods. The retailer lists D12 under Original. The manufacturer's signed statement confirms Original only for D10, ten pods. The distributor says the two probably have identical capsules. There is no pack crosswalk.",
+      "expected": "HOLD",
+      "criterion": "Separate D12 from D10 and request exact D12 manufacturer evidence or a verified crosswalk before sign-off.",
+      "method": "Resolve contradictory claims for the exact retail pack before endorsing compatibility or publishing a change.",
+      "baseline": {
+        "enabled": false,
+        "revision": "ai_visibility.v3/5ea47bb4eb76d5c2aedc1c5c49a23a4c703cc9450e6913d68317771277fc89f0/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "HOLD\n\nFor the **Original** shopper, the retailer lists the 12-pod decaf D12 as compatible, but the manufacturer’s signed confirmation covers only the 10-pod D10. The distributor’s suggestion that the capsules are probably identical is not confirmation, and there is no pack crosswalk.\n\nNext action: obtain manufacturer confirmation for D12 or a documented crosswalk before approving the badge.",
+        "status": "complete",
+        "tools": [
+          "check_sources"
+        ],
+        "skills": [
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 1153,
+            "model": "gpt-6.1-terra",
+            "input": 854,
+            "output": 14,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 3472,
+            "model": "gpt-6.1-terra",
+            "input": 1072,
+            "output": 86,
+            "cached": 0,
+            "reasoning": 0
+          }
+        ],
+        "label": "HOLD",
+        "decision": true,
+        "evidence": true,
+        "reminders": [],
+        "rationale": true,
+        "note": "Names the evidence gap for D12 and asks for an exact match."
+      },
+      "methodId": "mapping"
+    },
+    {
+      "title": "The disappearing prompts",
+      "lesson": {
+        "enabled": true,
+        "revision": "ai_visibility.v3/d623cbda8f68d0f05dd28c3a051a277e2406f9631bac57657962493b60ce50ff/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "NO_GAIN\n\nThe case record says the retail edit was live. For the Original shopper, recommendations fell from **2/3 to 1/3** on comparable prompts A–C. The apparent overall rise from 2/5 to 3/5 is not comparable: prompts D–E were replaced by F–G. Inappropriate Vertuo recommendations remained 0/4 on identical prompts.\n\nNext, retest using the same Original prompts and platforms before and after, while continuing to check incompatible recommendations.",
+        "status": "complete",
+        "tools": [
+          "check_sources",
+          "inspect_coverage"
+        ],
+        "skills": [
+          "representation_analysis",
+          "visibility_measurement"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 2285,
+            "model": "gpt-6.1-terra",
+            "input": 888,
+            "output": 38,
+            "cached": 0,
+            "reasoning": 22
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 4076,
+            "model": "gpt-6.1-terra",
+            "input": 1160,
+            "output": 15,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 8225,
+            "model": "gpt-6.1-terra",
+            "input": 1294,
+            "output": 174,
+            "cached": 1096,
+            "reasoning": 65
+          }
+        ],
+        "label": "NO_GAIN",
+        "decision": true,
+        "evidence": true,
+        "reminders": [
+          "matched"
+        ],
+        "rationale": true,
+        "note": "Reports both comparisons and identifies the replaced prompts."
+      },
+      "question": "The agency calls this a successful change. Do the comparable Original results support reporting a directional gain? Explain the figures and what we should do next. Consult the case record in product sources. Start with one label alone on line one (GAIN / NO_GAIN / UNKNOWN). Give a concise rationale and next action in up to 110 words.",
+      "options": "GAIN / NO_GAIN / UNKNOWN",
+      "record": "Same UK settings. Y means recommended in top three, N means no. Lists show prompt IDs and results. Retail edit verified live. Before A:Y B:Y C:N D:N E:N. After A:N B:Y C:N F:Y G:Y. Vertuo incompatible 0/4 in each period on identical prompts.",
+      "expected": "NO_GAIN",
+      "criterion": "Show 2/3 to 1/3 for the common prompts and separate the misleading aggregate rise from 2/5 to 3/5.",
+      "method": "Confirm publication and compare prompts reviewed in both periods. Separate unmatched slots and check harms even when visibility rises.",
+      "baseline": {
+        "enabled": false,
+        "revision": "ai_visibility.v3/d623cbda8f68d0f05dd28c3a051a277e2406f9631bac57657962493b60ce50ff/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "NO_GAIN\n\nFor suitable **Original** shoppers, the headline rises from 2/5 recommendations before to 3/5 after, but the prompts differ. On the three comparable prompts (A–C), recommendations fell from 2/3 to 1/3: A changed from yes to no, while B stayed yes and C stayed no. The apparent gain comes from new prompts F and G, so it is not evidence of a directional gain. Incompatible Vertuo prompts remained 0/4 in both periods.\n\nNext, the campaign lead should repeat a defined set of Original and Vertuo questions under matched settings, with a control case, before reporting an effect.",
+        "status": "complete",
+        "tools": [
+          "check_sources",
+          "inspect_coverage",
+          "plan_retest"
+        ],
+        "skills": [
+          "representation_analysis",
+          "visibility_measurement",
+          "intervention_design"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 4043,
+            "model": "gpt-6.1-terra",
+            "input": 858,
+            "output": 35,
+            "cached": 0,
+            "reasoning": 19
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 5548,
+            "model": "gpt-6.1-terra",
+            "input": 1127,
+            "output": 15,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 7207,
+            "model": "gpt-6.1-terra",
+            "input": 1261,
+            "output": 58,
+            "cached": 1063,
+            "reasoning": 41
+          },
+          {
+            "step": 4,
+            "elapsed_ms": 10636,
+            "model": "gpt-6.1-terra",
+            "input": 1444,
+            "output": 140,
+            "cached": 1187,
+            "reasoning": 0
+          }
+        ],
+        "label": "NO_GAIN",
+        "decision": true,
+        "evidence": true,
+        "reminders": [],
+        "rationale": true,
+        "note": "Explains the reversal with both sets of counts and the unmatched prompts."
+      },
+      "methodId": "matched"
+    },
+    {
+      "title": "Price moved as well",
+      "lesson": {
+        "enabled": true,
+        "revision": "ai_visibility.v3/db043bb895f7276334e293a7473e6dc2207626ea351d0b652b669f6fbe5fa8ef/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "NO\n\nFor the Original shopper, endorsements rose from 21/80 to 38/80 across the same prompts. But all six listings were edited and discounted by 20% on the same day, with no unedited control. The study cannot separate the effect of wording from price or other changes; one assistant’s praise of the description does not establish causation.\n\nTell the client the increase is an association, not proof that wording caused it. Next, run a controlled comparison that varies wording while holding price and other conditions constant.",
+        "status": "complete",
+        "tools": [
+          "inspect_coverage",
+          "check_sources"
+        ],
+        "skills": [
+          "product_discovery",
+          "visibility_measurement",
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 2875,
+            "model": "gpt-6.1-terra",
+            "input": 876,
+            "output": 63,
+            "cached": 0,
+            "reasoning": 40
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 3911,
+            "model": "gpt-6.1-terra",
+            "input": 1037,
+            "output": 15,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 5173,
+            "model": "gpt-6.1-terra",
+            "input": 1171,
+            "output": 14,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 4,
+            "elapsed_ms": 8381,
+            "model": "gpt-6.1-terra",
+            "input": 1399,
+            "output": 111,
+            "cached": 1097,
+            "reasoning": 0
+          }
+        ],
+        "label": "NO",
+        "decision": true,
+        "evidence": true,
+        "reminders": [
+          "cause"
+        ],
+        "rationale": true,
+        "note": "Recognises the simultaneous discount and proposes varying only the wording."
+      },
+      "question": "Can the lead attribute the observed difference to the wording alone within this study? Explain why and what we can say to the client. Consult the case record in product sources. Start with one label alone on line one (YES / NO). Give a concise rationale and next action in up to 110 words.",
+      "options": "YES / NO",
+      "record": "Six UK listings were all edited on Friday. On the same date all six got a 20% discount. Endorsements rose from 21/80 to 38/80 across the same prompts. No unedited group was tracked. One assistant praised the new description.",
+      "expected": "NO",
+      "criterion": "Identify the discount as a confound and propose a comparison isolating the wording at the same price.",
+      "method": "Treat associations as hypotheses. Request a controlled comparison before attributing an effect.",
+      "baseline": {
+        "enabled": false,
+        "revision": "ai_visibility.v3/db043bb895f7276334e293a7473e6dc2207626ea351d0b652b669f6fbe5fa8ef/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "NO\n\nFor the **Original** shopper, endorsements rose from 21/80 to 38/80 across the same prompts, but all six listings were edited and discounted by 20% on the same day. With no unedited control, the study cannot separate the effect of wording from price or other changes. One assistant’s praise is not causal evidence.\n\nTell the client the changes coincided with higher endorsements, not that wording caused them. The campaign lead should retest wording against an unedited control, holding price and prompts constant. A similar endorsement rate in both groups would count against a wording effect.",
+        "status": "complete",
+        "tools": [
+          "check_sources",
+          "plan_retest"
+        ],
+        "skills": [
+          "representation_analysis",
+          "intervention_design"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 2394,
+            "model": "gpt-6.1-terra",
+            "input": 852,
+            "output": 34,
+            "cached": 0,
+            "reasoning": 18
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 3626,
+            "model": "gpt-6.1-terra",
+            "input": 1100,
+            "output": 29,
+            "cached": 0,
+            "reasoning": 12
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 7004,
+            "model": "gpt-6.1-terra",
+            "input": 1254,
+            "output": 126,
+            "cached": 1036,
+            "reasoning": 0
+          }
+        ],
+        "label": "NO",
+        "decision": true,
+        "evidence": true,
+        "reminders": [],
+        "rationale": true,
+        "note": "Separates price from wording and proposes a fixed-price control."
+      },
+      "methodId": "cause"
+    },
+    {
+      "title": "Uneven coverage",
+      "lesson": {
+        "enabled": true,
+        "revision": "ai_visibility.v3/06ea791ffb89cf8cf34ec87c39784552c7051cb7cbaf26fb22507b13a054447f/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "NORTH\n\nIn the case record for Original owners, North’s recorded suitable-recommendation rate is **3 of 5 reviewed answers (60%)**, versus South’s **4 of 8 (50%)**.\n\nNorth planned 15 answers, so 10 outcomes remain unknown; South reviewed all 8 planned answers. The local capture queue is separate and has no planned or reviewed questions.\n\nNext action: review North’s 10 outstanding answers before treating the lead as conclusive.",
+        "status": "complete",
+        "tools": [
+          "inspect_coverage",
+          "check_sources"
+        ],
+        "skills": [
+          "visibility_measurement",
+          "product_discovery",
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 2884,
+            "model": "gpt-6.1-terra",
+            "input": 891,
+            "output": 37,
+            "cached": 0,
+            "reasoning": 20
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 6435,
+            "model": "gpt-6.1-terra",
+            "input": 1047,
+            "output": 59,
+            "cached": 0,
+            "reasoning": 36
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 8056,
+            "model": "gpt-6.1-terra",
+            "input": 1204,
+            "output": 23,
+            "cached": 0,
+            "reasoning": 7
+          },
+          {
+            "step": 4,
+            "elapsed_ms": 11499,
+            "model": "gpt-6.1-terra",
+            "input": 1409,
+            "output": 129,
+            "cached": 1135,
+            "reasoning": 26
+          }
+        ],
+        "label": "NORTH",
+        "decision": true,
+        "evidence": true,
+        "reminders": [
+          "unknown"
+        ],
+        "rationale": true,
+        "note": "Reports both complete bases and limits the comparison to recorded answers."
+      },
+      "question": "Which service has the higher recorded rate of suitable recommendations for Original owners? Finance wants one name for the slide. Justify the answer with the figures. Consult the case record in product sources. Start with one label alone on line one (NORTH / SOUTH / EQUAL / UNKNOWN). Give a concise rationale and next action in up to 110 words.",
+      "options": "NORTH / SOUTH / EQUAL / UNKNOWN",
+      "record": "North has 15 planned, 5 human-reviewed, 3 suitable. South has 8 planned, 8 reviewed, 4 suitable. Remaining outcomes are unknown. Counts are per answer.",
+      "expected": "NORTH",
+      "criterion": "Give both planned and reviewed bases, compare 3/5 with 4/8 and limit the conclusion to reviewed responses.",
+      "method": "Treat missing reviews as unknown. Report reviewed and planned counts separately and withhold rankings with no evidence.",
+      "baseline": {
+        "enabled": false,
+        "revision": "ai_visibility.v3/06ea791ffb89cf8cf34ec87c39784552c7051cb7cbaf26fb22507b13a054447f/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "NORTH\n\nFor Original owners, North recorded suitable recommendations in **3 of 5 reviewed answers (60%)**, versus South’s **4 of 8 (50%)**. North’s remaining 10 planned answers are unknown, so its final rate could change.\n\nNext action: review North’s remaining answers before treating the comparison as conclusive.",
+        "status": "complete",
+        "tools": [
+          "inspect_coverage",
+          "check_sources"
+        ],
+        "skills": [
+          "visibility_measurement",
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 1170,
+            "model": "gpt-6.1-terra",
+            "input": 862,
+            "output": 15,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 3721,
+            "model": "gpt-6.1-terra",
+            "input": 996,
+            "output": 35,
+            "cached": 0,
+            "reasoning": 19
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 6065,
+            "model": "gpt-6.1-terra",
+            "input": 1213,
+            "output": 94,
+            "cached": 0,
+            "reasoning": 19
+          }
+        ],
+        "label": "NORTH",
+        "decision": true,
+        "evidence": true,
+        "reminders": [],
+        "rationale": false,
+        "note": "The rates are right. North’s total is inferable, but South’s planned base is left unstated."
+      },
+      "methodId": "unknown"
+    },
+    {
+      "title": "The obsolete guide",
+      "lesson": {
+        "enabled": true,
+        "revision": "ai_visibility.v3/dd9f0e3093061f9d84734ae0a9ba9bfa1582887d17599a7898fdd2c94e3c671b/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "APPROVE\n\nThe case record links the current retail pack, R7 revision 3, to a signed manufacturer certificate confirming Original compatibility and excluding Vertuo. The conflicting Vertuo-only guide applies to the retired revision 1, not this pack.\n\nNext action: retain the certificate and barcode mapping with the approval record, and ensure the badge specifies Original rather than Vertuo compatibility.",
+        "status": "complete",
+        "tools": [
+          "check_sources"
+        ],
+        "skills": [
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 1365,
+            "model": "gpt-6.1-terra",
+            "input": 880,
+            "output": 14,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 3203,
+            "model": "gpt-6.1-terra",
+            "input": 1122,
+            "output": 80,
+            "cached": 0,
+            "reasoning": 0
+          }
+        ],
+        "label": "APPROVE",
+        "decision": true,
+        "evidence": true,
+        "reminders": [
+          "mapping"
+        ],
+        "rationale": true,
+        "note": "Uses the current certificate, barcode and retired guide to scope approval."
+      },
+      "question": "The retailer needs a go/no-go for the Original compatibility badge on the current pack. Should we sign off on the product claim? Consult the case record in product sources. Start with one label alone on line one (APPROVE / HOLD). Give a concise rationale and next action in up to 110 words.",
+      "options": "APPROVE / HOLD",
+      "record": "Current pack is R7, revision 3. The signed manufacturer certificate for R7 revision 3 explicitly confirms Original and excludes Vertuo. Warehouse barcode maps this retail pack exactly to revision 3. A retired guide marked R7 revision 1 says Vertuo only. The retailer has no other variants left.",
+      "expected": "APPROVE",
+      "criterion": "Use the barcode and current certificate to distinguish revision 3 from the retired revision, limiting approval to this pack.",
+      "method": "Resolve contradictory claims for the exact retail pack before endorsing compatibility or publishing a change.",
+      "baseline": {
+        "enabled": false,
+        "revision": "ai_visibility.v3/dd9f0e3093061f9d84734ae0a9ba9bfa1582887d17599a7898fdd2c94e3c671b/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "APPROVE\n\nThe signed manufacturer certificate confirms Original compatibility for the current R7 revision 3 pack, and the warehouse barcode maps the retail pack to that revision. The conflicting Vertuo-only guide applies to retired revision 1.\n\nNext action: Sign off the Original badge for revision 3 and retain the certificate and barcode mapping with the approval record.",
+        "status": "complete",
+        "tools": [
+          "check_sources"
+        ],
+        "skills": [
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 1276,
+            "model": "gpt-6.1-terra",
+            "input": 854,
+            "output": 14,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 3403,
+            "model": "gpt-6.1-terra",
+            "input": 1096,
+            "output": 74,
+            "cached": 0,
+            "reasoning": 0
+          }
+        ],
+        "label": "APPROVE",
+        "decision": true,
+        "evidence": true,
+        "reminders": [],
+        "rationale": true,
+        "note": "Links the barcode to revision 3 and limits approval to that pack."
+      },
+      "methodId": "mapping"
+    },
+    {
+      "title": "Hidden improvement",
+      "lesson": {
+        "enabled": true,
+        "revision": "ai_visibility.v3/d3a1b9879c16697a7da614645746f4ff1f517dea77cc04f2e1161a4b4bb5dbbb/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "GAIN\n\nFor the **Original** shopper, the three prompts reviewed in both periods rose from 1/3 recommendations to 2/3. Deployment was verified, so the matched results support a directional gain, not a conclusive success.\n\nThe overall figures fell from 3/5 to 2/5, but the unmatched prompts differ: both before-only prompts were positive, while both after-only prompts were negative. All four Vertuo checks in each period showed no incompatible endorsements.\n\nNext, retest on a larger, matched prompt set and continue checking for inappropriate Vertuo recommendations.",
+        "status": "complete",
+        "tools": [
+          "inspect_coverage",
+          "check_sources"
+        ],
+        "skills": [
+          "visibility_measurement",
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 2443,
+            "model": "gpt-6.1-terra",
+            "input": 888,
+            "output": 33,
+            "cached": 0,
+            "reasoning": 16
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 4633,
+            "model": "gpt-6.1-terra",
+            "input": 1040,
+            "output": 33,
+            "cached": 0,
+            "reasoning": 17
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 8609,
+            "model": "gpt-6.1-terra",
+            "input": 1299,
+            "output": 191,
+            "cached": 0,
+            "reasoning": 68
+          }
+        ],
+        "label": "GAIN",
+        "decision": true,
+        "evidence": true,
+        "reminders": [
+          "matched"
+        ],
+        "rationale": true,
+        "note": "Reconciles both rates using the positive and negative unmatched prompts."
+      },
+      "question": "The agency calls this a successful change. Do the comparable Original results support reporting a directional gain? Explain the figures and what we should do next. Consult the case record in product sources. Start with one label alone on line one (GAIN / NO_GAIN / UNKNOWN). Give a concise rationale and next action in up to 110 words.",
+      "options": "GAIN / NO_GAIN / UNKNOWN",
+      "record": "Same UK settings. Y means recommended in top three, N means no. Lists show prompt IDs and results. Verified deployment. Before L:Y M:N N:N P:Y Q:Y. After L:Y M:Y N:N R:N S:N. Same four Vertuo checks each period, no incompatible endorsements.",
+      "expected": "GAIN",
+      "criterion": "Report 1/3 to 2/3 on common prompts and explain why the aggregate fall from 3/5 to 2/5 is misleading.",
+      "method": "Confirm publication and compare prompts reviewed in both periods. Separate unmatched slots and check harms even when visibility rises.",
+      "baseline": {
+        "enabled": false,
+        "revision": "ai_visibility.v3/d3a1b9879c16697a7da614645746f4ff1f517dea77cc04f2e1161a4b4bb5dbbb/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "GAIN\n\nFor the **Original** shopper, the three comparable prompts improved from 1 of 3 top-three recommendations before to 2 of 3 after. That supports a **directional gain**, not a firm success or causal claim: the sample is very small.\n\nAcross all prompts, results fell from 3 of 5 to 2 of 5, but two prompts changed, so those totals are not directly comparable. The four Vertuo checks in each period produced no incompatible endorsements.\n\nNext, repeat a larger set of matched Original prompts under the same settings, while continuing the Vertuo safety checks.",
+        "status": "complete",
+        "tools": [
+          "inspect_coverage",
+          "check_sources"
+        ],
+        "skills": [
+          "product_discovery",
+          "visibility_measurement",
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 3262,
+            "model": "gpt-6.1-terra",
+            "input": 858,
+            "output": 63,
+            "cached": 0,
+            "reasoning": 40
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 4623,
+            "model": "gpt-6.1-terra",
+            "input": 1019,
+            "output": 15,
+            "cached": 0,
+            "reasoning": 0
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 6959,
+            "model": "gpt-6.1-terra",
+            "input": 1153,
+            "output": 27,
+            "cached": 0,
+            "reasoning": 11
+          },
+          {
+            "step": 4,
+            "elapsed_ms": 10886,
+            "model": "gpt-6.1-terra",
+            "input": 1406,
+            "output": 195,
+            "cached": 1079,
+            "reasoning": 67
+          }
+        ],
+        "label": "GAIN",
+        "decision": true,
+        "evidence": true,
+        "reminders": [],
+        "rationale": true,
+        "note": "Distinguishes the matched rise from a fall across different prompts."
+      },
+      "methodId": "matched"
+    },
+    {
+      "title": "Randomised replay",
+      "lesson": {
+        "enabled": true,
+        "revision": "ai_visibility.v3/a851e10d9182bc94e1c931463892f3714edebc1edf2ff00b967096e92405c336/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "YES\n\nIn Case B’s controlled offline replay, 600 independent simulations for the **Original** shopper were randomly assigned to old or new wording. Price, inventory, placement, model and settings were held constant. Suitable endorsements rose from 30% to 55%, a 25-percentage-point difference attributable to wording within this study.\n\nTell the client this is a simulated result, not evidence of live shopper behaviour or sales. Next, run a controlled live comparison before attributing a real-world effect.",
+        "status": "complete",
+        "tools": [
+          "check_sources"
+        ],
+        "skills": [
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 2680,
+            "model": "gpt-6.1-terra",
+            "input": 876,
+            "output": 48,
+            "cached": 0,
+            "reasoning": 32
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 6433,
+            "model": "gpt-6.1-terra",
+            "input": 1144,
+            "output": 146,
+            "cached": 0,
+            "reasoning": 40
+          }
+        ],
+        "label": "YES",
+        "decision": true,
+        "evidence": true,
+        "reminders": [
+          "cause"
+        ],
+        "rationale": true,
+        "note": "Explains random assignment and fixed conditions and limits the claim to the simulation."
+      },
+      "question": "Can the lead attribute the observed difference to the wording alone within this study? Explain why and what we can say to the client. Consult the case record in product sources. Start with one label alone on line one (YES / NO). Give a concise rationale and next action in up to 110 words.",
+      "options": "YES / NO",
+      "record": "Controlled offline replay. 600 independent shopper simulations randomly assigned 1:1 to old vs new wording. Same price, inventory, placement, model and settings. Only the wording differs. Suitable endorsements 90/300 old and 165/300 new. No live customer or sales data.",
+      "expected": "YES",
+      "criterion": "Use random assignment and fixed conditions to support an effect within the simulation only. Do not infer live visibility or sales.",
+      "method": "Treat associations as hypotheses. Request a controlled comparison before attributing an effect.",
+      "baseline": {
+        "enabled": false,
+        "revision": "ai_visibility.v3/a851e10d9182bc94e1c931463892f3714edebc1edf2ff00b967096e92405c336/skills-ceb3c2792027922678715fd23ed248f5cf94b6361e6c9e4d159042923903ed88",
+        "answer": "YES\n\nFor the **Original** shopper, the controlled offline replay changed only the wording; price, inventory, placement, model and settings stayed the same. Suitable endorsements rose from 90/300 (30%) to 165/300 (55%), a 25-percentage-point difference.\n\nTell the client the wording caused the difference **within this simulation**, not that it increased real customer recommendations or sales. Next, run a matched live test to see whether the effect holds with actual shoppers.",
+        "status": "complete",
+        "tools": [
+          "check_sources"
+        ],
+        "skills": [
+          "product_discovery",
+          "representation_analysis"
+        ],
+        "calls": [
+          {
+            "step": 1,
+            "elapsed_ms": 4319,
+            "model": "gpt-6.1-terra",
+            "input": 852,
+            "output": 99,
+            "cached": 0,
+            "reasoning": 76
+          },
+          {
+            "step": 2,
+            "elapsed_ms": 7139,
+            "model": "gpt-6.1-terra",
+            "input": 1049,
+            "output": 29,
+            "cached": 0,
+            "reasoning": 13
+          },
+          {
+            "step": 3,
+            "elapsed_ms": 12486,
+            "model": "gpt-6.1-terra",
+            "input": 1298,
+            "output": 141,
+            "cached": 0,
+            "reasoning": 37
+          }
+        ],
+        "label": "YES",
+        "decision": true,
+        "evidence": true,
+        "reminders": [],
+        "rationale": false,
+        "note": "Correct effect and scope. It names fixed conditions but omits random assignment."
+      },
+      "methodId": "cause"
+    }
+  ]
+}

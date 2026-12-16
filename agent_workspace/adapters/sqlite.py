@@ -1,0 +1,315 @@
+"""One private local workspace. All writes use explicit operation identities."""
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from copy import copy
+from pathlib import Path
+from uuid import uuid4
+
+from agent_workspace.workspace.settings import ProjectSeed
+
+
+def encode(obj):
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, allow_nan=False)
+
+
+class Conflict(Exception):
+    pass
+
+
+class SQLiteStore:
+    def __init__(self, path, *, seed: ProjectSeed):
+        self.path = Path(path)
+        self.project = self.default_project = seed.id
+        self.thread = "archive"
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.db() as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY, request TEXT NOT NULL,
+                  created TEXT DEFAULT CURRENT_TIMESTAMP, result TEXT);
+                CREATE TABLE IF NOT EXISTS answer_feedback(
+                  seq INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id),
+                  verdict TEXT NOT NULL, lesson TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
+                CREATE INDEX IF NOT EXISTS feedback_run ON answer_feedback(run, seq);
+                CREATE TABLE IF NOT EXISTS captures(slot TEXT PRIMARY KEY, data TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, name TEXT NOT NULL,
+                  brief TEXT NOT NULL, template TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
+                CREATE TABLE IF NOT EXISTS campaign_data(
+                  project TEXT PRIMARY KEY REFERENCES projects(id), snapshot TEXT NOT NULL,
+                  previous_revision TEXT);
+                CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, project TEXT NOT NULL,
+                  title TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
+            """)
+            db.execute("BEGIN IMMEDIATE")
+            archive = db.execute("SELECT project FROM chats WHERE id='archive'").fetchone()
+            if archive and archive[0] != seed.id:
+                raise Conflict("This database belongs to a different initial project.")
+            db.execute(
+                "INSERT OR IGNORE INTO projects(id,name,brief,template) VALUES (?,?,'',?)",
+                (seed.id, seed.name, seed.template),
+            )
+            db.execute(
+                "INSERT OR IGNORE INTO chats(id,project,title) VALUES ('archive',?,'Earlier investigations')",
+                (seed.id,),
+            )
+            if "chat" not in {r[1] for r in db.execute("PRAGMA table_info(runs)")}:
+                db.execute("ALTER TABLE runs ADD COLUMN chat TEXT NOT NULL DEFAULT 'archive'")
+            db.execute("CREATE INDEX IF NOT EXISTS runs_chat ON runs(chat)")
+
+    def scoped(self, project, thread=None):
+        with self.db() as db:
+            if not db.execute("SELECT 1 FROM projects WHERE id=?", (project,)).fetchone():
+                raise LookupError
+            if (
+                thread
+                and not db.execute(
+                    "SELECT 1 FROM chats WHERE project=? AND id=?", (project, thread)
+                ).fetchone()
+            ):
+                raise LookupError
+        view = copy(self)
+        view.project, view.thread = project, thread
+        return view
+
+    def projects(self):
+        with self.db() as db:
+            return [
+                {"id": p, "name": name, "brief": brief, "template": t, "active": bool(active)}
+                for p, name, brief, t, active in db.execute(
+                    "SELECT id,name,brief,template,active FROM projects ORDER BY rowid"
+                )
+            ]
+
+    def project_record(self):
+        with self.db() as db:
+            db.row_factory = sqlite3.Row
+            return dict(
+                db.execute(
+                    "SELECT id,name,brief,template,active FROM projects WHERE id=?", (self.project,)
+                ).fetchone()
+            )
+
+    def snapshot(self, initial=None, previous=None):
+        with self.db() as db:
+            if initial is not None:
+                db.execute(
+                    "INSERT OR IGNORE INTO campaign_data VALUES(?,?,?)",
+                    (self.project, initial, previous),
+                )
+            return db.execute(
+                "SELECT snapshot,previous_revision FROM campaign_data WHERE project=?",
+                (self.project,),
+            ).fetchone()
+
+    def create_project(self, spec, snapshot, previous=None):
+        uid = str(uuid4())
+        with self.db() as db:
+            db.execute(
+                "INSERT INTO projects(id,name,brief,template) VALUES (?,?,?,?)",
+                (uid, spec.name, spec.brief, spec.template),
+            )
+            db.execute("INSERT INTO campaign_data VALUES(?,?,?)", (uid, snapshot, previous))
+        return uid
+
+    def toggle(self, enabled):
+        with self.db() as db:
+            db.execute("UPDATE projects SET active=? WHERE id=?", (int(enabled), self.project))
+
+    def cli_chat(self):
+        uid = "cli-" + self.project
+        with self.db() as db:
+            db.execute(
+                "INSERT OR IGNORE INTO chats(id,project,title) VALUES (?,?,?)",
+                (uid, self.project, "CLI investigations"),
+            )
+        return uid
+
+    def create_chat(self, title):
+        uid = str(uuid4())
+        with self.db() as db:
+            db.execute(
+                "INSERT INTO chats(id,project,title) VALUES (?,?,?)", (uid, self.project, title)
+            )
+        return uid
+
+    def chats(self):
+        with self.db() as db:
+            return [
+                {"id": i, "title": title, "updated": stamp}
+                for i, title, stamp in db.execute(
+                    """SELECT c.id,c.title,COALESCE(MAX(r.created),c.created)
+                FROM chats c LEFT JOIN runs r ON r.chat=c.id
+                WHERE c.project=? GROUP BY c.id
+                HAVING c.id!='archive' OR COUNT(r.id)>0
+                ORDER BY 3 DESC,c.rowid DESC""",
+                    (self.project,),
+                )
+            ]
+
+    def slot_key(self, key):
+        return key if self.project == self.default_project else self.project + "/" + key
+
+    @contextmanager
+    def db(self):
+        conn = sqlite3.connect(self.path, timeout=5)
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
+    def start(self, key, request):
+        request = encode(request)
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if (
+                not self.thread
+                or not db.execute(
+                    "SELECT 1 FROM projects p JOIN chats c ON c.project=p.id WHERE p.id=? AND c.id=? AND p.active=1",
+                    (self.project, self.thread),
+                ).fetchone()
+            ):
+                raise Conflict("Activate AI Visibility in this project first.")
+            row = db.execute("SELECT request,result,chat FROM runs WHERE id=?", (key,)).fetchone()
+            if row:
+                if row[0] != request or row[2] != self.thread:
+                    raise Conflict("Operation already used with different input")
+                if not row[1]:
+                    raise Conflict("Pending or interrupted request. Inspect before repeating.")
+                return json.loads(row[1])
+            db.execute(
+                "INSERT INTO runs(id,request,chat) VALUES(?,?,?)", (key, request, self.thread)
+            )
+
+    def finish(self, key, result):
+        with self.db() as db:
+            if (
+                db.execute(
+                    "UPDATE runs SET result=? WHERE id=? AND chat=? AND result IS NULL",
+                    (encode(result), key, self.thread),
+                ).rowcount
+                != 1
+            ):
+                raise Conflict("Unknown or already finished operation")
+
+    def review_answer(self, key, verdict, lesson, expected_seq):
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                """SELECT r.result FROM runs r JOIN chats c ON c.id=r.chat
+                    WHERE r.id=? AND r.chat=? AND c.project=?""",
+                (key, self.thread, self.project),
+            ).fetchone()
+            result = json.loads(row[0]) if row and row[0] else {}
+            evaluation = result.get("evaluation", {})
+            if (
+                not evaluation
+                or result.get("status") != "complete"
+                or verdict not in ("ready", "revise", "clear")
+                or (
+                    lesson is not None
+                    and (verdict == "clear" or lesson not in evaluation["output"]["lessons"])
+                )
+            ):
+                raise Conflict("This run or lesson cannot be reviewed.")
+            current = db.execute(
+                "SELECT COALESCE(MAX(seq),0) FROM answer_feedback WHERE run=?", (key,)
+            ).fetchone()[0]
+            if current != expected_seq:
+                raise Conflict("Review changed. Refresh before saving.")
+            seq = db.execute(
+                "INSERT INTO answer_feedback(run,verdict,lesson) VALUES(?,?,?)",
+                (key, verdict, lesson),
+            ).lastrowid
+            return {"seq": seq, "verdict": verdict, "lesson": lesson}
+
+    def recent_checks(self, db):
+        rows = db.execute(
+            """SELECT r.chat, c.title, r.created, json_extract(r.result,'$.status'),
+              json_extract(r.result,'$.evaluation.output.state'),
+              (SELECT verdict FROM answer_feedback f WHERE f.run=r.id ORDER BY seq DESC LIMIT 1),r.id
+              FROM runs r JOIN chats c ON c.id=r.chat
+              WHERE c.project=? AND json_extract(r.result,'$.evaluation') IS NOT NULL
+              ORDER BY r.rowid DESC LIMIT 12""",
+            (self.project,),
+        ).fetchall()
+        return [
+            {
+                "chat": chat,
+                "title": title,
+                "created": stamp,
+                "status": status,
+                "state": state,
+                "verdict": verdict,
+                "id": key,
+            }
+            for chat, title, stamp, status, state, verdict, key in rows
+        ]
+
+    def overview_checks(self):
+        with self.db() as db:
+            db.execute("BEGIN")
+            recent = self.recent_checks(db)
+            rows = db.execute(
+                """SELECT json_extract(result,'$.evaluation.workflow'),
+                   json_extract(result,'$.evaluation.output.state'),
+                   (SELECT verdict FROM answer_feedback f WHERE f.run=r.id ORDER BY seq DESC LIMIT 1)
+                   FROM runs r JOIN chats c ON c.id=r.chat WHERE c.project=?""",
+                (self.project,),
+            ).fetchall()
+        checked = [(json.loads(flow), state, verdict) for flow, state, verdict in rows if flow]
+        return {
+            "recent": recent,
+            "total": len(rows),
+            "checked": len(checked),
+            "workflow": sum(all(flow.values()) for flow, _, _ in checked),
+            "flags": sum(state in ("review", "unavailable") for _, state, _ in checked),
+            "ready": sum(v == "ready" for _, _, v in checked),
+            "revise": sum(v == "revise" for _, _, v in checked),
+        }
+
+    def history(self, limit=30):
+        with self.db() as db:
+            rows = db.execute(
+                """SELECT r.id,r.request,r.result,r.created,f.seq,f.verdict,f.lesson FROM runs r
+                LEFT JOIN answer_feedback f ON f.seq=(SELECT MAX(seq) FROM answer_feedback WHERE run=r.id)
+                WHERE r.chat=? ORDER BY r.rowid DESC LIMIT ?""",
+                (self.thread, limit),
+            ).fetchall()
+        return [
+            {
+                "id": i,
+                "question": json.loads(q)["question"],
+                "result": json.loads(r) if r else None,
+                "created": t,
+                **({"feedback": {"seq": seq, "verdict": verdict, "lesson": lesson}} if seq else {}),
+            }
+            for i, q, r, t, seq, verdict, lesson in rows
+        ]
+
+    def add(self, row):
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            old = db.execute(
+                "SELECT data FROM captures WHERE slot=?", (self.slot_key(row["slot"]),)
+            ).fetchone()
+            if old:
+                if old[0] != encode(row):
+                    raise Conflict("Reviewed slot already occupied")
+                return False
+            db.execute(
+                "INSERT INTO captures VALUES (?,?)", (self.slot_key(row["slot"]), encode(row))
+            )
+            return True
+
+    def captures(self):
+        with self.db() as db:
+            prefix = self.slot_key("")
+            return [
+                json.loads(x[0])
+                for x in db.execute(
+                    "SELECT data FROM captures WHERE (CASE WHEN instr(slot,'/') THEN substr(slot,1,instr(slot,'/')) ELSE '' END)=? ORDER BY slot",
+                    (prefix,),
+                )
+            ]

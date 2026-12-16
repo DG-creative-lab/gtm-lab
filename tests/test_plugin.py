@@ -1,0 +1,118 @@
+"""Independent checks for the shipped plugin, with no model traffic."""
+
+import asyncio
+from pathlib import Path
+from shutil import copytree
+
+import pytest
+import yaml
+
+from agent_workspace.adapters.models import offline
+from agent_workspace.adapters.sqlite import Conflict, SQLiteStore
+from agent_workspace.bootstrap import default_plugin
+from agent_workspace.harness import Harness
+from agent_workspace.harness.ports import Question
+from agent_workspace.plugins.ai_visibility import catalogue
+from agent_workspace.workspace.settings import SEED
+
+ROOT = Path(catalogue.__file__).parent
+
+
+def test_installed_analyst():
+    plugin = default_plugin()
+    expected = {
+        "read_brief",
+        "inspect_coverage",
+        "check_sources",
+        "compare_offers",
+        "test_copy",
+        "next_capture",
+        "plan_retest",
+    }
+    capabilities = plugin.tools(Question(text="Inspect coverage"), [])
+    assert {t.name for t in capabilities} == expected
+    assert [(t.name, t.description) for t in capabilities] == [
+        (t.id, t.description) for t in plugin.manifest.tools
+    ]
+    skills = {s.id for s in plugin.manifest.skills}
+    assert skills == {
+        "campaign_brief",
+        "audience_research",
+        "product_discovery",
+        "representation_analysis",
+        "shopper_simulation",
+        "competitive_analysis",
+        "intervention_design",
+        "visibility_measurement",
+        "presentation",
+    }
+    for skill in skills:
+        body = (ROOT / "skills" / skill / "SKILL.md").read_text().strip()
+        assert body not in plugin.instructions
+        assert next(s for s in plugin.skills if s.spec.id == skill).read() == body
+    assert "Reference marker" not in plugin.instructions
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "omit",
+        "inject",
+        "replace",
+        "duplicate",
+        "path",
+        "missing",
+        "empty",
+        "unknown_skill",
+        "missing_description",
+        "linked",
+    ],
+)
+def test_broken_installation_fails_at_load(tmp_path, mutation):
+    copytree(ROOT / "skills", tmp_path / "skills")
+    data = yaml.safe_load((ROOT / "manifest.yaml").read_text())
+    if mutation == "omit":
+        data["tools"].pop()
+    elif mutation == "inject":
+        data["tools"].append(dict(data["tools"][0], id="publish"))
+    elif mutation == "replace":
+        data["tools"][0]["id"] = "publish"
+    elif mutation == "duplicate":
+        data["skills"].append(data["skills"][0])
+    elif mutation == "path":
+        data["skills"][0]["id"] = "../outside"
+    elif mutation == "missing":
+        data["skills"][0]["id"] = "unknown"
+    elif mutation == "unknown_skill":
+        data["tools"][0]["skill"] = "unknown"
+    elif mutation == "missing_description":
+        del data["skills"][0]["description"]
+    elif mutation == "linked":
+        path = tmp_path / "skills" / "presentation" / "SKILL.md"
+        path.rename(tmp_path / "untrusted")
+        path.symlink_to(tmp_path / "untrusted")
+    elif mutation == "empty":
+        (tmp_path / "skills" / "presentation" / "SKILL.md").write_text(" ")
+    (tmp_path / "manifest.yaml").write_text(yaml.safe_dump(data))
+    with pytest.raises((ValueError, FileNotFoundError)):
+        catalogue.load(tmp_path)
+
+
+def test_skill_revision_cannot_replay_or_reuse_stale_context(tmp_path, monkeypatch):
+    store = SQLiteStore(tmp_path / "test.sqlite", seed=SEED)
+    original = default_plugin()
+    first = Harness(original, store, offline)
+    q = Question(text="Compare offers")
+    assert asyncio.run(first.ask("one", q))["status"] == "complete"
+    monkeypatch.setattr(
+        type(original), "instructions", original.instructions + "\nUpdated guidance"
+    )
+    new = default_plugin()
+    assert original.version != new.version and original.study.revision == new.study.revision
+    second = Harness(new, store, offline)
+    with pytest.raises(Conflict):
+        asyncio.run(second.ask("one", q))
+    follow = asyncio.run(second.ask("two", Question(text="Repeat for this shopper")))
+    assert "context" not in follow
+    assert follow["events"][0]["tool"] == "read_brief"
+    assert len(store.history()) == 2

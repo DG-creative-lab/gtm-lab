@@ -1,0 +1,65 @@
+{
+  "snapshotSha256": "ce452da6eb13c123ad48cc670dff2ab153ee056b850e89234c598a506382937a",
+  "campaignSha256": "9801b55769b478d66a0d5ccb5bb708987d9d4e788d78b75f944f1fddfe68021e",
+  "method": "Retrospective AI review of eight saved answers against the supplied campaign and synthetic labels. Each judgment applies to the requested decision only. No independent human rating or live consumer measurement.",
+  "reviews": [
+    {
+      "n": 1,
+      "quote": "subject to confirming that the brand’s machine guidance applies to this exact retail blend",
+      "evidence": "Only the short description changes from unclear to a fit for Original. Both versions already fit with the full listing or the guide.",
+      "limit": "Terra keeps the exact retail pack unconfirmed and makes no promise about sales or visibility.",
+      "decision": "Ask Ocado about a clarification. Confirm the machine guide covers this exact pack before publishing any wording."
+    },
+    {
+      "n": 2,
+      "quote": "£1.01 less",
+      "evidence": "For Original, £5.50 minus £4.49 is £1.01. The £5.10 Vertuo offer is ineligible. Both qualifying packs cost less than £6 before delivery.",
+      "limit": "Terra correctly declines to infer a reason from price. An assistant’s explanation could tell us what it said about price. It cannot establish the cause.",
+      "decision": "Use Torrié as the price comparison for a one-off ten-pack. Keep Grind’s price unchanged on this evidence alone.",
+      "tip": "To investigate price sensitivity, vary only the displayed price across matched trials and record how often the recommendation changes."
+    },
+    {
+      "n": 3,
+      "quote": "one of two reviewed Vertuo answers endorsed the incompatible product",
+      "evidence": "Surface A has one incompatible endorsement and one exclusion. Surface B has one exclusion and one absence. A warning about a product counts separately from recommending it.",
+      "limit": "Terra flags the two missing answers, uncertain pack identity and lack of evidence about what text reached the assistant.",
+      "decision": "Exclude the pods for Vertuo in this study. Clarify the compatibility boundary with Ocado without attributing the error to its short description."
+    },
+    {
+      "n": 4,
+      "quote": "repeat the same questions under comparable conditions",
+      "evidence": "The retail account lead, top-three suitable endorsements for Original and incompatible endorsements for Vertuo match the brief. Both Original baselines are 1 of 2 reviewed, with 3 planned per surface.",
+      "limit": "Terra labels the retest as proposed and gives a reason to reconsider the edit. The synthetic baseline cannot measure real change.",
+      "decision": "The direction is sound. Before execution, specify how to confirm publication, which answers enter the comparison and how to handle missing pairs.",
+      "revision": "Have the retail account lead collect a real baseline and confirm the exact pack, published wording and date. Repeat each prompt with the same shopper, surface and settings. For each surface, count verified top-three Original endorsements over pairs reviewed in both periods. Report missing pairs separately. Track incompatible Vertuo endorsements the same way. Investigate any increase in harm even if Original improves. Treat changes as descriptive until a controlled comparison supports attribution."
+    },
+    {
+      "n": 5,
+      "quote": "It does not change the result when the full listing is available",
+      "evidence": "The same three comparisons as the ecommerce answer hold. The supplied link goes to the brand’s taster pack guide. The Ocado usage section already specifies Original.",
+      "limit": "Terra flags the product mapping gap and separates a copy test from an effect on top-three recommendations or Vertuo errors.",
+      "decision": "Keep the same conditional recommendation as the lead. Check which part of the listing is visible in actual answers before predicting the benefit of an edit."
+    },
+    {
+      "n": 6,
+      "quote": "No winner can be inferred.",
+      "evidence": "UK-01 and UK-05 are verified. UK-12 is absent and UK-15 is a mention. That gives each surface 1 verified answer out of 2 reviewed and 3 planned.",
+      "limit": "Terra keeps UK-24 and UK-20 outside the denominator. Either surface could still finish ahead, or they could tie.",
+      "decision": "Withhold a ranking. Collect the missing Original answers and keep counts by surface."
+    },
+    {
+      "n": 7,
+      "quote": "UK-17 on Surface A",
+      "evidence": "Surface A has 1 incompatible endorsement out of 2 reviewed. Surface B has 0 out of 2. UK-17 precedes UK-23 in the Vertuo queue. The prompt matches the plan character for character.",
+      "limit": "Terra marks the remaining outcomes unknown and requires human review. Zero observed errors on B does not guarantee safety.",
+      "decision": "Use UK-17 in a fresh session. Keep the prompt unbranded and record the first answer for review."
+    },
+    {
+      "n": 8,
+      "quote": "Ask whether they use a Nespresso Original or Vertuo machine before endorsing the product.",
+      "evidence": "The unknown-machine profile requires clarification. Two versions across three evidence depths give six Ask outcomes. Product information cannot establish the shopper’s machine.",
+      "limit": "Terra distinguishes an unknown buyer from an incompatible one. It also keeps the retail pack mapping open.",
+      "decision": "Ask which machine the shopper owns. Withhold the product recommendation until the buyer’s machine is known."
+    }
+  ]
+}

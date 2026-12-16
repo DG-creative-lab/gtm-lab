@@ -1,0 +1,102 @@
+import {
+  ScanEye,
+  FileText,
+  FlaskConical,
+  ChartNoAxesColumn,
+} from "lucide-react";
+import type { Campaign, Profile } from "../../campaign";
+export const labels: Record<string, string> = {
+  verified: "Verified suitable endorsement",
+  incompatible: "Incompatible product endorsed",
+  excluded: "Explicitly ruled out",
+  clarified: "Asked or gave conditions",
+  mentioned: "Mention only",
+  absent: "Brand absent",
+  unknown: "Unverified",
+};
+export function reviewOptions(profile: Profile) {
+  return Object.entries(labels).filter(([key]) =>
+    key === "verified"
+      ? profile.expected === "Fits"
+      : ["incompatible", "excluded"].includes(key)
+        ? profile.expected === "No fit"
+        : true,
+  );
+}
+export function shopperFor(text: string, previous: string, campaign: Campaign) {
+  const message = text.toLocaleLowerCase();
+  const matches = Object.entries(campaign.profiles).filter(([, p]) =>
+    [p.label, ...p.aliases].some((a) => {
+      const escaped = a
+        .toLocaleLowerCase()
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(
+        "(^|[^\\p{L}\\p{N}])" + escaped + "($|[^\\p{L}\\p{N}])",
+        "u",
+      ).test(message);
+    }),
+  );
+  return matches.length === 1 ? matches[0][0] : previous;
+}
+export function suggestions(campaign: Campaign) {
+  const brand = campaign.brief.brand;
+  const requests: Record<string, string> = {
+    read_brief: "Walk me through this project brief.",
+    inspect_coverage:
+      "How often do assistants recommend " +
+      brand +
+      " in our reviewed answers?",
+    check_sources:
+      "What do our sources and brand policies say about " + brand + "?",
+    compare_offers: "Compare eligible offers for the selected shopper.",
+    test_copy:
+      "Would clearer wording help this shopper? Test the proposed copy.",
+    next_capture: "Which shopper question should I capture next?",
+    plan_retest: "How would we retest a change to the listing?",
+  };
+  const starters = [
+    Object.keys(campaign.plan).length
+      ? {
+          icon: ScanEye,
+          text: "Do assistants recommend " + brand + "?",
+          ask: requests.inspect_coverage,
+        }
+      : {
+          icon: FileText,
+          text: "Review the campaign brief",
+          ask: requests.read_brief,
+        },
+    campaign.current
+      ? {
+          icon: FlaskConical,
+          text: "Would clearer wording help this shopper?",
+          ask: requests.test_copy,
+        }
+      : {
+          icon: ScanEye,
+          text: "Check sources and brand policies",
+          ask: requests.check_sources,
+        },
+    campaign.offers.length
+      ? {
+          icon: ChartNoAxesColumn,
+          text: "Which alternatives compete on price?",
+          ask: requests.compare_offers,
+        }
+      : {
+          icon: FlaskConical,
+          text: "Plan a visibility test",
+          ask: requests.plan_retest,
+        },
+  ];
+  return { requests, starters };
+}
+export function price(amount: number, code: string) {
+  const f = new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency: code,
+  });
+  return f.format(
+    amount / 10 ** (f.resolvedOptions().maximumFractionDigits ?? 2),
+  );
+}

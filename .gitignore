@@ -1,0 +1,13 @@
+.venv/
+.local/
+*.sqlite*
+*.db
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env*
+.DS_Store
+*.log
+
+frontend/node_modules/
+frontend/dist/

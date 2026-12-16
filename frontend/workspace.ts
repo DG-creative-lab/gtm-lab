@@ -1,0 +1,154 @@
+import type { Campaign } from "./campaign";
+type Project = {
+  id: string;
+  name: string;
+  template: string;
+  brief: string;
+  active: boolean;
+};
+type Chat = { id: string; title: string };
+export type Route = "offline" | "personal" | "openai" | "openrouter";
+export type Source = { id: string; label: string; claim: string; url: string };
+type Row = {
+  depth: string;
+  current: string;
+  proposed: string;
+  additional: string[];
+};
+type Slot = { case: string; prompt: string; surface: string; repeat: number };
+type Entry = {
+  slot: string;
+  origin: string;
+  prompt: string;
+  text: string;
+  observed_at: string;
+  setup?: string;
+  review: { label: string; note: string; source?: string };
+  representation?: string;
+  location?: string;
+  gl?: string;
+  hl?: string;
+  sources?: string[];
+};
+export type Count = {
+  surface: string;
+  case: string;
+  shopper?: string;
+  reviewed: number;
+  planned: number;
+  labels: Record<string, number>;
+};
+export type Report = {
+  title: string;
+  answer: string;
+  rows?: Row[];
+  copy?: string[];
+  sources?: Source[];
+  slot?: string;
+  setup?: string;
+  currency?: string;
+  offers?: {
+    id: string;
+    product: string;
+    pence?: number;
+    price_minor?: number;
+  }[];
+  brief?: Record<string, string>;
+  owner?: string;
+};
+export type SkillLoad = { id: string; label: string; tool: string | null };
+export type ModelCall = {
+  step: number;
+  elapsed_ms: number;
+  model: string | null;
+  input: number | null;
+  output: number | null;
+  cached: number | null;
+  reasoning: number | null;
+  summary?: string;
+};
+export type Feedback = {
+  seq: number;
+  verdict: "revise" | "ready" | "clear";
+  lesson: string | null;
+};
+export type EvaluationRecord = {
+  version: string;
+  workflow: Record<string, boolean>;
+  steps: { kind: string; label: string; ms: number }[];
+  output: {
+    version?: string;
+    state: string;
+    notes: string[];
+    lessons: Record<string, string>;
+  };
+};
+export type Run = {
+  feedback?: Feedback;
+  id: string;
+  question: { text: string; case: string; view: string };
+  result?: {
+    evaluation?: EvaluationRecord;
+    reminders?: Record<string, string>;
+    commentary?: string;
+    route?: Route;
+    model?: string;
+    origin: string;
+    status: string;
+    message?: string;
+    skills?: SkillLoad[];
+    calls?: ModelCall[];
+    events: { tool: string; result: Report }[];
+    report?: Report;
+  };
+};
+export type Workspace = {
+  checks: {
+    total: number;
+    checked: number;
+    workflow: number;
+    flags: number;
+    ready: number;
+    revise: number;
+    recent: {
+      chat: string;
+      title: string;
+      created: string;
+      status: string;
+      state: string;
+      verdict: string | null;
+      id: string;
+    }[];
+  };
+  campaign: Campaign;
+  projects: Pick<Project, "id" | "name">[];
+  project: Project;
+  chats: Chat[];
+  personal: boolean;
+  default_project: string;
+  templates: Record<string, string>;
+  model: { name: string; openai: string; openrouter: string };
+  plugin: {
+    id: string;
+    name: string;
+    description: string;
+    version: number;
+    skills: { id: string; label: string; description: string }[];
+  };
+  tools: { id: string; label: string; description: string; skill: string }[];
+  plan: Record<string, Slot>;
+  entries: Entry[];
+  history: Run[];
+  knowledge: {
+    as_of: string;
+    sources: Source[];
+    brief: Record<string, string>;
+  };
+  coverage: { reviewed: number; planned: number; rows: Count[] };
+};
+export const post = (url: string, data: unknown) =>
+  fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });

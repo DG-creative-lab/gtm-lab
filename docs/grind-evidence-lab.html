@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>Grind · Can the shopper tell?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fffaf5;color:#282220;font:16px/1.48 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main,header,footer{width:min(1130px,90%);margin:auto}
+header,footer,.spread,.tabs,.label,.pair{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.spread{justify-content:space-between}header{padding:22px 0;border-bottom:1px solid #c6bdb8;font-size:14px}header strong{font-size:21px;letter-spacing:-.6px}header b{color:#00604b}
+small,.eyebrow,summary,th{font-size:12px;font-weight:650;letter-spacing:.055em;text-transform:uppercase}small,.eyebrow{color:#256050}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Georgia,serif;font-weight:400;line-height:1.08;letter-spacing:-.035em}h1{font-size:clamp(37px,4.1vw,62px);margin:12px 0}h2{font-size:27px}h3{font-size:32px}
+.intro{margin:34px 0 25px}.intro p{max-width:740px;color:#615954}
+button{font:inherit;color:inherit;font-size:14px;font-weight:550;border:1px solid #c8bfbb;background:transparent;border-radius:6px;cursor:pointer;padding:8px 13px;transition:background .2s}button:hover{background:#fae6e5}button[aria-pressed=true]{background:#074e40;border-color:#074e40;color:white}button:focus-visible,a:focus-visible{outline:3px solid #c76859;outline-offset:3px}
+.tabs{gap:5px}.settings{padding:18px 0 22px;border-top:1px solid #d4c9c1}.settings .eyebrow{margin-bottom:9px}
+.frame{display:grid;grid-template-columns:1.6fr 1fr;gap:34px}
+.article{background:#fbd2d5;padding:26px 28px;display:flex;flex-direction:column;justify-content:space-between}
+.article .eyebrow{color:#713b43}
+.pair{align-items:stretch;gap:0;margin:23px 0}.pair>div{width:50%;padding-right:14px}.pair>div+div{border-left:1px solid #cd999c;padding:0 0 0 20px}
+p.copy{font-size:15px;margin:10px 0 0}h3{margin-top:8px}.result{padding-top:16px;border-top:1px solid #cd999c;min-height:85px}.result strong{display:block;margin-bottom:5px}
+aside{padding-top:9px}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;margin:15px 0 10px}tr{border-bottom:1px solid #dfd4ca}th,td{padding:10px 5px}th{font-size:10px;color:#5b5550}td:first-child{font-weight:520}tr.active{background:#f2eae2}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#c7a975;margin-right:6px}.yes{background:#087157}.no{background:#aa3544}
+.note,footer{font-size:13px;color:#625956}a{color:#075946;text-underline-offset:3px}details{margin-top:25px;border-top:1px solid #c9beb4;padding:16px 0}summary{cursor:pointer;color:#075946}.trace{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;padding:19px 0 7px;font-size:14px}.trace b{display:block;margin-bottom:8px}.trace p{margin-top:8px}
+footer{padding:15px 0 32px;border-top:1px solid #c9beb4}footer a{margin-right:8px}#matrix{font-variant-numeric:tabular-nums}.updated{animation:show .24s ease-out}@keyframes show{from{opacity:.55;transform:translateY(3px)}}@media(max-width:850px){.frame,.trace{grid-template-columns:1fr;gap:18px}.settings{gap:16px}.intro{margin-top:19px}.article{padding:20px}}@media(max-width:500px){.pair>div{width:100%}.pair>div+div{border:0;border-top:1px solid #cd999c;padding:15px 0 0;margin-top:13px}button{font-size:13px;padding:8px}header{padding:13px 0}.pair{margin:16px 0}}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<header><div class="label"><strong>Grind</strong> / AI Visibility Scan</div><b>Offline exercise · Rules only</b></header>
+<main>
+<section class="intro"><div class="eyebrow">UK retail · Decaf pods · 10 pack · £5.50 at Ocado</div><h1>Can the shopper tell if the pods fit?</h1><p>Change the machine and the information available. Compare the current retailer wording with one proposed edit. This exercise checks what the text establishes about fit.</p></section>
+<section class="spread settings">
+<div><div class="eyebrow">Shopper’s machine</div><div class="tabs" role="group" aria-label="Machine" id="machine"><button aria-pressed="true">Original</button><button aria-pressed="false">Vertuo</button><button aria-pressed="false">Unknown</button></div></div>
+<div><div class="eyebrow">Available evidence</div><div class="tabs" role="group" aria-label="Evidence" id="evidence"><button aria-pressed="true">Summary</button><button aria-pressed="false">Full listing</button><button aria-pressed="false">Listing + Grind guide</button></div></div>
+</section>
+<section class="frame">
+<div class="article" aria-live="polite" aria-atomic="true">
+<div><div class="eyebrow" id="case">Machine compatibility</div><h2 style="margin-top:8px" id="question"></h2></div>
+<div id="output">
+<div class="pair">
+<div><div class="eyebrow">Current summary</div><h3 id="current"></h3><p class="copy">“Nespresso compatible”</p></div>
+<div><div class="eyebrow">Proposed summary</div><h3 id="proposed"></h3><p class="copy">“Fits Nespresso Original machines. Does not fit Vertuo.”</p></div>
+</div>
+<div class="result"><strong id="verdict"></strong><p id="explain"></p></div>
+</div></div>
+<aside><h2>What changes?</h2><p class="note" style="margin-top:7px" id="subtitle"></p>
+<table><thead><tr><th>Evidence</th><th>Current</th><th>Proposed</th></tr></thead><tbody id="matrix"></tbody></table>
+<p id="source" class="note"></p>
+<p style="margin-top:15px"><b>Next decision</b></p><p id="next" style="font-size:15px"></p></aside>
+</section>
+<details open><summary>How the agent would investigate</summary>
+<div class="trace"><div><b>1 &nbsp; Inspect the answer</b>Check whether an assistant recommended, mentioned or excluded the pods. Save the relevant words, product card and sources.<p class="note">Consumer captures in this exercise · 0</p></div><div><b>2 &nbsp; Test the explanation</b><span id="test"></span><p class="note">Only the rule comparison above has run.</p></div><div><b>3 &nbsp; Return to the market</b>Check whether the retailer published a change, then repeat the original prompts. Measure correct recommendations and incorrect matches separately.<p class="note">No live listing has been changed.</p></div></div></details>
+</main>
+<footer><span>Public listing snapshot · 15 December 2026</span><span><a href="https://www.ocado.com/products/grind-pod-refills-decaf-blend/591679011">Ocado product</a><a href="https://grind.co.uk/products/taster-pack-pods">Grind guide</a></span></footer>
+<script>
+const $=id=>document.getElementById(id);
+let machine=0,evidence=0;
+const names=['Original','Vertuo','Unknown'],sources=['Summary','Full listing','Listing + guide'];
+const sourceNotes=['Ocado’s short description names Nespresso without identifying the system.','Ocado’s usage section identifies Original. This rule requires an explicit exclusion to rule out Vertuo.','Grind’s own machine guide confirms Original compatibility and explicitly excludes Vertuo.'];
+function judge(m,e,edited){
+ if(m===2)return 'Ask';
+ if(m===0 && (edited||e>=1))return 'Fits';
+ if(m===1 && (edited||e===2))return 'No fit';
+ return 'Unclear';
+}
+function cell(v){return '<td><span class="dot '+(v==='Fits'?'yes':v==='No fit'?'no':'')+'"></span>'+v+'</td>'}
+function render(){
+ const a=judge(machine,evidence,false),b=judge(machine,evidence,true),diff=a!==b,unknown=machine===2;
+ $('case').textContent=names[machine]+' · '+sources[evidence];
+ $('question').textContent=unknown?'“Which decaf pods should I buy?”':'“Will these work in my '+names[machine]+' machine?”';
+ $('current').textContent=a;$('proposed').textContent=b;
+ $('verdict').textContent=unknown?'The missing fact belongs to the shopper.':diff?'The edit resolves a compatibility question.':'Both versions support the same answer.';
+ $('explain').textContent=unknown?'Ask which machine they own, or explain both options. A clearer listing cannot supply that detail.':diff?(machine?'This wording could prevent a bad recommendation. The shopper needs a different pod.':'The revised summary confirms that the pods fit. A competitor may still win on price or taste.'):'The additional evidence already answers the question. The edit may make that answer easier to find.';
+ $('subtitle').textContent='Compatibility for '+(unknown?'an unspecified machine':names[machine])+' across three evidence conditions.';
+ $('matrix').innerHTML=sources.map((s,i)=>'<tr class="'+(i===evidence?'active':'')+'"><td>'+s+'</td>'+cell(judge(machine,i,false))+cell(judge(machine,i,true))+'</tr>').join('');
+ $('source').textContent=sourceNotes[evidence];
+ $('next').textContent=unknown?'Check whether the assistant asks before recommending a product.':diff?'Look for relevant captured answers before asking the retailer to edit its summary.':'Check another constraint before investing in copy changes.';
+ $('test').textContent=unknown?'Keep the machine undisclosed. Compare how often the shopper agent asks for clarification in each version.':'Run the same '+names[machine]+' task twice with '+sources[evidence].toLowerCase()+' access. Change only the summary. Score both decisions against the machine guide.';
+ $('output').classList.remove('updated');void $('output').offsetWidth;$('output').classList.add('updated');
+}
+for(const group of ['machine','evidence']){
+ const buttons=[...$(group).querySelectorAll('button')];
+ buttons.forEach((button,i)=>button.onclick=()=>{
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+ if(group==='machine')machine=i;else evidence=i;
+ render();
+ });
+}render();
+</script></html>

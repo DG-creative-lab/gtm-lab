@@ -1,0 +1,100 @@
+"""Bind only installed, read-only handlers to this turn's case and observations."""
+
+from agent_workspace.harness.ports import Capability
+from agent_workspace.knowledge_base import references
+
+from ..domain.study import Study
+from ..evaluators import fit
+from ..evaluators.coverage import coverage
+from ..experiments import wording
+
+
+class Tools:
+    def __init__(self, study: Study, question, reviewed):
+        self.study = study
+        self.reviewed = reviewed
+        self.case = study.case_for(question.case)
+        self.stats = coverage(study, reviewed)
+        self.knowledge = study.knowledge
+
+    def read_brief(self):
+        return {
+            "title": self.knowledge["brief"]["brand"],
+            "answer": self.knowledge["brief"].get(
+                "goal", "Which decision should this campaign inform?"
+            ),
+            "brief": self.knowledge["brief"],
+            "profile": self.knowledge["profiles"][self.case],
+        }
+
+    def inspect_coverage(self):
+        if not self.stats["planned"]:
+            return {
+                "title": "Consumer evidence",
+                "answer": "No shopper questions planned yet. Add a question and platform to begin a study.",
+                **self.stats,
+            }
+        count = self.stats["reviewed"]
+        return dict(
+            title="Consumer evidence",
+            answer=f"{count} of {self.stats['planned']} planned answers reviewed. "
+            + (
+                "Check each surface and buying situation separately."
+                if count
+                else "No evidence yet. I can prepare the first question."
+            ),
+            **self.stats,
+        )
+
+    def check_sources(self):
+        return references.check_sources(self.knowledge)
+
+    def compare_offers(self):
+        return fit.compare_offers(self.study, self.case)
+
+    def test_copy(self):
+        return wording.compare_copy(self.study, self.case)
+
+    def next_capture(self):
+        seen = self.study.indexed(self.reviewed)
+        for key, slot in self.study.plan.items():
+            if key not in seen and slot["case"] == self.case:
+                return {
+                    "title": f"{key} · {slot['surface']}",
+                    "answer": slot["prompt"],
+                    "slot": key,
+                    "setup": "Use a fresh session. Record settings, time, product cards and the first answer. Redact personal details.",
+                }
+        return {
+            "title": "Capture plan",
+            "answer": "All planned answers for this situation have been reviewed."
+            if any(row["case"] == self.case for row in self.study.plan.values())
+            else "No question is scheduled for this shopper. Prepare an unbranded question and choose a platform.",
+        }
+
+    def plan_retest(self):
+        return wording.plan_retest(self.study, self.stats)
+
+
+# Only code installed here can be called. Never import a handler by manifest name.
+HANDLERS = {
+    method.__name__: method
+    for method in (
+        Tools.read_brief,
+        Tools.inspect_coverage,
+        Tools.check_sources,
+        Tools.compare_offers,
+        Tools.test_copy,
+        Tools.next_capture,
+        Tools.plan_retest,
+    )
+}
+
+
+def bind(study, question, reviewed, tools):
+    from functools import partial
+
+    context = Tools(study, question, reviewed)
+    return [
+        Capability(t.id, t.description, partial(HANDLERS[t.id], context), t.skill) for t in tools
+    ]

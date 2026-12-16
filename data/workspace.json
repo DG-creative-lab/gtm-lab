@@ -1,0 +1,16 @@
+{
+  "seed": {
+    "id": "grind",
+    "name": "Grind · UK decaf pods",
+    "template": "grind"
+  },
+  "legacy_database": "grind.sqlite",
+  "examples": {
+    "grind": {
+      "title": "Grind · UK decaf study",
+      "file": "grind.json",
+      "previous_revision": "02784a9bbcb3ad82e74cadf01e3e31d07764c142670b1bb54f37257adbbc7f46",
+      "digest": "9801b55769b478d66a0d5ccb5bb708987d9d4e788d78b75f944f1fddfe68021e"
+    }
+  }
+}

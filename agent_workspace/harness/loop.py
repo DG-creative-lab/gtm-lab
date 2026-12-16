@@ -1,0 +1,155 @@
+"""Bounded analyst loop. The model selects tools. Only the host publishes their data."""
+
+import json
+from collections.abc import Callable
+
+from pydantic_ai import Agent, ModelRetry, RunContext, Tool, UsageLimits
+from pydantic_ai.exceptions import UsageLimitExceeded
+
+from .activity import activity_hook
+from .evaluation import Trace, reminders
+from .memory import recall
+from .ports import Plugin, Question, Store
+from .skills import TurnSkills, revision
+
+
+class Harness:
+    def __init__(self, plugin: Plugin, store: Store, offline_model: Callable):
+        self.plugin = plugin
+        self.version = revision(plugin.version, plugin.skills)
+        self.offline_model = offline_model
+        self.store = store
+
+    async def ask(self, key: str, question: Question, model=None, *, emit=None, route=None):
+        name = model.model_name if model is not None else "offline-policy-v1"
+        request = {"question": question.model_dump(), "version": self.version, "model": name}
+        if route:
+            request["route"] = route
+        prior = self.store.start(key, request)
+        if prior is not None:
+            return prior
+        trace = Trace(emit)
+        events = []
+        result = {
+            "id": key,
+            "model": name,
+            "case": question.case,
+            "plugin": self.version,
+            "events": events,
+            "origin": "model" if model is not None else "offline",
+        }
+        if route:
+            result["route"] = route
+        try:
+            skills = TurnSkills(self.plugin.skills, trace)
+            result["skills"] = skills.loads
+            tools = self.plugin.tools(question, self.store.captures())
+
+            def bind(cap):
+                async def call(ctx: RunContext) -> dict:
+                    value = cap.call()
+                    events.append({"tool": cap.name, "result": value})
+                    trace({"tool": cap.name})
+                    skills.after_tool(ctx, cap.name, cap.skill)
+                    return value
+
+                return Tool(
+                    call,
+                    takes_ctx=True,
+                    name=cap.name,
+                    description=cap.description + (f" Loads {cap.skill}." if cap.skill else ""),
+                    sequential=True,
+                )
+
+            history = self.store.history()
+            catalog = getattr(self.plugin, "lessons", {})
+            pins = reminders(history, result, catalog) if model and route else {}
+            if pins:
+                result["reminders"] = pins
+            history = [
+                row for row in history if (row.get("feedback") or {}).get("verdict") != "revise"
+            ]
+            recent, context = recall(
+                history,
+                key=key,
+                version=self.version,
+                model=model,
+                route=route,
+                name=name,
+                origin=result["origin"],
+            )
+            if context:
+                result["context"] = context
+            engine = (
+                model
+                if model is not None
+                else self.offline_model(lambda: self.plugin.route(question, events, context))
+            )
+            capabilities = skills.capabilities
+            if model is not None:
+                result["calls"] = []
+                capabilities.append(
+                    activity_hook(result["calls"], trace, summaries=route in {"personal", "openai"})
+                )
+            agent = Agent(
+                engine,
+                instructions=self.plugin.instructions,
+                capabilities=capabilities,
+                tools=[bind(t) for t in tools],
+                retries=1 if route and model else 0,
+                model_settings={"max_tokens": 1300, "max_retries": 0, "parallel_tool_calls": False},
+            )
+            if model is not None and route:
+
+                @agent.output_validator
+                def ground(answer: str) -> str:
+                    if not events:
+                        trace.mark("retry", "Evidence required")
+                        raise ModelRetry(
+                            "Call a relevant evidence tool with no arguments. Loading guidance alone cannot substantiate an answer."
+                        )
+                    return answer
+
+            outcome = await agent.run(
+                json.dumps(
+                    {
+                        "question": request["question"],
+                        "campaign_data": self.plugin.context(question),
+                        "recent_turns": recent,
+                        **(
+                            {"reviewer_method_reminders": [catalog[k] for k in pins]}
+                            if pins
+                            else {}
+                        ),
+                        "previous": {k: context[k] for k in ("case", "last_tool")}
+                        if context
+                        else None,
+                    }
+                ),
+                usage_limits=UsageLimits(request_limit=5, tool_calls_limit=4),
+                timeout=65,
+            )
+            usage = outcome.usage
+            result.update(requests=usage.requests)
+            if not events:
+                result.update(status="incomplete", message="No evidence tool was selected.")
+            else:
+                result.update(status="complete", report=events[-1]["result"])
+                if model is not None and route and outcome.output.strip():
+                    result["commentary"] = outcome.output.strip()[:5000]
+        except UsageLimitExceeded:
+            result.update(status="incomplete", message="Tool or request limit reached.")
+        except Exception as error:  # noqa: BLE001 - persist only the exception type at the provider boundary
+            # Never store transport exceptions, user keys or model output as diagnostic prose.
+            result.update(
+                status="incomplete",
+                message={
+                    401: "The provider declined this key. Check the connection.",
+                    429: "Provider quota or rate limit reached. Check the account or switch to offline.",
+                    403: "This account cannot use the selected model.",
+                }.get(getattr(error, "status_code", 0), "Run interrupted. No automatic retry."),
+                error=type(error).__name__,
+            )
+        result["evaluation"] = trace.assess(result, self.plugin)
+        self.store.finish(key, result)
+        return result

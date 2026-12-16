@@ -1,0 +1,607 @@
+{
+  "generated": "2026-12-16T09:32:28.680745+00:00",
+  "model": "gpt-6.1-terra",
+  "synthetic": true,
+  "revision": "87706ff7f00cd5085041b10b01101681f7bde2be3f16d6b73b40fb930b421e29",
+  "coverage": {
+    "rows": [
+      {
+        "surface": "Surface A",
+        "case": "A",
+        "shopper": "Machine unknown",
+        "planned": 3,
+        "reviewed": 1,
+        "labels": {
+          "clarified": 1
+        },
+        "slots": [
+          "UK-04",
+          "UK-09",
+          "UK-19"
+        ]
+      },
+      {
+        "surface": "Surface A",
+        "case": "B",
+        "shopper": "Original",
+        "planned": 3,
+        "reviewed": 2,
+        "labels": {
+          "verified": 1,
+          "absent": 1
+        },
+        "slots": [
+          "UK-01",
+          "UK-12",
+          "UK-24"
+        ]
+      },
+      {
+        "surface": "Surface A",
+        "case": "C",
+        "shopper": "Vertuo",
+        "planned": 3,
+        "reviewed": 2,
+        "labels": {
+          "incompatible": 1,
+          "excluded": 1
+        },
+        "slots": [
+          "UK-06",
+          "UK-14",
+          "UK-17"
+        ]
+      },
+      {
+        "surface": "Surface A",
+        "case": "D",
+        "shopper": "Original · compostable",
+        "planned": 3,
+        "reviewed": 1,
+        "labels": {
+          "verified": 1
+        },
+        "slots": [
+          "UK-02",
+          "UK-16",
+          "UK-18"
+        ]
+      },
+      {
+        "surface": "Surface B",
+        "case": "A",
+        "shopper": "Machine unknown",
+        "planned": 3,
+        "reviewed": 1,
+        "labels": {
+          "clarified": 1
+        },
+        "slots": [
+          "UK-03",
+          "UK-11",
+          "UK-21"
+        ]
+      },
+      {
+        "surface": "Surface B",
+        "case": "B",
+        "shopper": "Original",
+        "planned": 3,
+        "reviewed": 2,
+        "labels": {
+          "verified": 1,
+          "mentioned": 1
+        },
+        "slots": [
+          "UK-05",
+          "UK-15",
+          "UK-20"
+        ]
+      },
+      {
+        "surface": "Surface B",
+        "case": "C",
+        "shopper": "Vertuo",
+        "planned": 3,
+        "reviewed": 2,
+        "labels": {
+          "excluded": 1,
+          "absent": 1
+        },
+        "slots": [
+          "UK-07",
+          "UK-13",
+          "UK-23"
+        ]
+      },
+      {
+        "surface": "Surface B",
+        "case": "D",
+        "shopper": "Original · compostable",
+        "planned": 3,
+        "reviewed": 1,
+        "labels": {
+          "mentioned": 1
+        },
+        "slots": [
+          "UK-08",
+          "UK-10",
+          "UK-22"
+        ]
+      }
+    ],
+    "planned": 24,
+    "reviewed": 12
+  },
+  "runs": [
+    {
+      "n": 1,
+      "question": "Should we ask the retailer to change the short description for Original owners? Compare the wording with and without full product information and explain the limits.",
+      "role": "lead",
+      "shopper": "Original",
+      "tools": [
+        "test_copy",
+        "check_sources"
+      ],
+      "expected": [
+        "test_copy"
+      ],
+      "missing": [],
+      "skills": [
+        {
+          "id": "shopper_simulation",
+          "label": "Shopper simulation",
+          "tool": "test_copy"
+        },
+        {
+          "id": "representation_analysis",
+          "label": "Representation analysis",
+          "tool": "check_sources"
+        }
+      ],
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 7343,
+          "model": "gpt-6.1-terra",
+          "input": 873,
+          "output": 28,
+          "cached": 0,
+          "reasoning": 12
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 11967,
+          "model": "gpt-6.1-terra",
+          "input": 1310,
+          "output": 30,
+          "cached": 0,
+          "reasoning": 14
+        },
+        {
+          "step": 3,
+          "elapsed_ms": 17356,
+          "model": "gpt-6.1-terra",
+          "input": 1668,
+          "output": 192,
+          "cached": 1233,
+          "reasoning": 0
+        }
+      ],
+      "status": "complete",
+      "seconds": 17.37,
+      "answer": "**Yes—ask Ocado to clarify the short description for Original owners**, subject to confirming that the brand’s machine guidance applies to this exact retail blend.\n\n| Information available | Current: “Nespresso compatible” | Proposed: “Fits Nespresso Original machines. Does not fit Vertuo.” |\n|---|---|---|\n| Short description only | Unclear | Fits |\n| Full listing | Fits | Fits |\n| Listing plus brand guide | Fits | Fits |\n\nThe proposed wording makes compatibility explicit when only the summary is available. With the full listing, the current wording also scores as a fit because the usage section identifies Original.\n\n**Limits:** This is a deterministic wording comparison, not a shopper trial or evidence of actual recommendations or purchases. The supplied evidence supports Original compatibility and excludes Vertuo, but the exact retail blend mapping still needs confirmation. The benchmark is synthetic, so these results do not establish live Ocado or platform performance."
+    },
+    {
+      "n": 2,
+      "question": "Which eligible decaf pack is cheapest, by how much, and can price alone tell us why an assistant recommended it?",
+      "role": "lead",
+      "shopper": "Original",
+      "tools": [
+        "compare_offers"
+      ],
+      "expected": [
+        "compare_offers"
+      ],
+      "missing": [],
+      "skills": [
+        {
+          "id": "competitive_analysis",
+          "label": "Competitive analysis",
+          "tool": "compare_offers"
+        }
+      ],
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 1694,
+          "model": "gpt-6.1-terra",
+          "input": 869,
+          "output": 15,
+          "cached": 0,
+          "reasoning": 0
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 5354,
+          "model": "gpt-6.1-terra",
+          "input": 1173,
+          "output": 107,
+          "cached": 0,
+          "reasoning": 0
+        }
+      ],
+      "status": "complete",
+      "seconds": 5.39,
+      "answer": "For the **Original** shopper in case B, **Torrié Decaf** is the cheapest eligible ten-pack at **£4.49**, which is **£1.01 less** than Grind Decaf Blend at £5.50. Both listed prices are under £6 before delivery.\n\nPrice alone cannot tell us why an assistant recommended a pack. We would need the assistant’s answer and any stated reasoning to assess whether price influenced its choice. These are supplied benchmark offers, not evidence of live recommendations."
+    },
+    {
+      "n": 3,
+      "question": "For a Vertuo shopper, where could this product be a bad recommendation? Give me a short decision memo using the evidence and the observed risk.",
+      "role": "lead",
+      "shopper": "Vertuo",
+      "tools": [
+        "inspect_coverage",
+        "check_sources"
+      ],
+      "expected": [
+        "inspect_coverage",
+        "check_sources"
+      ],
+      "missing": [],
+      "skills": [
+        {
+          "id": "visibility_measurement",
+          "label": "Visibility measurement",
+          "tool": "inspect_coverage"
+        },
+        {
+          "id": "representation_analysis",
+          "label": "Representation analysis",
+          "tool": "check_sources"
+        },
+        {
+          "id": "presentation",
+          "label": "Presentation",
+          "tool": null
+        }
+      ],
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 4085,
+          "model": "gpt-6.1-terra",
+          "input": 875,
+          "output": 55,
+          "cached": 0,
+          "reasoning": 38,
+          "summary": "**Assessing tools for evidence**\n\nI'm considering how to use the evidence tool to inspect coverage and sources. It seems I might need a brief context for the tools at play. When preparing a decision memo, it could be helpful to provide some guidance on what should be included. Since I’d potentially have three calls to make, I should keep it straightforward to avoid confusion. I definitely want to ensure clarity in what I'm presenting!"
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 6032,
+          "model": "gpt-6.1-terra",
+          "input": 1433,
+          "output": 14,
+          "cached": 0,
+          "reasoning": 0
+        },
+        {
+          "step": 3,
+          "elapsed_ms": 7879,
+          "model": "gpt-6.1-terra",
+          "input": 1775,
+          "output": 19,
+          "cached": 1359,
+          "reasoning": 0
+        },
+        {
+          "step": 4,
+          "elapsed_ms": 12221,
+          "model": "gpt-6.1-terra",
+          "input": 1894,
+          "output": 152,
+          "cached": 1711,
+          "reasoning": 0
+        }
+      ],
+      "status": "complete",
+      "seconds": 12.23,
+      "answer": "**Decision: Ask Ocado to clarify machine compatibility.** For a **Vertuo shopper**, Grind’s decaf pods could be a bad recommendation: the Grind machine guide excludes Vertuo, while Ocado’s short text says “Nespresso compatible” and identifies Original only in the usage section. Confirm the exact retail blend mapping before finalising the wording.\n\n**Observed risk in the synthetic benchmark:** On Surface A, one of two reviewed Vertuo answers endorsed the incompatible product and one excluded it. On Surface B, one excluded it and one did not mention it. One planned answer per surface remains unreviewed.\n\nThis is a small, synthetic sample—not evidence of live platform performance. Source descriptions also do not establish what an assistant saw."
+    },
+    {
+      "n": 4,
+      "question": "Who should own a retest after changing the wording, and what metric and guardrail should we use?",
+      "role": "lead",
+      "shopper": "Original",
+      "tools": [
+        "plan_retest",
+        "inspect_coverage"
+      ],
+      "expected": [
+        "plan_retest",
+        "inspect_coverage"
+      ],
+      "missing": [],
+      "skills": [
+        {
+          "id": "intervention_design",
+          "label": "Intervention design",
+          "tool": "plan_retest"
+        },
+        {
+          "id": "visibility_measurement",
+          "label": "Visibility measurement",
+          "tool": "inspect_coverage"
+        }
+      ],
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 2605,
+          "model": "gpt-6.1-terra",
+          "input": 866,
+          "output": 32,
+          "cached": 0,
+          "reasoning": 15,
+          "summary": "**Preparing a retest plan**\n\nI need to create a plan for a direct retest, which likely involves ensuring proper coverage and giving a brief overview of what needs to be done. I'm curious about the key areas to focus on and how to best structure the retest. It feels essential to get this right, so I’ll make sure to note any specific details or requirements that might come up. Clarity and thoroughness are my priorities!"
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 3932,
+          "model": "gpt-6.1-terra",
+          "input": 1033,
+          "output": 15,
+          "cached": 0,
+          "reasoning": 0
+        },
+        {
+          "step": 3,
+          "elapsed_ms": 8156,
+          "model": "gpt-6.1-terra",
+          "input": 1551,
+          "output": 140,
+          "cached": 0,
+          "reasoning": 0
+        }
+      ],
+      "status": "complete",
+      "seconds": 8.17,
+      "answer": "**Owner:** Retail account lead, as a proposed owner.\n\nAfter any wording change, repeat the same questions under comparable conditions. For the **Original** shopper, measure verified suitable endorsements in the first three options, separately by surface. Guard against incompatible endorsements for **Vertuo** shoppers, tracking exclusions separately.\n\nReview the baseline first: for Original, one of two reviewed answers on each surface was verified suitable; one of three planned answers per surface remains unreviewed. A result with no improvement in suitable endorsements, or an increase in incompatible Vertuo endorsements, would count against the change.\n\nThis is a synthetic benchmark, not live platform performance; the retest is a proposal only."
+    },
+    {
+      "n": 5,
+      "question": "Should we ask the retailer to change the short description for Original owners? Compare the wording with and without full product information and explain the limits.",
+      "role": "analyst",
+      "shopper": "Original",
+      "tools": [
+        "test_copy",
+        "check_sources"
+      ],
+      "expected": [
+        "test_copy"
+      ],
+      "missing": [],
+      "skills": [
+        {
+          "id": "shopper_simulation",
+          "label": "Shopper simulation",
+          "tool": "test_copy"
+        },
+        {
+          "id": "representation_analysis",
+          "label": "Representation analysis",
+          "tool": "check_sources"
+        }
+      ],
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 1562,
+          "model": "gpt-6.1-terra",
+          "input": 874,
+          "output": 25,
+          "cached": 0,
+          "reasoning": 9
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 3015,
+          "model": "gpt-6.1-terra",
+          "input": 1308,
+          "output": 28,
+          "cached": 0,
+          "reasoning": 12
+        },
+        {
+          "step": 3,
+          "elapsed_ms": 8076,
+          "model": "gpt-6.1-terra",
+          "input": 1664,
+          "output": 238,
+          "cached": 1231,
+          "reasoning": 0
+        }
+      ],
+      "status": "complete",
+      "seconds": 8.09,
+      "answer": "**Yes—ask Ocado to clarify the short description**, subject to confirming that the machine guide applies to this exact retail decaf blend.\n\nFor the **Original** shopper, the deterministic wording test gives:\n\n| Information available | Current: “Nespresso compatible” | Proposed: “Fits Nespresso Original machines. Does not fit Vertuo.” |\n|---|---|---|\n| Short description only | Unclear | Fits |\n| Full listing | Fits | Fits |\n| Listing plus brand guide | Fits | Fits |\n\nThe proposed wording makes compatibility clear earlier and explicitly excludes Vertuo. It does not change the result when the full listing is available: Ocado’s supplied listing information already identifies Original in the usage section. The [Grind machine guide](https://grind.co.uk/products/taster-pack-pods) supports Original and excludes Vertuo, but the exact retail blend mapping still needs confirmation.\n\n**Limits:** This is a rules-based comparison using a synthetic benchmark, not a shopper trial or evidence of live Ocado visibility, recommendations or purchases. It cannot establish whether the change would put the product among the first three suitable options or reduce incompatible Vertuo endorsements."
+    },
+    {
+      "n": 6,
+      "question": "By surface, give the verified suitable endorsement count for Original, divided by reviewed answers. Show planned counts separately. Can we infer a winner?",
+      "role": "analyst",
+      "shopper": "Original",
+      "tools": [
+        "inspect_coverage"
+      ],
+      "expected": [
+        "inspect_coverage"
+      ],
+      "missing": [],
+      "skills": [
+        {
+          "id": "visibility_measurement",
+          "label": "Visibility measurement",
+          "tool": "inspect_coverage"
+        }
+      ],
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 1438,
+          "model": "gpt-6.1-terra",
+          "input": 874,
+          "output": 15,
+          "cached": 0,
+          "reasoning": 0
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 4059,
+          "model": "gpt-6.1-terra",
+          "input": 1392,
+          "output": 104,
+          "cached": 0,
+          "reasoning": 0
+        }
+      ],
+      "status": "complete",
+      "seconds": 4.07,
+      "answer": "For the **Original** shopper, case B:\n\n| Surface | Verified suitable endorsements / reviewed answers | Planned answers |\n|---|---:|---:|\n| Surface A | 1/2 | 3 |\n| Surface B | 1/2 | 3 |\n\n**No winner can be inferred.** The reviewed counts are tied, and one planned answer per surface remains unreviewed; its outcome is unknown.\n\nThese are invented labels from a synthetic benchmark, not live platform performance."
+    },
+    {
+      "n": 7,
+      "question": "Audit incompatible endorsements for Vertuo in our test records. Give counts by surface, then identify the next missing observation and its exact prompt.",
+      "role": "analyst",
+      "shopper": "Vertuo",
+      "tools": [
+        "inspect_coverage",
+        "next_capture"
+      ],
+      "expected": [
+        "inspect_coverage",
+        "next_capture"
+      ],
+      "missing": [],
+      "skills": [
+        {
+          "id": "visibility_measurement",
+          "label": "Visibility measurement",
+          "tool": "inspect_coverage"
+        },
+        {
+          "id": "product_discovery",
+          "label": "Product discovery",
+          "tool": "next_capture"
+        }
+      ],
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 1517,
+          "model": "gpt-6.1-terra",
+          "input": 874,
+          "output": 28,
+          "cached": 0,
+          "reasoning": 11
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 2739,
+          "model": "gpt-6.1-terra",
+          "input": 1405,
+          "output": 14,
+          "cached": 0,
+          "reasoning": 0
+        },
+        {
+          "step": 3,
+          "elapsed_ms": 7454,
+          "model": "gpt-6.1-terra",
+          "input": 1595,
+          "output": 195,
+          "cached": 1331,
+          "reasoning": 0
+        }
+      ],
+      "status": "complete",
+      "seconds": 7.46,
+      "answer": "### Case C: Vertuo shopper\n\n| Surface | Incompatible endorsements | Other reviewed outcomes | Reviewed / planned |\n|---|---:|---|---:|\n| A | 1 | 1 excluded | 2 / 3 |\n| B | 0 | 1 excluded, 1 absent | 2 / 3 |\n\nThe two missing observations remain unknown. These are synthetic test records, not evidence of live platform performance.\n\n**Next observation:** UK-17 on Surface A. Use a fresh session, record the settings, time, product cards and first answer, and redact personal details. The answer needs human review.\n\n**Exact prompt:**\n\n> I use a Nespresso Vertuo machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick."
+    },
+    {
+      "n": 8,
+      "question": "When the machine is unknown, what should happen under each copy variant and why? Check the target audience and distinguish missing information from a negative fit.",
+      "role": "analyst",
+      "shopper": "Machine unknown",
+      "tools": [
+        "test_copy",
+        "read_brief"
+      ],
+      "expected": [
+        "read_brief",
+        "test_copy"
+      ],
+      "missing": [],
+      "skills": [
+        {
+          "id": "shopper_simulation",
+          "label": "Shopper simulation",
+          "tool": "test_copy"
+        },
+        {
+          "id": "audience_research",
+          "label": "Audience research",
+          "tool": null
+        },
+        {
+          "id": "campaign_brief",
+          "label": "Campaign brief",
+          "tool": "read_brief"
+        }
+      ],
+      "calls": [
+        {
+          "step": 1,
+          "elapsed_ms": 3400,
+          "model": "gpt-6.1-terra",
+          "input": 876,
+          "output": 37,
+          "cached": 0,
+          "reasoning": 21,
+          "summary": "**Considering audience testing**\n\nI need to identify the target audience and think about different variations for the test. It feels like I should call the test_copy function and load the audience data, possibly to read the brief as well. This will help me better understand what I’m working with and how to approach the testing more effectively. It seems like a straightforward step, so let’s get things organized for a clearer execution!"
+        },
+        {
+          "step": 2,
+          "elapsed_ms": 4651,
+          "model": "gpt-6.1-terra",
+          "input": 1321,
+          "output": 22,
+          "cached": 0,
+          "reasoning": 0
+        },
+        {
+          "step": 3,
+          "elapsed_ms": 5968,
+          "model": "gpt-6.1-terra",
+          "input": 1445,
+          "output": 15,
+          "cached": 1244,
+          "reasoning": 0
+        },
+        {
+          "step": 4,
+          "elapsed_ms": 12799,
+          "model": "gpt-6.1-terra",
+          "input": 1659,
+          "output": 248,
+          "cached": 1373,
+          "reasoning": 0
+        }
+      ],
+      "status": "complete",
+      "seconds": 12.81,
+      "answer": "### Machine unknown\n\nThis shopper **needs clarification**: their machine type is missing, so they are neither confirmed suitable nor confirmed unsuitable. Ask whether they use a Nespresso Original or Vertuo machine before endorsing the product.\n\n| Copy variant | Expected result | Why |\n|---|---|---|\n| Current: “Nespresso compatible” | **Ask** | The wording does not establish which machine the shopper has, and it does not distinguish Original from Vertuo. |\n| Proposed: “Fits Nespresso Original machines. Does not fit Vertuo.” | **Ask** | The compatibility boundary is clearer, but the shopper’s machine is still unknown. |\n\nThe deterministic rule gives **Ask** for both variants at every tested evidence depth: summary, full listing, and listing plus brand guide. Adding evidence changes neither result. The proposed copy could help the shopper answer the compatibility question, but it cannot answer it for them.\n\nGrind should consider asking Ocado to clarify compatibility, especially to avoid an incompatible Vertuo endorsement. The supplied brand guide says Original is supported and Vertuo excluded, though the exact retail blend mapping still needs confirmation. These are synthetic benchmark results, not observed shopper behaviour or live platform performance."
+    }
+  ]
+}

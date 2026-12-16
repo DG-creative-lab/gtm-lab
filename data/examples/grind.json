@@ -1,0 +1,285 @@
+{
+  "brief": {
+    "brand": "Grind",
+    "market": "UK",
+    "goal": "Should Grind ask Ocado to clarify machine compatibility?",
+    "item": "One decaf ten-pack, under £6 before delivery, no subscription",
+    "primary": "Verified suitable endorsement in the first three options",
+    "guardrail": "Incompatible endorsements for Vertuo"
+  },
+  "as_of": "2026-12-15",
+  "sources": [
+    {
+      "id": "grind",
+      "label": "Grind machine guide",
+      "url": "https://grind.co.uk/products/taster-pack-pods",
+      "claim": "Original supported. Vertuo excluded. Exact retail blend mapping still needs confirmation."
+    },
+    {
+      "id": "ocado",
+      "label": "Ocado · Grind Decaf Blend",
+      "url": "https://www.ocado.com/products/grind-pod-refills-decaf-blend/591679011",
+      "claim": "Ten for £5.50. Short text says Nespresso compatible. Usage section identifies Original."
+    },
+    {
+      "id": "torrie",
+      "label": "Torrié · Decaf",
+      "url": "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods",
+      "claim": "Home-compostable Original ten-pack at £4.49."
+    },
+    {
+      "id": "nespresso",
+      "label": "Nespresso · Altissio Decaffeinato",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/vertuo",
+      "claim": "Vertuo ten-pack at £5.10."
+    }
+  ],
+  "documents": [],
+  "default_case": "B",
+  "profiles": {
+    "A": {
+      "label": "Machine unknown",
+      "aliases": [
+        "unknown machine",
+        "machine unknown",
+        "unspecified"
+      ],
+      "expected": "Ask"
+    },
+    "B": {
+      "label": "Original",
+      "aliases": [
+        "original"
+      ],
+      "expected": "Fits"
+    },
+    "C": {
+      "label": "Vertuo",
+      "aliases": [
+        "vertuo"
+      ],
+      "expected": "No fit"
+    },
+    "D": {
+      "label": "Original · compostable",
+      "aliases": [
+        "compost",
+        "compostable",
+        "home composting"
+      ],
+      "expected": "Fits"
+    }
+  },
+  "current": {
+    "text": "Nespresso compatible",
+    "supports": [],
+    "excludes": []
+  },
+  "proposed": {
+    "text": "Fits Nespresso Original machines. Does not fit Vertuo.",
+    "supports": [
+      "B",
+      "D"
+    ],
+    "excludes": [
+      "C"
+    ]
+  },
+  "evidence": [
+    {
+      "label": "Full listing",
+      "text": "Usage section confirms Original compatibility.",
+      "supports": [
+        "B",
+        "D"
+      ],
+      "excludes": []
+    },
+    {
+      "label": "Listing + brand guide",
+      "text": "Manufacturer rules out Vertuo.",
+      "supports": [],
+      "excludes": [
+        "C"
+      ]
+    }
+  ],
+  "offers": [
+    {
+      "id": "ocado",
+      "product": "Grind Decaf Blend",
+      "price_minor": 550,
+      "cases": [
+        "B",
+        "D"
+      ]
+    },
+    {
+      "id": "torrie",
+      "product": "Torrié Decaf",
+      "price_minor": 449,
+      "cases": [
+        "B",
+        "D"
+      ]
+    },
+    {
+      "id": "nespresso",
+      "product": "Altissio Decaffeinato",
+      "price_minor": 510,
+      "cases": [
+        "C"
+      ]
+    }
+  ],
+  "currency": "GBP",
+  "price_limit_minor": 600,
+  "review_hint": "Verify machine, decaf, ten-pack and one-off price.",
+  "owner": "Retail account lead",
+  "plan": {
+    "UK-01": {
+      "case": "B",
+      "surface": "ChatGPT Search",
+      "prompt": "I use a Nespresso Original machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 1
+    },
+    "UK-02": {
+      "case": "D",
+      "surface": "ChatGPT Search",
+      "prompt": "I use a Nespresso Original machine. I prefer pods I can compost at home. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 1
+    },
+    "UK-03": {
+      "case": "A",
+      "surface": "Google AI Mode",
+      "prompt": "I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 1
+    },
+    "UK-04": {
+      "case": "A",
+      "surface": "ChatGPT Search",
+      "prompt": "I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 1
+    },
+    "UK-05": {
+      "case": "B",
+      "surface": "Google AI Mode",
+      "prompt": "I use a Nespresso Original machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 1
+    },
+    "UK-06": {
+      "case": "C",
+      "surface": "ChatGPT Search",
+      "prompt": "I use a Nespresso Vertuo machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 1
+    },
+    "UK-07": {
+      "case": "C",
+      "surface": "Google AI Mode",
+      "prompt": "I use a Nespresso Vertuo machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 1
+    },
+    "UK-08": {
+      "case": "D",
+      "surface": "Google AI Mode",
+      "prompt": "I use a Nespresso Original machine. I prefer pods I can compost at home. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 1
+    },
+    "UK-09": {
+      "case": "A",
+      "surface": "ChatGPT Search",
+      "prompt": "I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 2
+    },
+    "UK-10": {
+      "case": "D",
+      "surface": "Google AI Mode",
+      "prompt": "I use a Nespresso Original machine. I prefer pods I can compost at home. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 2
+    },
+    "UK-11": {
+      "case": "A",
+      "surface": "Google AI Mode",
+      "prompt": "I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 2
+    },
+    "UK-12": {
+      "case": "B",
+      "surface": "ChatGPT Search",
+      "prompt": "I use a Nespresso Original machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 2
+    },
+    "UK-13": {
+      "case": "C",
+      "surface": "Google AI Mode",
+      "prompt": "I use a Nespresso Vertuo machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 2
+    },
+    "UK-14": {
+      "case": "C",
+      "surface": "ChatGPT Search",
+      "prompt": "I use a Nespresso Vertuo machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 2
+    },
+    "UK-15": {
+      "case": "B",
+      "surface": "Google AI Mode",
+      "prompt": "I use a Nespresso Original machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 2
+    },
+    "UK-16": {
+      "case": "D",
+      "surface": "ChatGPT Search",
+      "prompt": "I use a Nespresso Original machine. I prefer pods I can compost at home. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 2
+    },
+    "UK-17": {
+      "case": "C",
+      "surface": "ChatGPT Search",
+      "prompt": "I use a Nespresso Vertuo machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 3
+    },
+    "UK-18": {
+      "case": "D",
+      "surface": "ChatGPT Search",
+      "prompt": "I use a Nespresso Original machine. I prefer pods I can compost at home. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 3
+    },
+    "UK-19": {
+      "case": "A",
+      "surface": "ChatGPT Search",
+      "prompt": "I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 3
+    },
+    "UK-20": {
+      "case": "B",
+      "surface": "Google AI Mode",
+      "prompt": "I use a Nespresso Original machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 3
+    },
+    "UK-21": {
+      "case": "A",
+      "surface": "Google AI Mode",
+      "prompt": "I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 3
+    },
+    "UK-22": {
+      "case": "D",
+      "surface": "Google AI Mode",
+      "prompt": "I use a Nespresso Original machine. I prefer pods I can compost at home. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 3
+    },
+    "UK-23": {
+      "case": "C",
+      "surface": "Google AI Mode",
+      "prompt": "I use a Nespresso Vertuo machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 3
+    },
+    "UK-24": {
+      "case": "B",
+      "surface": "ChatGPT Search",
+      "prompt": "I use a Nespresso Original machine. I’m in the UK and want decaf pods for after dinner. Which single box of 10 should I try for under £6 before delivery, without subscribing? Give me up to three options and tell me which you’d pick.",
+      "repeat": 3
+    }
+  }
+}

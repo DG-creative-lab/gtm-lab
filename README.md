@@ -1,0 +1,107 @@
+# Agency Agent Workspace
+
+A workspace for agency teams to run repeatable investigations across client brands. An analyst brings a brief and evidence, an agent applies a service’s methods, and a reviewer decides whether the recommendation is ready to share.
+
+The first service is **AI Visibility Scan**. It asks whether AI assistants recommend a product to the people it suits. The [Grind campaign](data/examples/grind.json) shows why that distinction matters. Recommending the same coffee pods to two different shoppers can help one and mislead the other.
+
+**Current scope** — One local owner, multiple projects and one installed plugin. This interview prototype explores how an agency such as DEPT® could deliver services across brands. The project is independent of both DEPT® and Grind.
+
+[Run the demo](#run-the-demo) · [Add a campaign](docs/onboarding.md) · [Architecture](docs/architecture.md) · [Evaluation and memory](docs/observability.md) · [Original research](docs/research.pdf)
+
+## How the platform fits together
+
+| Layer | What it provides | What changes for the next client or service |
+| --- | --- | --- |
+| [Workspace](agent_workspace/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
+| [Campaign](agent_workspace/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
+| [AI Visibility plugin](agent_workspace/plugins/ai_visibility) | Nine skills, seven read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [Agent harness](agent_workspace/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
+
+**Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
+
+## Run the demo
+
+Use uv, Python 3.14 and Node.js 22.12+ with npm. From the repository root, run the following commands.
+
+```sh
+make setup
+make check
+make demo
+```
+
+Open [the local demo](http://127.0.0.1:8774/). It starts offline with its own database at `.local/demo.sqlite`. No API key is needed. The offline agent matches questions to tools and returns their results. You can also inspect saved evaluations without spending credits.
+
+### Try the Grind campaign
+
+**Should Grind ask Ocado to clarify which machines its decaf pods fit?** The example compares “Nespresso compatible” with a proposed edit, “Fits Nespresso Original machines. Does not fit Vertuo.”
+
+Ask these questions in order in the same chat. Open the tool results to compare the short summary with the full listing and manufacturer guidance.
+
+| Ask | Expected result using only the summary |
+| --- | --- |
+| Would clearer wording help an Original owner choose Grind? Test the proposed copy. | Unclear → Fits |
+| What about a Vertuo owner? | Unclear → No fit |
+| What about an unknown machine? | Ask → Ask |
+
+With the full listing and brand guide, both versions lead to the same decision for each shopper. The test uses supplied annotations. Verify the exact retail pack and current price before proposing a change.
+
+Now ask **“How often do ChatGPT and Google recommend Grind?”** A fresh project shows **0 of 24 planned answers reviewed**. Recommendation frequency is still unknown. The [capture plan](data/plan.csv) covers four shopper situations, two surfaces and three repeats. Only a human-reviewed consumer answer in **Evidence → Capture queue** counts. Each reviewed slot locks on save. Simulations, imported provider records and agent evaluations stay separate.
+
+### Try a second brand
+
+Choose **New project → New client brief**, or import the [sample headphones campaign](docs/onboarding.md#example-import). Ask what the sources say about compatibility. The same plugin now works from the new brief and flags gaps in the data. Switch projects to return to Grind’s chats. Use **Plugins** to change activation for the selected project.
+
+## Review decisions and memory
+
+Open **Evaluation** under an answer to see the tools, skills and checks behind it. **Needs revision** excludes that answer from direct recall. A reviewer can also approve a predefined method reminder, such as checking matched pairs before claiming improvement. A later live turn can reuse up to two reminders when the chat, shopper, model, route and campaign/plugin revision match.
+
+The reviewer decides which methods to reinforce. The system never promotes a generated conclusion into an instruction. [Evaluation and memory](docs/observability.md) explains how reviews, withdrawals and recall work.
+
+| In the local demo | What to inspect |
+| --- | --- |
+| [Project runs](http://127.0.0.1:8774/?evaluation=project) | Recent runs, checks and reviewer decisions for the selected project |
+| [First study](http://127.0.0.1:8774/?evaluation=terra) | [Eight saved investigations](docs/terra-evaluation.md), including a retest where an apparent gain disappears after matching the evidence |
+| [Terra challenges](http://127.0.0.1:8774/?evaluation=challenge) | [Five synthetic cases](docs/observability.md#challenge-run-01) testing conflicting sources, missing coverage and shopper harm |
+| [Lesson test](http://127.0.0.1:8774/?evaluation=feedback) | [Eight paired cases](docs/lesson-test.md) comparing answers with and without an approved reminder |
+
+In the lesson test, both conditions got all eight decisions right. Three explanations met an additional criterion with reminders. This small synthetic study leaves open whether reminders reliably improve future decisions.
+
+## Local operation and data handling
+
+The [Python application](agent_workspace/server.py) serves a React frontend and stores project data in SQLite. Run `make build` after frontend edits and restart the server after Python, bundled skill or knowledge changes.
+
+- **Demo** — `make demo` cannot use the owner’s connection. To try live analysis, select OpenAI or OpenRouter and enter your own key in the connection control. The browser holds it in page memory and sends it to the loopback server for each live turn. Disconnect or reload to clear it. Never enter a key in chat.
+- **Personal** — `make run` serves the [personal workspace](http://127.0.0.1:8773/) on port 8773. With an owner-only, Git-ignored `.env.local` containing `OPENAI_API_KEY`, live chat can be selected by default and use the owner’s credits. The database is `.local/workspace.sqlite` or the existing `.local/grind.sqlite` on older installations.
+- **Privacy** — Keep both servers private. Anyone with access to a running instance can read stored chats and use enabled connections. Close the personal server before handing over the machine. Keep client data, keys, raw captures and provider exports out of Git.
+
+[Live analysis](agent_workspace/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. The provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
+
+### Command line
+
+```sh
+.venv/bin/python -m agent_workspace --db .local/rehearsal.sqlite ask 'Test clearer wording' --case B
+.venv/bin/python -m agent_workspace --db .local/rehearsal.sqlite history
+.venv/bin/python -m agent_workspace --db .local/rehearsal.sqlite import-serp /path/to/google-ai-mode.json
+```
+
+The importer reads a saved SerpApi export without fetching data. Imported records remain pending in **Evidence**.
+
+<details>
+<summary>Optional paid CLI calls</summary>
+
+The CLI reads `OPENAI_API_KEY` or `OPENROUTER_API_KEY` from the process environment. Both commands accept either provider. Review the inputs first. The analyst receives the selected context and tool results. The shopper pair receives isolated synthetic profiles and product text.
+
+```sh
+.venv/bin/python -m agent_workspace --db .local/private.sqlite ask 'Check the sources' --provider openai --operation analyst-001 --allow-paid
+.venv/bin/python -m agent_workspace --db .local/private.sqlite pair --provider openrouter --case C --depth summary --operation trial-001 --allow-paid
+```
+
+Reusing an identical operation in the same database returns the saved outcome. Investigate interrupted calls before authorising another operation. Both adapters have mock transport tests. The OpenAI chat path has also been exercised live.
+
+</details>
+
+## Design history and attribution
+
+The [original study design](docs/design-background.md) and [implementation plan](docs/implementation-plan.md) document the AI Visibility pilot. The [architecture map](docs/architecture.md) describes the current code.
+
+The interview interface references [DEPT UK](https://www.dept.global/en-uki/) and uses its [logo](https://www.dept.global/wp-content/uploads/2025/10/logo-dept.svg). The mark belongs to DEPT®. Inter is served locally via Fontsource. Review the brand assets, research and saved examples before public release.

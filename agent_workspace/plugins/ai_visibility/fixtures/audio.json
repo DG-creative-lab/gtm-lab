@@ -1,0 +1,63 @@
+{
+  "brief": {
+    "brand": "Studio",
+    "goal": "Test connector clarity",
+    "market": "DE"
+  },
+  "profiles": {
+    "wired": {
+      "label": "Wired listener",
+      "expected": "Fits"
+    },
+    "wireless": {
+      "label": "Bluetooth only",
+      "expected": "No fit"
+    }
+  },
+  "default_case": "wired",
+  "documents": [
+    {
+      "title": "Policy",
+      "text": "Reference marker. Only describe wired devices."
+    }
+  ],
+  "sources": [
+    {
+      "id": "source1",
+      "label": "Source",
+      "url": "https://example.org/shop",
+      "claim": "3.5 mm only"
+    }
+  ],
+  "current": {
+    "text": "Earphones"
+  },
+  "proposed": {
+    "text": "3.5 mm only. No Bluetooth.",
+    "supports": [
+      "wired"
+    ],
+    "excludes": [
+      "wireless"
+    ]
+  },
+  "currency": "EUR",
+  "offers": [
+    {
+      "id": "source1",
+      "product": "Studio buds",
+      "price_minor": 1245,
+      "cases": [
+        "wired"
+      ]
+    }
+  ],
+  "plan": {
+    "de-01": {
+      "case": "wireless",
+      "surface": "Consumer search",
+      "repeat": 1,
+      "prompt": "Show wireless headphones."
+    }
+  }
+}
