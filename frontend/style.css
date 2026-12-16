@@ -1790,3 +1790,234 @@ dialog:has(.planner) {
     font-size: 13px;
   }
 }
+
+.discovery {
+  overflow-wrap: anywhere;
+}
+.dcTitle,
+.dcFilter,
+.dcLine,
+.dcActions,
+.dcTags,
+.dcPair {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dcTitle,
+.dcFilter,
+.dcLine {
+  justify-content: space-between;
+}
+.dcTitle small {
+  display: block;
+  line-height: 1.5;
+  margin-bottom: 9px;
+}
+.sheet .dcTitle h1 {
+  margin: 0;
+  letter-spacing: -0.04em;
+}
+.dcIntro {
+  margin: 12px 0 22px;
+  color: var(--quiet);
+  line-height: 1.6;
+}
+.dcStats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.dcStats button {
+  display: grid;
+  justify-items: start;
+  justify-content: start;
+  background: var(--nav);
+  border: 1px solid var(--line);
+  padding: 16px;
+  gap: 3px;
+  text-align: left;
+  min-width: 0;
+}
+.dcStats button[aria-pressed="true"] {
+  border-color: var(--em);
+}
+.dcStats button b {
+  font-size: 26px;
+  font-weight: 540;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.dcStats button span,
+.dcMeta,
+.dcIndex,
+.dcLine details,
+.dcEdit p {
+  font-size: 13px;
+  color: var(--quiet);
+  line-height: 1.55;
+}
+.dcStats button:last-child b,
+.dcCaution,
+.discovery [role="status"] {
+  color: var(--em);
+}
+.dcActions,
+.dcTags,
+.dcPair {
+  flex-wrap: wrap;
+}
+.dcActions {
+  margin: 11px 0 5px;
+}
+.dcLine details {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+}
+.dcLine a,
+.dcEdit a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  gap: 4px;
+}
+.dcLine a {
+  font-size: 17px;
+  font-weight: 560;
+}
+.dcLine a svg {
+  width: 15px;
+}
+.dcLine details a {
+  display: inline;
+  font-size: 13px;
+  font-weight: 430;
+  text-decoration: underline;
+}
+.dcLine details p,
+.dcIndex p,
+.dcEdit p {
+  margin-top: 7px;
+}
+.dcLine > span {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.dcLine button {
+  background: var(--nav);
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.dcFilter {
+  margin-top: 25px;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 12px;
+}
+.dcFilter select {
+  width: auto;
+  margin: 0;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+.dcRecord {
+  padding: 21px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.dcTags {
+  gap: 6px;
+  margin: 10px 0;
+}
+.dcTags span {
+  padding: 3px 9px;
+  background: var(--hover);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.dcNote,
+.dcCaution,
+.discovery [role="status"]:not(:empty) {
+  margin: 9px 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.dcCaution {
+  font-size: 13px;
+}
+.dcEdit {
+  margin-top: 14px;
+  background: var(--nav);
+  border: 1px solid var(--edge);
+  padding: 17px;
+  border-radius: 14px;
+}
+.dcEdit a {
+  display: flex;
+  font-size: 13px;
+  margin: 12px 0;
+  gap: 10px;
+}
+.dcEdit a svg {
+  flex-shrink: 0;
+}
+.dcEdit label {
+  margin: 14px 0 0;
+}
+.dcPair label {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.dcEdit textarea,
+.dcEdit select,
+.dcEdit input:not([type="checkbox"]) {
+  background: var(--bg);
+  margin: 5px 0 0;
+}
+.dcEdit textarea {
+  min-height: 90px;
+}
+.dcEdit [role="alert"] {
+  color: var(--em);
+}
+@media (max-width: 600px) {
+  .dcStats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+  .dcStats button {
+    padding: 10px 14px;
+    gap: 0;
+  }
+  .dcActions {
+    gap: 2px;
+    margin-bottom: 10px;
+  }
+  .dcActions .primary {
+    width: 100%;
+  }
+  .dcActions button {
+    font-size: 13px;
+  }
+  .dcFilter strong {
+    font-size: 14px;
+  }
+  .dcTitle h1 {
+    font-size: 26px;
+  }
+  .dcPair {
+    gap: 0;
+  }
+}
+
+.dcOffers {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--quiet);
+  border-left: 2px solid var(--edge);
+  padding-left: 12px;
+  margin: 14px 0;
+}
+.dcOffers strong {
+  font-weight: 510;
+  color: var(--fg);
+}

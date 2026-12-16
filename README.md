@@ -24,7 +24,7 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | --- | --- | --- |
 | [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
 | [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Ten skills, eight read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Twelve skills, ten read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
 **Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
@@ -46,6 +46,12 @@ Open [the local demo](http://127.0.0.1:8774/). It starts offline with its own da
 [Open the UK discovery brief](http://127.0.0.1:8774/?plan=grind) or start a new chat in the bundled project and ask **“How can we improve AI visibility for Grind?”** Guided setup works offline. Supply the market, product, audience and buying behaviour, then choose which experiences to study. Review the digital coverage map and hypotheses before approving the project.
 
 Open **Brief → Discuss the plan** and send the suggested question. The agent identifies what to verify first. The source map lists research tasks. Approval saves the campaign and any initial review slots without contacting a platform or publishing an edit.
+
+### Find the product in the UK
+
+Open [Digital coverage](http://127.0.0.1:8774/?discovery=1) in the bundled project or use **Explore digital coverage** from a new UK Grind decaf campaign. Review the dated evidence, run **Check public pages**, then ask where the pods are sold and discussed. Public checks use a bounded list of websites. **Find & add sources** supports manual search, results files and an optional single SerpApi query with your own key.
+
+[How discovery works](docs/digital-coverage.md) · [First UK scan](data/pilots/grind-uk-coverage-v1.json)
 
 ### Explore a possible intervention
 

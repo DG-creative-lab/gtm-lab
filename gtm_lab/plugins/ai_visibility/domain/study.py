@@ -2,11 +2,13 @@
 
 from gtm_lab.campaigns.brief import Campaign
 
+from ..discovery import Board, initial
 from .observation import Capture
 
 
 class Study:
-    def __init__(self, campaign: Campaign, prior_revision=None):
+    def __init__(self, campaign: Campaign, prior_revision=None, *, discovery=None):
+        self.board = Board.model_validate_json(discovery) if discovery else initial(campaign.brief)
         self.data = campaign
         self.revision = campaign.revision
         self.prior_revision = prior_revision

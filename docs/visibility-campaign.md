@@ -22,6 +22,8 @@ A shopper can choose Grind from another seller, choose a rival on Ocado, see a w
 
 This is the first application of [The Invisible Shortlist](https://ai-knowledge-hub.org/library/the-invisible-shortlist/) to the campaign. Its distinction between access to information, the allocation of attention and ability to act gives us three different experiments. The hidden set of candidates remains unknown. The displayed shortlist is observable.
 
+Use [Digital coverage](digital-coverage.md) for the inventory. The [first public scan](../data/pilots/grind-uk-coverage-v1.json) contains seller and discussion evidence. It supplies no observations of AI recommendations.
+
 ## Campaign map
 
 ```mermaid
@@ -78,7 +80,7 @@ All consumer tasks specify the UK, decaf, one box of ten under £6 before delive
 
 ## What the agent needs
 
-The [manifest](../gtm_lab/plugins/ai_visibility/manifest.yaml) already supplies ten skills and eight read-only tools. The analyst selects procedures and explains uncertainty. The host validates identities, permissions, budgets, calculations and writes. Each row below describes one or more turns within the existing limits. Names under **Next capability** are proposals.
+The [manifest](../gtm_lab/plugins/ai_visibility/manifest.yaml) already supplies twelve skills and ten read-only tools. The analyst selects procedures and explains uncertainty. The host validates identities, permissions, budgets, calculations and writes. Each row below describes one or more turns within the existing limits. Names under **Next capability** are proposals.
 
 | Campaign step and input | Current tool and skill | Next capability and decision owner |
 | --- | --- | --- |

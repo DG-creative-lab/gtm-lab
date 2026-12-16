@@ -1,8 +1,14 @@
 id: ai_visibility
-version: 4
+version: 5
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
+  - id: source_discovery
+    label: Source discovery
+    description: Find potential distribution and discussion sources for the confirmed product and market.
+  - id: source_verification
+    label: Source verification
+    description: Match blends, packs, merchants, availability signals and public discussion to dated evidence.
   - id: campaign_planning
     label: Campaign planning
     description: Scope a visibility study, map digital coverage and design platform-specific tests before recommending interventions.
@@ -34,6 +40,14 @@ skills:
     label: Presentation
     description: Executive summaries and analyst reports.
 tools:
+  - id: discover_sources
+    label: Discover sources
+    description: Build market-specific search queries and inspect the project’s saved discovery inventory. A new web scan requires the operator.
+    skill: source_discovery
+  - id: verify_coverage
+    label: Verify digital coverage
+    description: Report dated product availability, seller evidence, editorial coverage and community discussion. Distinguish blends, pack sizes and unverified leads.
+    skill: source_verification
   - id: plan_campaign
     label: Plan campaign
     description: Generate a campaign execution plan, identify missing scope and prioritise research across the selected platforms.

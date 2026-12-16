@@ -263,6 +263,16 @@ def planning_report(study, coverage):
         answer = f"Check the incompatible recommendation on {risk['surface']} for {risk['shopper']} first. Verify the exact product before trying to increase exposure."
     elif plan["missing"]:
         answer = "Before we choose an intervention, clarify the scope. " + " ".join(plan["missing"])
+    elif (
+        any(
+            p.finding
+            and p.finding.reviewer == "Operator"
+            and p.finding.match != "Different product"
+            for p in study.board.pages
+        )
+        and not study.data.sources
+    ):
+        answer = "Compare the reviewed digital coverage with the exact product and confirm fit. Add corroborated claims to the study before scoring endorsements."
     elif not study.data.sources:
         answer = "Start with the digital footprint. Check the official product and stockists before proposing any edits."
     elif not plan["slots"]:

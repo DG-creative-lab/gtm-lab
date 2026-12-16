@@ -3,6 +3,7 @@
 from hashlib import sha256
 
 from .catalogue import INSTRUCTIONS, MANIFEST, SKILLS
+from .discovery import overview
 from .domain.study import Study
 from .evaluators.answers import LESSONS, assess_output
 from .evaluators.coverage import coverage
@@ -21,7 +22,9 @@ class Visibility:
     def __init__(self, study: Study):
         self.study = study
         fingerprint = sha256(
-            (study.revision + self.instructions + MANIFEST.model_dump_json()).encode()
+            (
+                study.revision + study.board.stamp + self.instructions + MANIFEST.model_dump_json()
+            ).encode()
         )
         self.version = f"{MANIFEST.id}.v{MANIFEST.version}/{fingerprint.hexdigest()}"
 
@@ -40,6 +43,7 @@ class Visibility:
     def overview(self, entries):
         """Public catalogue and study data for the workspace and evidence views."""
         return {
+            "discovery": overview(self.study.board, self.study.data.brief),
             "campaign": self.study.data.model_dump(mode="json"),
             "plugin": self.manifest.model_dump(exclude={"tools"}),
             "tools": [t.model_dump() for t in self.manifest.tools],

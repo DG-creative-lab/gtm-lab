@@ -38,6 +38,11 @@ class SQLiteStore:
                 CREATE TABLE IF NOT EXISTS campaign_data(
                   project TEXT PRIMARY KEY REFERENCES projects(id), snapshot TEXT NOT NULL,
                   previous_revision TEXT);
+                CREATE TABLE IF NOT EXISTS discovery_runs(
+                  seq INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id),
+                  campaign TEXT NOT NULL, stamp TEXT NOT NULL, snapshot TEXT NOT NULL,
+                  created TEXT DEFAULT CURRENT_TIMESTAMP);
+                CREATE INDEX IF NOT EXISTS discovery_project ON discovery_runs(project,campaign,seq);
                 CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, project TEXT NOT NULL,
                   title TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
             """)
@@ -71,6 +76,28 @@ class SQLiteStore:
         view = copy(self)
         view.project, view.thread = project, thread
         return view
+
+    def discovery_snapshot(self, campaign):
+        with self.db() as db:
+            row = db.execute(
+                "SELECT snapshot FROM discovery_runs WHERE project=? AND campaign=? ORDER BY seq DESC LIMIT 1",
+                (self.project, campaign),
+            ).fetchone()
+            return row[0] if row else None
+
+    def save_discovery(self, campaign, previous, stamp, snapshot):
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT stamp FROM discovery_runs WHERE project=? AND campaign=? ORDER BY seq DESC LIMIT 1",
+                (self.project, campaign),
+            ).fetchone()
+            if row and row[0] != previous:
+                raise Conflict("Source evidence changed. Reload before saving.")
+            db.execute(
+                "INSERT INTO discovery_runs(project,campaign,stamp,snapshot) VALUES (?,?,?,?)",
+                (self.project, campaign, stamp, snapshot),
+            )
 
     def projects(self):
         with self.db() as db:

@@ -18,6 +18,7 @@ from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
+from gtm_lab.plugins.ai_visibility.discovery import Action, overview, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
 from gtm_lab.plugins.ai_visibility.planning import (
     Approval,
@@ -129,6 +130,29 @@ def create_app(harness, *, personal=False):
             return {"id": create_project(store, spec)}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/projects/{project}/discovery")
+    def discover(project: str, action: Action, request: Request):
+        view = scope(project)
+        spec, plugin = setup(view)
+        if not spec["active"]:
+            raise Conflict("Activate AI Visibility first.")
+        study = plugin.study
+        if action.revision != study.board.stamp:
+            raise Conflict("Source evidence changed. Reload before saving.")
+        try:
+            board = update(
+                study.board, action, study.data.brief, key=request.headers.get("x-serpapi-key", "")
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                422,
+                "Check the source details and the 50-page project limit."
+                if hasattr(exc, "errors")
+                else str(exc),
+            ) from exc
+        view.save_discovery(study.revision, study.board.stamp, board.stamp, board.model_dump_json())
+        return overview(board, study.data.brief)
 
     @app.post("/api/projects/{project}/chats")
     def chat_new(project: str, spec: NewChat):

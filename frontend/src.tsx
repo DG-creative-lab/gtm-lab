@@ -11,6 +11,7 @@ import {
   Sources,
 } from "./plugins/ai_visibility/visualisations/Reports";
 import { Planner, StrategyView } from "./plugins/ai_visibility/Planner";
+import { Discovery } from "./plugins/ai_visibility/Discovery";
 import { Onboarding } from "./Onboarding";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef, ReactNode } from "react";
@@ -18,6 +19,7 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import {
   PanelLeft,
+  ScanSearch,
   SquarePen,
   Search,
   Blocks,
@@ -46,6 +48,7 @@ import {
 type Page =
   | "Evaluation"
   | "Chat"
+  | "Digital coverage"
   | "Plugins"
   | "Evidence"
   | "Capture queue"
@@ -119,6 +122,12 @@ function Answer({
           )}
           {r?.commentary && a.slot && <p className="prompt">{a.answer}</p>}
           {a.strategy && <StrategyView plan={a.strategy} />}
+          {a.queries &&
+            Object.entries(a.queries).map(([label, q]) => (
+              <p key={label}>
+                <strong>{label}</strong> · {q}
+              </p>
+            ))}
           <Findings a={a} campaign={campaign} />
           {a.slot && (
             <>
@@ -286,6 +295,7 @@ function App() {
   useEffect(() => {
     if (!data) return;
     const params = new URLSearchParams();
+    if (page === "Digital coverage") params.set("discovery", "1");
     if (page === "Evaluation") params.set("evaluation", evalView);
     if (pid !== data.default_project) params.set("project", pid);
     if (thread) params.set("chat", thread);
@@ -364,7 +374,10 @@ function App() {
         go(
           init && new URLSearchParams(window.location.search).has("evaluation")
             ? "Evaluation"
-            : landing,
+            : init &&
+                new URLSearchParams(window.location.search).has("discovery")
+              ? "Digital coverage"
+              : landing,
         );
         if (
           init &&
@@ -703,6 +716,17 @@ function App() {
             <Blocks />
             Plugins
           </button>
+          {active && (
+            <button
+              className={
+                "row " + (page === "Digital coverage" ? "selected" : "")
+              }
+              onClick={() => go("Digital coverage")}
+            >
+              <ScanSearch />
+              Digital coverage
+            </button>
+          )}
           {hasPlan && (
             <button
               className={
@@ -974,6 +998,31 @@ function App() {
                   ))}
                 </>
               )}
+              {page === "Digital coverage" &&
+                (active ? (
+                  <Discovery
+                    key={pid}
+                    id={pid}
+                    subject={[
+                      data.campaign.brief.brand,
+                      data.campaign.brief.item,
+                      data.campaign.brief.market,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    board={data.discovery}
+                    changed={(next) =>
+                      setData((prev) =>
+                        prev?.project.id === pid
+                          ? { ...prev, discovery: next }
+                          : prev,
+                      )
+                    }
+                    ask={() => fresh(requests.verify_coverage)}
+                  />
+                ) : (
+                  <p>Activate AI Visibility to explore sources.</p>
+                ))}
               {page === "Evidence" && (
                 <Evidence data={data} open={() => showSlot(slot)} />
               )}
@@ -1001,6 +1050,14 @@ function App() {
                   {data.strategy && (
                     <>
                       <p>{data.strategy.goal}</p>
+                      {active && (
+                        <button
+                          className="primary"
+                          onClick={() => go("Digital coverage")}
+                        >
+                          Explore digital coverage <ArrowUpRight />
+                        </button>
+                      )}
                       <h3>Campaign execution plan</h3>
                       <StrategyView plan={data.strategy} />
                       <button

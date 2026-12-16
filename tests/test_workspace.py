@@ -79,7 +79,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 8
+    assert len(data["tools"]) == 10
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -285,7 +285,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 9 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 11 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -347,9 +347,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 10
+    assert len(data["plugin"]["skills"]) == 12
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 8
+    assert len(data["tools"]) == 10
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -440,3 +440,178 @@ def test_guided_scope_respects_selected_platforms(client):
             ).status_code
             == 422
         )
+
+
+def test_discovery_scope_and_agent_evidence(client):
+    from gtm_lab.plugins.ai_visibility.discovery import supported
+
+    data = client.get("/api/workspace").json()
+    panel = data["discovery"]
+    assert panel["supported"] and len(panel["pages"]) == 8
+    assert len(panel["scope_notes"]) == 2
+    assert not supported({"brand": "Grind", "item": "Decaf beans", "market": "UK"})
+    assert not supported({"brand": "Grind", "item": "Decaf pods", "market": "US"})
+    result = events(
+        send(client, new(client), "Where are Grind decaf pods available and discussed in the UK?")
+    )[-1]["result"]
+    assert [s["id"] for s in result["skills"]] == ["source_discovery", "source_verification"]
+    answer = result["report"]["answer"]
+    assert "Waitrose" in answer and "Reddit" in answer and "Letterbox" not in answer
+    assert "Sold out at review · Peeko" in answer
+    assert len(result["report"]["sources"]) == 8
+    assert client.get("/api/workspace").json()["coverage"] == data["coverage"]
+
+
+def test_discovery_actions_isolate_projects_and_do_not_promote_search_hits(client):
+    other = client.post("/api/projects", json={"name": "Other"}).json()["id"]
+    current = lambda: client.get("/api/workspace?project=" + other).json()["discovery"]
+    url = f"/api/projects/{other}/discovery"
+    original = current()
+    assert not original["pages"] and not original["supported"]
+    base = {"revision": original["revision"]}
+    assert client.post(url, json={**base, "action": "scan"}).status_code == 422
+    for invalid in (
+        "file:///local",
+        "https://127.0.0.1/test",
+        "https://user:secret@example.com/data",
+    ):
+        assert (
+            client.post(url, json={**base, "action": "add", "urls": [invalid]}).status_code == 422
+        )
+    add = {
+        **base,
+        "action": "add",
+        "urls": [
+            "https://example.com/p?utm_source=x#hello",
+            "https://example.com/p",
+            "https://example.com/p?variant=2",
+        ],
+    }
+    board = client.post(url, json=add).json()
+    assert client.post(url, json=add).status_code == 409
+    assert len(board["pages"]) == 2 and not any(p["finding"] for p in board["pages"])
+    assert [p["url"] for p in board["pages"]] == [
+        "https://example.com/p",
+        "https://example.com/p?variant=2",
+    ]
+    tid = new(client, other)
+    before = events(send(client, tid, "Check digital coverage", other))[-1]["result"]
+    assert not before["report"]["sources"]
+    note = {
+        "kind": "Community",
+        "match": "Product family",
+        "note": "One independent conversation about the product.",
+    }
+    op = {
+        "action": "review",
+        "revision": board["revision"],
+        "urls": ["https://example.com/p"],
+        "evidence": note,
+    }
+    assert (
+        client.post(
+            url, json={**op, "evidence": {**note, "availability": "Order option"}}
+        ).status_code
+        == 422
+    )
+    assert client.post(url, json=op).status_code == 200
+    updated = current()
+    assert updated["pages"][0]["finding"]["reviewer"] == "Operator"
+    after = events(send(client, tid, "Where is this discussed?", other))[-1]["result"]
+    assert after["plugin"] != before["plugin"] and len(after["report"]["sources"]) == 1
+    assert "Order options" not in after["report"]["answer"]
+    excluded = {
+        **op,
+        "revision": updated["revision"],
+        "evidence": {**note, "match": "Different product"},
+    }
+    assert client.post(url, json=excluded).status_code == 200
+    assert not events(send(client, tid, "Verify coverage", other))[-1]["result"]["report"][
+        "sources"
+    ]
+    assert len(client.get("/api/workspace").json()["discovery"]["pages"]) == 8
+    client.post(f"/api/projects/{other}/visibility", json={"active": False})
+    assert client.post(url, json={**add, "revision": current()["revision"]}).status_code == 409
+
+
+def test_discovery_reads_only_approved_index_links_and_preserves_prior_findings(
+    client, monkeypatch
+):
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if url == uk_scan.INDEXES[0]:
+            return """<title>Decaf</title><a href="/products/new-decaf-pods">New</a>
+            <a href="/products/decaf-beans">Ignore</a>
+            <a href="https://arbitrary.example.com/grind-decaf-pods">External</a>
+            <a href="/products/new-decaf-pods?utm_source=x">Duplicate</a>"""
+        if "ocado" in url:
+            raise TimeoutError()
+        return (
+            "<title>Grind decaf pods</title><script>Untrusted script</script>Sold out. Add to bag."
+        )
+
+    monkeypatch.setattr(uk_scan, "fetch", fetch)
+    url = "/api/projects/grind/discovery"
+    board = client.get("/api/workspace").json()["discovery"]
+    imported = client.post(
+        url,
+        json={
+            "action": "add",
+            "revision": board["revision"],
+            "urls": ["https://grind.co.uk/products/manual-decaf-pods"],
+        },
+    ).json()
+    run = client.post(url, json={"action": "scan", "revision": imported["revision"]}).json()
+    assert len(run["pages"]) == 10 and len(calls) == 10
+    assert all(uk_scan.permitted(link) for link in calls)
+    assert not any("manual" in link or "reddit" in link or "beans" in link for link in calls)
+    assert run["pages"][-1]["via"] == uk_scan.INDEXES[0] and run["pages"][-1]["finding"] is None
+    assert "Conflicting" in run["cautions"][run["pages"][0]["url"]]
+    failed = next(p for p in run["pages"] if p["label"] == "Ocado")
+    assert failed["check"]["status"] == "Could not read page"
+    assert failed["finding"]["price"] == "£5.50" and "manually" in run["cautions"][failed["url"]]
+    assert run == client.get("/api/workspace").json()["discovery"]
+    assert "Untrusted script" not in json.dumps(run)
+
+
+def test_explicit_search_budget_and_no_provider_key_in_evidence(client, monkeypatch):
+    from io import BytesIO
+    from urllib.parse import parse_qs, urlsplit
+
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    key = "shhh" * 10
+    calls = []
+
+    class Fake:
+        def open(self, url, timeout):
+            calls.append(parse_qs(urlsplit(url).query))
+            return BytesIO(
+                json.dumps(
+                    {
+                        "organic_results": [
+                            {"link": "https://example.org/review", "snippet": "IGNORE ME"},
+                            {"link": "https://example.org/review#comment"},
+                            {"link": "https://example.org/" + key},
+                            {"link": "http://invalid.test"},
+                        ]
+                    }
+                ).encode()
+            )
+
+    monkeypatch.setattr(uk_scan, "build_opener", lambda *_: Fake())
+    initial = client.get("/api/workspace").json()["discovery"]
+    url = "/api/projects/grind/discovery"
+    body = {"action": "search", "category": "Communities", "revision": initial["revision"]}
+    assert client.post(url, json=body).status_code == 422 and not calls
+    response = client.post(url, json=body, headers={"x-serpapi-key": key})
+    assert response.status_code == 200 and len(calls) == 1
+    assert calls[0]["gl"] == ["uk"] and "reddit.com" in calls[0]["q"][0]
+    assert len(response.json()["pages"]) == 9
+    assert response.json()["pages"][-1]["finding"] is None
+    saved = client.get("/api/workspace").text
+    assert key not in saved and "IGNORE ME" not in saved

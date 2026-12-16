@@ -49,6 +49,7 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  queries?: Record<string, string>;
   strategy?: Strategy;
   title: string;
   answer: string;
@@ -114,6 +115,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  discovery: import("./plugins/ai_visibility/Discovery").Board;
   strategy: Strategy | null;
   checks: {
     total: number;
