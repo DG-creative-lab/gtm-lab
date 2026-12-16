@@ -74,6 +74,8 @@ class Finding(Evidence):
 class OfferSignal(Value):
     blend: str
     sku: str
+    selector: str = Field(default="", pattern=r"^\d{0,24}$", exclude_if=lambda v: not v)
+    pack: int | None = Field(default=None, exclude_if=lambda v: v is None)
     price: str
     availability: str
 
@@ -107,6 +109,7 @@ class Page(Value):
     via: str = ""
     search_query: str = ""
     discovered: str = ""
+    response_slots: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
 
     _url = field_validator("url")(canonical)
 
@@ -122,7 +125,7 @@ class Board(Value):
 
 class Action(Value):
     revision: str
-    action: Literal["scan", "add", "review", "search"]
+    action: Literal["scan", "add", "review", "search", "check_response", "confirm_offer"]
     category: Literal["Brand", "Retailers", "Reviews", "Communities"] | None = None
     urls: list[str] = Field(default_factory=list, max_length=LIMIT)
     evidence: Evidence | None = None
@@ -204,7 +207,7 @@ def update(board, action, brief, *, key=""):
                 pages[url] = Page(url=url, label=urlsplit(url).hostname, origin="Imported link")
         if not action.urls or len(pages) == len(board.pages):
             raise ValueError("Add at least one new source URL.")
-    else:
+    elif action.action == "review":
         if len(action.urls) != 1 or action.urls[0] not in pages or not action.evidence:
             raise ValueError("Select an existing page and record the evidence.")
         page = pages[action.urls[0]]
@@ -214,6 +217,8 @@ def update(board, action, brief, *, key=""):
             reviewer="Operator",
         )
         pages[page.url] = page.model_copy(update={"finding": finding})
+    else:
+        raise ValueError("A reviewed response is required.")
     return Board(pages=list(pages.values()), indexes=board.indexes)
 
 

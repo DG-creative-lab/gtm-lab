@@ -2313,3 +2313,94 @@ dialog:has(.planner) {
     padding: 14px;
   }
 }
+
+.linkedOffers {
+  font-size: 14px;
+  margin: 28px 0;
+  line-height: 1.5;
+}
+.linkedOffers h2 {
+  font-size: 19px;
+  margin: 0 0 5px;
+}
+.linkedOffers article {
+  padding: 18px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  margin-top: 16px;
+}
+.linkHeader,
+.offerActions,
+.variantList > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.linkHeader {
+  justify-content: space-between;
+}
+.linkHeader > a {
+  font-size: 17px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.linkHeader > span {
+  font-size: 12px;
+  border-radius: 30px;
+  padding: 4px 9px;
+  background: var(--tint);
+  border: 1px solid var(--edge);
+}
+.linkedOffers small,
+.variantList code {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.linkedOffers a {
+  color: inherit;
+}
+.variantList {
+  background: var(--nav);
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+.variantList > div {
+  padding: 7px 0;
+}
+.variantList > div + div {
+  border-top: 1px solid var(--line);
+}
+.variantList strong {
+  min-width: 94px;
+}
+.variantList a {
+  margin-left: auto;
+}
+.matchGrid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 9px;
+  margin: 20px 0;
+  padding: 15px 0;
+  border-block: 1px solid var(--line);
+}
+.matchGrid > div {
+  display: contents;
+}
+@media (max-width: 620px) {
+  .matchGrid {
+    font-size: 12px;
+  }
+  .linkedOffers article {
+    padding: 12px;
+  }
+  .variantList > div {
+    gap: 6px;
+  }
+  .variantList a {
+    margin: 0;
+  }
+}

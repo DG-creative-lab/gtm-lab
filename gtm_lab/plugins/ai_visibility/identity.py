@@ -52,6 +52,15 @@ def listings(board):
         for variant in variants:
             blend = variant.blend
             row_id = sha256(f"{page.url}\n{blend}".encode()).hexdigest()[:16]
+            variant_url = ""
+            if page.check and variant.sku:
+                ids = {
+                    o.selector
+                    for o in page.check.offers
+                    if o.selector and o.sku == variant.sku and o.pack == f.pack and o.blend == blend
+                }
+                if len(ids) == 1:
+                    variant_url = page.url + "?variant=" + ids.pop()
             codes = set()
             if page.check and page.check.at > f.checked:
                 if len(variants) == 1:
@@ -73,6 +82,7 @@ def listings(board):
                     "id": row_id,
                     "label": page.label,
                     "url": page.url,
+                    "variant_url": variant_url,
                     "kind": f.kind,
                     "blend": blend,
                     "pack": f.pack,

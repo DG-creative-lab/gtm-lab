@@ -9,6 +9,7 @@ from ..domain.study import Study
 from ..evaluators import fit
 from ..evaluators.coverage import coverage
 from ..experiments import wording
+from ..feedback import reconcile
 from ..identity import resolution_report
 from ..planning import planning_report
 
@@ -26,7 +27,9 @@ class Tools:
         return query_report(self.study)
 
     def inspect_responses(self):
-        return response_report(self.study, self.reviewed)
+        return response_report(
+            self.study, self.reviewed, reconcile(self.study, self.reviewed, self.study.board)
+        )
 
     def plan_campaign(self):
         return planning_report(self.study, self.stats)

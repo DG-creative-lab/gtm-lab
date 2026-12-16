@@ -136,7 +136,7 @@ def match(line, items):
             clean.add(canonical(url).rstrip("/"))
         except ValueError:
             continue
-    direct = [r for r in items if r["url"].rstrip("/") in clean]
+    direct = [r for r in items if r["url"].rstrip("/") in clean or r.get("variant_url") in clean]
     text = re.sub(r"https?://\S+", "", text)
     gtins = set()
     invalid_code = False
@@ -181,6 +181,8 @@ def match(line, items):
                         "pack",
                         "url",
                         "product_id",
+                        "sku",
+                        "variant_url",
                         "availability",
                         "price",
                     )
@@ -205,7 +207,13 @@ def match(line, items):
         and not re.search(r"\b(?:decaf|decaffeinated|pods?|capsules?)\b", text)
     ):
         return outcome("Brand only", "The brand alone does not identify a product.")
-    if direct and not named and not gtins:
+    # A linked alternative on a multi-blend brand page can omit the brand name.
+    linked_alternative = (
+        line.role == "Mention"
+        and any(r["kind"] == "Brand" for r in direct)
+        and re.search(r"\b(?:dark|house) (?:blend )?decaf\b", text)
+    )
+    if direct and not named and not gtins and not linked_alternative:
         return outcome(
             "Listing only",
             "The link points to a known page. Check which product the excerpt describes.",
@@ -240,7 +248,11 @@ def match(line, items):
             )
         return outcome(
             "Listing match",
-            "Direct product link and compatible attributes. Check fit and availability.",
+            (
+                "Blend available on the linked page. The link does not select a variant."
+                if len(direct) > 1
+                else "Direct product link and compatible attributes. Check fit and availability."
+            ),
             pool,
         )
     if not blends and not packs and not seller:
@@ -347,7 +359,10 @@ def eligible(line, brief, source):
     if "under £6" in item and any(float(n) >= 6 for n in re.findall(r"£\s*(\d+(?:\.\d+)?)", text)):
         return False
     for offer in line["result"]["candidates"]:
-        if canonical(str(source)).rstrip("/") != offer["url"].rstrip("/"):
+        if canonical(str(source)).rstrip("/") not in {
+            offer["url"].rstrip("/"),
+            offer["variant_url"],
+        }:
             continue
         if offer["availability"] != "Order option" or (ten and offer["pack"] != 10):
             continue
@@ -440,30 +455,67 @@ def query_report(study):
     }
 
 
-def response_report(study, entries):
+def feedback_sources(feedback):
+    return [
+        {
+            "id": str(i),
+            "label": item["label"],
+            "url": item["url"],
+            "claim": item["stage"]
+            + " · "
+            + str(len(item["uses"]))
+            + " linked excerpts. See Digital coverage for evidence.",
+        }
+        for i, item in enumerate(feedback["links"], 1)
+    ]
+
+
+def response_report(study, entries, feedback):
     reviewed = [r for r in study.indexed(entries).values() if "matches" in r]
     trials = [r for r in entries if r["origin"] == "exploration" and r["surface"] != DOTS]
     providers = sum(r["origin"] == "serpapi" for r in entries)
     summary = []
+    changes = []
     for r in reviewed + trials:
         track = "Planned" if r["origin"] == "operator" else "Exploratory"
         label = study.data.profiles[r["case"]].label if track == "Planned" else r["label"]
         context = f"{track} · {r['slot']} · {r['surface']} · {label} · {r['review']['label']}"
         if not r["matches"]:
             summary.append(context + " · No classified product excerpts")
-        for m in r["matches"]:
-            candidates = m["result"]["candidates"]
-            offers = ", ".join(
-                f"{c['label']} {c['blend']} {c['pack'] or '?'} pods" for c in candidates
+        current = feedback["current"].get(r["slot"], [])
+        for i, m in enumerate(r["matches"]):
+            result = current[i] if current else m["result"]
+            candidates = result["candidates"]
+            change = (
+                "" if result["state"] == m["result"]["state"] else " → " + result["state"] + " now"
             )
+            offers = ", ".join(
+                f"{c['label']} {c['blend']} {c['pack'] or '?'} pods"
+                + (" · " + c["sku"] if c.get("sku") else "")
+                for c in candidates
+            )
+            if change:
+                changes.append(
+                    f"{r['surface']} · {label} · {m['role']}"
+                    + (f" #{m['rank']}" if m["rank"] else "")
+                    + f" · {m['result']['state']}{change}"
+                    + (" · " + offers if offers else "")
+                )
             summary.append(
-                f"{context} · {m['role']} · rank {m['rank'] or '—'} · {m['result']['state']}"
+                f"{context} · {m['role']} · rank {m['rank'] or '—'} · {m['result']['state']}{change}"
                 + (" · First pick" if m["pick"] else "")
                 + (" · " + offers if offers else "")
             )
     return {
         "title": "Reviewed response matches",
         "answer": f"{len(reviewed)} planned answers with reviewed product analysis. The project also has {len(trials)} non-personal exploratory answers and {providers} provider samples. Personal cases and provider results are excluded from the matches below. "
+        + (
+            "The catalogue changed product identification only. Ranks and findings remain as recorded.\n"
+            + "\n".join(changes[:6])
+            + "\n"
+            if changes
+            else ""
+        )
         + ("Showing the first 50 entries. " if len(summary) > 50 else "")
         + (
             "Open AI responses for original evidence."
@@ -471,6 +523,7 @@ def response_report(study, entries):
             else "No reviewed product evidence to report yet."
         ),
         "matches": summary[:50],
+        "sources": feedback_sources(feedback),
     }
 
 

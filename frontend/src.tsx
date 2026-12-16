@@ -1049,6 +1049,11 @@ function App() {
                 (active ? (
                   <Discovery
                     key={pid}
+                    open={(slot) =>
+                      showSlot(
+                        data.entries.find((e) => e.slot === slot)?.task || slot,
+                      )
+                    }
                     matching={page === "Product matching"}
                     showMatching={(on) =>
                       go(on ? "Product matching" : "Digital coverage")
@@ -1085,6 +1090,7 @@ function App() {
                     data={data}
                     initial={slot}
                     refresh={() => load(pid, thread)}
+                    discover={() => go("Digital coverage")}
                     inspect={() => fresh(requests.inspect_responses)}
                   />
                 )}

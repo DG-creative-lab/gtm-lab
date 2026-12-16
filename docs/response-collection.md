@@ -29,6 +29,16 @@ Ask **Inspect reviewed AI responses**. The analyst sees summaries of reviewed ex
 
 A verified endorsement requires a compatible profile, an organic top-three recommendation, a matching offer URL and a qualifying reviewed offer. The operator checks current conditions and intent. A listing can be cited, mentioned, ruled out or sponsored without being an organic recommendation. The matcher has no independent way to authenticate a pasted answer or confirm that a shopper could check out.
 
+## Follow an answer into Digital coverage
+
+1. Open [Records](http://127.0.0.1:8774/?responses=records) and select **Linked offers**. [Digital coverage](http://127.0.0.1:8774/?discovery=1) groups the destinations attached to reviewed Grind excerpts. Tracking parameters are removed. Each use keeps its answer ID, observation time, role, original match and catalogue revision. Unassigned sources, private Dots sessions and provider imports stay out.
+2. Choose **Check product page** to inspect just that destination. The UK connector accepts specific public page paths. Other URLs can be added for manual review. Nothing is fetched when reading an answer or asking the analyst a question.
+3. Inspect prices, stock wording and variants against the page. The Grind proposal requires matching product group and variant URLs, distinct merchant IDs and selectors, consistent pack counts and prices, and in-stock offers. Review conflicting or missing information in the source register. A page check alone cannot add an offer.
+4. **Approve variants and rematch** saves a new catalogue revision. Open **View answer** to compare the original and current product identity. The response export keeps original observations and the current interpretation in separate fields. Later catalogue corrections can weaken a match too. Ask the agent **Re-evaluate catalogue matches for these responses**.
+5. A shared product page can contain both a recommended blend and another blend mentioned as an alternative. The link may open on a different default. SKU and variant URL identify the merchant offer. Only reviewed GTIN evidence can establish equivalence across retailers.
+
+The [reconciliation code](../gtm_lab/plugins/ai_visibility/feedback.py) computes current matches from the active catalogue on each read. Discovery revisions are stored separately from immutable responses. A better match never supplies an extra observation or retroactively qualifies an endorsement.
+
 ## Google provider path
 
 Select **SerpApi** on a Google task. Supply a successful UK English export for the exact query and engine or explicitly run a London desktop query with your own key. [AI Mode](https://serpapi.com/google-ai-mode-api) uses one request. [Google Search](https://serpapi.com/ai-overview) can return an inline Overview or require one immediate [panel retrieval](https://serpapi.com/google-ai-overview-api). Check quota before starting. A token-only file cannot trigger a network request.

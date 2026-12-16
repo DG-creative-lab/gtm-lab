@@ -61,6 +61,8 @@ Open [Product matching](http://127.0.0.1:8774/?products=1) from **Digital covera
 
 Open [AI responses](http://127.0.0.1:8774/?responses=1). Choose a planned question or try a generated shopper scenario. Check the first answer against the reviewed catalogue, distinguish paid cards and citations from organic recommendations, then ask **“Inspect reviewed AI responses”**. The [collection guide](docs/response-collection.md) covers personal assistant consent, Google imports, optional live SerpApi searches and what counts towards the baseline.
 
+From **Records → Linked offers**, check newly cited pages, review the variant evidence and compare [original and current matches](docs/response-collection.md#follow-an-answer-into-digital-coverage). Catalogue updates leave the observation and its rank intact.
+
 ### Explore a possible intervention
 
 Switch back to the original **Grind · UK decaf pods** example for this separate [worked case](data/examples/grind.json).

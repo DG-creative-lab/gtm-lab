@@ -168,6 +168,26 @@ def primary_barcodes(url, records):
     return []
 
 
+def variant_identity(url, group, item, offer):
+    """Require the page's own Grind product group, pack and linked variant."""
+    if (
+        urlsplit(url).netloc != "grind.co.uk"
+        or group.get("@type") != "ProductGroup"
+        or group.get("url") != url
+        or not isinstance(group.get("brand"), dict)
+        or group["brand"].get("name") != "Grind"
+    ):
+        return {}
+    link = item.get("url")
+    if not isinstance(link, str) or link != offer.get("url"):
+        return {}
+    selector = re.fullmatch(re.escape(url) + r"\?variant=(\d{1,24})", link)
+    count = re.match(r"([1-9]\d{0,2}) pods?\b", str(item.get("name", "")), re.IGNORECASE)
+    if not selector or not count:
+        return {}
+    return {"selector": selector[1], "pack": int(count[1])}
+
+
 def product_signals(url, schemas):
     """Keep only typed decaf offers from direct pages. Do not interpret aggregate prices."""
     host = urlsplit(url).hostname
@@ -235,6 +255,7 @@ def product_signals(url, schemas):
                         item.get(k) for k in ("gtin", "gtin8", "gtin12", "gtin13", "gtin14")
                     )
                     row = OfferSignal(
+                        **variant_identity(url, group, item, offer),
                         blend=blend,
                         sku=sku,
                         price=price,

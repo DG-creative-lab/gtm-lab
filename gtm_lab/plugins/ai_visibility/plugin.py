@@ -4,10 +4,10 @@ from hashlib import sha256
 
 from .catalogue import INSTRUCTIONS, MANIFEST, SKILLS
 from .collection import tasks
-from .discovery import overview
 from .domain.study import Study
 from .evaluators.answers import LESSONS, assess_output
 from .evaluators.coverage import coverage
+from .feedback import workspace_board
 from .planning import execution_plan
 from .routing import route
 from .tools.registry import bind
@@ -45,7 +45,7 @@ class Visibility:
         """Public catalogue and study data for the workspace and evidence views."""
         return {
             "tasks": tasks(self.study),
-            "discovery": overview(self.study.board, self.study.data.brief),
+            "discovery": workspace_board(self.study, entries, self.study.board),
             "campaign": self.study.data.model_dump(mode="json"),
             "plugin": self.manifest.model_dump(exclude={"tools"}),
             "tools": [t.model_dump() for t in self.manifest.tools],

@@ -1,3 +1,4 @@
+import { LinkedOffers, type Feedback } from "./LinkedOffers";
 import { useState } from "react";
 import {
   Products,
@@ -15,15 +16,15 @@ import {
   GitCompareArrows,
 } from "lucide-react";
 
-type Finding = {
+export type Finding = {
   kind: string;
   match: string;
   pack: number | null;
   price: string;
   availability: string;
   note: string;
-  checked: string;
-  reviewer: string;
+  checked?: string;
+  reviewer?: string;
   variants?: Variant[];
 };
 type Check = {
@@ -32,6 +33,7 @@ type Check = {
   signals: string[];
   barcodes?: string[];
   offers: {
+    selector?: string;
     gtin?: string;
     blend: string;
     sku: string;
@@ -51,6 +53,7 @@ type Page = {
   check: Check | null;
 };
 export type Board = {
+  feedback: Feedback;
   revision: string;
   supported: boolean;
   identity: Identity | null;
@@ -72,6 +75,7 @@ export function Discovery({
   board,
   id,
   subject,
+  open,
   changed,
   matching,
   showMatching,
@@ -80,6 +84,7 @@ export function Discovery({
   board: Board;
   id: string;
   subject: string;
+  open: (slot: string) => void;
   changed: (next: Board) => void;
   matching: boolean;
   showMatching: (on: boolean) => void;
@@ -143,9 +148,13 @@ export function Discovery({
               (next.pages.length - pages.length === 1
                 ? " new link"
                 : " new links")
-          : action === "review"
-            ? "Review saved to this project."
-            : "Added " + (next.pages.length - pages.length) + " new links.",
+          : action === "check_response"
+            ? "Source added to the review queue. The original answer is unchanged."
+            : action === "confirm_offer"
+              ? "Offers added. Linked answers have been checked against the updated catalogue."
+              : action === "review"
+                ? "Review saved to this project."
+                : "Added " + (next.pages.length - pages.length) + " new links.",
       );
       if (action === "add") setUrls("");
     } catch (e) {
@@ -206,6 +215,7 @@ export function Discovery({
         covers one page. Prices and order options reflect the review date. Check
         delivery separately.
       </p>
+      <LinkedOffers board={board} run={run} busy={busy} open={open} />
       <div className="dcStats">
         {[
           [pages.length, "Source pages"],
@@ -502,7 +512,7 @@ export function Discovery({
             <div className="dcLine">
               <details>
                 <summary>
-                  {f ? f.reviewer + " · " + f.checked.slice(0, 10) : p.origin}{" "}
+                  {f ? f.reviewer + " · " + f.checked?.slice(0, 10) : p.origin}{" "}
                   {c ? " · " + c.status : " · Evidence details"}
                 </summary>
                 <p>

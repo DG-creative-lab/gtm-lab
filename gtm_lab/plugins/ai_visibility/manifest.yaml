@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 7
+version: 8
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -55,7 +55,7 @@ tools:
     skill: shopper_queries
   - id: inspect_responses
     label: Inspect responses
-    description: Analyse product matches, organic rank and disposition in reviewed first answers. Never use provider samples as consumer reviews.
+    description: Find new product links and compare captured and current catalogue matches in reviewed responses. Preserve organic rank and role.
     skill: response_attribution
   - id: resolve_products
     label: Compare product identities

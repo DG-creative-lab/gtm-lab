@@ -19,8 +19,8 @@ from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility import collection
-from gtm_lab.plugins.ai_visibility.discovery import Action, overview, supported, update
+from gtm_lab.plugins.ai_visibility import collection, feedback
+from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
 from gtm_lab.plugins.ai_visibility.identity import Pair, listings, selected_pair
 from gtm_lab.plugins.ai_visibility.planning import (
@@ -157,9 +157,16 @@ def create_app(harness, *, personal=False):
         if action.revision != study.board.stamp:
             raise Conflict("Source evidence changed. Reload before saving.")
         try:
-            board = update(
-                study.board, action, study.data.brief, key=request.headers.get("x-serpapi-key", "")
-            )
+            entries = view.captures()
+            if action.action in ("check_response", "confirm_offer"):
+                board = feedback.from_response(study, entries, action)
+            else:
+                board = update(
+                    study.board,
+                    action,
+                    study.data.brief,
+                    key=request.headers.get("x-serpapi-key", ""),
+                )
         except ValueError as exc:
             raise HTTPException(
                 422,
@@ -170,7 +177,7 @@ def create_app(harness, *, personal=False):
         view.save_discovery(
             study.revision, study.stored_stamp, board.stamp, board.model_dump_json()
         )
-        return overview(board, study.data.brief)
+        return feedback.workspace_board(study, entries, board)
 
     @app.post("/api/projects/{project}/chats")
     def chat_new(project: str, spec: NewChat):

@@ -12,7 +12,7 @@ def route(study, question, observations, previous=None):
     ):
         path = ["generate_queries"]
     elif re.search(
-        r"(?:inspect|match|review|analyse|analyze) (?:our |the |collected |reviewed )*(?:ai |platform |shopper )?(?:responses|answers)|response matches|matched recommendations",
+        r"(?:inspect|match|review|analyse|analyze) (?:our |the |collected |reviewed )*(?:ai |platform |shopper )?(?:responses|answers)|response matches|matched recommendations|re-?(?:match|evaluate) .*?(?:catalogue|matches|responses|recommendations)|new (?:product |catalogue )?(?:links|destinations)",
         q,
     ):
         path = ["inspect_responses"]

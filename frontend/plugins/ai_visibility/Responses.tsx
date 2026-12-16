@@ -14,6 +14,8 @@ export type Task = {
   repeat: number;
 };
 type Candidate = {
+  sku?: string;
+  variant_url?: string;
   label: string;
   blend: string;
   pack: number | null;
@@ -47,13 +49,34 @@ function EvidenceLine({ m }: { m: Match }) {
           </a>{" "}
           · {r.blend} · {r.pack || "?"} pods {r.price && " · " + r.price} ·{" "}
           {r.availability}
+          {r.sku && " · " + r.sku}{" "}
+          {r.variant_url && (
+            <a href={r.variant_url} target="_blank" rel="noreferrer">
+              View variant ↗
+            </a>
+          )}
           {r.product_id && " · " + r.product_id}
         </div>
       ))}
     </div>
   ) : null;
 }
-function Saved({ item }: { item: RecordRow }) {
+function Saved({
+  item,
+  data,
+  discover,
+}: {
+  item: RecordRow;
+  data: Workspace;
+  discover: () => void;
+}) {
+  const { feedback, revision } = data.discovery;
+  const current = feedback.current[item.slot];
+  const changed = current && item.catalogue !== revision;
+  const linked = feedback.links.some((l) =>
+    l.uses.some((u) => u.slot === item.slot),
+  );
+
   return (
     <div className="rcSaved">
       <small>
@@ -62,6 +85,18 @@ function Saved({ item }: { item: RecordRow }) {
           [item.location, item.gl, item.hl].filter(Boolean).join(" · ")}
       </small>
       <p>{item.prompt}</p>
+      {linked && (
+        <button onClick={discover}>
+          Check linked offers <ArrowUpRight />
+        </button>
+      )}
+      {changed && (
+        <p className="rcNotice">
+          Original review preserved. Comparing catalogue{" "}
+          {item.catalogue?.slice(0, 8)} with {revision.slice(0, 8)}. Only
+          product identification is re-evaluated.
+        </p>
+      )}
       {item.origin === "serpapi" && (
         <p className="sub">
           SerpApi · {item.representation?.replaceAll("_", " ")} · Unscored
@@ -84,7 +119,20 @@ function Saved({ item }: { item: RecordRow }) {
           </strong>
           <p>{m.quote}</p>
           {m.link && <p>{m.link}</p>}
-          <EvidenceLine m={m} />
+          {changed && current[i] ? (
+            <>
+              <div>
+                At capture · {m.result?.state} → Current · {current[i].state}
+              </div>
+              <EvidenceLine m={{ ...m, result: current[i] }} />
+              <details>
+                <summary>Original catalogue evidence</summary>
+                <EvidenceLine m={m} />
+              </details>
+            </>
+          ) : (
+            <EvidenceLine m={m} />
+          )}
         </div>
       ))}
       {!!item.sources?.length && (
@@ -107,6 +155,8 @@ function exportRows(data: Workspace) {
             project: data.project.name,
             tasks: data.tasks,
             observations: data.entries,
+            currentCatalogue: data.discovery.revision,
+            feedback: data.discovery.feedback,
           },
           null,
           2,
@@ -127,11 +177,13 @@ export function Responses({
   initial,
   refresh,
   inspect,
+  discover,
 }: {
   data: Workspace;
   initial: string;
   refresh: () => Promise<void>;
   inspect: () => void;
+  discover: () => void;
 }) {
   const tasks = data.tasks,
     ids = Object.keys(tasks);
@@ -143,7 +195,9 @@ export function Responses({
             !data.entries.some((r) => r.slot === k || r.slot === "field:" + k),
         ) || ids[0],
   );
-  const [history, showHistory] = useState(false);
+  const [history, showHistory] = useState(
+    new URLSearchParams(location.search).get("responses") === "records",
+  );
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const task = tasks[id];
@@ -218,6 +272,12 @@ export function Responses({
             Only planned consumer reviews contribute to the baseline. Provider
             results, generated tasks and missing answers remain separate.
           </p>
+          {!!data.discovery.feedback.links.length && (
+            <button onClick={discover}>
+              Linked offers · {data.discovery.feedback.links.length}{" "}
+              <ArrowUpRight />
+            </button>
+          )}
           <button className="primary" onClick={inspect}>
             Ask about reviewed matches <ArrowUpRight />
           </button>
@@ -239,7 +299,7 @@ export function Responses({
                         : data.tasks[r.task || ""]?.track || "Exploratory"}{" "}
                   · {r.observed_at.slice(0, 10)} · {r.task || r.slot}
                 </summary>
-                <Saved item={r} />
+                <Saved item={r} data={data} discover={discover} />
               </details>
             ))}
         </>
@@ -287,7 +347,7 @@ export function Responses({
           </div>
           <Capture
             key={id}
-            {...{ data, id, task, busy, setBusy }}
+            {...{ data, id, task, busy, setBusy, discover }}
             entry={saved(id)}
             done={async (msg) => {
               await refresh();
@@ -308,6 +368,7 @@ function Capture({
   busy,
   setBusy,
   entry,
+  discover,
   done,
 }: {
   data: Workspace;
@@ -316,6 +377,7 @@ function Capture({
   busy: boolean;
   setBusy: (b: boolean) => void;
   entry?: RecordRow;
+  discover: () => void;
   done: (msg: string) => Promise<void>;
 }) {
   const [text, setText] = useState(""),
@@ -420,7 +482,7 @@ function Capture({
         </div>
       </div>
       {entry ? (
-        <Saved item={entry} />
+        <Saved item={entry} data={data} discover={discover} />
       ) : (
         <>
           <p className="sub">{task.guidance}</p>
