@@ -3,6 +3,7 @@
 from gtm_lab.harness.ports import Capability
 from gtm_lab.knowledge_base import references
 
+from ..collection import query_report, response_report
 from ..discovery import research_report, supported, verification_report
 from ..domain.study import Study
 from ..evaluators import fit
@@ -20,6 +21,12 @@ class Tools:
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def generate_queries(self):
+        return query_report(self.study)
+
+    def inspect_responses(self):
+        return response_report(self.study, self.reviewed)
 
     def plan_campaign(self):
         return planning_report(self.study, self.stats)
@@ -98,6 +105,8 @@ class Tools:
 HANDLERS = {
     method.__name__: method
     for method in (
+        Tools.generate_queries,
+        Tools.inspect_responses,
         Tools.plan_campaign,
         Tools.discover_sources,
         Tools.verify_coverage,

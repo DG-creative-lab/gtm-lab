@@ -1,0 +1,40 @@
+# From shopper question to reviewed recommendation
+
+[Open AI responses in the local demo](http://127.0.0.1:8774/?responses=1) · [Platform protocol](visibility-platforms.md) · [Product identity](product-identity.md)
+
+## Run one observation
+
+1. Select **Planned** to fill an approved slot. The bundled project has 24 slots across ChatGPT Search and Google AI Mode. **Generated** opens a separate set of eight exploratory tasks. For Muse, Dots and Overviews, [approve a UK discovery campaign](http://127.0.0.1:8774/?plan=grind) with those experiences selected.
+2. Copy the exact question. Follow the platform instructions in the task. Use an authorised session and log the actual settings, location, visible search activity and any carryover. For Dots, obtain permission, disclose the research and wait for acknowledgement first. Keep personal material out of the demonstration.
+3. Paste the redacted first response, including product cards and ads on their own lines. Paste visible public HTTPS links one per line. Use **No answer** for an inaccessible surface, an incomplete answer or a missing Overview. This leaves the question open.
+4. Select **Check catalogue matches**. Review each suggested excerpt against the original. Add missed products, split combined results into exact excerpts, remove irrelevant lines and associate only the destination shown for that specific product. Classify competing products too. Record organic position only when the order is observable. A first pick requires an explicit choice.
+5. Recheck edits and assign the answer-level finding. Confirm the observation time, actual session and supporting evidence. Save once. **Records** preserves the prompt, first answer, catalogue revision, link evidence and reviewed matches. The export includes all project observations, including private cases. Keep it private and redact it before any wider use.
+
+## How the agent helps
+
+Ask **Generate realistic shopper queries**. The [question generator](../gtm_lab/plugins/ai_visibility/collection.py) uses reproducible UK Grind decaf pod templates. It varies Original, Original plus a home composting preference, unspecified machine and Vertuo. The bundled brief adds a ten-pack, a ceiling below £6 before delivery and no subscription. The target brand and sellers are withheld. Overviews use terse search terms. Dots gets one disclosed fictional task. These are experimental controls. They do not estimate how often real shoppers use each wording, recreate private histories or establish how an assistant ranks products.
+
+Ask **Inspect reviewed AI responses**. The analyst sees summaries of reviewed excerpts, with planned and non-personal exploratory observations labelled separately. It cannot dispatch searches or save observations. The report omits raw answer text, personal cases and provider excerpts. Earlier reviews remain readable without inferred rank. Only approved consumer slots count towards baseline coverage.
+
+## Resolve a product before judging suitability
+
+| Observation | How to interpret it |
+| --- | --- |
+| Grind without identifying details | Brand or product family only |
+| House decaf, ten pods and a retailer name | A candidate that still needs a specific destination or reviewed barcode |
+| Waitrose product link with compatible Grind attributes | A reviewed offer. Check machine, order option, pack, price and any subscription conditions |
+| Ocado destination with an unresolved blend | A listing only. The shared count cannot establish the same variant as Waitrose |
+| A reviewed GTIN shared by Waitrose and Peeko | One trade item. The two order options still require separate checks |
+| Contradictory blend, count, seller or barcode | Resolve the conflict before claiming a match |
+
+A verified endorsement requires a compatible profile, an organic top-three recommendation, a matching offer URL and a qualifying reviewed offer. The operator checks current conditions and intent. A listing can be cited, mentioned, ruled out or sponsored without being an organic recommendation. The matcher has no independent way to authenticate a pasted answer or confirm that a shopper could check out.
+
+## Google provider path
+
+Select **SerpApi** on a Google task. Supply a successful UK English export for the exact query and engine or explicitly run a London desktop query with your own key. [AI Mode](https://serpapi.com/google-ai-mode-api) uses one request. [Google Search](https://serpapi.com/ai-overview) can return an inline Overview or require one immediate [panel retrieval](https://serpapi.com/google-ai-overview-api). Check quota before starting. A token-only file cannot trigger a network request.
+
+The [adapter](../gtm_lab/adapters/google_answers.py) keeps search identifiers, provider time, location, representation, text and source links. It discards the original payload. Reconstructed Markdown, partial snippets, ordinary results and missing panels stay unscored. Review provider output against the rendered experience before relying on it. Failed retrievals do not create answers. Log the attempt separately. The older CLI import remains a separate AI Mode file reader.
+
+## Limits and validation
+
+The module uses a single locked review per question ID. Set up a fresh study for another wave. There is no automatic collection from signed-in consumer accounts. No synthetic answer is shipped as field evidence. Run `make check` to exercise routing, selection, seller and barcode conflicts, permissions, storage isolation and the mocked two-request Overview path.

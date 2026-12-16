@@ -24,6 +24,8 @@ def test_installed_analyst():
     expected = {
         "discover_sources",
         "verify_coverage",
+        "generate_queries",
+        "inspect_responses",
         "resolve_products",
         "plan_campaign",
         "read_brief",
@@ -43,6 +45,8 @@ def test_installed_analyst():
     assert skills == {
         "source_discovery",
         "source_verification",
+        "shopper_queries",
+        "response_attribution",
         "product_identity",
         "campaign_planning",
         "campaign_brief",

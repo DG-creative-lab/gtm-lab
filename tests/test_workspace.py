@@ -79,7 +79,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 11
+    assert len(data["tools"]) == 13
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -285,7 +285,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 12 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 14 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -347,9 +347,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 13
+    assert len(data["plugin"]["skills"]) == 15
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 11
+    assert len(data["tools"]) == 13
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -654,3 +654,246 @@ def test_product_resolution_review_and_agent(client):
     assert after["plugin"] != before["plugin"]
     assert after["report"]["comparison"]["state"] == "match"
     assert client.get("/api/workspace").json()["coverage"] == data["coverage"]
+
+
+def response_fixture(data, key="UK-01"):
+    url = data["discovery"]["identity"]["items"][0]["url"]
+    quote = "Grind House Decaf 10 pods at Waitrose"
+    return {
+        "task": key,
+        "prompt": data["tasks"][key]["prompt"],
+        "text": quote,
+        "lines": [{"quote": quote, "link": url, "rank": 1, "role": "Recommended", "pick": True}],
+        "sources": [url],
+        "confirmed": True,
+        "observed_at": "2026-10-01T12:00:00Z",
+        "setup": "test fixture",
+        "revision": data["discovery"]["revision"],
+        "review": {"label": "verified", "note": "Fixture only", "source": url},
+    }
+
+
+def test_response_trials_and_review(client):
+    data = client.get("/api/workspace").json()
+    tasks = data["tasks"]
+    trials = {k: t for k, t in tasks.items() if k.startswith("trial-")}
+    assert len(trials) == 8 and len(data["plan"]) == 24
+    assert all(tasks[k]["prompt"] == s["prompt"] for k, s in data["plan"].items())
+    assert all(
+        "£6" in t["prompt"]
+        and not any(n in t["prompt"].lower() for n in ("grind", "ocado", "waitrose"))
+        for t in trials.values()
+    )
+    tid = new(client)
+    report = events(send(client, tid, "Generate realistic shopper queries for this campaign."))[-1][
+        "result"
+    ]["report"]
+    assert "Vertuo" in str(report["queries"])
+    path = "/api/projects/grind/responses/"
+    row = response_fixture(data)
+    preview = {k: row[k] for k in ("task", "prompt", "text", "sources")}
+    guessed = client.post(path + "analyse", json=preview).json()["matches"]
+    assert guessed[0]["role"] == "Unclassified" and guessed[0]["result"]["state"] == "Candidate"
+    response = client.post(path + "review", json=row)
+    assert response.json()["entry"]["matches"][0]["result"]["state"] == "Listing match"
+    assert not client.post(path + "review", json=row).json()["inserted"]
+    assert client.post(path + "review", json={**row, "setup": "other session"}).status_code == 409
+    trial = response_fixture(data, next(iter(trials)))
+    assert client.post(path + "review", json=trial).json()["entry"]["origin"] == "exploration"
+    attempt = {
+        "task": "UK-02",
+        "prompt": tasks["UK-02"]["prompt"],
+        "reason": "Access blocked",
+        "setup": "fixture",
+    }
+    assert client.post(path + "missing", json=attempt).json()["inserted"]
+    assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 1
+    report = events(send(client, tid, "Inspect reviewed AI responses and show response matches."))[
+        -1
+    ]["result"]["report"]
+    assert len(report["matches"]) == 2
+    assert "Exploratory" in report["matches"][1]
+    assert "Waitrose" in report["matches"][0] and "First pick" in report["matches"][0]
+    assert "test fixture" not in json.dumps(report)
+    other = client.post("/api/projects", json={"name": "Independent", "template": "grind"}).json()[
+        "id"
+    ]
+    assert client.get("/api/workspace?project=" + other).json()["entries"] == []
+
+
+def test_reject_unsupported_attribution(client):
+    data = client.get("/api/workspace").json()
+    row = response_fixture(data)
+    line = row["lines"][0]
+    path = "/api/projects/grind/responses/review"
+    for patch in [
+        {"confirmed": False},
+        {"prompt": "invented"},
+        {"revision": "stale"},
+        {"sources": []},
+        {"lines": []},
+        {"lines": [{**line, "quote": "invented"}]},
+        {"lines": [{**line, "role": "Sponsored"}]},
+        {"lines": [{**line, "rank": 4}]},
+        {"lines": [{**line, "role": "Citation", "rank": None, "pick": False}]},
+        {"review": {**row["review"], "source": "https://example.org/"}},
+        {"review": {"label": "absent", "note": "fixture"}},
+        {
+            "text": "Grind\nGrind pods",
+            "lines": [{**line, "quote": "Grind"}, {**line, "quote": "Grind pods"}],
+        },
+        {"setup": "api_key=private"},
+    ]:
+        assert client.post(path, json={**row, **patch}).status_code == 422, patch
+    for index, quote in [
+        (0, "Grind Dark Decaf"),
+        (0, "Grind 30 pods"),
+        (0, "Grind decaf £6.20"),
+        (0, "Grind at Ocado"),
+        (0, "Grind 12345678"),
+        (0, "Another brand"),
+        (1, "Grind decaf pods"),
+        (2, "Grind House decaf"),
+        (3, "Grind House 30 pods"),
+    ]:
+        url = data["discovery"]["identity"]["items"][index]["url"]
+        bad = {
+            **row,
+            "sources": [url],
+            "text": quote,
+            "lines": [{**line, "link": url, "quote": quote}],
+            "review": {**row["review"], "source": url},
+        }
+        assert client.post(path, json=bad).status_code == 422, quote
+    assert client.get("/api/workspace").json()["entries"] == []
+
+
+def provider_example(prompt, engine="google_ai_mode"):
+    return {
+        "search_parameters": {"engine": engine, "gl": "uk", "hl": "en", "q": prompt},
+        "search_metadata": {
+            "status": "Success",
+            "id": "example",
+            "created_at": "2026-10-01 12:00:00 UTC",
+        },
+    }
+
+
+def test_response_provider_exports(client):
+    data = client.get("/api/workspace").json()
+    key = next(k for k, t in data["tasks"].items() if t["surface"] == "Google AI Mode")
+    prompt = data["tasks"][key]["prompt"]
+    base = {"task": key, "prompt": prompt}
+    path = "/api/projects/grind/responses/google"
+    sample = provider_example(prompt)
+    payload = {
+        **sample,
+        "text_blocks": [{"snippet": "Grind decaf pods"}],
+        "references": [{"link": "https://example.org/pods?utm_medium=example"}],
+    }
+    for bad in [
+        sample,
+        {**payload, "error": "private"},
+        {**payload, "search_parameters": {**sample["search_parameters"], "gl": "us"}},
+        {**payload, "search_parameters": {**sample["search_parameters"], "q": "altered"}},
+        {**payload, "reconstructed_markdown": "api_key=private"},
+    ]:
+        response = client.post(path, json={**base, "raw": json.dumps(bad)})
+        assert response.status_code == 422 and "private" not in response.text
+    assert client.post(path, json={**base, "live": True}).status_code == 422
+    saved = client.post(path, json={**base, "raw": json.dumps(payload)}).json()["entry"]
+    assert saved["representation"] == "partial_snippets" and saved["review"] == "pending"
+    assert saved["matches"][0]["result"]["state"] == "Family only"
+    assert saved["sources"] == ["https://example.org/pods"]
+    assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 0
+
+
+def test_response_disclosure_and_overview_continuation(client, monkeypatch):
+    intake = client.get("/api/planning/example").json()
+    scope = client.post("/api/planning/clarify", json=intake).json()["values"]
+    spec = {"name": "New study", "intake": intake, "scope": scope}
+    revision = client.post("/api/planning/preview", json=spec).json()["revision"]
+    pid = client.post(
+        "/api/planning/approve", json={**spec, "revision": revision, "approved": True}
+    ).json()["id"]
+    data = client.get("/api/workspace?project=" + pid).json()
+    path = f"/api/projects/{pid}/responses/"
+    tasks = data["tasks"]
+    assert {t["surface"] for t in tasks.values()} == set(scope["platforms"])
+    personal = [k for k, t in tasks.items() if t["surface"] == "ChatGPT Dots"]
+    assert len(personal) == 1
+    dot = {
+        "task": personal[0],
+        "prompt": tasks[personal[0]]["prompt"],
+        "text": "Fixture only",
+        "lines": [],
+        "confirmed": True,
+        "observed_at": "2026-10-01T12:00:00Z",
+        "setup": "test",
+        "revision": data["discovery"]["revision"],
+        "review": {"label": "unknown", "note": "fixture"},
+    }
+    assert client.post(path + "review", json=dot).status_code == 422
+    assert (
+        client.post(path + "review", json={**dot, "consent": True}).json()["entry"]["origin"]
+        == "exploration"
+    )
+    key = next(k for k, t in tasks.items() if t["surface"] == "Google AI Overviews")
+    base = {"task": key, "prompt": tasks[key]["prompt"]}
+    sample = provider_example(base["prompt"], "google")
+    no_panel = {**sample, "organic_results": [{"title": "Web only"}]}
+    assert (
+        client.post(path + "google", json={**base, "raw": json.dumps(no_panel)}).json()["entry"][
+            "representation"
+        ]
+        == "no_panel"
+    )
+    sample["search_metadata"]["id"] = "fresh"
+    calls = []
+
+    def fake(params, key):
+        calls.append(params)
+        if params["engine"] == "google":
+            return {**sample, "ai_overview": {"page_token": "temporary_token"}}
+        return {**sample, "ai_overview": {"text_blocks": [{"snippet": "Grind pods"}]}}
+
+    monkeypatch.setattr("gtm_lab.adapters.google_answers.request", fake)
+    result = client.post(
+        path + "google", json={**base, "live": True}, headers={"X-SerpApi-Key": "a" * 25}
+    )
+    assert result.json()["entry"]["text"] == "Grind pods"
+    assert calls[1] == {"engine": "google_ai_overview", "page_token": "temporary_token"}
+    assert "temporary_token" not in result.text and "a" * 25 not in result.text
+    assert client.get("/api/workspace?project=" + pid).json()["coverage"]["reviewed"] == 0
+
+
+def test_response_gtin_and_conflicting_identifiers(client):
+    data = client.get("/api/workspace").json()
+    a, b, *_ = data["discovery"]["identity"]["items"]
+    code = a["gtin"]
+    quotes = [
+        f"Grind House decaf 10 pods GTIN {code.zfill(14)}",
+        "Grind decaf 10 or 30 pods, House and Dark",
+        "Grind decaf 10 pods " + b["url"],
+        f"Grind decaf pods {code} " + b["url"],
+        "Grind coffee",
+        "Other decaf pods",
+        "Grind pods 10 pack " + a["url"] + "?utm_source=fixture",
+    ]
+    body = {
+        "task": "UK-01",
+        "prompt": data["tasks"]["UK-01"]["prompt"],
+        "text": "\n".join(quotes),
+        "lines": [{"quote": q} for q in quotes],
+    }
+    result = client.post("/api/projects/grind/responses/analyse", json=body).json()["matches"]
+    assert [r["result"]["state"] for r in result] == [
+        "Barcode match",
+        "Ambiguous",
+        "Listing only",
+        "Conflict",
+        "Brand only",
+        "Outside catalogue",
+        "Listing match",
+    ]
+    assert {c["label"] for c in result[0]["result"]["candidates"]} == {"Waitrose", "Peeko"}

@@ -12,12 +12,14 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from gtm_lab.adapters.google_answers import sample
 from gtm_lab.adapters.models import MODEL_ID, MODEL_LABEL, ROUTER_ID, live
 from gtm_lab.adapters.sqlite import Conflict
 from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
+from gtm_lab.plugins.ai_visibility import collection
 from gtm_lab.plugins.ai_visibility.discovery import Action, overview, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
 from gtm_lab.plugins.ai_visibility.identity import Pair, listings, selected_pair
@@ -250,6 +252,50 @@ def create_app(harness, *, personal=False):
         return view.review_answer(
             str(operation), review.verdict, review.lesson, review.expected_seq
         )
+
+    @app.post("/api/projects/{project}/responses/{action}")
+    def response_collection(
+        project: str,
+        action: Literal["analyse", "review", "google", "missing"],
+        request: Request,
+        body: dict,
+    ):
+        view = scope(project)
+        spec, plugin = setup(view)
+        study = plugin.study
+        if not spec["active"]:
+            raise Conflict("Activate AI Visibility first.")
+        contract = {
+            "analyse": collection.Preview,
+            "review": collection.Submission,
+            "google": collection.GoogleRequest,
+            "missing": collection.Miss,
+        }
+        try:
+            data = contract[action].model_validate(body)
+            task = collection.tasks(study).get(data.task)
+            if not task or task["prompt"] != data.prompt:
+                raise ValueError("Select the exact question from this project.")
+            if action == "analyse":
+                return {"matches": collection.analyse(study, data), "revision": study.board.stamp}
+            if action == "google":
+                if bool(data.raw) == data.live:
+                    raise ValueError("Choose a file or explicitly start a live search.")
+                row = sample(
+                    study,
+                    data.task,
+                    task,
+                    data.raw,
+                    request.headers.get("x-serpapi-key", "") if data.live else "",
+                )
+            elif action == "missing":
+                row = collection.missed(study, data.task, task, data)
+            else:
+                row = collection.record(study, data)
+            return {"inserted": view.add(row), "entry": row}
+        except ValueError as exc:
+            message = exc.errors()[0]["msg"] if hasattr(exc, "errors") else str(exc)
+            raise HTTPException(422, message) from exc
 
     @app.post("/api/review")
     def record(capture: Capture, project: str = store.default_project):

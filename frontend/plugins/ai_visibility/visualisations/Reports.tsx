@@ -134,10 +134,12 @@ export function Evidence({
         Only reviewed consumer answers count. Model trials and provider exports
         stay separate.
       </p>
-      <h3>Google AI Mode · SerpApi ({imported.length})</h3>
+      <h3>Google provider samples ({imported.length})</h3>
       {imported.map((x) => (
         <details key={x.slot}>
-          <summary>{x.prompt}</summary>
+          <summary>
+            {x.surface} · {x.prompt}
+          </summary>
           <p>
             {[x.observed_at, x.location, x.gl, x.hl]
               .filter(Boolean)
@@ -146,8 +148,9 @@ export function Evidence({
           <b>
             {x.representation === "markdown"
               ? "Reconstructed answer"
-              : "Partial snippets"}{" "}
-            · Pending review
+              : x.representation?.replaceAll("_", " ") ||
+                "Partial snippets"}{" "}
+            · Unscored
           </b>
           <p>{x.text}</p>
           {x.sources?.map((url, i) => (

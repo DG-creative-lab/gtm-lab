@@ -2163,3 +2163,153 @@ dialog:has(.planner) {
     margin: 12px 0;
   }
 }
+
+.responses {
+  overflow-wrap: anywhere;
+}
+.responses .rcTitle,
+.rcControls,
+.rcTabs,
+.rcControls a,
+.responses .rcConfirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.responses .rcTitle {
+  justify-content: space-between;
+}
+.responses .rcTitle h1 {
+  margin: 0;
+}
+.rcTabs {
+  border-bottom: 1px solid var(--line);
+  margin: 22px 0 14px;
+  gap: 16px;
+}
+.rcTabs button {
+  color: var(--quiet);
+  padding: 9px 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.rcTabs button[aria-pressed="true"] {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+.rcGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.rcGrid label {
+  margin: 8px 0;
+  min-width: 0;
+}
+.rcPrompt,
+.rcMatch {
+  border: 1px solid var(--edge);
+  padding: 18px 20px;
+  border-radius: 14px;
+  margin: 4px 0 16px;
+}
+.rcPrompt {
+  background: var(--nav);
+}
+.rcPrompt p {
+  font-size: 18px;
+  line-height: 1.5;
+  margin: 10px 0 18px;
+}
+.rcPrompt small,
+.rcSaved small {
+  color: var(--quiet);
+}
+.rcControls a,
+.rcControls button {
+  font-size: 14px;
+  gap: 6px;
+  padding: 6px 9px;
+}
+.rcControls a {
+  color: inherit;
+}
+.rcControls a svg {
+  width: 16px;
+  height: 16px;
+}
+.rcModes {
+  margin: 18px 0 8px;
+}
+.rcModes button {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 6px 13px;
+}
+.rcModes button[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.responses .short {
+  min-height: 64px;
+}
+.responses .rcConfirm {
+  flex-wrap: nowrap;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.responses input[type="checkbox"] {
+  accent-color: var(--accent);
+  min-width: 16px;
+}
+.rcProvider,
+.rcSaved,
+.rcResult,
+.rcArchive {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.rcResult,
+.rcNotice,
+.responses blockquote {
+  background: var(--nav);
+  border-radius: 8px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.rcNotice,
+.responses blockquote {
+  border-left: 3px solid var(--accent);
+  white-space: pre-wrap;
+}
+.rcResult a {
+  color: inherit;
+  text-decoration: underline;
+}
+.rcArchive {
+  border-bottom: 1px solid var(--line);
+}
+.responses summary {
+  cursor: pointer;
+  padding: 14px 0;
+}
+.responses .primary {
+  margin: 4px 0 14px;
+}
+@media (max-width: 620px) {
+  .rcGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .rcTabs {
+    gap: 10px;
+  }
+  .rcTabs button {
+    font-size: 12px;
+  }
+  .rcMatch,
+  .rcPrompt {
+    padding: 14px;
+  }
+}

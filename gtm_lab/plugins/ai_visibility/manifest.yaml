@@ -1,8 +1,14 @@
 id: ai_visibility
-version: 6
+version: 7
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
+  - id: shopper_queries
+    label: Shopper query design
+    description: Derive realistic unbranded UK buying tasks and matched controls from the approved intent.
+  - id: response_attribution
+    label: Response attribution
+    description: Separate actual reviewed endorsements, exclusions, placements and catalogue matches.
   - id: product_identity
     label: Product identity
     description: Resolve named blends and packs across sellers with reviewed barcode evidence.
@@ -43,6 +49,14 @@ skills:
     label: Presentation
     description: Executive summaries and analyst reports.
 tools:
+  - id: generate_queries
+    label: Generate shopper queries
+    description: Produce comparable discovery questions for UK decaf pod shoppers without naming the brand or a retailer.
+    skill: shopper_queries
+  - id: inspect_responses
+    label: Inspect responses
+    description: Analyse product matches, organic rank and disposition in reviewed first answers. Never use provider samples as consumer reviews.
+    skill: response_attribution
   - id: resolve_products
     label: Compare product identities
     description: Determine whether two reviewed UK decaf pod listings are the same retail item using blend, pack count and GTIN. Return the decision and remaining gaps.

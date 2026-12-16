@@ -32,7 +32,7 @@ Check the account owner’s permission and the intended use before sending. Wait
 
 ## 4 · Google AI Overviews through SerpApi
 
-[SerpApi pricing](https://serpapi.com/pricing) lists 250 free searches per month. This is a published allowance. Engine access and remaining credits on the operator’s account are unverified. The existing [importer](../gtm_lab/adapters/serp.py) accepts successful Google AI Mode exports only.
+[SerpApi pricing](https://serpapi.com/pricing) lists 250 free searches per month. This is a published allowance. Engine access and remaining credits on the operator’s account are unverified. The [response collector](response-collection.md) supports UK English exports and explicit live requests. The [CLI importer](../gtm_lab/adapters/serp.py) accepts successful Google AI Mode exports only.
 
 1. For each search-intent row use standard Google Search (`engine=google`, London UK, `gl=uk`, `hl=en`, desktop). Save the actual location, time and settings. A terse search query and a multi-sentence shopping task differ, even if the buying intent matches.
 2. Read [inline AI Overview results](https://serpapi.com/ai-overview). If a page token is returned, use the [Overview endpoint](https://serpapi.com/google-ai-overview-api) immediately. SerpApi states a one-minute expiry. Budget up to eight requests for four queries before retries. Confirm account charging and cache behaviour first.

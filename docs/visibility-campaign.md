@@ -80,7 +80,7 @@ All consumer tasks specify the UK, decaf, one box of ten under £6 before delive
 
 ## What the agent needs
 
-The [manifest](../gtm_lab/plugins/ai_visibility/manifest.yaml) already supplies thirteen skills and eleven read-only tools. The analyst selects procedures and explains uncertainty. The host validates identities, permissions, budgets, calculations and writes. Each row below describes one or more turns within the existing limits. Names under **Next capability** are proposals.
+The [manifest](../gtm_lab/plugins/ai_visibility/manifest.yaml) already supplies fifteen skills and thirteen read-only tools. The analyst selects procedures and explains uncertainty. The host validates identities, permissions, budgets, calculations and writes. Each row below describes one or more turns within the existing limits. Names under **Next capability** are proposals.
 
 | Campaign step and input | Current tool and skill | Next capability and decision owner |
 | --- | --- | --- |
@@ -171,8 +171,8 @@ For the engineering handoff, record one decision as **claim → answer ID and ex
 
 ## What to build and demonstrate
 
-1. **First build the answer inspector.** Extend [capture and review](../gtm_lab/plugins/ai_visibility/domain/observation.py) with ordered offer rows and versioned reviews. Keep old answers readable as “rank unknown”. Reconcile the log with [coverage](../gtm_lab/plugins/ai_visibility/evaluators/coverage.py). Prove one answer can mention Grind negatively, recommend a competitor and contain a paid card without creating a qualified win.
-2. **Then add collection adapters.** Start with guided local captures and a separate Overview parser alongside [AI Mode](../gtm_lab/adapters/serp.py). Test an absent panel, a timeout, an expired token, a duplicate and a conflicting slot. No case should inflate consumer counts.
+1. **Review a first answer.** The [response collector](response-collection.md) records ordered organic recommendations, paid cards, exclusions, mentions and citations. Reviews are locked. Older captures remain readable without inferred ranks. Review amendments are still future work.
+2. **Validate the provider result.** Compare the [Google parser](../gtm_lab/adapters/google_answers.py) with a real rendered result. Keep provider records and generated tasks separate from the planned consumer baseline.
 3. **Then add the experiment runner and matched comparison.** Version the inputs, test isolation and prevent double dispatch on retries. Expose one trace per forecast and a false-positive counterexample. Keep [agent evaluation and memory](observability.md) separate from campaign outcomes. An approved method can guide the analyst. Shopper history belongs only to that shopper. A successful workflow check never adds a consumer result.
 4. **Hand over an invite-only replay first.** Give the lead a sanitised frozen dataset, no personal logins, provider keys or write access to the operator database. Use a separate disposable session for each visitor. If live questions are enabled, enforce identity, project membership, usage limits and review of exported context. Never expose the current local server directly. This is a deployment plan.
 

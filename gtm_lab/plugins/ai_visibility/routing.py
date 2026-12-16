@@ -7,6 +7,16 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     if re.search(
+        r"generate (?:realistic |some |unbranded )?(?:shopper |shopping )?(?:queries|questions|prompts)|shopper queries|realistic shopper|question variants",
+        q,
+    ):
+        path = ["generate_queries"]
+    elif re.search(
+        r"(?:inspect|match|review|analyse|analyze) (?:our |the |collected |reviewed )*(?:ai |platform |shopper )?(?:responses|answers)|response matches|matched recommendations",
+        q,
+    ):
+        path = ["inspect_responses"]
+    elif re.search(
         r"same (?:retail |exact )?(?:product|pack|pods?|item|blend|sku)|barcodes?|gtins?|product (?:matching|identity|entities)|compare (?:the )?(?:products|blends|packs|waitrose|ocado|peeko)|entity resolution|house (?:decaf )?(?:and|vs|versus) dark|pack sizes?|(?:waitrose|ocado|peeko).*?(?:same|identical|match|versus| vs )|compare.*?(?:house|dark) decaf",
         q,
     ):

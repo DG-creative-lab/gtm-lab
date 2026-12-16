@@ -4,6 +4,7 @@ import { EvaluationHub, TurnChecks } from "./EvaluationHub";
 import type { Feedback } from "./workspace";
 import { Workspace, Run, Route, post, ModelCall } from "./workspace";
 import { suggestions, shopperFor } from "./plugins/ai_visibility/study";
+import { Responses } from "./plugins/ai_visibility/Responses";
 import { Queue } from "./plugins/ai_visibility/ReviewQueue";
 import {
   Findings,
@@ -122,6 +123,9 @@ function Answer({
             </>
           )}
           {r?.commentary && a.slot && <p className="prompt">{a.answer}</p>}
+          {a.matches?.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
           {a.strategy && <StrategyView plan={a.strategy} />}
           {a.queries &&
             Object.entries(a.queries).map(([label, q]) => (
@@ -129,6 +133,11 @@ function Answer({
                 <strong>{label}</strong> · {q}
               </p>
             ))}
+          {a.response_task && (
+            <button onClick={() => show(a.response_task!)}>
+              Open generated questions →
+            </button>
+          )}
           <Findings a={a} campaign={campaign} />
           {a.slot && (
             <>
@@ -296,6 +305,7 @@ function App() {
   useEffect(() => {
     if (!data) return;
     const params = new URLSearchParams();
+    if (page === "Capture queue") params.set("responses", "1");
     if (page === "Product matching") params.set("products", "1");
     if (page === "Digital coverage") params.set("discovery", "1");
     if (page === "Evaluation") params.set("evaluation", evalView);
@@ -377,13 +387,17 @@ function App() {
           init && new URLSearchParams(window.location.search).has("evaluation")
             ? "Evaluation"
             : init &&
-                next.discovery.identity &&
-                new URLSearchParams(window.location.search).has("products")
-              ? "Product matching"
+                Object.keys(next.tasks).length &&
+                new URLSearchParams(window.location.search).has("responses")
+              ? "Capture queue"
               : init &&
-                  new URLSearchParams(window.location.search).has("discovery")
-                ? "Digital coverage"
-                : landing,
+                  next.discovery.identity &&
+                  new URLSearchParams(window.location.search).has("products")
+                ? "Product matching"
+                : init &&
+                    new URLSearchParams(window.location.search).has("discovery")
+                  ? "Digital coverage"
+                  : landing,
         );
         if (
           init &&
@@ -736,11 +750,31 @@ function App() {
               Digital coverage
             </button>
           )}
+          {active && !!Object.keys(data.tasks).length && (
+            <button
+              className={"row " + (page === "Capture queue" ? "selected" : "")}
+              onClick={() =>
+                showSlot(
+                  Object.keys(data.tasks).find(
+                    (k) =>
+                      !data.entries.some(
+                        (r) => r.slot === k || r.slot === "field:" + k,
+                      ),
+                  ) || "",
+                )
+              }
+            >
+              <ClipboardList /> AI responses
+            </button>
+          )}
           {hasPlan && (
             <button
               className={
                 "row " +
-                (["Evidence", "Capture queue"].includes(page) ? "selected" : "")
+                (page === "Evidence" ||
+                (page === "Capture queue" && !Object.keys(data.tasks).length)
+                  ? "selected"
+                  : "")
               }
               onClick={() => go("Evidence")}
             >
@@ -812,7 +846,11 @@ function App() {
             <ChevronDown />
           </button>
           <span className="crumb">
-            {page === "Chat" ? current?.title || "New chat" : page}
+            {page === "Chat"
+              ? current?.title || "New chat"
+              : page === "Capture queue" && Object.keys(data.tasks).length
+                ? "AI responses"
+                : page}
           </span>
           <div className="spacer" />
           {page !== "Chat" && (
@@ -1039,24 +1077,36 @@ function App() {
               {page === "Evidence" && (
                 <Evidence data={data} open={() => showSlot(slot)} />
               )}
-              {page === "Capture queue" && (
-                <>
-                  <button onClick={() => go("Evidence")}>
-                    <ArrowLeft /> Evidence
-                  </button>
-                  {active ? (
-                    <Queue
-                      key={pid}
-                      data={data}
-                      id={slot}
-                      setId={setSlot}
-                      refresh={() => load(pid, thread)}
-                    />
-                  ) : (
-                    <p>Activate AI Visibility to review answers.</p>
-                  )}
-                </>
-              )}
+              {page === "Capture queue" &&
+                active &&
+                !!Object.keys(data.tasks).length && (
+                  <Responses
+                    key={pid}
+                    data={data}
+                    initial={slot}
+                    refresh={() => load(pid, thread)}
+                    inspect={() => fresh(requests.inspect_responses)}
+                  />
+                )}
+              {page === "Capture queue" &&
+                (!active || !Object.keys(data.tasks).length) && (
+                  <>
+                    <button onClick={() => go("Evidence")}>
+                      <ArrowLeft /> Evidence
+                    </button>
+                    {active ? (
+                      <Queue
+                        key={pid}
+                        data={data}
+                        id={slot}
+                        setId={setSlot}
+                        refresh={() => load(pid, thread)}
+                      />
+                    ) : (
+                      <p>Activate AI Visibility to review answers.</p>
+                    )}
+                  </>
+                )}
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
@@ -1079,7 +1129,8 @@ function App() {
                       >
                         Discuss the plan <ArrowUpRight />
                       </button>
-                      {!!data.strategy.slots && (
+                      {(!!data.strategy.slots ||
+                        !!Object.keys(data.tasks).length) && (
                         <button onClick={() => go("Capture queue")}>
                           Review queue
                         </button>
