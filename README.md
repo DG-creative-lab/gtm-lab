@@ -12,6 +12,12 @@ The platform brings together agents, domain-specific skills, research tools, con
 
 [Run the demo](#run-the-demo) · [Add a campaign](docs/onboarding.md) · [Architecture](docs/architecture.md) · [Evaluation and memory](docs/observability.md) · [Original research](docs/research.pdf)
 
+## Plan a visibility campaign
+
+Follow the [Grind workflow](docs/visibility-campaign.md) from a buying question to a matched retest. Open the [interactive walkthrough](docs/visibility-walkthrough.html) locally in a browser to explore how the available evidence changes the decision. The [collection guide](docs/visibility-platforms.md) covers ChatGPT Search, Meta Muse, a personal dot and Google AI Overviews.
+
+The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Muse](data/pilots/grind-muse-v1.json) queues for import as separate projects. These are empty study plans. The bundled demo below retains its original 24-slot design.
+
 ## How the platform fits together
 
 | Layer | What it provides | What changes for the next client or service |
