@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from agent_workspace.bootstrap import default_plugin
 from evaluations.terra import CASES, ROOT, benchmark, run
+from gtm_lab.bootstrap import default_plugin
 
 
 def test_fixture_does_not_change_campaign_or_merge_records():

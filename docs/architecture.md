@@ -1,34 +1,34 @@
 # Architecture map
 
-Agency Agent Workspace is a local modular monolith. One installed plugin, AI Visibility, runs investigations across multiple brand projects. Grind is the bundled example. One local owner can see every project.
+GTM Lab is a local modular monolith. One installed plugin, AI Visibility, runs investigations across multiple brand projects. Grind is the bundled example. One local owner can see every project.
 
 ## Where changes belong
 
 | Responsibility | Owner | Examples |
 | --- | --- | --- |
-| Harness | [harness](../agent_workspace/harness) | Model loop, plugin and store interfaces, execution budgets, memory selection and run events |
-| Workspace | [workspace](../agent_workspace/workspace) | Workspace defaults, onboarding, project and conversation selection |
-| Campaign | [campaigns](../agent_workspace/campaigns) | Validated brief, buyers, evidence plan, wording annotations, offer inputs and persisted snapshot loading |
-| Knowledge base | [knowledge_base](../agent_workspace/knowledge_base) | Reference documents, source claims and evidence excerpts from the selected campaign |
-| AI Visibility | [plugins/ai_visibility](../agent_workspace/plugins/ai_visibility) | Study, review, analysis, experiments, scoring and reporting guidance |
-| Integrations | [adapters](../agent_workspace/adapters) | SQLite, model providers and SerpApi file parsing |
+| Harness | [harness](../gtm_lab/harness) | Model loop, plugin and store interfaces, execution budgets, memory selection and run events |
+| Workspace | [workspace](../gtm_lab/workspace) | Workspace defaults, onboarding, project and conversation selection |
+| Campaign | [campaigns](../gtm_lab/campaigns) | Validated brief, buyers, evidence plan, wording annotations, offer inputs and persisted snapshot loading |
+| Knowledge base | [knowledge_base](../gtm_lab/knowledge_base) | Reference documents, source claims and evidence excerpts from the selected campaign |
+| AI Visibility | [plugins/ai_visibility](../gtm_lab/plugins/ai_visibility) | Study, review, analysis, experiments, scoring and reporting guidance |
+| Integrations | [adapters](../gtm_lab/adapters) | SQLite, model providers and SerpApi file parsing |
 | User interface | [frontend](../frontend) | React workspace, plugin controls, chat and onboarding |
 
-[Bootstrap](../agent_workspace/bootstrap.py) binds the selected snapshot to the installed plugin. [HTTP](../agent_workspace/server.py) and the [CLI](../agent_workspace/__main__.py) provide entry points. The server serves the Vite build from frontend/dist. The only browser source tree is frontend.
+[Bootstrap](../gtm_lab/bootstrap.py) binds the selected snapshot to the installed plugin. [HTTP](../gtm_lab/server.py) and the [CLI](../gtm_lab/__main__.py) provide entry points. The server serves the Vite build from frontend/dist. The only browser source tree is frontend.
 
 ## Inside AI Visibility
 
-- [manifest.yaml](../agent_workspace/plugins/ai_visibility/manifest.yaml) declares the plugin version, ordered skill list, tool descriptions and display labels. [Catalogue validation](../agent_workspace/plugins/ai_visibility/catalogue.py) checks tool IDs against the installed Python functions and validates the installed files at startup. The Plugins screen receives public metadata.
-- [skills](../agent_workspace/plugins/ai_visibility/skills) contains shared instructions and nine short procedures. The model initially sees the directory and common rules. The harness adds selected procedures during the turn. Offline turns use [routing rules](../agent_workspace/plugins/ai_visibility/routing.py).
-- [tools](../agent_workspace/plugins/ai_visibility/tools) binds seven read-only operations to the selected shopper and evidence. Only the host can write a reviewed capture or run a separate paid trial.
-- [domain](../agent_workspace/plugins/ai_visibility/domain) validates captures, matches observation slots and prepares the evidence shown to a shopper.
-- [experiments](../agent_workspace/plugins/ai_visibility/experiments) owns annotated wording comparisons, retest proposals and isolated shopper trials. [Evaluators](../agent_workspace/plugins/ai_visibility/evaluators) calculate fit, eligibility and reviewed coverage.
+- [manifest.yaml](../gtm_lab/plugins/ai_visibility/manifest.yaml) declares the plugin version, ordered skill list, tool descriptions and display labels. [Catalogue validation](../gtm_lab/plugins/ai_visibility/catalogue.py) checks tool IDs against the installed Python functions and validates the installed files at startup. The Plugins screen receives public metadata.
+- [skills](../gtm_lab/plugins/ai_visibility/skills) contains shared instructions and nine short procedures. The model initially sees the directory and common rules. The harness adds selected procedures during the turn. Offline turns use [routing rules](../gtm_lab/plugins/ai_visibility/routing.py).
+- [tools](../gtm_lab/plugins/ai_visibility/tools) binds seven read-only operations to the selected shopper and evidence. Only the host can write a reviewed capture or run a separate paid trial.
+- [domain](../gtm_lab/plugins/ai_visibility/domain) validates captures, matches observation slots and prepares the evidence shown to a shopper.
+- [experiments](../gtm_lab/plugins/ai_visibility/experiments) owns annotated wording comparisons, retest proposals and isolated shopper trials. [Evaluators](../gtm_lab/plugins/ai_visibility/evaluators) calculate fit, eligibility and reviewed coverage.
 - [Visualisations](../frontend/plugins/ai_visibility/visualisations) render the structured results in React. The [review queue](../frontend/plugins/ai_visibility/ReviewQueue.tsx) records human judgements.
-- [Fixtures](../agent_workspace/plugins/ai_visibility/fixtures) contains synthetic test input. [Example campaigns](../data/examples) are separate onboarding data. Real project data stays in the local database.
+- [Fixtures](../gtm_lab/plugins/ai_visibility/fixtures) contains synthetic test input. [Example campaigns](../data/examples) are separate onboarding data. Real project data stays in the local database.
 
 ## Progressive skill discovery
 
-The [shared harness](../agent_workspace/harness/skills.py) uses [Pydantic AI on-demand capabilities](https://pydantic.dev/docs/ai/capabilities/on-demand/). A plugin supplies a tuple of indexed skills and can link an evidence handler to a skill ID. A plugin without skills passes an empty tuple. The plugin owns domain-specific routing.
+The [shared harness](../gtm_lab/harness/skills.py) uses [Pydantic AI on-demand capabilities](https://pydantic.dev/docs/ai/capabilities/on-demand/). A plugin supplies a tuple of indexed skills and can link an evidence handler to a skill ID. A plugin without skills passes an empty tuple. The plugin owns domain-specific routing.
 
 1. On startup the app validates and fingerprints each installed procedure. The index holds its declaration, location and digest. Client files and campaign inputs cannot register skills.
 2. The first model request carries the common analyst instructions, skill IDs and short descriptions, plus the seven read-only tools and the framework loader. The model can request a listed procedure with **load_capability** before choosing an evidence tool.
@@ -53,7 +53,7 @@ The seven tools already execute inside the process. A separate command package w
 | --- | --- | --- |
 | Investigate another brand today | [Create a project](onboarding.md) with its own brief, sources, shopper profiles and questions. Keep client inputs in the campaign snapshot. | Switch between the two projects. Check the brief, evidence, chat history and active tools for each. |
 | Extend AI Visibility | Implement a tool handler, add the manifest entry and update the browser prompt, offline routing and tests. | Check the tool against both the Grind campaign and an unrelated brief with missing inputs. |
-| Install a second service in future | Implement the [plugin contract](../agent_workspace/harness/ports.py), connect it in [bootstrap](../agent_workspace/bootstrap.py), add per-plugin activation and provide compatible inputs, checks and views. The current host still assumes AI Visibility in several places. | Run both services in one project. Disabling one should leave the other available. Check that neither recalls the other's answers or reminders. |
+| Install a second service in future | Implement the [plugin contract](../gtm_lab/harness/ports.py), connect it in [bootstrap](../gtm_lab/bootstrap.py), add per-plugin activation and provide compatible inputs, checks and views. The current host still assumes AI Visibility in several places. | Run both services in one project. Disabling one should leave the other available. Check that neither recalls the other's answers or reminders. |
 | Host multiple tenants in future | Define who owns each workspace, authenticate users and enforce membership on every read and write. Scope stored records, exports, credentials and [review history](observability.md) to the authorised tenant. | Test two tenants with overlapping project names. Attempt direct access using the other tenant's IDs, repeat after revoking membership and check that recall and operation replay respect the same boundaries. |
 
 Restart the service after editing bundled skills. The revision includes campaign data, the manifest, analyst instructions and fingerprints of installed skills. Bump the manifest version for changes in code behaviour.

@@ -8,14 +8,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
 
-from agent_workspace.adapters.models import MODEL_ID, live, offline
-from agent_workspace.adapters.sqlite import SQLiteStore
-from agent_workspace.campaigns.brief import Campaign
-from agent_workspace.harness import Harness
-from agent_workspace.harness.ports import Question
-from agent_workspace.plugins.ai_visibility.domain.study import Study
-from agent_workspace.plugins.ai_visibility.plugin import Visibility
-from agent_workspace.workspace.settings import ProjectSeed
+from gtm_lab.adapters.models import MODEL_ID, live, offline
+from gtm_lab.adapters.sqlite import SQLiteStore
+from gtm_lab.campaigns.brief import Campaign
+from gtm_lab.harness import Harness
+from gtm_lab.harness.ports import Question
+from gtm_lab.plugins.ai_visibility.domain.study import Study
+from gtm_lab.plugins.ai_visibility.plugin import Visibility
+from gtm_lab.workspace.settings import ProjectSeed
 
 ROOT = Path(__file__).resolve().parents[1]
 MATCHED = "Should we ask the retailer to change the short description for Original owners? Compare the wording with and without full product information and explain the limits."
@@ -162,7 +162,7 @@ if __name__ == "__main__":
         parser.error("Choose a new output file to preserve the prior evaluation.")
     model = None
     if args.allow_paid:
-        from agent_workspace.server import personal_key
+        from gtm_lab.server import personal_key
 
         key = personal_key()
         if not key:

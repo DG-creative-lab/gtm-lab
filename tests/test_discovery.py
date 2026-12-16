@@ -8,13 +8,13 @@ import pytest
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from agent_workspace.adapters.models import offline
-from agent_workspace.adapters.sqlite import Conflict, SQLiteStore
-from agent_workspace.bootstrap import default_plugin
-from agent_workspace.harness import Harness
-from agent_workspace.harness.ports import Capability, Question
-from agent_workspace.harness.skills import Skill, index_skills
-from agent_workspace.workspace.settings import SEED
+from gtm_lab.adapters.models import offline
+from gtm_lab.adapters.sqlite import Conflict, SQLiteStore
+from gtm_lab.bootstrap import default_plugin
+from gtm_lab.harness import Harness
+from gtm_lab.harness.ports import Capability, Question
+from gtm_lab.harness.skills import Skill, index_skills
+from gtm_lab.workspace.settings import SEED
 
 
 def scripted(actions, packets):

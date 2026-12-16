@@ -2,7 +2,7 @@
 
 from hashlib import sha256
 
-from agent_workspace.workspace.settings import DATA, EXAMPLES
+from gtm_lab.workspace.settings import DATA, EXAMPLES
 
 from .brief import Campaign, from_brief
 

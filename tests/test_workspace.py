@@ -9,12 +9,12 @@ from fastapi.testclient import TestClient
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from agent_workspace.adapters.models import offline
-from agent_workspace.adapters.sqlite import SQLiteStore
-from agent_workspace.bootstrap import default_plugin
-from agent_workspace.harness import Harness
-from agent_workspace.server import create_app
-from agent_workspace.workspace.settings import SEED
+from gtm_lab.adapters.models import offline
+from gtm_lab.adapters.sqlite import SQLiteStore
+from gtm_lab.bootstrap import default_plugin
+from gtm_lab.harness import Harness
+from gtm_lab.server import create_app
+from gtm_lab.workspace.settings import SEED
 
 
 @pytest.fixture
@@ -130,7 +130,7 @@ def test_live_connection_and_recent_turns(client, monkeypatch):
         assert route == "openai" and key == "sk-" + "x" * 30
         return FunctionModel(model)
 
-    monkeypatch.setattr("agent_workspace.server.live", provider)
+    monkeypatch.setattr("gtm_lab.server.live", provider)
     tid = new(client)
     headers = {"Authorization": "Bearer sk-" + "x" * 30}
     for thread, q in [(tid, "First marker"), (tid, "Follow up"), (new(client), "Other chat")]:
@@ -172,9 +172,9 @@ def test_terra_metadata_and_campaign_validation(client):
 
 
 def test_independent_default_project(tmp_path):
-    from agent_workspace.adapters.sqlite import Conflict
-    from agent_workspace.bootstrap import for_project
-    from agent_workspace.workspace.settings import ProjectSeed
+    from gtm_lab.adapters.sqlite import Conflict
+    from gtm_lab.bootstrap import for_project
+    from gtm_lab.workspace.settings import ProjectSeed
 
     path = tmp_path / "client.db"
     seed = ProjectSeed("tea", "Tea pilot", "brief")
@@ -199,7 +199,7 @@ def test_independent_default_project(tmp_path):
 
 
 def test_database_selection_preserves_original_path(tmp_path, monkeypatch):
-    from agent_workspace.workspace.settings import default_database
+    from gtm_lab.workspace.settings import default_database
 
     monkeypatch.chdir(tmp_path)
     assert default_database().name == "workspace.sqlite"
@@ -213,7 +213,7 @@ def independent_campaign():
     from importlib.resources import files
 
     return json.loads(
-        files("agent_workspace.plugins.ai_visibility").joinpath("fixtures/audio.json").read_text()
+        files("gtm_lab.plugins.ai_visibility").joinpath("fixtures/audio.json").read_text()
     )
 
 
@@ -268,7 +268,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
             return ModelResponse(parts=[ToolCallPart("read_brief", {})])
         return ModelResponse(parts=[TextPart("Result")])
 
-    monkeypatch.setattr("agent_workspace.server.live", lambda *a, **kw: FunctionModel(choose))
+    monkeypatch.setattr("gtm_lab.server.live", lambda *a, **kw: FunctionModel(choose))
     pid = client.post(
         "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
     ).json()["id"]
@@ -310,8 +310,8 @@ def test_invalid_import_is_atomic(client, change):
 
 
 def test_snapshot_survives_reopen_without_example_files(tmp_path, monkeypatch):
-    from agent_workspace.bootstrap import load_plugin
-    from agent_workspace.campaigns import snapshots
+    from gtm_lab.bootstrap import load_plugin
+    from gtm_lab.campaigns import snapshots
 
     path = tmp_path / "work.db"
     store = SQLiteStore(path, seed=SEED)
@@ -332,13 +332,13 @@ def test_snapshot_survives_reopen_without_example_files(tmp_path, monkeypatch):
 
 
 def test_trial_packet_does_not_expose_scoring_or_docs():
-    from agent_workspace.campaigns.brief import Campaign
-    from agent_workspace.plugins.ai_visibility.domain.study import Study
+    from gtm_lab.campaigns.brief import Campaign
+    from gtm_lab.plugins.ai_visibility.domain.study import Study
 
     study = Study(Campaign.model_validate(independent_campaign()))
     packet = study.packet("wired", 0, False)
     assert packet == {"profile": "Wired listener", "facts": ["Earphones"]}
-    from agent_workspace.plugins.ai_visibility.plugin import Visibility
+    from gtm_lab.plugins.ai_visibility.plugin import Visibility
 
     assert "Reference marker" not in Visibility(study).instructions
 

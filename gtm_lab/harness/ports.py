@@ -6,7 +6,7 @@ from typing import Literal, Protocol
 
 from pydantic import Field
 
-from agent_workspace.contracts import Value
+from gtm_lab.contracts import Value
 
 from .skills import InstalledSkill
 

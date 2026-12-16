@@ -2,7 +2,7 @@
 
 from pydantic import Field, HttpUrl, model_validator
 
-from agent_workspace.contracts import Key, Name, Text, Value
+from gtm_lab.contracts import Key, Name, Text, Value
 
 
 class Source(Value):

@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic_ai import Agent, UsageLimits
 
-from agent_workspace.contracts import Value
+from gtm_lab.contracts import Value
 
 from ..domain.study import Study
 

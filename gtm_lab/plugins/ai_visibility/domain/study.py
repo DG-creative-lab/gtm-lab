@@ -1,6 +1,6 @@
 """A campaign snapshot and its eligible observations."""
 
-from agent_workspace.campaigns.brief import Campaign
+from gtm_lab.campaigns.brief import Campaign
 
 from .observation import Capture
 

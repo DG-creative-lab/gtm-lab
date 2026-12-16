@@ -6,8 +6,8 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import Field, model_validator
 
-from agent_workspace.contracts import Name, Text, Value
-from agent_workspace.harness.skills import Skill, index_skills
+from gtm_lab.contracts import Name, Text, Value
+from gtm_lab.harness.skills import Skill, index_skills
 
 from .tools.registry import HANDLERS
 

@@ -2,10 +2,10 @@
 
 from pydantic import Field
 
-from agent_workspace.campaigns.brief import Campaign, from_brief
-from agent_workspace.campaigns.snapshots import initial_snapshot
-from agent_workspace.contracts import Value
-from agent_workspace.knowledge_base.references import Document
+from gtm_lab.campaigns.brief import Campaign, from_brief
+from gtm_lab.campaigns.snapshots import initial_snapshot
+from gtm_lab.contracts import Value
+from gtm_lab.knowledge_base.references import Document
 
 from .settings import TEMPLATES
 

@@ -8,7 +8,7 @@ from pydantic import Field
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import Capability as DeferredCapability
 
-from agent_workspace.contracts import Name, Value
+from gtm_lab.contracts import Name, Value
 
 
 class Skill(Value):

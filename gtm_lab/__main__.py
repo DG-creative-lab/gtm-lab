@@ -16,7 +16,7 @@ from .workspace.settings import SEED, default_database
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="python -m agent_workspace")
+    parser = argparse.ArgumentParser(prog="python -m gtm_lab")
     parser.add_argument("--db", type=Path, default=default_database())
     parser.add_argument("--project", help="Use a saved project ID")
     sub = parser.add_subparsers(dest="cmd", required=True)

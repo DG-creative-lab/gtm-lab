@@ -12,14 +12,14 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from agent_workspace.adapters.models import MODEL_ID, MODEL_LABEL, ROUTER_ID, live
-from agent_workspace.adapters.sqlite import Conflict
-from agent_workspace.bootstrap import load_plugin
-from agent_workspace.contracts import Value
-from agent_workspace.harness import Harness
-from agent_workspace.harness.ports import Question
-from agent_workspace.plugins.ai_visibility.domain.observation import Capture
-from agent_workspace.workspace.projects import (
+from gtm_lab.adapters.models import MODEL_ID, MODEL_LABEL, ROUTER_ID, live
+from gtm_lab.adapters.sqlite import Conflict
+from gtm_lab.bootstrap import load_plugin
+from gtm_lab.contracts import Value
+from gtm_lab.harness import Harness
+from gtm_lab.harness.ports import Question
+from gtm_lab.plugins.ai_visibility.domain.observation import Capture
+from gtm_lab.workspace.projects import (
     NewChat,
     NewProject,
     Toggle,

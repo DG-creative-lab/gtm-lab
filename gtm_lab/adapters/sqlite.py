@@ -7,7 +7,7 @@ from copy import copy
 from pathlib import Path
 from uuid import uuid4
 
-from agent_workspace.workspace.settings import ProjectSeed
+from gtm_lab.workspace.settings import ProjectSeed
 
 
 def encode(obj):

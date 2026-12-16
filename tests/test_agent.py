@@ -8,17 +8,17 @@ from fastapi.testclient import TestClient
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from agent_workspace.adapters.models import live, offline
-from agent_workspace.adapters.serp import parse_serpapi
-from agent_workspace.adapters.sqlite import Conflict, SQLiteStore
-from agent_workspace.bootstrap import default_plugin
-from agent_workspace.harness import Harness
-from agent_workspace.harness.ports import Question
-from agent_workspace.plugins.ai_visibility.domain.observation import Capture
-from agent_workspace.plugins.ai_visibility.experiments.trial import shopper_pair
-from agent_workspace.plugins.ai_visibility.experiments.wording import compare_copy
-from agent_workspace.server import create_app
-from agent_workspace.workspace.settings import SEED
+from gtm_lab.adapters.models import live, offline
+from gtm_lab.adapters.serp import parse_serpapi
+from gtm_lab.adapters.sqlite import Conflict, SQLiteStore
+from gtm_lab.bootstrap import default_plugin
+from gtm_lab.harness import Harness
+from gtm_lab.harness.ports import Question
+from gtm_lab.plugins.ai_visibility.domain.observation import Capture
+from gtm_lab.plugins.ai_visibility.experiments.trial import shopper_pair
+from gtm_lab.plugins.ai_visibility.experiments.wording import compare_copy
+from gtm_lab.server import create_app
+from gtm_lab.workspace.settings import SEED
 
 study = default_plugin().study
 PLAN = study.plan

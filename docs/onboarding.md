@@ -26,7 +26,7 @@ Ask the agent to compare the current and proposed wording. The initial result is
 
 Use **Brief → Export campaign JSON**. Edit the exported file and import it into a new project to keep the previous study reproducible. The export includes reference documents. Chats and reviewed observations stay with the original project.
 
-See the [data contract](../agent_workspace/campaigns/brief.py) and the [complete example](../data/examples/grind.json). The brief needs a brand, at least one shopper and a matching default shopper ID. Optional fields include the following.
+See the [data contract](../gtm_lab/campaigns/brief.py) and the [complete example](../data/examples/grind.json). The brief needs a brand, at least one shopper and a matching default shopper ID. Optional fields include the following.
 
 - Each profile can have aliases and an expected decision of `Fits`, `No fit`, `Ask` or `Unclear`. The expected decision is the evaluation target.
 - Each plan entry identifies a shopper, platform and repetition number. Create one entry per observation.

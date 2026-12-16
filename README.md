@@ -1,8 +1,12 @@
-# Agency Agent Workspace
+# GTM Lab
 
-A workspace for agency teams to run repeatable investigations across client brands. An analyst brings a brief and evidence, an agent applies a service’s methods, and a reviewer decides whether the recommendation is ready to share.
+*An experimentation and automation engine for go-to-market engineering.*
 
-The first service is **AI Visibility Scan**. It asks whether AI assistants recommend a product to the people it suits. The [Grind campaign](data/examples/grind.json) shows why that distinction matters. Recommending the same coffee pods to two different shoppers can help one and mislead the other.
+Customer journeys are becoming part human, part agent. GTM Lab helps teams understand how those journeys are changing, experiment with ways to influence them, measure what works and turn validated methods into repeatable client services.
+
+The platform brings together agents, domain-specific skills, research tools, controlled experiments, evaluation and memory within a shared, extensible architecture. Today these capabilities support one installed plugin, with additional services planned.
+
+**AI Visibility Scan** is the first offering. The [Grind campaign](data/examples/grind.json) is the first pilot. It asks whether AI assistants recommend a product to the people it suits. Recommending the same coffee pods to two different shoppers can help one and mislead the other.
 
 **Current scope** — One local owner, multiple projects and one installed plugin. This interview prototype explores how an agency such as DEPT® could deliver services across brands. The project is independent of both DEPT® and Grind.
 
@@ -12,10 +16,10 @@ The first service is **AI Visibility Scan**. It asks whether AI assistants recom
 
 | Layer | What it provides | What changes for the next client or service |
 | --- | --- | --- |
-| [Workspace](agent_workspace/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
-| [Campaign](agent_workspace/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](agent_workspace/plugins/ai_visibility) | Nine skills, seven read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
-| [Agent harness](agent_workspace/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
+| [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
+| [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Nine skills, seven read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
 **Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
 
@@ -68,20 +72,20 @@ In the lesson test, both conditions got all eight decisions right. Three explana
 
 ## Local operation and data handling
 
-The [Python application](agent_workspace/server.py) serves a React frontend and stores project data in SQLite. Run `make build` after frontend edits and restart the server after Python, bundled skill or knowledge changes.
+The [Python application](gtm_lab/server.py) serves a React frontend and stores project data in SQLite. Run `make build` after frontend edits and restart the server after Python, bundled skill or knowledge changes.
 
 - **Demo** — `make demo` cannot use the owner’s connection. To try live analysis, select OpenAI or OpenRouter and enter your own key in the connection control. The browser holds it in page memory and sends it to the loopback server for each live turn. Disconnect or reload to clear it. Never enter a key in chat.
 - **Personal** — `make run` serves the [personal workspace](http://127.0.0.1:8773/) on port 8773. With an owner-only, Git-ignored `.env.local` containing `OPENAI_API_KEY`, live chat can be selected by default and use the owner’s credits. The database is `.local/workspace.sqlite` or the existing `.local/grind.sqlite` on older installations.
 - **Privacy** — Keep both servers private. Anyone with access to a running instance can read stored chats and use enabled connections. Close the personal server before handing over the machine. Keep client data, keys, raw captures and provider exports out of Git.
 
-[Live analysis](agent_workspace/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. The provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
+[Live analysis](gtm_lab/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. The provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
 
 ### Command line
 
 ```sh
-.venv/bin/python -m agent_workspace --db .local/rehearsal.sqlite ask 'Test clearer wording' --case B
-.venv/bin/python -m agent_workspace --db .local/rehearsal.sqlite history
-.venv/bin/python -m agent_workspace --db .local/rehearsal.sqlite import-serp /path/to/google-ai-mode.json
+.venv/bin/python -m gtm_lab --db .local/rehearsal.sqlite ask 'Test clearer wording' --case B
+.venv/bin/python -m gtm_lab --db .local/rehearsal.sqlite history
+.venv/bin/python -m gtm_lab --db .local/rehearsal.sqlite import-serp /path/to/google-ai-mode.json
 ```
 
 The importer reads a saved SerpApi export without fetching data. Imported records remain pending in **Evidence**.
@@ -92,8 +96,8 @@ The importer reads a saved SerpApi export without fetching data. Imported record
 The CLI reads `OPENAI_API_KEY` or `OPENROUTER_API_KEY` from the process environment. Both commands accept either provider. Review the inputs first. The analyst receives the selected context and tool results. The shopper pair receives isolated synthetic profiles and product text.
 
 ```sh
-.venv/bin/python -m agent_workspace --db .local/private.sqlite ask 'Check the sources' --provider openai --operation analyst-001 --allow-paid
-.venv/bin/python -m agent_workspace --db .local/private.sqlite pair --provider openrouter --case C --depth summary --operation trial-001 --allow-paid
+.venv/bin/python -m gtm_lab --db .local/private.sqlite ask 'Check the sources' --provider openai --operation analyst-001 --allow-paid
+.venv/bin/python -m gtm_lab --db .local/private.sqlite pair --provider openrouter --case C --depth summary --operation trial-001 --allow-paid
 ```
 
 Reusing an identical operation in the same database returns the saved outcome. Investigate interrupted calls before authorising another operation. Both adapters have mock transport tests. The OpenAI chat path has also been exercised live.

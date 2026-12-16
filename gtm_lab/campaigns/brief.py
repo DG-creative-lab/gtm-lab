@@ -7,8 +7,8 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from agent_workspace.contracts import Key, Name, Text, Value
-from agent_workspace.knowledge_base.references import Document, Source
+from gtm_lab.contracts import Key, Name, Text, Value
+from gtm_lab.knowledge_base.references import Document, Source
 
 
 class Profile(Value):

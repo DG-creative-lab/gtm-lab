@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import AwareDatetime, Field, HttpUrl, model_validator
 
-from agent_workspace.contracts import Value
+from gtm_lab.contracts import Value
 
 
 class Review(Value):

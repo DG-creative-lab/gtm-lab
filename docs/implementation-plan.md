@@ -4,7 +4,7 @@
 
 ## Shared application and Terra update · 16 December 2026
 
-The shared package is `agent_workspace`. The [campaign loader](../agent_workspace/campaigns/snapshots.py) resolves the project snapshot for every study. [Onboarding](onboarding.md) supplies project data. The same plugin, skills and tools run for every client. Existing template identifiers are retained for opening earlier work.
+The shared package is `gtm_lab`. The [campaign loader](../gtm_lab/campaigns/snapshots.py) resolves the project snapshot for every study. [Onboarding](onboarding.md) supplies project data. The same plugin, skills and tools run for every client. Existing template identifiers are retained for opening earlier work.
 
 Both live routes target GPT-6.1 Terra. OpenAI completed a live tool test. OpenRouter has mock transport coverage. A future model comparison should measure cost per successful task, latency and grounded answer quality using the same brief and questions.
 
@@ -44,12 +44,12 @@ One Python process serves a React build from localhost. The plugin applies share
 
 | Component | Current contract | Next change |
 |---|---|---|
-| [Composition root](../agent_workspace/__main__.py) and [HTTP](../agent_workspace/server.py) | Assemble one trusted plugin. Loopback UI offers workspace, ask and capture review. Personal model use requires the personal launch flag. The independent demo supports request-scoped keys | Introduce authenticated workspace membership before shared access |
-| [Ports](../agent_workspace/harness/ports.py) and [harness](../agent_workspace/harness/loop.py) | Plugin supplies instructions and tool closures. Pydantic AI runs the loop. The host renders the last executed tool result and stores the trace | Add typed tool result variants, a runner interface, per-request receipts and approved cost ceilings |
-| [Visibility plugin](../agent_workspace/plugins/ai_visibility/plugin.py) and [skills](../agent_workspace/plugins/ai_visibility/skills) | Nine on-demand skills, seven read-only analyst tools and a deterministic offline policy | Add ranked offer review, a brief editor and a decision report |
-| [Study rules](../agent_workspace/plugins/ai_visibility/domain/study.py) and [campaign data](../agent_workspace/campaigns/brief.py) | Shared evaluation of operator annotations, offers, buyer profiles and evidence plans | Add review history for individual claims |
-| [Model routes](../agent_workspace/adapters/models.py) and [trial](../agent_workspace/plugins/ai_visibility/experiments/trial.py) | Offline, OpenAI or OpenRouter. Optional private model pair receives fresh context per arm | Account for cost and resolved model, then compare repeated structured decisions |
-| [SQLite](../agent_workspace/adapters/sqlite.py) and [Google import](../agent_workspace/adapters/serp.py) | Single-owner database, immutable capture slots, operation replay and separate provider records | Versioned runs, superseding reviews, pagination and export |
+| [Composition root](../gtm_lab/__main__.py) and [HTTP](../gtm_lab/server.py) | Assemble one trusted plugin. Loopback UI offers workspace, ask and capture review. Personal model use requires the personal launch flag. The independent demo supports request-scoped keys | Introduce authenticated workspace membership before shared access |
+| [Ports](../gtm_lab/harness/ports.py) and [harness](../gtm_lab/harness/loop.py) | Plugin supplies instructions and tool closures. Pydantic AI runs the loop. The host renders the last executed tool result and stores the trace | Add typed tool result variants, a runner interface, per-request receipts and approved cost ceilings |
+| [Visibility plugin](../gtm_lab/plugins/ai_visibility/plugin.py) and [skills](../gtm_lab/plugins/ai_visibility/skills) | Nine on-demand skills, seven read-only analyst tools and a deterministic offline policy | Add ranked offer review, a brief editor and a decision report |
+| [Study rules](../gtm_lab/plugins/ai_visibility/domain/study.py) and [campaign data](../gtm_lab/campaigns/brief.py) | Shared evaluation of operator annotations, offers, buyer profiles and evidence plans | Add review history for individual claims |
+| [Model routes](../gtm_lab/adapters/models.py) and [trial](../gtm_lab/plugins/ai_visibility/experiments/trial.py) | Offline, OpenAI or OpenRouter. Optional private model pair receives fresh context per arm | Account for cost and resolved model, then compare repeated structured decisions |
+| [SQLite](../gtm_lab/adapters/sqlite.py) and [Google import](../gtm_lab/adapters/serp.py) | Single-owner database, immutable capture slots, operation replay and separate provider records | Versioned runs, superseding reviews, pagination and export |
 | [UI](../frontend/src.tsx) | Conversation, evidence, capture queue and knowledge. Commercial and analyst perspectives share one evidence set | Add drill-down charts once verified offers exist |
 
 Reuse Scout’s separation of decisions from effects, the YouTube agent’s reviewed evidence and activity display, and the GTM platform’s composition root and brief revisions. The code has no runtime dependency on those repositories. [Earlier design notes](design-background.md) explain the framework trade-offs and include an archived study exercise.

@@ -1,7 +1,7 @@
 """Bind only installed, read-only handlers to this turn's case and observations."""
 
-from agent_workspace.harness.ports import Capability
-from agent_workspace.knowledge_base import references
+from gtm_lab.harness.ports import Capability
+from gtm_lab.knowledge_base import references
 
 from ..domain.study import Study
 from ..evaluators import fit

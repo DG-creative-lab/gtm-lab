@@ -1,5 +1,5 @@
 {
-  "name": "agent-workspace-ui",
+  "name": "gtm-lab-ui",
   "private": true,
   "type": "module",
   "scripts": {
