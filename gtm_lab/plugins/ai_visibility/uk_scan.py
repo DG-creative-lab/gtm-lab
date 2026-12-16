@@ -12,6 +12,7 @@ from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .discovery import LIMIT, Board, Check, OfferSignal, Page, canonical
+from .identity import validate_gtin
 
 INDEXES = (
     "https://grind.co.uk/collections/decaf",
@@ -70,12 +71,16 @@ class Extract(HTMLParser):
         self.text = []
         self.schemas = []
         self.in_schema = False
+        self.product_data = []
+        self.in_next = False
         self.headings = []
         self.links = []
         self.skip = 0
         self.heading = False
 
     def handle_starttag(self, tag, attrs):
+        if tag == "script" and not self.skip:
+            self.in_next = dict(attrs).get("id") == "__NEXT_DATA__"
         if tag == "script" and not self.skip and dict(attrs).get("type") == "application/ld+json":
             self.in_schema = True
         if tag in {"style", "script", "template", "noscript", "svg"}:
@@ -90,12 +95,15 @@ class Extract(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "script":
             self.in_schema = False
+            self.in_next = False
         if tag in {"style", "script", "template", "noscript", "svg"}:
             self.skip = max(0, self.skip - 1)
         if tag in {"h1", "title"}:
             self.heading = False
 
     def handle_data(self, data):
+        if self.in_next or (self.skip and "Shopify.current_product = Object.assign" in data):
+            self.product_data.append(data)
         if self.in_schema and len(data) < 500000:
             self.schemas.append(data)
         if not self.skip:
@@ -124,6 +132,40 @@ def links(index, extracted):
         if len(candidates) >= 6:
             break
     return candidates
+
+
+def valid_codes(values):
+    codes = set()
+    for value in values:
+        if isinstance(value, str) and value:
+            try:
+                codes.add(validate_gtin(value))
+            except ValueError:
+                continue
+    return sorted(codes)
+
+
+def primary_barcodes(url, records):
+    """Only the featured product may contribute page-level codes, never recommendations."""
+    u = urlsplit(url)
+    for raw in records:
+        try:
+            if u.netloc == "www.waitrose.com":
+                product = json.loads(raw)["props"]["pageProps"]["product"]
+                if product["id"] == u.path.split("/")[-1] and product["brand"] == "Grind":
+                    values = product.get("barCodes")
+                    if isinstance(values, list):
+                        return valid_codes(values)
+            if u.netloc == "peeko.co.uk":
+                marker = "Shopify.current_product = Object.assign({},"
+                _, _, data = raw.partition(marker)
+                product = json.JSONDecoder().raw_decode(data.lstrip())[0]
+                variants = product["variants"]
+                if product["handle"] == u.path.split("/")[-1] and len(variants) == 1:
+                    return valid_codes([variants[0]["barcode"]])
+        except (ValueError, KeyError, IndexError, TypeError, RecursionError):
+            continue
+    return []
 
 
 def product_signals(url, schemas):
@@ -189,7 +231,16 @@ def product_signals(url, schemas):
                         "SoldOut": "Out of stock",
                         "PreOrder": "Preorder",
                     }.get(state, "Unknown")
-                    row = OfferSignal(blend=blend, sku=sku, price=price, availability=status)
+                    codes = valid_codes(
+                        item.get(k) for k in ("gtin", "gtin8", "gtin12", "gtin13", "gtin14")
+                    )
+                    row = OfferSignal(
+                        blend=blend,
+                        sku=sku,
+                        price=price,
+                        availability=status,
+                        gtin=codes[0] if len(codes) == 1 else "",
+                    )
                     if row not in offers:
                         offers.append(row)
                     if len(offers) == 6:
@@ -235,6 +286,7 @@ def inspect(url):
             status="Signals found" if offers or signals else "No clear signals",
             signals=signals,
             offers=offers,
+            barcodes=primary_barcodes(url, doc.product_data),
             digest=digest,
         ), {}
     except HTTPError as error:

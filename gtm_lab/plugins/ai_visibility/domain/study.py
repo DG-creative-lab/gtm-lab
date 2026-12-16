@@ -2,13 +2,31 @@
 
 from gtm_lab.campaigns.brief import Campaign
 
-from ..discovery import Board, initial
+from ..discovery import Board, initial, supported
 from .observation import Capture
 
 
 class Study:
     def __init__(self, campaign: Campaign, prior_revision=None, *, discovery=None):
         self.board = Board.model_validate_json(discovery) if discovery else initial(campaign.brief)
+        self.stored_stamp = self.board.stamp
+        if discovery and supported(campaign.brief):
+            # Supplement pre-resolution research rows only. Operator findings always win.
+            seeds = {p.url: p.finding for p in initial(campaign.brief).pages}
+            pages = []
+            for page in self.board.pages:
+                f = page.finding
+                if (
+                    f
+                    and f.reviewer == "Research"
+                    and not f.variants
+                    and page.url in seeds
+                    and page.origin == "UK research"
+                    and seeds[page.url].variants
+                ):
+                    page = page.model_copy(update={"finding": seeds[page.url]})
+                pages.append(page)
+            self.board = self.board.model_copy(update={"pages": pages})
         self.data = campaign
         self.revision = campaign.revision
         self.prior_revision = prior_revision

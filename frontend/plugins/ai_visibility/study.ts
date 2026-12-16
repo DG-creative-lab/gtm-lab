@@ -41,6 +41,8 @@ export function shopperFor(text: string, previous: string, campaign: Campaign) {
 export function suggestions(campaign: Campaign) {
   const brand = campaign.brief.brand;
   const requests: Record<string, string> = {
+    resolve_products:
+      "Do these two sellers offer the same product? Compare the first two retail listings.",
     discover_sources: "Prepare search queries for this product and market.",
     verify_coverage:
       "Where is " +

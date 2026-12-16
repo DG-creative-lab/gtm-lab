@@ -79,7 +79,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 10
+    assert len(data["tools"]) == 11
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -285,7 +285,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 11 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 12 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -347,9 +347,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 12
+    assert len(data["plugin"]["skills"]) == 13
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 10
+    assert len(data["tools"]) == 11
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -615,3 +615,42 @@ def test_explicit_search_budget_and_no_provider_key_in_evidence(client, monkeypa
     assert response.json()["pages"][-1]["finding"] is None
     saved = client.get("/api/workspace").text
     assert key not in saved and "IGNORE ME" not in saved
+
+
+def test_product_resolution_review_and_agent(client):
+    data = client.get("/api/workspace").json()
+    board = data["discovery"]
+    path = "/api/projects/grind/discovery"
+    a, b, c, *_ = board["identity"]["items"]
+    assert board["identity"]["comparison"]["state"] == "unresolved"
+    pair = {"revision": board["revision"], "left": a["id"], "right": c["id"]}
+    assert client.post(path + "/compare", json=pair).json()["state"] == "match"
+    assert client.post(path + "/compare", json={**pair, "right": "unknown"}).status_code == 422
+    assert client.post(path + "/compare", json={**pair, "right": a["id"]}).status_code == 422
+    other = client.post("/api/projects", json={"name": "Other"}).json()["id"]
+    assert client.post(path.replace("grind", other) + "/compare", json=pair).status_code == 409
+    tid = new(client)
+    question = "Are Waitrose and Ocado selling the same product?"
+    before = events(send(client, tid, question))[-1]["result"]
+    assert before["skills"][0]["id"] == "product_identity"
+    assert before["report"]["comparison"]["state"] == "unresolved"
+    body = {
+        "revision": board["revision"],
+        "action": "review",
+        "urls": [b["url"]],
+        "evidence": {
+            "kind": "Retailer",
+            "match": "Named blend",
+            "pack": 10,
+            "note": "Synthetic test of a controlled barcode match.",
+            "variants": [{"blend": "House decaf", "gtin": "5060574950211"}],
+        },
+    }
+    assert client.post(path, json=body).status_code == 422
+    body["evidence"]["variants"][0]["gtin"] = a["gtin"]
+    assert client.post(path, json=body).json()["identity"]["comparison"]["state"] == "match"
+    assert client.post(path + "/compare", json=pair).status_code == 409
+    after = events(send(client, tid, question))[-1]["result"]
+    assert after["plugin"] != before["plugin"]
+    assert after["report"]["comparison"]["state"] == "match"
+    assert client.get("/api/workspace").json()["coverage"] == data["coverage"]

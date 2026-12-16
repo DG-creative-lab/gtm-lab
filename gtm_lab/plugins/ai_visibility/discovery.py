@@ -11,6 +11,8 @@ from pydantic import AnyHttpUrl, Field, TypeAdapter, field_validator, model_vali
 
 from gtm_lab.contracts import Name, Value
 
+from .identity import Variant, gtin_key, inventory, validate_gtin
+
 URL = TypeAdapter(AnyHttpUrl)
 PILOT = Path(__file__).resolve().parents[3] / "data/examples/grind-uk-sources.json"
 LIMIT = 50
@@ -42,9 +44,21 @@ class Evidence(Value):
     availability: Literal["Order option", "Sold out", "Listing only", "Unknown"] = "Unknown"
     price: str = Field(default="", pattern=r"^(?:£\d{1,5}\.\d{2})?$")
     note: str = Field(min_length=8, max_length=480)
+    variants: list[Variant] = Field(default_factory=list, max_length=2, exclude_if=lambda v: not v)
 
     @model_validator(mode="after")
     def direct_only(self):
+        if self.variants:
+            if self.kind not in ("Brand", "Retailer") or self.match == "Different product":
+                raise ValueError("Only a reviewed seller can identify a matching pack.")
+            blends = {v.blend for v in self.variants}
+            if len(blends) != len(self.variants) or ("Unknown" in blends and len(blends) > 1):
+                raise ValueError("Choose distinct named blends or a single unspecified blend.")
+            if (self.match == "Named blend") != ("Unknown" not in blends):
+                raise ValueError("The selected product match and blend must agree.")
+            ids = [gtin_key(v.gtin) for v in self.variants if v.gtin]
+            if len(ids) != len(set(ids)):
+                raise ValueError("Different blends cannot share a barcode on this listing.")
         if (self.kind not in ("Brand", "Retailer") or self.match == "Different product") and (
             self.availability != "Unknown" or self.price
         ):
@@ -63,6 +77,9 @@ class OfferSignal(Value):
     price: str
     availability: str
 
+    gtin: str = Field(default="", exclude_if=lambda v: not v)
+    _barcode = field_validator("gtin")(validate_gtin)
+
     def describe(self):
         return " · ".join(x for x in (self.blend, self.sku, self.price, self.availability) if x)
 
@@ -73,6 +90,12 @@ class Check(Value):
     signals: list[str] = Field(default_factory=list)
     offers: list[OfferSignal] = Field(default_factory=list)
     digest: str = ""
+    barcodes: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
+
+    @field_validator("barcodes")
+    @classmethod
+    def valid_barcodes(cls, codes):
+        return [validate_gtin(v) for v in codes if v]
 
 
 class Page(Value):
@@ -243,6 +266,7 @@ def overview(board, brief):
         "cautions": {page.url: caution(page) for page in board.pages if caution(page)},
         "revision": board.stamp,
         "supported": supported(brief),
+        "identity": inventory(board) if supported(brief) else None,
         "queries": queries(brief),
     }
 

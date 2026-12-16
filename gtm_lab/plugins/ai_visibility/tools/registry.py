@@ -3,17 +3,19 @@
 from gtm_lab.harness.ports import Capability
 from gtm_lab.knowledge_base import references
 
-from ..discovery import research_report, verification_report
+from ..discovery import research_report, supported, verification_report
 from ..domain.study import Study
 from ..evaluators import fit
 from ..evaluators.coverage import coverage
 from ..experiments import wording
+from ..identity import resolution_report
 from ..planning import planning_report
 
 
 class Tools:
     def __init__(self, study: Study, question, reviewed):
         self.study = study
+        self.question = question
         self.reviewed = reviewed
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
@@ -27,6 +29,11 @@ class Tools:
 
     def verify_coverage(self):
         return verification_report(self.study.board, self.study.data.brief)
+
+    def resolve_products(self):
+        return resolution_report(
+            self.study.board, self.question.text, supported(self.study.data.brief)
+        )
 
     def read_brief(self):
         return {
@@ -94,6 +101,7 @@ HANDLERS = {
         Tools.plan_campaign,
         Tools.discover_sources,
         Tools.verify_coverage,
+        Tools.resolve_products,
         Tools.read_brief,
         Tools.inspect_coverage,
         Tools.check_sources,

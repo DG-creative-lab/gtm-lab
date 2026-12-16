@@ -1,10 +1,18 @@
 import { useState } from "react";
 import {
+  Products,
+  VariantInputs,
+  readVariants,
+  type Variant,
+  type Identity,
+} from "./Products";
+import {
   ArrowUpRight,
   Download,
   RefreshCw,
   Plus,
   ScanSearch,
+  GitCompareArrows,
 } from "lucide-react";
 
 type Finding = {
@@ -16,12 +24,20 @@ type Finding = {
   note: string;
   checked: string;
   reviewer: string;
+  variants?: Variant[];
 };
 type Check = {
   at: string;
   status: string;
   signals: string[];
-  offers: { blend: string; sku: string; price: string; availability: string }[];
+  barcodes?: string[];
+  offers: {
+    gtin?: string;
+    blend: string;
+    sku: string;
+    price: string;
+    availability: string;
+  }[];
   digest: string;
 };
 type Page = {
@@ -37,6 +53,7 @@ type Page = {
 export type Board = {
   revision: string;
   supported: boolean;
+  identity: Identity | null;
   queries: Record<string, string>;
   pages: Page[];
   indexes: Record<string, Check>;
@@ -56,12 +73,16 @@ export function Discovery({
   id,
   subject,
   changed,
+  matching,
+  showMatching,
   ask,
 }: {
   board: Board;
   id: string;
   subject: string;
   changed: (next: Board) => void;
+  matching: boolean;
+  showMatching: (on: boolean) => void;
   ask: () => void;
 }) {
   const [filter, setFilter] = useState("All");
@@ -133,6 +154,26 @@ export function Discovery({
       setBusy(false);
     }
   }
+  if (matching && board.identity)
+    return (
+      <Products
+        key={board.revision}
+        identity={board.identity}
+        id={id}
+        revision={board.revision}
+        back={() => showMatching(false)}
+        review={(url) => {
+          const f = pages.find((p) => p.url === url)?.finding;
+          setKind(f?.kind || "Retailer");
+          setMatch(f?.match || "Product family");
+          setPanel(url);
+          setFilter("All");
+          setStatus("");
+          setError("");
+          showMatching(false);
+        }}
+      />
+    );
   function download() {
     const a = document.createElement("a");
     const url = URL.createObjectURL(
@@ -195,6 +236,12 @@ export function Discovery({
           >
             <RefreshCw />
             Check public pages
+          </button>
+        )}
+        {board.identity && (
+          <button disabled={busy} onClick={() => showMatching(true)}>
+            <GitCompareArrows />
+            Compare products
           </button>
         )}
         <button disabled={busy} onClick={() => toggle("add")}>
@@ -408,7 +455,11 @@ export function Discovery({
               <>
                 <div className="dcTags">
                   {[
-                    f.match,
+                    f.variants
+                      ?.map((v) =>
+                        v.blend === "Unknown" ? "Blend unclear" : v.blend,
+                      )
+                      .join(" / ") || f.match,
                     f.pack && f.pack + " pods",
                     f.price,
                     f.availability !== "Unknown" && f.availability,
@@ -421,12 +472,21 @@ export function Discovery({
                 <p className="dcNote">{f.note}</p>
               </>
             )}
+            {c?.barcodes?.length ? (
+              <p className="sub">Page barcode · {c.barcodes.join(", ")}</p>
+            ) : null}
             {!!c?.offers.length && (
               <div className="dcOffers">
                 <strong>Product markup · {c.at.slice(0, 10)}</strong>
                 {c.offers.map((offer, i) => (
                   <div key={i}>
-                    {[offer.blend, offer.sku, offer.price, offer.availability]
+                    {[
+                      offer.blend,
+                      offer.sku,
+                      offer.gtin,
+                      offer.price,
+                      offer.availability,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </div>
@@ -496,6 +556,7 @@ export function Discovery({
                     evidence: {
                       kind,
                       match,
+                      variants: readVariants(fields),
                       pack: Number(fields.get("pack")) || null,
                       availability: fields.get("availability") || "Unknown",
                       price: fields.get("price") || "",
@@ -514,6 +575,7 @@ export function Discovery({
                   <label>
                     Source
                     <select
+                      autoFocus
                       value={kind}
                       onChange={(e) => setKind(e.target.value)}
                     >
@@ -585,6 +647,14 @@ export function Discovery({
                     </label>
                   )}
                 </div>
+                {board.supported &&
+                  shop(kind) &&
+                  match !== "Different product" && (
+                    <VariantInputs
+                      named={match === "Named blend"}
+                      variants={f?.variants || []}
+                    />
+                  )}
                 <label>
                   Evidence from this check
                   <textarea

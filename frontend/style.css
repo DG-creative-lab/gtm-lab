@@ -2021,3 +2021,145 @@ dialog:has(.planner) {
   font-weight: 510;
   color: var(--fg);
 }
+
+.products {
+  overflow-wrap: anywhere;
+}
+.products .backSources {
+  padding: 6px 0;
+  margin-bottom: 20px;
+  color: var(--quiet);
+}
+.products h1 {
+  margin-bottom: 4px;
+}
+.productPickers,
+.productFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.productPickers label {
+  min-width: 0;
+  margin: 18px 0 8px;
+}
+.productPickers select {
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.productVerdict {
+  display: flex;
+  gap: 13px;
+  background: var(--tint);
+  border-radius: 14px;
+  padding: 18px 20px;
+  color: var(--em);
+  margin: 0 0 20px;
+}
+.productVerdict.match {
+  background: color-mix(in srgb, #20965b 15%, var(--bg));
+  color: color-mix(in srgb, #20965b 65%, var(--fg));
+}
+.productVerdict.different {
+  background: var(--hover);
+  color: var(--fg);
+}
+.productVerdict svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.productVerdict strong {
+  font-size: 17px;
+  font-weight: 580;
+}
+.productVerdict p,
+.productSide p,
+.products details p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--fg);
+  margin-top: 6px;
+}
+.productSide {
+  border-top: 1px solid var(--edge);
+  padding-top: 17px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.productSide a {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  text-decoration: none;
+  font-size: 17px;
+  font-weight: 580;
+}
+.productSide dl {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  gap: 10px;
+  font-size: 13px;
+  margin: 18px 0;
+}
+.productSide dt,
+.productSide p,
+.products details p {
+  color: var(--quiet);
+}
+.productSide dd {
+  margin: 0;
+  font-weight: 520;
+}
+.productSide .code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.025em;
+}
+.productSide .missing {
+  color: var(--em);
+}
+.productSide p {
+  margin: 6px 0 16px;
+}
+.productSide button {
+  margin-top: auto;
+  padding: 8px 13px;
+  background: var(--nav);
+  border: 1px solid var(--edge);
+  font-size: 13px;
+}
+.products details {
+  margin-top: 22px;
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+}
+.variantInputs {
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .productFacts,
+  .productPickers {
+    grid-template-columns: 1fr;
+  }
+  .productPickers {
+    margin: 15px 0;
+    gap: 5px;
+  }
+  .productPickers label {
+    margin: 0;
+  }
+  .productVerdict {
+    padding: 15px;
+    gap: 9px;
+  }
+  .productVerdict svg {
+    width: 19px;
+  }
+  .productSide dl {
+    margin: 12px 0;
+  }
+}

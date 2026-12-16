@@ -1,8 +1,11 @@
 id: ai_visibility
-version: 5
+version: 6
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
+  - id: product_identity
+    label: Product identity
+    description: Resolve named blends and packs across sellers with reviewed barcode evidence.
   - id: source_discovery
     label: Source discovery
     description: Find potential distribution and discussion sources for the confirmed product and market.
@@ -40,6 +43,10 @@ skills:
     label: Presentation
     description: Executive summaries and analyst reports.
 tools:
+  - id: resolve_products
+    label: Compare product identities
+    description: Determine whether two reviewed UK decaf pod listings are the same retail item using blend, pack count and GTIN. Return the decision and remaining gaps.
+    skill: product_identity
   - id: discover_sources
     label: Discover sources
     description: Build market-specific search queries and inspect the project’s saved discovery inventory. A new web scan requires the operator.

@@ -49,6 +49,7 @@ type Page =
   | "Evaluation"
   | "Chat"
   | "Digital coverage"
+  | "Product matching"
   | "Plugins"
   | "Evidence"
   | "Capture queue"
@@ -295,6 +296,7 @@ function App() {
   useEffect(() => {
     if (!data) return;
     const params = new URLSearchParams();
+    if (page === "Product matching") params.set("products", "1");
     if (page === "Digital coverage") params.set("discovery", "1");
     if (page === "Evaluation") params.set("evaluation", evalView);
     if (pid !== data.default_project) params.set("project", pid);
@@ -375,9 +377,13 @@ function App() {
           init && new URLSearchParams(window.location.search).has("evaluation")
             ? "Evaluation"
             : init &&
-                new URLSearchParams(window.location.search).has("discovery")
-              ? "Digital coverage"
-              : landing,
+                next.discovery.identity &&
+                new URLSearchParams(window.location.search).has("products")
+              ? "Product matching"
+              : init &&
+                  new URLSearchParams(window.location.search).has("discovery")
+                ? "Digital coverage"
+                : landing,
         );
         if (
           init &&
@@ -719,7 +725,10 @@ function App() {
           {active && (
             <button
               className={
-                "row " + (page === "Digital coverage" ? "selected" : "")
+                "row " +
+                (["Product matching", "Digital coverage"].includes(page)
+                  ? "selected"
+                  : "")
               }
               onClick={() => go("Digital coverage")}
             >
@@ -998,10 +1007,14 @@ function App() {
                   ))}
                 </>
               )}
-              {page === "Digital coverage" &&
+              {(page === "Digital coverage" || page === "Product matching") &&
                 (active ? (
                   <Discovery
                     key={pid}
+                    matching={page === "Product matching"}
+                    showMatching={(on) =>
+                      go(on ? "Product matching" : "Digital coverage")
+                    }
                     id={pid}
                     subject={[
                       data.campaign.brief.brand,

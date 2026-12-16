@@ -18,8 +18,9 @@ from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility.discovery import Action, overview, update
+from gtm_lab.plugins.ai_visibility.discovery import Action, overview, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
+from gtm_lab.plugins.ai_visibility.identity import Pair, listings, selected_pair
 from gtm_lab.plugins.ai_visibility.planning import (
     Approval,
     Intake,
@@ -131,6 +132,19 @@ def create_app(harness, *, personal=False):
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
+    @app.post("/api/projects/{project}/discovery/compare")
+    def compare_products(project: str, selection: Pair):
+        spec, plugin = setup(scope(project))
+        study = plugin.study
+        if not spec["active"] or not supported(study.data.brief):
+            raise Conflict("Select an active UK Grind decaf pod campaign.")
+        if selection.revision != study.board.stamp:
+            raise Conflict("The evidence changed. Reload before comparing.")
+        try:
+            return selected_pair(listings(study.board), selection)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     @app.post("/api/projects/{project}/discovery")
     def discover(project: str, action: Action, request: Request):
         view = scope(project)
@@ -151,7 +165,9 @@ def create_app(harness, *, personal=False):
                 if hasattr(exc, "errors")
                 else str(exc),
             ) from exc
-        view.save_discovery(study.revision, study.board.stamp, board.stamp, board.model_dump_json())
+        view.save_discovery(
+            study.revision, study.stored_stamp, board.stamp, board.model_dump_json()
+        )
         return overview(board, study.data.brief)
 
     @app.post("/api/projects/{project}/chats")

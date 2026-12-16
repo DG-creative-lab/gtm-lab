@@ -80,7 +80,7 @@ All consumer tasks specify the UK, decaf, one box of ten under £6 before delive
 
 ## What the agent needs
 
-The [manifest](../gtm_lab/plugins/ai_visibility/manifest.yaml) already supplies twelve skills and ten read-only tools. The analyst selects procedures and explains uncertainty. The host validates identities, permissions, budgets, calculations and writes. Each row below describes one or more turns within the existing limits. Names under **Next capability** are proposals.
+The [manifest](../gtm_lab/plugins/ai_visibility/manifest.yaml) already supplies thirteen skills and eleven read-only tools. The analyst selects procedures and explains uncertainty. The host validates identities, permissions, budgets, calculations and writes. Each row below describes one or more turns within the existing limits. Names under **Next capability** are proposals.
 
 | Campaign step and input | Current tool and skill | Next capability and decision owner |
 | --- | --- | --- |
