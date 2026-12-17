@@ -162,25 +162,34 @@ def negative_subject(text):
         claim = re.search(rf"\b{predicate}", subject)
         if not claim:
             continue
-        action = sale.search(subject, 1, claim.start())
-        if not action:
+        actions = list(sale.finditer(subject, 1, claim.start()))
+        if not actions:
             return True
-        # Work back from the compatibility verb. A relative clause about
-        # the seller can itself contain a sale, and an unrelated condition
-        # ("if ordered online") can modify a sale embedded in the subject.
-        complement = subject[action.end() : claim.start()]
+        # Use the nearest transaction, since the seller can itself have a
+        # relative clause ("retailer that offers subscriptions charges ...").
+        complement = subject[actions[-1].end() : claim.start()].strip()
+        if re.search(r"\bto$", complement):
+            continue
+        # A relative clause may include an attributed claim ("pods
+        # that customers say work") or coordinate several properties.
         relative = (
-            r"\b(?:that|which|who) "
-            r"(?:(?:we|you|they|i) \w+ |[^,;]{1,60} (?:and|or) )?"
-            rf"(?:(?:can|could|will|would|should|may|might|must|do|does) )?{modifiers}$"
+            r"\b(?:that|which|who)\b"
+            r"(?: .+ (?:(?:say|report|claim|believe|know|confirm|find|think|"
+            r"expect|promise|state|agree|certify|guarantee)s?|and|or))?"
+            r"(?: (?:can|could|will|would|should|may|might|must|do|does))? "
+            rf"{modifiers}$"
         )
-        conditional = (
-            r"\b(?:when|if|whenever|where|provided|unless) "
-            r"(?!(?:\w+ ){0,7}(?:is|are|was|were|has|have) )"
-            r"(?!\w+ed (?:$|online |offline |\w+ly |\b(?:in|by|on|from|at) ))"
-            r"(?:[\w’-]+ ){1,8}$"
-        )
-        if not re.search(rf"{relative}|{conditional}|\bto $", complement):
+        if re.search(relative, complement + " "):
+            continue
+        # A condition must lead into the fit predicate. A complete clause
+        # ("if you order online") or reduced passive ("if ordered online")
+        # ends before it and leaves the original negative subject in scope.
+        condition = re.search(r"\b(?:when|if|whenever|where|provided|unless) (.+)$", complement)
+        if not condition or re.search(
+            r"^\w+ed(?:$| (?:online|offline|\w+ly|in|by|on|from|at)\b)"
+            r"|^(?:i|we|you|they|he|she) |\b(?:is|are|was|were|has|have)\b",
+            condition[1],
+        ):
             return True
     return False
 
