@@ -17,14 +17,22 @@ TASTER = "https://grind.co.uk/products/taster-pack-pods"
 HOUSE = TASTER + "?variant=40922412449849"
 PAGES = {"grind": TASTER, "variant": HOUSE, "torrie": TORRIE}
 SKUS = {"grind": "PODTRIAL-D", "torrie": "WKB-250767"}
-PACK_CHECK_VERSION = 1
+PACK_CHECK_VERSION = 2
 PACK_UNIT = r"(?:(?:home[ -])?compostable[ -]+)?(?:pods?|capsules?|packs?)"
 MULTIPACK = re.compile(
     rf"\b(\d{{1,5}})\s*(?:[x×]|-?(?:boxes?|packs?)\s+of)\s*(\d{{1,5}})[\s-]*{PACK_UNIT}\b"
     rf"|\b(\d{{1,5}})[\s-]*{PACK_UNIT}\s*[x×]\s*(\d{{1,5}})\b",
     re.IGNORECASE,
 )
+BOX_COUNT = re.compile(
+    r"\b([0-9]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[\s‑-]+box(?:es)?\b",
+    re.IGNORECASE,
+)
 FLIGHT_PUSH = re.compile(r"\s*self\.__next_f\.push\((\[.*\])\);?\s*", re.DOTALL)
+# React Flight uses a hex row ID and an optional tag. These tags use a byte length
+# instead of a newline to delimit the payload.
+FLIGHT_ROW = re.compile(rb"[0-9a-f]+:([TAOobUSsLlGgMmV])?")
+FLIGHT_LENGTH = re.compile(rb"([0-9a-f]{1,8}),")
 STATES = {
     "InStock": "in_stock",
     "OutOfStock": "out_of_stock",
@@ -95,7 +103,10 @@ def pack_evidence(text):
             re.IGNORECASE,
         )
     )
-    return counts, any(int(first or last) != 1 for first, _, _, last in bundles)
+    multiple_boxes = any(
+        count.casefold().lstrip("0") not in {"1", "one"} for count in BOX_COUNT.findall(text)
+    )
+    return counts, multiple_boxes or any(int(first or last) != 1 for first, _, _, last in bundles)
 
 
 def flight_data(scripts):
@@ -114,8 +125,31 @@ def flight_data(scripts):
                 chunks.append(b64decode(event[1], validate=True))
         except (ValueError, RecursionError):
             continue
-    # Flight rows can span any number of inline chunks, including at UTF-8 byte boundaries.
-    return b"".join(chunks).decode("utf-8", errors="replace")
+    return b"".join(chunks)
+
+
+def flight_models(data):
+    position = 0
+    while position < len(data):
+        header = FLIGHT_ROW.match(data, position)
+        if not header:
+            raise ValueError("Invalid Flight row header")
+        start = header.end()
+        if header[1]:
+            length = FLIGHT_LENGTH.match(data, start)
+            if not length:
+                raise ValueError("Invalid Flight row length")
+            position = length.end() + int(length[1], 16)
+            if position > len(data):
+                raise ValueError("Incomplete byte-framed Flight row")
+            continue
+
+        end = data.find(b"\n", start)
+        if end == -1:
+            raise ValueError("Incomplete newline-framed Flight row")
+        if data.startswith(b"{", start):
+            yield json.loads(data[start:end])
+        position = end + 1
 
 
 def torrie_is_single_box(doc, item):
@@ -128,23 +162,19 @@ def torrie_is_single_box(doc, item):
 
     # Accept storefront data only for the selected product's slug, SKU and name.
     slug = urlsplit(TORRIE).path.rsplit("/", 1)[-1]
-    for line in flight_data(doc.product_segments).split("\n"):
-        key, _, raw = line.partition(":")
-        if not re.fullmatch(r"[0-9a-f]+", key) or not raw.startswith("{"):
-            continue
-        try:
-            product = json.loads(raw)
-        except (ValueError, RecursionError):
-            continue
-        size = product.get("pack_size")
-        if (
-            product.get("slug") == slug
-            and product.get("linnworks_sku") == item["sku"]
-            and product.get("name") == item["name"]
-            and product.get("pack_unit") in ("pods", "capsules")
-            and isinstance(size, int)
-        ):
-            counts.add(size)
+    try:
+        for product in flight_models(flight_data(doc.product_segments)):
+            size = product.get("pack_size")
+            if (
+                product.get("slug") == slug
+                and product.get("linnworks_sku") == item["sku"]
+                and product.get("name") == item["name"]
+                and product.get("pack_unit") in ("pods", "capsules")
+                and isinstance(size, int)
+            ):
+                counts.add(size)
+    except (ValueError, RecursionError):
+        return False
     return counts == {10}
 
 

@@ -92,7 +92,7 @@ def torrie_item():
     }
 
 
-def torrie_payload(item, *, split=False, binary=False, **extra):
+def torrie_record(item, **extra):
     product = {
         "slug": TORRIE.rsplit("/", 1)[-1],
         "linnworks_sku": item["sku"],
@@ -101,7 +101,11 @@ def torrie_payload(item, *, split=False, binary=False, **extra):
         "pack_unit": "pods",
         **extra,
     }
-    record = "1e:" + json.dumps(product, ensure_ascii=False) + "\n"
+    return "1e:" + json.dumps(product, ensure_ascii=False) + "\n"
+
+
+def torrie_payload(item, *, split=False, binary=False, **extra):
+    record = torrie_record(item, **extra)
     if binary:
         data = record.encode()
         boundary = data.index("é".encode()) + 1
@@ -142,6 +146,40 @@ def test_related_product_cannot_supply_torrie_pack_evidence(name):
         assert "error" in pages.inspect("torrie", html(item) + torrie_payload(item))
 
 
+@pytest.mark.parametrize("tag", [b"T", b"o"])
+@pytest.mark.parametrize("pack_size", [10, 20])
+def test_torrie_reads_model_rows_after_byte_framed_rows(tag, pack_size):
+    item = torrie_item()
+    if pack_size == 20:
+        item["description"] = "10 pods"
+    content = "Torrié café\nmenu".encode() if tag == b"T" else b"\xff\n\x00"
+    framed = b"2:" + tag + f"{len(content):x},".encode() + content
+    prefix = flight_chunk(3, b64encode(framed[:-1]).decode()) + flight_chunk(
+        3, b64encode(framed[-1:]).decode()
+    )
+    result = pages.inspect(
+        "torrie", html(item) + prefix + torrie_payload(item, pack_size=pack_size)
+    )
+    if pack_size == 10:
+        assert result["price"] == "4.49"
+    else:
+        assert "error" in result
+
+
+def test_torrie_does_not_read_model_like_text_inside_a_byte_framed_row():
+    item = {**torrie_item(), "description": "10 pods"}
+    content = "Torrié café\n" + torrie_record(item, pack_size=20)
+    framed = f"2:T{len(content.encode()):x},{content}"
+    result = pages.inspect("torrie", html(item) + flight_chunk(1, framed))
+    assert result["price"] == "4.49"
+
+
+def test_torrie_cannot_verify_a_truncated_byte_framed_row():
+    item = {**torrie_item(), "description": "10 pods"}
+    result = pages.inspect("torrie", html(item) + flight_chunk(1, "2:Tff,incomplete"))
+    assert "error" in result
+
+
 def test_torrie_can_use_pack_evidence_on_its_own_product():
     item = {**torrie_item(), "description": "A box containing 10 home compostable capsules."}
     assert pages.inspect("torrie", html(item))["price"] == "4.49"
@@ -163,7 +201,16 @@ def test_torrie_pack_records_can_span_flight_chunks(binary):
 
 
 @pytest.mark.parametrize(
-    "quantity", ["2 × 10 pods", "2x10 pods", "2 boxes of 10 pods", "10 pods x 2"]
+    "quantity",
+    [
+        "2 × 10 pods",
+        "2x10 pods",
+        "2 boxes of 10 pods",
+        "10 pods x 2",
+        "2 boxes, 10 pods each",
+        "10 pods per box (2 boxes)",
+        "Two boxes with 10 pods each",
+    ],
 )
 def test_torrie_rejects_a_multipack_even_with_single_box_storefront_data(quantity):
     item = {**torrie_item(), "name": f"Decaf Pods — {quantity}"}
@@ -171,12 +218,19 @@ def test_torrie_rejects_a_multipack_even_with_single_box_storefront_data(quantit
 
 
 @pytest.mark.parametrize(
-    ("quantity", "multipack"), [("2 × 10 pods", ""), ("10 pods", "2"), ("1 × 10 pods", "")]
+    ("quantity", "multipack"),
+    [
+        ("2 × 10 pods", ""),
+        ("2 boxes, 10 pods each", ""),
+        ("10 pods", "2"),
+        ("1 × 10 pods", ""),
+        ("1 box, 10 pods", ""),
+    ],
 )
 def test_feed_compares_a_single_box(quantity, multipack):
     content = (
         "id,title,link,price,availability,gtin,item_group_id,multipack\n"
-        f"PODTRIAL-D,Grind House Decaf {quantity},{HOUSE},4.75 GBP,in_stock,4006381333931,g,{multipack}"
+        f'PODTRIAL-D,"Grind House Decaf {quantity}",{HOUSE},4.75 GBP,in_stock,4006381333931,g,{multipack}'
     )
     study = default_plugin().study
     study.merchant["pages"]["variant"]["gtin"] = "4006381333931"
@@ -197,10 +251,15 @@ def test_torrie_checks_conflicts_after_many_small_flight_chunks():
     assert "error" in pages.inspect("torrie", html(item) + prefix + conflict)
 
 
-def test_older_torrie_scan_requires_a_refresh_before_feed_comparison(monkeypatch):
+@pytest.mark.parametrize("previous_pack_check", [None, 1])
+def test_older_torrie_scan_requires_a_refresh_before_feed_comparison(
+    monkeypatch, previous_pack_check
+):
     study = default_plugin().study
     state = study.merchant
     state["origin"] = "Project scan"
+    if previous_pack_check is not None:
+        state["pack_check"] = previous_pack_check
     content = (
         "id,title,link,price,availability\n"
         f"WKB-250767,Torrié Decaf 10 pods,{TORRIE},4.49 GBP,in_stock"
@@ -217,7 +276,8 @@ def test_older_torrie_scan_requires_a_refresh_before_feed_comparison(monkeypatch
     assert merchant.compare_feed(content, "torrie", study.merchant)["page"] == "torrie"
 
 
-def test_feed_imports_without_pack_check_need_reimport():
+@pytest.mark.parametrize("previous_pack_check", [None, 1])
+def test_feed_imports_with_an_older_pack_check_need_reimport(previous_pack_check):
     study = default_plugin().study
     study.merchant["feeds"]["grind"] = {
         "issues": [],
@@ -226,6 +286,8 @@ def test_feed_imports_without_pack_check_need_reimport():
         "checked": study.merchant["checked"],
         "at": "2026-12-17T08:00:00Z",
     }
+    if previous_pack_check is not None:
+        study.merchant["feeds"]["grind"]["pack_check"] = previous_pack_check
     assert "Reimport" in merchant.readiness(study)["feeds"]["grind"]["status"]
 
 
