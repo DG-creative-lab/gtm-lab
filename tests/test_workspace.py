@@ -2663,12 +2663,16 @@ def test_validation_wave_requires_the_frozen_shopping_constraints(client, item, 
     assert created.status_code == 200
     project = created.json()["id"]
     workspace = client.get("/api/workspace", params={"project": project}).json()
-    tasks = [q for q in workspace["tasks"].values() if q["track"] == "Validation"]
+    v1 = {q["id"] for q in baseline["validation"]["questions"]}
+    assert len(v1) == 4
+    v2 = {q["id"] for q in baseline["candidates"]["fresh"]["questions"]}
+    assert v2 == {"candidate-v2-1", "candidate-v2-2"} and v2.isdisjoint(v1)
+    tasks = {key for key, q in workspace["tasks"].items() if q["track"] == "Validation"}
     if eligible:
-        assert len(tasks) == 4
+        assert tasks & v1 == v1 and tasks & v2 == v2
         assert workspace["validation"]["questions"] == baseline["validation"]["questions"]
     else:
-        assert not tasks
+        assert tasks.isdisjoint(v1 | v2)
         assert workspace["validation"] is None
         reply = events(
             send(client, new(client, project), "Show the ChatGPT holdout results.", project=project)
@@ -2713,7 +2717,9 @@ def test_validation_wave_respects_approved_shopper_machine(
         for profile in seed["campaign"]["profiles"].values()
     )
     wave_ids = {q["id"] for q in seed["validation"]["questions"]}
+    candidate_ids = {q["id"] for q in seed["candidates"]["fresh"]["questions"]}
     assert len(wave_ids) == 4
+    assert candidate_ids == {"candidate-v2-1", "candidate-v2-2"}
     question = (
         machine_question
         if machine_question.endswith("?")
@@ -2753,13 +2759,66 @@ def test_validation_wave_respects_approved_shopper_machine(
         send(client, new(client, project), "Show the ChatGPT holdout results.", project=project)
     )[-1]["result"]["report"]
     if eligible:
-        assert queued == wave_ids
+        assert queued & wave_ids == wave_ids and queued & candidate_ids == candidate_ids
         assert workspace["validation"]["questions"] == seed["validation"]["questions"]
         assert reply["validation"] == workspace["validation"]
     else:
-        assert not queued
+        assert queued.isdisjoint(wave_ids | candidate_ids)
         assert workspace["validation"] is None
         assert "validation" not in reply
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Which competitors were recommended first?", ["compare_offers"]),
+        ("Compare Torrié prices at MaxiCoffee", ["compare_competitors"]),
+        ("Show candidate discovery.", ["discover_candidates"]),
+        (
+            "Which competitors should we track for the UK ten-pack?",
+            ["discover_candidates"],
+        ),
+        (
+            "Does expanding the catalogue improve predictions for ChatGPT? Compare retrieval coverage.",
+            ["discover_candidates", "compare_candidate_coverage"],
+        ),
+        ("Show the ChatGPT holdout results.", ["validate_simulation"]),
+    ],
+)
+def test_candidate_routing_preserves_comparison_and_validation(client, question, expected):
+    result = events(send(client, new(client), question))[-1]["result"]
+    assert [e["tool"] for e in result["events"]] == expected
+
+
+def test_candidate_reports_link_each_validated_record_with_the_same_timestamp(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import candidates, validation
+
+    waves = [validation.frozen(), candidates.frozen()]
+    for module, wave in zip((validation, candidates), waves, strict=True):
+        wave["sealed_at"] = "2000-01-01T00:00:00Z"
+        monkeypatch.setattr(module, "frozen", lambda saved=wave: saved)
+    workspace = client.get("/api/workspace").json()
+    slots = []
+    for wave in waves:
+        completed, pending = wave["questions"][:2]
+        assert pending["id"] in workspace["tasks"]
+        capture = response_fixture(workspace, completed["id"])
+        capture.update(observed_at="2020-01-01T12:00:00Z")
+        response = client.post("/api/projects/grind/responses/review", json=capture)
+        assert response.status_code == 200
+        entry = response.json()["entry"]
+        assert entry["forecast"] == wave["digest"]
+        slots.append(entry["slot"])
+
+    now = client.get("/api/workspace").json()["candidates"]
+    result = events(send(client, new(client), "Compare candidate coverage"))[-1]["result"]
+    report = result["report"]["candidates"]
+    for name, slot in zip(("replay", "fresh"), slots, strict=True):
+        assert report[name] == now[name]
+        completed, pending = now[name]["questions"][:2]
+        assert completed["slot"] == slot == "field:" + completed["id"]
+        assert completed["at"] == "2020-01-01T12:00:00Z"
+        assert "slot" not in pending
 
 
 def test_candidate_report_and_new_merchant_leads_are_project_scoped(client):
@@ -2792,3 +2851,59 @@ def test_candidate_report_and_new_merchant_leads_are_project_scoped(client):
         "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
     ).json()["id"]
     assert client.get("/api/workspace?project=" + other).json()["candidates"] is None
+
+
+@pytest.mark.parametrize("in_frozen_feed", [False, True])
+def test_candidate_pending_excludes_rejected_sources_for_the_current_project(
+    client, in_frozen_feed
+):
+    initial = client.get("/api/workspace").json()
+    original = initial["candidates"]
+    url = "https://example.org/decaf-ten-pods-experimental"
+    if in_frozen_feed:
+        saved_urls = {p["url"] for p in initial["discovery"]["pages"]}
+        url = next(p["url"] for p in original["pending"] if p["url"] not in saved_urls)
+
+    other = client.post("/api/projects", json={"name": "Second Grind", "template": "grind"}).json()[
+        "id"
+    ]
+    for project in ("grind", other):
+        board = client.get("/api/workspace", params={"project": project}).json()["discovery"]
+        added = client.post(
+            f"/api/projects/{project}/discovery",
+            json={"action": "add", "urls": [url], "revision": board["revision"]},
+        )
+        assert added.status_code == 200
+
+    pending = client.get("/api/workspace").json()
+    other_before = client.get("/api/workspace", params={"project": other}).json()
+    lead = next(p for p in pending["candidates"]["pending"] if p["url"] == url)
+    assert "Project leads" in lead["via"]
+    assert (len(lead["via"]) > 1) is in_frozen_feed
+    note = "This listing is for caffeinated capsules."
+    reviewed = client.post(
+        "/api/projects/grind/discovery",
+        json={
+            "action": "review",
+            "urls": [url],
+            "revision": pending["discovery"]["revision"],
+            "evidence": {"kind": "Retailer", "match": "Different product", "note": note},
+        },
+    )
+    assert reviewed.status_code == 200
+    now = client.get("/api/workspace").json()
+    source = next(p for p in now["discovery"]["pages"] if p["url"] == url)
+    assert source["finding"]["match"] == "Different product" and source["finding"]["note"] == note
+    assert now["candidates"]["pending"] == [
+        p for p in pending["candidates"]["pending"] if p["url"] != url
+    ]
+    for key in ("shortlist", "groups", "products", "digest", "fresh", "replay"):
+        assert now["candidates"][key] == original[key]
+    report = events(send(client, new(client), "Compare candidate coverage"))[-1]["result"]["report"]
+    count = len(now["candidates"]["pending"])
+    assert report["candidates"]["pending_count"] == count
+    assert f"{count} additional links need review" in report["answer"]
+    assert url not in json.dumps(report)
+    other_after = client.get("/api/workspace", params={"project": other}).json()
+    assert other_after["candidates"] == other_before["candidates"]
+    assert other_after["discovery"] == other_before["discovery"]
