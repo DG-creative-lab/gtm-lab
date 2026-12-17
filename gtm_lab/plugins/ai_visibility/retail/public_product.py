@@ -7,8 +7,9 @@ import socket
 import time
 from hashlib import sha256
 from html import unescape
+from html.parser import HTMLParser
 from http.client import HTTPSConnection
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import uk_scan
 from ..discovery import canonical
@@ -23,6 +24,12 @@ def host(url):
 def product_link(raw):
     if not isinstance(raw, str) or len(raw) > 600 or "\\" in raw or any(ord(c) < 32 for c in raw):
         raise ValueError("Invalid URL")
+    if any(
+        k not in {"variant", "sku", "id", "product_id", "gclid", "fbclid"}
+        and not k.startswith("utm_")
+        for k, _ in parse_qsl(urlsplit(raw).query, keep_blank_values=True)
+    ):
+        raise ValueError("Unknown product selector")
     url = canonical(raw)
     u = urlsplit(url)
     if (
@@ -121,7 +128,7 @@ def same_url(raw, url):
     if not isinstance(raw, str) or not raw.strip():
         return False
     try:
-        return canonical(urljoin(url, raw)).rstrip("/") == url.rstrip("/")
+        return product_link(urljoin(url, raw)).rstrip("/") == url.rstrip("/")
     except (ValueError, TypeError):
         return False
 
@@ -155,6 +162,91 @@ def brand_hint(url, targets):
     return ""
 
 
+class ProductMarkup(HTMLParser):
+    """Read explicit Schema.org meta/link properties within a single Product scope."""
+
+    VOID = frozenset(
+        [
+            "area",
+            "base",
+            "br",
+            "col",
+            "embed",
+            "hr",
+            "img",
+            "input",
+            "link",
+            "meta",
+            "param",
+            "source",
+            "track",
+            "wbr",
+        ]
+    )
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.products = []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        parent = self.stack[-1][1] if self.stack else None
+        scope = parent
+        prop = a.get("itemprop")
+        if tag in {"template", "noscript", "svg"} or parent is False:
+            scope = False
+        elif "itemscope" in a:
+            scope = None
+            kind = (a.get("itemtype") or "").replace("http://", "https://")
+            if kind == "https://schema.org/Product":
+                scope = {"@type": "Product"}
+                self.products.append(scope)
+            elif (
+                parent
+                and parent["@type"] == "Product"
+                and (
+                    (prop == "offers" and kind == "https://schema.org/Offer")
+                    or (prop == "brand" and kind == "https://schema.org/Brand")
+                )
+            ):
+                scope = {"@type": kind.split("/")[-1]}
+                if prop in parent:
+                    parent[prop] = None
+                else:
+                    parent[prop] = scope
+        elif (
+            scope
+            and prop
+            in {
+                "url",
+                "name",
+                "description",
+                "price",
+                "priceCurrency",
+                "availability",
+                "gtin",
+                "gtin8",
+                "gtin12",
+                "gtin13",
+                "gtin14",
+            }
+            and tag in {"meta", "link"}
+        ):
+            value = a.get("content" if tag == "meta" else "href")
+            if prop in scope and scope[prop] != value:
+                scope["_conflict"] = True
+            scope[prop] = value
+        if len(self.stack) > 256:
+            raise ValueError("Nested markup limit")
+        if tag not in self.VOID:
+            self.stack.append((tag, scope))
+
+    def handle_endtag(self, tag):
+        if self.stack and self.stack[-1][0] == tag:
+            self.stack.pop()
+
+
 def facts(url, html, targets):
     doc = uk_scan.Extract()
     doc.feed(html)
@@ -184,10 +276,22 @@ def facts(url, html, targets):
     issues = row["issues"]
     products = [o for o in objects(doc) if o.get("@type") == "Product"]
     bound = [o for o in products if same_url(o.get("url") or o.get("@id"), url)]
+    markup = ProductMarkup()
+    markup.feed(html)
+    if markup.products and products:
+        issues.append("Multiple product formats need review")
+    if not products and len(markup.products) == 1:
+        bound = [o for o in markup.products if same_url(o.get("url"), url)]
+        row["format"] = "microdata"
     if len(bound) != 1:
         issues.append("No unique product bound to this URL")
         return row
     p = bound[0]
+    if any(
+        isinstance(o, dict) and o.get("_conflict") for o in (p, p.get("brand"), p.get("offers"))
+    ):
+        issues.append("Conflicting fields in product markup")
+        return row
     name = unescape(p.get("name") or "")[:180]
     brand = p.get("brand") or ""
     if isinstance(brand, dict):
@@ -200,7 +304,11 @@ def facts(url, html, targets):
         gtin = code_for(p)
     except (ValueError, TypeError):
         gtin = ""
-    packs = cross_retail.counts(text)
+    # Count pieces, never infer a pack size from a mass such as 10 x 53 g.
+    count_text = re.sub(r"\b\d+\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|ml)\b", " ", text)
+    packs = cross_retail.counts(re.sub(r"\b(\d+)\s*(?:pcs|pk)\b", r"\1 pods", count_text))
+    if count_text != text:
+        issues.append("Check weight and quantity")
     original = bool(
         re.search(r"\bnespresso[®*™\s-]+original(?:line)?\b(?! blend)", text)
     ) and not re.search(
@@ -213,7 +321,8 @@ def facts(url, html, targets):
     else:
         token = match_terms(brand)
         known = match_terms(target["brand"])
-        if len(token) < 3 or not (known in token or token in known):
+        short = re.sub(r"^(?:cafes?|caffe)|(?:espresso|caffe|farmersorigins)$", "", known)
+        if len(token) < 3 or token not in {known, short}:
             issues.append("Brand needs review")
     if not re.search(cross_retail.DECAF, name, re.IGNORECASE) or not re.search(
         r"\b(?:capsules?|pods?)\b", text
@@ -243,7 +352,15 @@ def facts(url, html, targets):
             pass
     if not row["pence"] or row["pence"] >= 600:
         issues.append("No GBP price under £6")
-    if offer.get("availability") not in ("http://schema.org/InStock", "https://schema.org/InStock"):
+    if offer.get("availability") in (
+        "http://schema.org/OutOfStock",
+        "https://schema.org/OutOfStock",
+    ):
+        issues.append("Offer marked out of stock")
+    elif offer.get("availability") not in (
+        "http://schema.org/InStock",
+        "https://schema.org/InStock",
+    ):
         issues.append("Stock unconfirmed")
     if not uk_route(url):
         issues.append("Check UK market")

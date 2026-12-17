@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -80,18 +81,25 @@ def priority(url, manufacturer, targets):
     )
 
 
-def choose(leads, prior, task, targets):
+def choose(leads, prior, task, targets, *, replay=False):
     """Spend up to four reads per round. Prefer untouched hosts and product-specific paths."""
     used = {row["url"] for row in prior}
     sites = {public.host(u) for u in used}
     picks = []
-    ranked = sorted(leads, key=lambda u: priority(u, task == PASSES[1], targets), reverse=True)
+
+    def rank(url):
+        policy = priority if replay else product_priority
+        return policy(url, task == PASSES[1], targets)
+
+    ranked = sorted(
+        (url for url in leads if replay or rank(url)[1] or rank(url)[3]), key=rank, reverse=True
+    )
     for fresh in (True, False):
         for url in ranked:
             name = public.host(url)
             if len(picks) == 4:
                 return picks
-            if url in used or (fresh and name in sites):
+            if url in used or (fresh and name in sites and (replay or not rank(url)[0])):
                 continue
             if sum(public.host(p) == name for p in used) >= 2:
                 continue
@@ -139,7 +147,7 @@ def inspect(url, targets, reader):
 
 
 def report(pages, targets):
-    matched = {p["gtin"] for p in pages if p.get("gtin") in targets}
+    matched = {p["gtin"] for p in pages if p.get("digest") and p.get("gtin") in targets}
     qualified = {
         p["gtin"] for p in pages if not p["issues"] and p.get("digest") and p.get("gtin") in targets
     }
@@ -153,6 +161,34 @@ def report(pages, targets):
     }
 
 
+def review_queue(pages, targets):
+    """Keep product corroboration, possible brand sites and seller checks distinct."""
+    queue = []
+    for p in pages:
+        hint = public.brand_hint(p["url"], targets)
+        match = targets.get(p.get("gtin")) if p.get("digest") else None
+        if not p.get("digest"):
+            action = "Find another accessible product page"
+        elif match and not p["issues"]:
+            action = "Check seller ownership and UK fulfilment"
+        elif match:
+            action = "Resolve the outstanding offer or product checks"
+        elif hint:
+            action = "Verify brand ownership and exact product identifier"
+        else:
+            action = "Locate the exact pack barcode"
+        queue.append(
+            {
+                "url": p["url"],
+                "possible_brand": hint,
+                "matched_product": match,
+                "checks": p["issues"],
+                "next": action,
+            }
+        )
+    return queue
+
+
 def plan(client, skill, payload):
     # No hosted tools. The operator's search adapter performs exactly one lookup per round.
     answer = client.responses.create(
@@ -164,6 +200,29 @@ def plan(client, skill, payload):
         max_output_tokens=400,
     )
     return answer.output_text.strip()
+
+
+def organic(query, key):
+    """Optional direct search using the project's UK search adapter."""
+    from gtm_lab.adapters import google_answers
+
+    params = {
+        "engine": "google",
+        "q": query,
+        "gl": "uk",
+        "hl": "en",
+        "location": "London, England, United Kingdom",
+        "device": "desktop",
+    }
+    payload = google_answers.request(params, key)
+    google_answers.metadata(payload)
+    actual = payload.get("search_parameters") or {}
+    if any(actual.get(k) != params[k] for k in ("engine", "q", "hl")) or actual.get("gl") not in (
+        "gb",
+        "uk",
+    ):
+        raise ValueError("Mismatched search")
+    return [r.get("link") for r in payload.get("organic_results", []) if isinstance(r, dict)]
 
 
 def lookup(query):
@@ -191,6 +250,7 @@ def investigate(planner, search, reader=public.fetch, *, first_query=None):
         "started": datetime.now(UTC).isoformat(),
         "model": MODEL_ID,
         "mode": "search-bridge",
+        "policy": "product-first",
         "rounds": rounds,
         "pages": pages,
         "status": "incomplete",
@@ -200,6 +260,7 @@ def investigate(planner, search, reader=public.fetch, *, first_query=None):
             "brief": brief,
             "products": list(targets.values()),
             "goal": task,
+            "previous_queries": [e["query"] for e in rounds],
             "previous": [
                 {
                     "domain": public.host(p["url"]),
@@ -222,6 +283,8 @@ def investigate(planner, search, reader=public.fetch, *, first_query=None):
             query = first_query if carry else planner(skill, payload)
             if not re.fullmatch(r"""[a-zA-Z0-9'".*£®é&:() -]{4,180}""", query) or "://" in query:
                 raise ValueError("Expected one plain search query")
+            if query.casefold() in {q.casefold() for q in payload["previous_queries"]}:
+                raise ValueError("Duplicate query")
             event["query"] = query
             results = search(query)
             event["leads"] = candidates(results)
@@ -235,6 +298,7 @@ def investigate(planner, search, reader=public.fetch, *, first_query=None):
     if len(rounds) == len(PASSES) and all("error" not in r for r in rounds) and pages:
         run["status"] = "complete"
     run["report"] = report(pages, targets)
+    run["review"] = review_queue(pages, targets)
     run["finished"] = datetime.now(UTC).isoformat()
     return run
 
@@ -246,9 +310,17 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allow-paid", required=True, action="store_true")
+    parser.add_argument(
+        "--serpapi",
+        action="store_true",
+        help="Use SERPAPI_KEY for up to three billable searches instead of the JSON Lines bridge",
+    )
     parser.add_argument("--first-query", help="Reuse a previously generated query in round one")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    search_key = os.environ.get("SERPAPI_KEY") if args.serpapi else None
+    if args.serpapi and not search_key:
+        parser.error("SERPAPI_KEY is required for direct search")
     key = personal_key()
     if not key:
         parser.error("Personal connection unavailable")
@@ -260,9 +332,11 @@ def main():
     ):
         run = investigate(
             lambda skill, payload: plan(client, skill, payload),
-            lookup,
+            (lambda q: organic(q, search_key)) if args.serpapi else lookup,
             first_query=args.first_query,
         )
+        if args.serpapi:
+            run["mode"] = "serpapi"
         json.dump(run, out, ensure_ascii=False, indent=2)
         out.write("\n")
     print(run["status"], run["report"], [r.get("error") for r in run["rounds"]], file=sys.stderr)
