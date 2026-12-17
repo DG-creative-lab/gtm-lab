@@ -32,7 +32,10 @@ BLOCKED = (
     r"(?:unavailable|excluded|prohibited|not (?:available|offered|possible|supported|allowed))"
 )
 # A limit on a promotion or a fee says nothing about whether the item ships.
-PROMOTION_SCOPE = r"(?! from (?:(?:our|this|the|a) )?(?:free[ -](?:shipping|delivery|postage)|promotions?|discounts?)\b)"
+PROMOTION_SCOPE = (
+    r"(?! (?:from|under|in|for|as part of) (?:(?:our|this|the|a) )?free[ -](?:shipping|delivery|postage)\b"
+    r"| from (?:(?:our|this|the|a) )?(?:promotions?|discounts?)\b)"
+)
 UK_EXCLUDED = re.compile(
     rf"\b(?:no|not|never|cannot|(?:do|does|ca|wo)n['’]t) (?:currently )?{DELIVERY} (?:to|in|within) {UK}"
     rf"|\bno {UK} {DELIVERY}\b(?! (?:fees?|costs?|charges?|surcharges?|restrictions?|limits?)\b)"
@@ -116,8 +119,10 @@ OTHER_MACHINE = r"(?:(?:nespresso[®*™\s-]+)?vertuo\w*|dolce gusto|a modo mio)
 OTHER_EXCLUSION = re.compile(
     rf"\b(?:not|incompatible|unsupported|except|excluding|excludes|does not|doesn['’]t)"
     rf"(?: (?:compatible|suitable|work|fit|support|use))?(?: (?:with|on|for|in))? {OTHER_MACHINE}\b"
-    # Keep a joint denial intact regardless of how the machines are joined.
-    rf"(?!(?:(?!\bbut\b)[^.!?;]){{0,120}}\boriginal(?:line)?\b)"
+    # A denial can govern a list of systems, including repeated prepositions.
+    # A new compatibility predicate starts a separate claim.
+    r"(?!(?: machines?)?\s*(?:,\s*)?(?:and/or|and|or|nor|&|/|,|plus)\s*"
+    r"(?:(?:with|for|on|in) )?(?:(?:the|any|all) )?(?:nespresso[®*™\s-]+)?original(?:line)?\b)"
     rf"|\b{OTHER_MACHINE}(?: machines)?(?: is| are)? (?:excluded|unsupported|incompatible|not (?:compatible|supported))\b"
 )
 

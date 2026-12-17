@@ -208,16 +208,39 @@ class ProductMarkup(HTMLParser):
         self.products = []
         self.captures = []
 
+    # Each sibling group ends at its enclosing container. Do not close an
+    # outer list item or cell when a nested list or table starts.
+    SIBLINGS = (
+        ({"li"}, {"ul", "ol", "menu"}),
+        ({"dt", "dd"}, {"dl"}),
+        ({"td", "th"}, {"tr", "table"}),
+        ({"tr"}, {"thead", "tbody", "tfoot", "table"}),
+        ({"thead", "tbody", "tfoot"}, {"table"}),
+        ({"option"}, {"optgroup", "select", "datalist"}),
+        ({"optgroup"}, {"select"}),
+        ({"rt", "rp"}, {"ruby"}),
+    )
+    BLOCK = re.compile(
+        r"address|article|aside|blockquote|details|div|dl|fieldset|figcaption|figure|footer|"
+        r"form|h[1-6]|header|hgroup|hr|main|menu|nav|ol|p|pre|section|table|ul"
+    )
+
+    def close_previous(self, siblings, containers):
+        for open_tag, _ in reversed(self.stack):
+            if open_tag in containers:
+                break
+            if open_tag in siblings:
+                self.handle_endtag(open_tag)
+                break
+
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        # HTML permits list items to end at the next sibling or the end of the list.
-        if tag == "li":
-            for open_tag, _ in reversed(self.stack):
-                if open_tag in {"ul", "ol", "menu"}:
-                    break
-                if open_tag == "li":
-                    self.handle_endtag("li")
-                    break
+        if self.BLOCK.fullmatch(tag):
+            self.close_previous({"p"}, {"button", "table", "td", "th", "template"})
+        for siblings, containers in self.SIBLINGS:
+            if tag in siblings:
+                self.close_previous(siblings, containers)
+                break
         parent = self.stack[-1][1] if self.stack else None
         scope = parent
         prop = a.get("itemprop")

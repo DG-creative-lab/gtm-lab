@@ -233,6 +233,16 @@ def test_microdata_scope_and_out_of_stock():
     for tag, expected in [
         ('<meta itemprop="doesNotShip" content="true">', True),
         ('<span itemprop="doesNotShip">true</span>', True),
+        (
+            '<dl><dt>Shipping excluded<dd itemprop="doesNotShip">false<dt>Carrier<dd>Royal Mail</dl>',
+            False,
+        ),
+        (
+            '<dl><dt>Shipping excluded<dd itemprop="doesNotShip">true<dt>Carrier<dd>Royal Mail</dl>',
+            True,
+        ),
+        ('<table><tr><td itemprop="doesNotShip">false<td>Carrier</table>', False),
+        ('<p itemprop="doesNotShip">false<p>Carrier', False),
         ('<ul><li itemprop="doesNotShip">true</ul>', True),
         ('<ul><li itemprop="doesNotShip">true<li>Other details</ul>', True),
         ('<ul><li itemprop="doesNotShip">false<li>Other details</ul>', False),
@@ -437,6 +447,9 @@ def test_original_denials_keep_the_barcode_but_block_the_alternative(denial, sco
         "No UK delivery fees on this item.",
         "No UK shipping charges on this item.",
         "UK delivery excluded from our free shipping promotion. Standard UK shipping is available.",
+        "UK delivery is unavailable under our free shipping promotion. Standard UK delivery is available.",
+        "Not compatible with Nespresso Vertuo, compatible with Nespresso Original.",
+        "Not compatible with Nespresso Vertuo but works with Nespresso Original.",
     ],
 )
 def test_uk_delivery_costs_and_other_machine_exclusions_do_not_disqualify(scope, text):

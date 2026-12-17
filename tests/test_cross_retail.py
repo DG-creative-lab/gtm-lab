@@ -346,6 +346,9 @@ def test_optional_subscription_and_uk_single_pack_remain_eligible():
         "No UK delivery fees on this item.",
         "No UK shipping charges.",
         "UK delivery excluded from our free shipping promotion. Standard UK shipping is available.",
+        "UK delivery is unavailable under our free shipping promotion. Standard UK delivery is available.",
+        "Not compatible with Nespresso Vertuo, compatible with Nespresso Original.",
+        "Not compatible with Nespresso Vertuo but works with Nespresso Original.",
     ],
 )
 def test_eligible_offer_with_unrelated_exclusions(text):
