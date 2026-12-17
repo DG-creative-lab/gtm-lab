@@ -14,7 +14,7 @@ from pydantic import StringConstraints
 
 from gtm_lab.contracts import Value
 
-from . import discoverability, ucp
+from . import discoverability, intent, ucp
 from . import merchant_pages as pages
 from .collection import offer_destinations
 from .discovery import canonical, supported
@@ -36,7 +36,10 @@ class Selection(Value):
 
 class Action(Value):
     revision: str
-    action: Literal["scan", "import", "clear", "observe", "protocol", "experiment"]
+    action: Literal[
+        "scan", "import", "clear", "observe", "protocol", "experiment", "intent", "review_intent"
+    ]
+    review: intent.Review | None = None
     selection: Selection | None = None
     brand: Literal["grind", "torrie"] | None = None
     content: Annotated[str, StringConstraints(strip_whitespace=False, max_length=1_000_000)] = ""
@@ -218,6 +221,16 @@ def compare_feed(content, brand, state):
 
 
 def update(state, action):
+    if action.action in {"intent", "review_intent"}:
+        if action.brand or action.content or action.selection:
+            raise ValueError("Intent checks use only fixed research questions.")
+        if action.action == "review_intent":
+            return {**state, "intent_reviews": intent.record_review(state, action.review)}
+        if action.review:
+            raise ValueError("Review the task separately.")
+        return {**state, "intent": intent.scan()}
+    if action.review:
+        raise ValueError("Unexpected intent review.")
     if action.action == "experiment":
         return {**state, "experiment": discoverability.scan()}
     if action.action == "protocol":
@@ -329,7 +342,11 @@ def readiness(study):
                 else "Checked fields agree",
             }
     return {
-        **{k: v for k, v in state.items() if k not in {"protocol", "experiment"}},
+        **{
+            k: v
+            for k, v in state.items()
+            if k not in {"protocol", "experiment", "intent", "intent_reviews"}
+        },
         "pages": checks,
         "feeds": feeds,
         "urls": PAGES,

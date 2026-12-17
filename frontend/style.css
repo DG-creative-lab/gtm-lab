@@ -2718,3 +2718,57 @@ dialog:has(.planner) {
     grid-template-columns: minmax(0, 1fr) 14% minmax(0, 1fr);
   }
 }
+
+.intentGrid {
+  margin: 14px 0 20px;
+  font-variant-numeric: tabular-nums;
+}
+.intentGrid > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 1fr 1.2fr 0.9fr;
+  width: 100%;
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  align-items: center;
+  gap: 3px;
+  font-size: 14px;
+}
+.intentGrid > div {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.intentGrid > * > :first-child {
+  text-align: left;
+}
+.intentGrid button[aria-pressed="true"],
+.intent .mrControls button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--em);
+  font-weight: 600;
+}
+.intentQuery {
+  padding: 12px;
+  background: var(--nav);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.intent .ciTest dd {
+  overflow-wrap: anywhere;
+}
+.intent .ciTest .rcTabs button {
+  padding: 8px;
+}
+.intent .ciTest .mrControls {
+  justify-content: flex-start;
+}
+@media (max-width: 560px) {
+  .intentGrid > * {
+    font-size: 12px;
+    padding: 10px 2px;
+    grid-template-columns: 1.3fr 0.85fr 1.15fr 0.8fr;
+  }
+  .intentGrid > div {
+    font-size: 11px;
+  }
+}

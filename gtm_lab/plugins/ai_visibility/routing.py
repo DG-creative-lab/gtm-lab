@@ -10,6 +10,11 @@ def route(study, question, observations, previous=None):
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
     if compare and (
+        re.search(r"\b(?:shopper[- ]intent|query[- ]transformations?) (?:experiment|report)\b", q)
+        or re.fullmatch(r"(?:(?:show|discuss) (?:the )?)?shopper[- ]intent[.?!]?", q.strip())
+    ):
+        path = ["interpret_shopper_intent"]
+    elif compare and (
         re.search(
             r"\b(?:catalog(?:ue)? (?:discoverability|experiment)|compare discoverability|"
             r"discoverability experiment|compost(?:ability|ing) experiment)\b",
@@ -50,6 +55,28 @@ def route(study, question, observations, previous=None):
         )
     ):
         path = ["compare_discoverability"]
+    elif compare and (
+        (
+            re.search(r"\bshopper[- ]intent\b", q)
+            and re.search(r"\bquery[- ]transformations?\b", q)
+            and re.search(r"\bucp\b", q)
+        )
+        or (
+            re.search(
+                r"\b(?:ucp (?:catalog(?:ue)?|search(?:es)?|results?)|"
+                r"grind(?:['’]s)? catalog(?:ue)?|catalog(?:ue)? search(?:es)?|"
+                r"(?:query|rewrite|search) experiment)\b",
+                q,
+            )
+            and re.search(
+                r"\b(?:shopper[- ]intent|intent interpretation|query[- ](?:transform|rewrit|expansion)|"
+                r"(?:shorten|rewrit|transform|rephras).*(?:quer|search|prompt|question)|"
+                r"(?:lost|dropped|omitted) (?:constraints|requirements)|pods (?:vs|versus) capsules)",
+                q,
+            )
+        )
+    ):
+        path = ["interpret_shopper_intent"]
     elif compare and re.search(
         r"\b(?:ucp|mcp|get_product|lookup_catalog|search_catalog)\b|commerce protocols?|agent[- ]facing catalog|catalog(?:ue)? (?:protocol|lookup|search)|what (?:can|do) (?:ai )?agents (?:see|retrieve)|product data .*available to (?:the )?agents",
         q,
@@ -101,6 +128,7 @@ def route(study, question, observations, previous=None):
                 "inspect_merchant_readiness",
                 "inspect_commerce_protocols",
                 "compare_discoverability",
+                "interpret_shopper_intent",
             }
         )
         and re.search(r"^(same|repeat|again|what about|and for)\b", q)

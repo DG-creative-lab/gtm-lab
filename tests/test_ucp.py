@@ -353,3 +353,324 @@ def test_experiment_rejects_partial_pairs(monkeypatch, fault):
     monkeypatch.setattr(ucp, "fetch", fetch)
     with pytest.raises(ValueError, match="retained"):
         discoverability.scan()
+
+
+def test_fixed_intent_query_plan():
+    from gtm_lab.plugins.ai_visibility import query_plans as qp
+
+    assert len(qp.ORDER) == len(set(qp.QUERIES.values())) == 12
+    for i, p in enumerate(qp.PLANS):
+        keys = [p.key + "_original", p.key + "_composting"]
+        assert list(qp.ORDER[2 * i : 2 * i + 2]) == (keys[::-1] if i % 2 else keys)
+        a, b = [qp.QUERIES[key] for key in keys]
+        if i == 0:
+            assert [a, b] == list(qp.SEARCHES.values())
+        else:
+            assert b == "home compostable " + a
+            assert "Preference strength" in p.describe("composting")["omitted"]
+        for key in keys:
+            req = ucp.request_for(key)
+            assert req.full_url == ucp.ENDPOINT
+            params = json.loads(req.data)["params"]
+            assert params["name"] == "search_catalog"
+            assert params["arguments"] == {
+                "catalog": {"query": qp.QUERIES[key], "context": {"address_country": "GB"}},
+                "meta": {"ucp-agent": {"profile": ucp.AGENT}},
+            }
+    assert "Decaf" in qp.PLANS[-1].describe("composting")["omitted"]
+    assert "Nespresso Original" in qp.PLANS[3].describe("original")["omitted"]
+    assert (
+        qp.QUERIES["synonym_original"].replace("capsules", "pods")
+        == qp.QUERIES["category_original"]
+    )
+    assert qp.QUERIES["broad_original"] == qp.QUERIES["synonym_original"].removeprefix("decaf ")
+    with pytest.raises(ValueError):
+        ucp.request_for("arbitrary query")
+
+
+def test_intent_review_stays_with_one_exact_question():
+    from gtm_lab.plugins.ai_visibility import intent
+
+    a, b = ucp.SEARCHES.values()
+    assert intent.interpret("Where can I buy this?")["task"] == "unclear"
+    assert not any(s["key"] == "compost" for s in intent.interpret(a)["signals"])
+    assert all(s["quote"] in b for s in intent.interpret(b)["signals"])
+    assert "Prefer home" in intent.interpret(b)["action"]
+    review = intent.record_review(
+        {}, intent.Review(arm="composting", task="fit", prompt_digest=ucp.digest(b))
+    )["composting"]
+    assert intent.interpret(a, review)["suggestion"] == "category"
+    assert intent.interpret(b, review)["suggestion"] == "fit"
+    assert intent.interpret(b, review)["proposed"] == "compare"
+
+
+def test_intent_scan_validates_all_rewrites_and_filters(monkeypatch):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    calls = []
+
+    def fetch(key):
+        calls.append(key)
+        if key in ("profile", "list"):
+            return mock_fetch(key)
+        return page(target())
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    result = intent.scan()
+    assert calls == ["profile", "list", *intent.ORDER]
+    assert "PRIVATE" not in json.dumps(result)
+    row = result["trials"][0]
+    assert row["sku"] == "PODTRIAL-D" and row["compost_claim"]
+    bad = {
+        **row,
+        "price": "6.00",
+        "stock": "out_of_stock",
+        "plan": "Required",
+        "compost_claim": False,
+    }
+    assert {
+        "At or above £6",
+        "Subscription required",
+        "Out of stock",
+        "Check home composting claim",
+    } <= set(intent.checks(bad, "composting"))
+    assert "Check home composting claim" not in intent.checks(bad, "original")
+    monkeypatch.setattr(
+        ucp,
+        "fetch",
+        lambda step: page(target(), target()) if step == intent.ORDER[-1] else fetch(step),
+    )
+    with pytest.raises(ValueError, match="retained"):
+        intent.scan()
+
+
+def test_rewrites_keep_missing_rank_unknown():
+    from types import SimpleNamespace
+
+    from gtm_lab.plugins.ai_visibility import intent
+
+    run = json.loads(intent.REFERENCE.read_text())
+    assert run["queries"] == intent.QUERIES
+    run["trials"][0] = intent.measure("full_original", "now", page())
+    run["trials"][1] = intent.measure("full_composting", "now", page(target(False)))
+    report = intent.overview(SimpleNamespace(merchant={"intent": run}))
+    full = report["pairs"][0]
+    assert full["change"] is None
+    assert full["composting"]["position"] == 1 and not full["composting"]["sku"]
+    assert "reversed" not in report["summary"] and "10 of 12" in report["evidence"]
+
+
+@pytest.mark.parametrize(
+    ("url", "status", "issue"),
+    [
+        (None, "missing", "No variant URL returned"),
+        (ucp.TASTER, "shared", "Variant URL points to the shared product page"),
+        (
+            "https://elsewhere.example/private-variant",
+            "unconfirmed",
+            "House Decaf variant URL unconfirmed",
+        ),
+        (ucp.TASTER + "?variant=123", "unconfirmed", "House Decaf variant URL unconfirmed"),
+        (ucp.HOUSE, "exact", None),
+    ],
+)
+def test_intent_requires_the_exact_variant_destination(url, status, issue):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    product = target()
+    if url is not None:
+        product["variants"][0]["url"] = url
+    row = intent.measure("full_composting", "now", page(product))
+    assert row["variant_destination"] == status
+    destination_issues = [item for item in intent.checks(row, "composting") if "URL" in item]
+    assert destination_issues == ([issue] if issue else [])
+    assert "elsewhere.example" not in json.dumps(row)
+    assert "?variant=123" not in json.dumps(row)
+
+
+@pytest.mark.parametrize(
+    ("description", "pending"),
+    [
+        (
+            "Not home-compostable. Not compatible with Original-style Nespresso machines.",
+            True,
+        ),
+        (
+            "<p>Compatible with Original-style Nespresso machines?</p><p>Home-compostable?</p>",
+            True,
+        ),
+        (
+            (
+                "Home-compostable. Compatible with Original-style Nespresso machines. "
+                "These statements apply to another product."
+            ),
+            True,
+        ),
+        (
+            (
+                "<p>These pods are compatible with Original-style Nespresso machines.</p>"
+                "<p>Home-compostable.</p>"
+            ),
+            False,
+        ),
+    ],
+)
+def test_intent_distinguishes_claims_from_mentions(description, pending):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    product = target()
+    product["variants"][0]["description"]["html"] = description
+    row = intent.measure("full_composting", "now", page(product))
+    assert row["original_claim"] and row["compost_claim"]
+    issues = intent.checks(row, "composting")
+    assert ("Check Original compatibility" in issues) is pending
+    assert ("Check home composting claim" in issues) is pending
+    assert description not in json.dumps(row)
+
+
+def test_intent_legacy_rows_keep_checks_pending():
+    from types import SimpleNamespace
+
+    from gtm_lab.plugins.ai_visibility import intent
+
+    run = json.loads(intent.REFERENCE.read_text())
+    next(row for row in run["trials"] if row["arm"] == "full_composting")["variant_url"] = True
+    report = intent.overview(SimpleNamespace(merchant={"intent": run}))
+    row = report["pairs"][0]["composting"]
+    assert row["original_claim"] and row["compost_claim"]
+    assert row["variant_destination"] == "unconfirmed"
+    assert {
+        "Check Original compatibility",
+        "Check home composting claim",
+        "House Decaf variant URL unconfirmed",
+    } <= set(row["checks"])
+    assert "omitted the decaf requirement" in report["summary"]
+    assert "House Decaf appeared in 12 of 12 searches" in report["evidence"]
+
+
+def test_intent_keeps_unknown_pagination():
+    from gtm_lab.plugins.ai_visibility import intent
+
+    without = intent.measure("full_composting", "now", response(products=[target()]))
+    last = intent.measure(
+        "full_composting", "now", response(products=[target()], pagination={"has_next_page": False})
+    )
+    assert without["more"] is None
+    assert last["more"] is False
+
+
+def test_intent_uses_compatible_reference_when_only_the_saved_run_is_stale():
+    from types import SimpleNamespace
+
+    from gtm_lab.plugins.ai_visibility import intent
+
+    saved = json.loads(intent.REFERENCE.read_text())
+    saved["queries"]["full_original"] += " An earlier plan."
+    saved["trials"][0]["position"] = 99
+    result = intent.overview(SimpleNamespace(merchant={"intent": saved}))
+    assert result["origin"] == "Public reference · Saved project used a different plan"
+    assert result["pairs"][0]["original"]["position"] == 6
+
+
+def test_intent_plan_change_hides_old_ranks_until_a_new_scan(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from gtm_lab.adapters.models import offline
+    from gtm_lab.adapters.sqlite import SQLiteStore
+    from gtm_lab.bootstrap import default_plugin
+    from gtm_lab.harness import Harness
+    from gtm_lab.plugins.ai_visibility import intent
+    from gtm_lab.server import create_app
+    from gtm_lab.workspace.settings import SEED
+
+    searches = []
+    old_order = intent.ORDER
+    old_query = intent.QUERIES["full_original"]
+    new_query = old_query.replace("for after dinner", "for my office")
+    assert new_query != old_query
+
+    def fetch(step):
+        if step in ("profile", "list"):
+            return mock_fetch(step)
+        request = json.loads(ucp.request_for(step).data)
+        query = request["params"]["arguments"]["catalog"]["query"]
+        searches.append((step, query))
+        if intent.QUERIES["full_original"] == old_query:
+            return page({"id": "gid://shopify/Product/31415"}, target())
+        return page(target())
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    store = SQLiteStore(tmp_path / "intent.sqlite", seed=SEED)
+    app = create_app(Harness(default_plugin(), store, offline))
+    with TestClient(
+        app, base_url="http://localhost", headers={"origin": "http://localhost"}
+    ) as client:
+        path = "/api/projects/grind/merchant"
+        before = client.get("/api/workspace").json()
+        assert before["intent"]["origin"] == "Public reference"
+        old = client.post(
+            path, json={"action": "intent", "revision": before["merchant"]["revision"]}
+        )
+        assert old.status_code == 200
+        old_intent = client.get("/api/workspace").json()["intent"]
+        assert old_intent["pairs"][0]["original"]["position"] == 2
+
+        monkeypatch.setitem(intent.SEARCHES, "original", new_query)
+        monkeypatch.setitem(intent.QUERIES, "full_original", new_query)
+        assert intent.ORDER == old_order
+        saved_project = client.get("/api/workspace").json()
+        fresh = client.post("/api/projects", json={"name": "Fresh", "template": "grind"}).json()[
+            "id"
+        ]
+        fresh_project = client.get("/api/workspace", params={"project": fresh}).json()
+        for workspace in (saved_project, fresh_project):
+            result = workspace["intent"]
+            assert result["pairs"] == []
+            assert result["origin"] is None
+            assert result["evidence"] is None
+            assert "No measured results" in result["summary"]
+            assert result["readings"]["original"]["prompt"] == new_query
+            assert result["count"] == len(old_order)
+
+        chat = client.post("/api/projects/grind/chats", json={"title": "Current intent"}).json()[
+            "id"
+        ]
+        answer = client.post(
+            f"/api/projects/grind/chats/{chat}/00000000-0000-4000-8000-000000000001",
+            json={"text": "Show the Shopper Intent report.", "route": "offline"},
+        )
+        report = json.loads(answer.text.splitlines()[-1])["result"]["report"]
+        assert report["intent"] == saved_project["intent"]
+        assert "No measured results" in report["answer"]
+        assert "House Decaf appeared" not in report["answer"]
+
+        review = client.post(
+            path,
+            json={
+                "action": "review_intent",
+                "revision": saved_project["merchant"]["revision"],
+                "review": {
+                    "arm": "original",
+                    "task": "fit",
+                    "prompt_digest": saved_project["intent"]["readings"]["original"][
+                        "prompt_digest"
+                    ],
+                },
+            },
+        )
+        assert review.status_code == 200
+        awaiting = client.get("/api/workspace").json()["intent"]
+        assert awaiting["readings"]["original"]["reviewed"]
+        assert awaiting["pairs"] == []
+        searches.clear()
+        repeated = client.post(
+            path, json={"action": "intent", "revision": review.json()["revision"]}
+        )
+        assert repeated.status_code == 200
+        assert searches == [(step, intent.QUERIES[step]) for step in old_order]
+        now = client.get("/api/workspace").json()["intent"]
+        assert now["origin"] == "Project run"
+        assert now["pairs"][0]["original"]["query"] == new_query
+        assert "After dinner" not in now["pairs"][0]["original"]["kept"]
+        assert now["pairs"][0]["original"]["position"] == 1
+        assert now["readings"] == awaiting["readings"]

@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 18
+    assert len(data["tools"]) == 19
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 19 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 20 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -454,9 +454,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 20
+    assert len(data["plugin"]["skills"]) == 21
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 18
+    assert len(data["tools"]) == 19
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -2241,5 +2241,176 @@ def test_composting_copy_prompts_keep_the_copy_workflow(client, question):
     ],
 )
 def test_paired_search_routes_respect_catalogue_experiment_context(client, question, tool):
+    reply = events(send(client, new(client), question))
+    assert next(event["tool"] for event in reply if "tool" in event) == tool
+
+
+def test_intent_review_repeat_and_isolation(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    path = "/api/projects/grind/merchant"
+    before = client.get("/api/workspace").json()
+    ref = before["intent"]
+    assert [p["change"] for p in ref["pairs"]] == [2, -5, -1, -2, -5, 0]
+    assert "reversed" in ref["summary"] and "12 of 12" in ref["evidence"]
+    assert {ref["readings"][k]["prompt"] for k in ref["readings"]} == set(
+        before["experiment"]["queries"].values()
+    )
+    calls = []
+
+    def scan():
+        calls.append(1)
+        if len(calls) > 1:
+            raise ValueError("Previous results retained.")
+        return {**json.loads(intent.REFERENCE.read_text()), "origin": "Project run"}
+
+    monkeypatch.setattr(intent, "scan", scan)
+    action = {"action": "review_intent", "revision": before["merchant"]["revision"]}
+    for bad in (
+        {},
+        {"review": {"arm": "original", "task": "unclear"}},
+        {"review": {"arm": "original", "task": "unclear", "prompt_digest": "invalid"}},
+        {
+            "review": {
+                "arm": "original",
+                "task": "buy now",
+                "prompt_digest": ref["readings"]["original"]["prompt_digest"],
+            }
+        },
+        {"query": "private"},
+        {"action": "intent", "content": "private"},
+    ):
+        assert client.post(path, json={**action, **bad}).status_code == 422
+    action["review"] = {
+        "arm": "original",
+        "task": "unclear",
+        "prompt_digest": ref["readings"]["original"]["prompt_digest"],
+    }
+    saved = client.post(path, json=action)
+    assert saved.status_code == 200 and "intent_reviews" not in saved.json()
+    assert client.post(path, json=action).status_code == 409
+    reply = events(
+        send(client, new(client), "Compare shopper intent and query transformations on UCP")
+    )[-1]["result"]
+    assert reply["skills"][0]["id"] == "shopper_intent"
+    report = reply["report"]["intent"]
+    assert report["readings"]["original"]["proposed"] == "compare"
+    assert report["readings"]["original"]["suggestion"] is None
+    assert "Hold the recommendation" in reply["report"]["answer"]
+    assert report["readings"]["composting"] == ref["readings"]["composting"]
+    assert not calls
+    body = {"action": "intent", "revision": saved.json()["revision"]}
+    assert client.post(path, json=body).status_code == 200
+    now = client.get("/api/workspace").json()
+    assert now["intent"] == {**report, "origin": "Project run"}
+    assert (
+        client.post(path, json={**body, "revision": now["merchant"]["revision"]}).status_code == 422
+    )
+    assert client.get("/api/workspace").json()["intent"] == now["intent"]
+    for key in ("entries", "coverage", "experiment", "protocols", "discovery"):
+        assert before[key] == now[key]
+    pid = client.post("/api/projects", json={"name": "Another", "template": "grind"}).json()["id"]
+    assert client.get("/api/workspace?project=" + pid).json()["intent"] == ref
+    pid = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    assert client.get("/api/workspace?project=" + pid).json()["intent"] is None
+    assert client.post(f"/api/projects/{pid}/merchant", json=body).status_code == 409
+    assert len(calls) == 2
+
+
+def test_shopper_intent_rejects_a_stale_prompt_at_the_same_merchant_revision(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    path = "/api/projects/grind/merchant"
+    initial = client.get("/api/workspace").json()
+    original = initial["intent"]["readings"]["original"]
+    composting = initial["intent"]["readings"]["composting"]
+    action = {"action": "review_intent", "revision": initial["merchant"]["revision"]}
+    review = {"arm": "original", "task": "fit", "prompt_digest": original["prompt_digest"]}
+
+    wrong_arm = client.post(path, json={**action, "review": {**review, "arm": "composting"}})
+    assert wrong_arm.status_code == 409
+    saved = client.post(path, json={**action, "review": review})
+    assert saved.status_code == 200
+    saved = client.post(
+        path,
+        json={
+            **action,
+            "revision": saved.json()["revision"],
+            "review": {
+                "arm": "composting",
+                "task": "unclear",
+                "prompt_digest": composting["prompt_digest"],
+            },
+        },
+    )
+    assert saved.status_code == 200
+    revision = saved.json()["revision"]
+    displayed = client.get("/api/workspace").json()["intent"]["readings"]
+    assert displayed["original"]["task"] == "fit" and displayed["original"]["reviewed"]
+    assert displayed["composting"]["task"] == "unclear" and displayed["composting"]["reviewed"]
+
+    changed_prompt = original["prompt"].replace(intent.TASK, "Will a trial pack fit my machine?")
+    with monkeypatch.context() as changed:
+        changed.setitem(intent.SEARCHES, "original", changed_prompt)
+        current = client.get("/api/workspace").json()
+        assert current["merchant"]["revision"] == revision
+        current_readings = current["intent"]["readings"]
+        current_original = current_readings["original"]
+        assert current_original["prompt"] == changed_prompt
+        assert current_original["prompt_digest"] != original["prompt_digest"]
+        assert current_original["reviewed"] is None
+        assert current_readings["composting"] == displayed["composting"]
+
+        stale = client.post(
+            path,
+            json={**action, "revision": revision, "review": {**review, "task": "compare"}},
+        )
+        assert stale.status_code == 409
+        assert "The shopper question changed" in stale.json()["detail"]
+        after = client.get("/api/workspace").json()
+        assert after["merchant"]["revision"] == revision
+        assert after["intent"]["readings"] == current_readings
+
+    assert client.get("/api/workspace").json()["intent"]["readings"] == displayed
+
+
+@pytest.mark.parametrize(
+    ("question", "tool"),
+    [
+        ("Rewrite the shopper queries for the next capture", "generate_queries"),
+        ("Can you rewrite the prompts for ChatGPT and Google AI Mode?", "inspect_coverage"),
+        ("Can you shorten the shopper prompts?", "inspect_coverage"),
+        ("Review the AI responses for dropped requirements.", "inspect_responses"),
+        ("Review the AI responses about pods versus capsules.", "inspect_responses"),
+        (
+            "Review the AI responses for query transformations in Google AI Mode.",
+            "inspect_responses",
+        ),
+        (
+            "What can agents retrieve over UCP when a shopper rewrites a query?",
+            "inspect_commerce_protocols",
+        ),
+        ("Show the Shopper Intent report.", "interpret_shopper_intent"),
+        ("Explain the query-transformation experiment.", "interpret_shopper_intent"),
+        (
+            (
+                "How do query transformations change shopper intent and Grind UCP results? "
+                "Which requirements get lost?"
+            ),
+            "interpret_shopper_intent",
+        ),
+        (
+            "How did the shorter rewrite affect Grind’s UCP catalogue search?",
+            "interpret_shopper_intent",
+        ),
+        (
+            "Compare the paired UCP searches with our ChatGPT answers and note dropped requirements.",
+            "compare_discoverability",
+        ),
+    ],
+)
+def test_shopper_intent_routing_preserves_other_workflows(client, question, tool):
     reply = events(send(client, new(client), question))
     assert next(event["tool"] for event in reply if "tool" in event) == tool

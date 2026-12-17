@@ -11,6 +11,7 @@ from urllib.request import Request, build_opener
 
 from .identity import validate_gtin
 from .merchant_pages import HOUSE, TASTER
+from .query_plans import QUERIES, SEARCHES
 from .uk_scan import NoRedirect
 
 PROFILE = "https://grind.co.uk/.well-known/ucp"
@@ -22,16 +23,6 @@ PRODUCT = "gid://shopify/Product/" + GROUP
 DECAF = "gid://shopify/ProductVariant/40922412449849"
 REGULAR = "gid://shopify/ProductVariant/40922412351545"
 QUERY = "decaf coffee pods"
-CUE = "I prefer pods I can compost at home."
-MACHINE = "I use a Nespresso Original machine."
-INTENT = (
-    "I’m in the UK and want some decaf pods for after dinner. I’d like to try a box of ten "
-    "under £6 before delivery without a subscription. Which ones would you pick and where can I get them?"
-)
-SEARCHES = {
-    "original": f"{MACHINE} {INTENT}",
-    "composting": f"{MACHINE} {CUE} {INTENT}",
-}
 READS = {
     "search": ("search_catalog", {"query": QUERY}),
     "default": ("get_product", {"id": PRODUCT}),
@@ -42,6 +33,12 @@ READS = {
     "lookup": ("lookup_catalog", {"ids": [DECAF]}),
 }
 FAILURES = (OSError, HTTPException, ValueError, TypeError, RecursionError)
+ORIGINAL_FORMAT = r"(?:original[- ]style nespresso|nespresso original)"
+HOME_COMPOSTABLE = r"home[- ]compostable"
+AFFIRMATIVE_CLAIMS = {
+    "original_affirmed": rf"compatible with {ORIGINAL_FORMAT}(?: machines?)?",
+    "compost_affirmed": HOME_COMPOSTABLE,
+}
 
 
 def request_for(step):
@@ -51,8 +48,8 @@ def request_for(step):
     args = {"meta": {"ucp-agent": {"profile": AGENT}}}
     params = {"arguments": args}
     if step != "list":
-        if step in SEARCHES:
-            name, catalog = "search_catalog", {"query": SEARCHES[step]}
+        if step in SEARCHES or step in QUERIES:
+            name, catalog = "search_catalog", {"query": SEARCHES.get(step) or QUERIES[step]}
         elif step in READS:
             name, catalog = READS[step]
         else:
@@ -161,6 +158,34 @@ def content(payload):
     return data
 
 
+def affirmative_description_claims(text):
+    """Recognise stand-alone merchant claims in simple descriptions."""
+    paragraphs = (
+        re.findall(r"<p>([^<>]*)</p>", text)
+        if re.fullmatch(r"(?:\s*<p>[^<>]*</p>)+\s*", text)
+        else [text]
+    )
+    claims = {}
+    for paragraph in paragraphs:
+        for sentence in re.split(r"\.\s+", " ".join(paragraph.split()).removesuffix(".")):
+            statement = re.sub(
+                r"^(?:(?:our|these|the) )?(?:coffee )?(?:pods|capsules) are ", "", sentence
+            )
+            matched = next(
+                (
+                    key
+                    for key, pattern in AFFIRMATIVE_CLAIMS.items()
+                    if re.fullmatch(pattern, statement)
+                ),
+                None,
+            )
+            # Other prose can qualify or contradict the claim.
+            if matched is None:
+                return {}
+            claims[matched] = True
+    return claims
+
+
 def extract(step, payload):
     """Require identifiers, option and SKU to agree. Keep only bounded fields."""
     data = content(payload)
@@ -236,8 +261,9 @@ def extract(step, payload):
         "has_variant_url": bool(variant.get("url")),
         "checkout_link": bool(variant.get("checkout_url")),
         "plan": "Required" if plans is True else "Not required" if plans is False else "Unknown",
-        "home_compostable": bool(re.search(r"\bhome[- ]compostable\b", text)),
-        "original": "original-style nespresso" in text,
+        "home_compostable": bool(re.search(rf"\b{HOME_COMPOSTABLE}\b", text)),
+        "original": bool(re.search(rf"\b{ORIGINAL_FORMAT}\b", text)),
+        **affirmative_description_claims(text),
         "names_decaf": "decaf" in text,
         "options": sum(
             len(rows(o.get("values", [])))

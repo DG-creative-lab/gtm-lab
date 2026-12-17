@@ -1,3 +1,4 @@
+import { ShopperIntent } from "./plugins/ai_visibility/ShopperIntent";
 import { Discoverability } from "./plugins/ai_visibility/Discoverability";
 import { Protocols } from "./plugins/ai_visibility/Protocols";
 import { Merchant } from "./plugins/ai_visibility/Merchant";
@@ -48,6 +49,7 @@ import {
   Store,
   Network,
   ListOrdered,
+  TextSearch,
   ArrowLeft,
   Plus,
   Copy,
@@ -71,6 +73,7 @@ type Page =
   | "Evaluation"
   | "Chat"
   | "Digital coverage"
+  | "Shopper intent"
   | "Discoverability"
   | "Commerce protocols"
   | "Merchant readiness"
@@ -153,6 +156,7 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
+          {a.intent && <ShopperIntent data={a.intent} />}
           {a.experiment && (
             <Discoverability data={a.experiment} showRecord={showRecord} />
           )}
@@ -363,6 +367,7 @@ function App() {
       if (recordSlot) params.set("response", recordSlot);
     }
     if (page === "Product matching") params.set("products", "1");
+    if (page === "Shopper intent") params.set("intent", "1");
     if (page === "Discoverability") params.set("experiment", "1");
     if (page === "Commerce protocols") params.set("protocols", "1");
     if (page === "Merchant readiness") params.set("merchant", "1");
@@ -496,6 +501,8 @@ function App() {
       let destination: Page = savedResponse ? "Capture queue" : landing;
       if (init) {
         if (params.has("evaluation")) destination = "Evaluation";
+        else if (next.project.active && next.intent && params.has("intent"))
+          destination = "Shopper intent";
         else if (
           next.project.active &&
           next.experiment &&
@@ -1006,6 +1013,17 @@ function App() {
               <ListOrdered /> Discoverability
             </button>
           )}
+          {active && data.intent && (
+            <button
+              className={"row " + (page === "Shopper intent" ? "selected" : "")}
+              onClick={() => {
+                go("Shopper intent");
+                void refreshWorkspace(pid);
+              }}
+            >
+              <TextSearch /> Shopper intent
+            </button>
+          )}
           {hasPlan && (
             <button
               className={
@@ -1317,6 +1335,19 @@ function App() {
                 ) : (
                   <p>Activate AI Visibility to explore sources.</p>
                 ))}
+              {page === "Shopper intent" &&
+                active &&
+                data.intent &&
+                data.merchant && (
+                  <ShopperIntent
+                    key={pid}
+                    project={pid}
+                    data={data.intent}
+                    revision={data.merchant.revision}
+                    refresh={refreshCurrentWorkspace}
+                    ask={() => fresh(requests.interpret_shopper_intent)}
+                  />
+                )}
               {page === "Discoverability" &&
                 active &&
                 data.experiment &&
