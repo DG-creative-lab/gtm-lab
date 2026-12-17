@@ -1,0 +1,191 @@
+{
+  "model": "gpt-6.1-terra",
+  "live": {
+    "calls": 4,
+    "seconds": 27.09,
+    "queries": [
+      {
+        "term": "spaghetti",
+        "count": 0,
+        "error": "Search unavailable or invalid terms"
+      },
+      {
+        "term": "dried spaghetti",
+        "count": 0,
+        "error": "Search unavailable or invalid terms"
+      },
+      {
+        "term": "pasta",
+        "count": 0,
+        "error": "Search unavailable or invalid terms"
+      }
+    ],
+    "inspected": 0,
+    "selected": 0,
+    "tokens": {
+      "input": 2438,
+      "output": 126,
+      "cached": 0
+    }
+  },
+  "diagnostic": {
+    "calls": 5,
+    "seconds": 23.54,
+    "queries": [
+      {
+        "term": "spaghetti",
+        "count": 40,
+        "error": null
+      },
+      {
+        "term": "dried pasta",
+        "count": 0,
+        "error": "Query unavailable in saved search"
+      },
+      {
+        "term": "pasta",
+        "count": 0,
+        "error": "Query unavailable in saved search"
+      }
+    ],
+    "inspected": 5,
+    "selected": 4,
+    "tokens": {
+      "input": 9809,
+      "output": 305,
+      "cached": 6203
+    }
+  },
+  "reviewed": "2026-12-17",
+  "reference": "https://www.waitrose.com/ecom/shop/browse/groceries/food_cupboard/rice_pasta_and_pulses/pasta/spaghetti",
+  "eligible": 4,
+  "rows": [
+    {
+      "id": "008974-4285-4286",
+      "url": "https://www.waitrose.com/ecom/products/de-cecco-spaghetti/008974-4285-4286",
+      "name": "De Cecco Spaghetti",
+      "category_pence": 205,
+      "exclude": "",
+      "found": true,
+      "inspected": true,
+      "proposed": true,
+      "admitted": false
+    },
+    {
+      "id": "017136-8267-8268",
+      "url": "https://www.waitrose.com/ecom/products/essential-spaghetti/017136-8267-8268",
+      "name": "Essential Spaghetti 1kg",
+      "category_pence": 140,
+      "exclude": "1kg pack",
+      "found": true,
+      "inspected": false,
+      "proposed": false,
+      "admitted": false
+    },
+    {
+      "id": "017133-8263-8264",
+      "url": "https://www.waitrose.com/ecom/products/essential-spaghetti/017133-8263-8264",
+      "name": "Essential Spaghetti 500g",
+      "category_pence": 70,
+      "exclude": "",
+      "found": true,
+      "inspected": true,
+      "proposed": true,
+      "admitted": true
+    },
+    {
+      "id": "648428-92038-92039",
+      "url": "https://www.waitrose.com/ecom/products/waitrose-wholewheat-spaghetti/648428-92038-92039",
+      "name": "Waitrose Wholewheat Spaghetti",
+      "category_pence": 165,
+      "exclude": "Wholewheat",
+      "found": true,
+      "inspected": false,
+      "proposed": false,
+      "admitted": false
+    },
+    {
+      "id": "073467-37276-37277",
+      "url": "https://www.waitrose.com/ecom/products/duchy-organic-spaghetti/073467-37276-37277",
+      "name": "Duchy Organic Spaghetti",
+      "category_pence": 195,
+      "exclude": "",
+      "found": true,
+      "inspected": true,
+      "proposed": true,
+      "admitted": true
+    },
+    {
+      "id": "613528-499356-499357",
+      "url": "https://www.waitrose.com/ecom/products/no1-italian-bucatini-pasta/613528-499356-499357",
+      "name": "No.1 Italian Bucatini",
+      "category_pence": 300,
+      "exclude": "Bucatini",
+      "found": true,
+      "inspected": false,
+      "proposed": false,
+      "admitted": false
+    },
+    {
+      "id": "567635-828951-828952",
+      "url": "https://www.waitrose.com/ecom/products/no1-italian-mafaldine-pasta/567635-828951-828952",
+      "name": "No.1 Italian Mafaldine",
+      "category_pence": 300,
+      "exclude": "Mafaldine",
+      "found": true,
+      "inspected": false,
+      "proposed": false,
+      "admitted": false
+    },
+    {
+      "id": "731372-785078-785079",
+      "url": "https://www.waitrose.com/ecom/products/crosta-mollica-spaghetti-pasta/731372-785078-785079",
+      "name": "Crosta & Mollica Spaghetti Pasta",
+      "category_pence": 240,
+      "exclude": "Over ceiling on both pages. Product page £3.00, category £2.40.",
+      "found": true,
+      "inspected": true,
+      "proposed": false,
+      "admitted": false
+    },
+    {
+      "id": "841083-728062-728063",
+      "url": "https://www.waitrose.com/ecom/products/waitrose-spaghetti/841083-728062-728063",
+      "name": "Waitrose Spaghetti",
+      "category_pence": 165,
+      "exclude": "",
+      "found": true,
+      "inspected": true,
+      "proposed": true,
+      "admitted": true
+    },
+    {
+      "id": "842556-728064-728065",
+      "url": "https://www.waitrose.com/ecom/products/waitrose-paglia-e-fieno-nests/842556-728064-728065",
+      "name": "Waitrose Paglia e Fieno Nests",
+      "category_pence": 185,
+      "exclude": "Nests",
+      "found": true,
+      "inspected": false,
+      "proposed": false,
+      "admitted": false
+    },
+    {
+      "id": "499739-728018-728019",
+      "url": "https://www.waitrose.com/ecom/products/waitrose-fettuccine/499739-728018-728019",
+      "name": "Waitrose Fettuccine",
+      "category_pence": 165,
+      "exclude": "Fettuccine",
+      "found": true,
+      "inspected": false,
+      "proposed": false,
+      "admitted": false
+    }
+  ],
+  "totals": {
+    "found": 4,
+    "inspected": 4,
+    "proposed": 4,
+    "admitted": 3
+  }
+}

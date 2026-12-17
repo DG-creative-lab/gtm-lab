@@ -1,0 +1,153 @@
+"""Score a completed discovery record offline, never in the model process."""
+
+import argparse
+import json
+from hashlib import sha256
+from pathlib import Path
+
+from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit
+from gtm_lab.plugins.ai_visibility.retail.waitrose import (
+    MAX_PAGES,
+    MAX_RESULTS,
+    MAX_SEARCHES,
+    snapshot,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+BRIEF = ROOT / "data/examples/blind-brief.json"
+REFERENCE = ROOT / "evaluations/blind/reference.json"
+
+
+def frozen(path, expected):
+    raw = path.read_bytes()
+    if sha256(raw).hexdigest() != expected:
+        raise ValueError("Frozen evaluation input changed")
+    return json.loads(raw)
+
+
+def score(run):
+    brief = frozen(BRIEF, "2c1a946a4367c19dc189d7c5f55086026f0b5350c95be40db2c0026a9ccd112b")
+    gold = frozen(REFERENCE, "e98d7d47be280253900c457c5e383ff82b7bd04270f75fdd58b0277e1420c552")
+    if run["brief"] != brief or run["status"] != "complete":
+        raise ValueError("Only completed runs on the frozen brief can be scored")
+    if (
+        not 1 <= len(run["calls"]) <= 5
+        or len(run["inspections"]) + len(run["searches"]) > 5
+        or any(len(event["ids"]) > MAX_RESULTS for event in run["searches"])
+        or len(run["searches"]) > MAX_SEARCHES
+        or len(run["pages"]) > MAX_PAGES
+    ):
+        raise ValueError("Discovery exceeded the budget")
+    if run.get("mode") == "saved-search":
+        term, digest, hits = snapshot(
+            frozen(
+                REFERENCE.with_name("search.json"),
+                "a11378a5f256127ce66c47df97d140cde03d83197d57bd9ea64df175613be498",
+            )
+        )
+        for event in run["searches"]:
+            if event["ids"] and (
+                event["query"].casefold() != term.casefold()
+                or event.get("digest") != digest
+                or event["ids"] != list(hits)
+            ):
+                raise ValueError("Search differs from archived evidence")
+    reference = {r["id"]: r for r in gold["rows"]}
+    positives = {k for k, v in reference.items() if not v["exclude"]}
+    found = {k for event in run["searches"] for k in event["ids"]}
+    attempted = set(run["pages"])
+    if not attempted <= found or attempted != {i for batch in run["inspections"] for i in batch}:
+        raise ValueError("Inspections must come from the recorded searches")
+    for sku, page in run["pages"].items():
+        if sku != page["id"] or (sku in reference and page["url"] != reference[sku]["url"]):
+            raise ValueError("Mismatched listing identity")
+    inspected = {k for k, v in run["pages"].items() if v.get("digest")}
+    if not inspected or any(
+        not page.get("digest") and not page["issues"] for page in run["pages"].values()
+    ):
+        raise ValueError("Missing product evidence")
+    proposed = set(run["selected"])
+    checked = admit(Brief.model_validate(brief), proposed, run["pages"])
+    if checked != run["admission"]:
+        raise ValueError("Stored decision differs from the evidence checks")
+    admitted = {k for k, v in checked.items() if not v}
+
+    def metrics(ids):
+        hits = len(positives & ids)
+        judged = len(ids & reference.keys())
+        return {
+            "hits": hits,
+            "total": len(ids),
+            "judged": judged,
+            "precision": hits / judged if judged else None,
+            "lower_bound": hits / len(ids) if ids else None,
+            "recall": hits / len(positives),
+            "false_positives": sorted((ids & reference.keys()) - positives),
+            "missed": sorted(positives - ids),
+            "unknown": sorted(ids - reference.keys()),
+        }
+
+    stages = {"found": found, "inspected": inspected, "proposed": proposed, "admitted": admitted}
+    return {
+        "reference": gold["category"],
+        "reviewed": gold["reviewed"],
+        "eligible": len(positives),
+        "metrics": {key: metrics(ids) for key, ids in stages.items()},
+        "unsupported": sorted(proposed - inspected),
+        "failed_reads": sorted(attempted - inspected),
+        "rows": [{**row, **{k: row["id"] in v for k, v in stages.items()}} for row in gold["rows"]],
+        "usage": {
+            key: sum(call[key] for call in run["calls"])
+            if run["calls"] and all(call.get(key) is not None for call in run["calls"])
+            else None
+            for key in ("input", "cached", "output")
+        },
+    }
+
+
+def dashboard():
+    live, diagnostic = (
+        json.loads(REFERENCE.with_name(f"{name}.json").read_text())
+        for name in ("live", "diagnostic")
+    )
+    result = score(diagnostic)
+    if (
+        live["status"] != "incomplete"
+        or live["brief"] != diagnostic["brief"]
+        or live["skill"] != diagnostic["skill"]
+    ):
+        raise ValueError("Expected the original live failure and a matched diagnostic")
+
+    def summary(run):
+        return {
+            "calls": len(run["calls"]),
+            "seconds": run["seconds"],
+            "queries": [
+                {"term": s["query"], "count": len(s["ids"]), "error": s.get("error")}
+                for s in run["searches"]
+            ],
+            "inspected": len(run["pages"]),
+            "selected": len(run["selected"]),
+            "tokens": {
+                key: sum(c[key] for c in run["calls"]) for key in ("input", "output", "cached")
+            },
+        }
+
+    return {
+        "model": diagnostic["model"],
+        "live": summary(live),
+        "diagnostic": summary(diagnostic),
+        "reviewed": result["reviewed"],
+        "reference": result["reference"],
+        "eligible": result["eligible"],
+        "rows": result["rows"],
+        "totals": {stage: m["hits"] for stage, m in result["metrics"].items()},
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("record", type=Path, nargs="?", help="Omit for the demo dashboard")
+    args = parser.parse_args()
+    result = score(json.loads(args.record.read_text())) if args.record else dashboard()
+    print(json.dumps(result, indent=2, ensure_ascii=False))

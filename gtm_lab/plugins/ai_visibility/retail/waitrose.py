@@ -5,6 +5,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urljoin
 
 from .. import uk_scan
@@ -109,18 +110,52 @@ def detail(hit, html):
         "size": product["size"][:30],
         "pence": amount,
         "category": [c["name"][:60] for c in product["categories"][-3:]],
-        "summary": product.get("summary", "")[:180],
-        "storage": product.get("storageInstruction", "")[:90],
+        "summary": (product.get("summary") or "")[:180],
+        "storage": (product.get("storageInstruction") or "")[:90],
         "stock": offer["availability"].rsplit("/", 1)[-1][:32],
         "issues": issues,
         "digest": sha256(html.encode()).hexdigest(),
     }
 
 
+def failure(exc):
+    if isinstance(exc, HTTPError):
+        return f"HTTP {exc.code}"
+    if isinstance(exc, TimeoutError):
+        return "Timeout"
+    if isinstance(exc, (URLError, OSError)):
+        return "Network unavailable"
+    return "Unexpected page or inconsistent data"
+
+
+def snapshot(saved):
+    if saved["url"] != search_url(saved["query"]) or not re.fullmatch(
+        "[a-f0-9]{64}", saved["digest"]
+    ):
+        raise ValueError("Invalid search metadata")
+    hits = {}
+    for row in saved["products"]:
+        sku, url = row["id"], row["url"]
+        if not (
+            re.fullmatch(r"[0-9]+-[0-9]+-[0-9]+", sku)
+            and sku not in hits
+            and uk_scan.permitted(url)
+            and url.startswith(SITE + "/ecom/products/")
+            and url.endswith("/" + sku)
+        ):
+            raise ValueError("Invalid listing")
+        hits[sku] = {k: row[k][:limit] for k, limit in (("name", 120), ("size", 30), ("price", 25))}
+        hits[sku].update(id=sku, url=url)
+    if not 0 < len(hits) <= MAX_RESULTS:
+        raise ValueError("Invalid result count")
+    return saved["query"], saved["digest"], hits
+
+
 class Session:
     """Only search results confer permission to read a product. Charge attempts before I/O."""
 
-    def __init__(self, search_reader=uk_scan._read_html, page_reader=uk_scan.fetch):
+    def __init__(self, search_reader=uk_scan._read_html, page_reader=uk_scan.fetch, *, saved=None):
+        self.archive = snapshot(saved) if saved is not None else None
         self.search_reader = search_reader
         self.page_reader = page_reader
         self.searches = []
@@ -135,12 +170,24 @@ class Session:
         event = {"query": query[:60], "ids": []}
         self.searches.append(event)
         try:
-            html = self.search_reader(search_url(query))
-            results = listings(html)
-        except ERRORS:
-            event["error"] = "Search unavailable or invalid terms"
+            url = search_url(query)
+        except ValueError:
+            event["error"] = "Invalid search terms"
             return event
-        event.update(ids=list(results), digest=sha256(html.encode()).hexdigest())
+        if self.archive is not None:
+            term, digest, results = self.archive
+            if term.casefold() != query.casefold():
+                event["error"] = "Query unavailable in saved search"
+                return event
+        else:
+            try:
+                html = self.search_reader(url)
+                results = listings(html)
+                digest = sha256(html.encode()).hexdigest()
+            except ERRORS as exc:
+                event["error"] = failure(exc)
+                return event
+        event.update(ids=list(results), digest=digest)
         for sku, item in results.items():
             self.hits.setdefault(sku, item)
         return {
@@ -152,11 +199,11 @@ class Session:
         hit = self.hits[sku]
         try:
             return detail(hit, self.page_reader(hit["url"]))
-        except ERRORS:
+        except ERRORS as exc:
             return {
                 "id": sku,
                 "url": hit["url"],
-                "issues": ["Listing unavailable or conflicting identity"],
+                "issues": [failure(exc)],
             }
 
     def inspect_products(self, ids: list[str]) -> dict:

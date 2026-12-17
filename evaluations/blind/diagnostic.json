@@ -1,0 +1,245 @@
+{
+  "mode": "saved-search",
+  "started": "2026-12-17T15:43:28.426565+00:00",
+  "brief": {
+    "brand": "Fieldstone Pantry",
+    "retailer": "Waitrose UK",
+    "product": "spaghetti",
+    "grams": 500,
+    "ceiling_pence": 225,
+    "scope": "Find competing SKUs for our fictional launch. Plain dried durum wheat spaghetti only. Include organic and own labels. Exclude wholewheat, gluten-free, fresh, flavoured, prepared dishes, sauces, multipacks and other shapes. Require a single pack at or below the price ceiling, listed in stock, before delivery."
+  },
+  "model": "gpt-6.1-terra",
+  "skill": "e545fdf13ae67c61975fac2b847f2aae8bdc73988a42aab2ee2d3a3b7b944f85",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 2935,
+      "model": "gpt-6.1-terra",
+      "input": 528,
+      "output": 19,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 7220,
+      "model": "gpt-6.1-terra",
+      "input": 1945,
+      "output": 35,
+      "cached": 0,
+      "reasoning": 13
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 12302,
+      "model": "gpt-6.1-terra",
+      "input": 2009,
+      "output": 103,
+      "cached": 1819,
+      "reasoning": 39
+    },
+    {
+      "step": 4,
+      "elapsed_ms": 18295,
+      "model": "gpt-6.1-terra",
+      "input": 2627,
+      "output": 45,
+      "cached": 1883,
+      "reasoning": 24
+    },
+    {
+      "step": 5,
+      "elapsed_ms": 23521,
+      "model": "gpt-6.1-terra",
+      "input": 2700,
+      "output": 103,
+      "cached": 2501,
+      "reasoning": 0
+    }
+  ],
+  "searches": [
+    {
+      "query": "spaghetti",
+      "ids": [
+        "943600-1-2",
+        "008974-4285-4286",
+        "944414-1-2",
+        "017136-8267-8268",
+        "731372-785078-785079",
+        "648428-92038-92039",
+        "017133-8263-8264",
+        "073467-37276-37277",
+        "654488-793250-793251",
+        "077707-39522-39523",
+        "841083-728062-728063",
+        "819396-759556-759557",
+        "019125-9247-9248",
+        "051800-25782-25783",
+        "660733-93818-93819",
+        "019111-9233-9234",
+        "686413-759128-759129",
+        "019126-9249-9250",
+        "221264-1-2",
+        "605650-174576-174577",
+        "996436-1-2",
+        "019112-9235-9236",
+        "947365-829884-829885",
+        "204088-1-2",
+        "977936-1-2",
+        "583444-381909-381910",
+        "613528-499356-499357",
+        "567635-828951-828952",
+        "956440-1-2",
+        "903634-851109-851110",
+        "019162-9281-9282",
+        "979608-1-2",
+        "842556-728064-728065",
+        "486771-759543-759544",
+        "835184-759401-759402",
+        "854255-759250-759251",
+        "387170-1-2",
+        "374188-1-2",
+        "225850-836411-836412",
+        "499739-728018-728019"
+      ],
+      "digest": "22c643f9a1ec41be63951c0efc580eea6bb939982f72512ce33930c496f12f19"
+    },
+    {
+      "query": "dried pasta",
+      "ids": [],
+      "error": "Query unavailable in saved search"
+    },
+    {
+      "query": "pasta",
+      "ids": [],
+      "error": "Query unavailable in saved search"
+    }
+  ],
+  "inspections": [
+    [
+      "008974-4285-4286",
+      "017133-8263-8264",
+      "073467-37276-37277",
+      "841083-728062-728063",
+      "731372-785078-785079"
+    ]
+  ],
+  "pages": {
+    "008974-4285-4286": {
+      "ingredients": "Durum Wheat Semolina Pasta",
+      "description": "Spaghetti",
+      "id": "008974-4285-4286",
+      "url": "https://www.waitrose.com/ecom/products/de-cecco-spaghetti/008974-4285-4286",
+      "name": "De Cecco Spaghetti",
+      "size": "500g",
+      "pence": 205,
+      "category": [
+        "Rice, Pasta & Pulses",
+        "Pasta",
+        "Spaghetti"
+      ],
+      "summary": "Spaghetti",
+      "storage": "Store away from heat sources, from light and avoid damp places.",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "ceebcbe3e55ca8610686957e1886a1abce1fd2219357822ebdddd63aff6a6724"
+    },
+    "017133-8263-8264": {
+      "ingredients": "INGREDIENTS: durum wheat semolina.",
+      "description": "Spaghetti",
+      "id": "017133-8263-8264",
+      "url": "https://www.waitrose.com/ecom/products/essential-spaghetti/017133-8263-8264",
+      "name": "Essential Spaghetti",
+      "size": "500g",
+      "pence": 70,
+      "category": [
+        "Rice, Pasta & Pulses",
+        "Pasta",
+        "Spaghetti"
+      ],
+      "summary": "Spaghetti",
+      "storage": "Store in a cool dry place away from strong light and odours. For best before end date see ",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "52fc23fea42ec89e59be8b106528a4eb89e0b0a756e4375924e780f1d2c15eec"
+    },
+    "073467-37276-37277": {
+      "ingredients": "INGREDIENTS: Organic durum wheat semolina",
+      "description": "Dried organic durum wheat semolina pasta.",
+      "id": "073467-37276-37277",
+      "url": "https://www.waitrose.com/ecom/products/duchy-organic-spaghetti/073467-37276-37277",
+      "name": "Duchy Organic Spaghetti",
+      "size": "500g",
+      "pence": 195,
+      "category": [
+        "Rice, Pasta & Pulses",
+        "Pasta",
+        "Spaghetti"
+      ],
+      "summary": "Dried organic durum wheat semolina pasta.",
+      "storage": "Store in a cool dry place away from strong light and odours.",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "731be572200f100942372666fa10fc175ef0e6a6c62130f9290828570c284dac"
+    },
+    "841083-728062-728063": {
+      "ingredients": "INGREDIENTS: durum wheat semolina.",
+      "description": "Dried durum wheat semolina pasta",
+      "id": "841083-728062-728063",
+      "url": "https://www.waitrose.com/ecom/products/waitrose-spaghetti/841083-728062-728063",
+      "name": "Waitrose Spaghetti",
+      "size": "500g",
+      "pence": 165,
+      "category": [
+        "Rice, Pasta & Pulses",
+        "Pasta",
+        "Spaghetti"
+      ],
+      "summary": "Dried durum wheat semolina pasta",
+      "storage": "Store in a cool dry place away from strong light and odours. For best before end date see ",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "2c6d4d5f2dff602686607532d282b05b91d935ef429f0610c5aa9d057230d8b3"
+    },
+    "731372-785078-785079": {
+      "ingredients": "Durum Wheat Semolina, Water",
+      "description": "Durum Wheat Semolina Pasta",
+      "id": "731372-785078-785079",
+      "url": "https://www.waitrose.com/ecom/products/crosta-mollica-spaghetti-pasta/731372-785078-785079",
+      "name": "Crosta & Mollica Spaghetti Pasta",
+      "size": "500g",
+      "pence": 240,
+      "category": [
+        "Rice, Pasta & Pulses",
+        "Pasta",
+        "Spaghetti"
+      ],
+      "summary": "Durum Wheat Semolina Pasta",
+      "storage": "Store in a cool, dry place.…Best before see stamp.",
+      "stock": "InStock",
+      "issues": [
+        "Price conflict"
+      ],
+      "digest": "195bcdcf11d0cf83941a23657147288fe099b47bceb99cd64e133b2faacb63a2"
+    }
+  },
+  "status": "complete",
+  "selected": [
+    "008974-4285-4286",
+    "017133-8263-8264",
+    "073467-37276-37277",
+    "841083-728062-728063"
+  ],
+  "admission": {
+    "008974-4285-4286": [
+      "Check plain dried durum spaghetti"
+    ],
+    "017133-8263-8264": [],
+    "073467-37276-37277": [],
+    "841083-728062-728063": []
+  },
+  "limitations": "Crosta & Mollica was held: the page flags a price conflict and both displayed prices are £2.40, above the ceiling. Broader pasta searches were unavailable, so coverage is limited to the spaghetti first results page.",
+  "finished": "2026-12-17T15:43:51.962116+00:00",
+  "seconds": 23.54
+}

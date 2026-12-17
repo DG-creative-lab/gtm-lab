@@ -72,6 +72,7 @@ async def investigate(brief, model, session=None):
     calls = []
     start = monotonic()
     record = {
+        "mode": "saved-search" if session.archive else "live",
         "started": datetime.now(UTC).isoformat(),
         "brief": brief.model_dump(),
         "model": model.model_name,
@@ -108,7 +109,7 @@ async def investigate(brief, model, session=None):
             limitations=choice.limitations,
             admission=admit(brief, choice.selected_ids, session.pages),
         )
-        if session.searches and session.pages:
+        if session.searches and any(p.get("digest") for p in session.pages.values()):
             record["status"] = "complete"
     except Exception as exc:  # noqa: BLE001 - Never publish raw model messages or provider exceptions.
         record["error"] = type(exc).__name__
