@@ -273,6 +273,7 @@ function App() {
     [steps, setSteps] = useState<string[]>([]),
     [error, setError] = useState(""),
     [slot, setSlot] = useState(""),
+    [recordSlot, setRecordSlot] = useState(""),
     [buyer, setBuyer] = useState(""),
     [view, setView] = useState("lead"),
     [query, setQuery] = useState(""),
@@ -305,7 +306,10 @@ function App() {
   useEffect(() => {
     if (!data) return;
     const params = new URLSearchParams();
-    if (page === "Capture queue") params.set("responses", "1");
+    if (page === "Capture queue") {
+      params.set("responses", recordSlot ? "records" : "1");
+      if (recordSlot) params.set("response", recordSlot);
+    }
     if (page === "Product matching") params.set("products", "1");
     if (page === "Digital coverage") params.set("discovery", "1");
     if (page === "Evaluation") params.set("evaluation", evalView);
@@ -316,7 +320,7 @@ function App() {
       "",
       params.size ? "?" + params.toString() : "/",
     );
-  }, [data, pid, thread, page, evalView]);
+  }, [data, pid, thread, page, evalView, recordSlot]);
   function close() {
     setModal("None");
     setQuery("");
@@ -347,6 +351,7 @@ function App() {
     hide();
     close();
     setPage(p);
+    setRecordSlot("");
     setError("");
     scroll.current?.scrollTo(0, 0);
   }
@@ -383,6 +388,10 @@ function App() {
       )
         setRoute("personal");
       if (enter) {
+        const params = new URLSearchParams(window.location.search);
+        const savedResponse =
+          init && params.has("responses") ? params.get("response") || "" : "";
+        if (savedResponse) landing = "Capture queue";
         go(
           init && new URLSearchParams(window.location.search).has("evaluation")
             ? "Evaluation"
@@ -399,6 +408,7 @@ function App() {
                   ? "Digital coverage"
                   : landing,
         );
+        setRecordSlot(savedResponse);
         if (
           init &&
           new URLSearchParams(window.location.search).get("plan") === "grind"
@@ -596,12 +606,17 @@ function App() {
     );
   const models = { ...routeLabels, personal: data.model.name };
   const active = project.active;
+  const hasResponseView = !!recordSlot || Object.keys(data.tasks).length > 0;
   const start = page === "Chat" && !history.length && !busy;
   const tools = Object.fromEntries(data.tools.map((t) => [t.id, t.label]));
   const { requests, starters: suggested } = suggestions(data.campaign);
   function showSlot(id: string) {
     setSlot(id);
     go("Capture queue");
+  }
+  function showRecord(slot: string) {
+    go("Capture queue");
+    setRecordSlot(slot);
   }
   const projectRows = data.projects.map((p) => (
     <button
@@ -1049,11 +1064,7 @@ function App() {
                 (active ? (
                   <Discovery
                     key={pid}
-                    open={(slot) =>
-                      showSlot(
-                        data.entries.find((e) => e.slot === slot)?.task || slot,
-                      )
-                    }
+                    open={showRecord}
                     matching={page === "Product matching"}
                     showMatching={(on) =>
                       go(on ? "Product matching" : "Digital coverage")
@@ -1082,37 +1093,36 @@ function App() {
               {page === "Evidence" && (
                 <Evidence data={data} open={() => showSlot(slot)} />
               )}
-              {page === "Capture queue" &&
-                active &&
-                !!Object.keys(data.tasks).length && (
-                  <Responses
-                    key={pid}
-                    data={data}
-                    initial={slot}
-                    refresh={() => load(pid, thread)}
-                    discover={() => go("Digital coverage")}
-                    inspect={() => fresh(requests.inspect_responses)}
-                  />
-                )}
-              {page === "Capture queue" &&
-                (!active || !Object.keys(data.tasks).length) && (
-                  <>
-                    <button onClick={() => go("Evidence")}>
-                      <ArrowLeft /> Evidence
-                    </button>
-                    {active ? (
-                      <Queue
-                        key={pid}
-                        data={data}
-                        id={slot}
-                        setId={setSlot}
-                        refresh={() => load(pid, thread)}
-                      />
-                    ) : (
-                      <p>Activate AI Visibility to review answers.</p>
-                    )}
-                  </>
-                )}
+              {page === "Capture queue" && active && hasResponseView && (
+                <Responses
+                  key={pid}
+                  data={data}
+                  initial={slot}
+                  recordSlot={recordSlot}
+                  clearRecord={() => setRecordSlot("")}
+                  refresh={() => load(pid, thread)}
+                  discover={() => go("Digital coverage")}
+                  inspect={() => fresh(requests.inspect_responses)}
+                />
+              )}
+              {page === "Capture queue" && (!active || !hasResponseView) && (
+                <>
+                  <button onClick={() => go("Evidence")}>
+                    <ArrowLeft /> Evidence
+                  </button>
+                  {active ? (
+                    <Queue
+                      key={pid}
+                      data={data}
+                      id={slot}
+                      setId={setSlot}
+                      refresh={() => load(pid, thread)}
+                    />
+                  ) : (
+                    <p>Activate AI Visibility to review answers.</p>
+                  )}
+                </>
+              )}
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>

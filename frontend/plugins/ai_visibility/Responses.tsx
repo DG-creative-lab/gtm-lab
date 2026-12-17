@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Copy, Plus, X, Download, Check } from "lucide-react";
 import type { Workspace } from "../../workspace";
 import type { Profile } from "../../campaign";
@@ -185,12 +185,16 @@ function exportRows(data: Workspace) {
 export function Responses({
   data,
   initial,
+  recordSlot,
+  clearRecord,
   refresh,
   inspect,
   discover,
 }: {
   data: Workspace;
   initial: string;
+  recordSlot: string;
+  clearRecord: () => void;
   refresh: () => Promise<void>;
   inspect: () => void;
   discover: () => void;
@@ -211,14 +215,20 @@ export function Responses({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const task = tasks[id];
-  if (!task)
-    return <p>Start a UK Grind decaf campaign to generate shopper tasks.</p>;
-  const group = task.track === "Planned" ? "Planned" : "Generated";
+  const selectedRecord = useRef<HTMLElement>(null);
+  const showRecords = !!recordSlot || history || !task;
+  useEffect(() => {
+    if (recordSlot && selectedRecord.current) {
+      selectedRecord.current.focus({ preventScroll: true });
+      selectedRecord.current.scrollIntoView({ block: "nearest" });
+    }
+  }, [recordSlot]);
+  const group = task?.track === "Planned" ? "Planned" : "Generated";
   const subset = ids.filter(
     (k) => (tasks[k].track === "Planned") === (group === "Planned"),
   );
   const surfaces = [...new Set(subset.map((k) => tasks[k].surface))];
-  const choices = subset.filter((k) => tasks[k].surface === task.surface);
+  const choices = subset.filter((k) => tasks[k].surface === task?.surface);
   const saved = (key: string) =>
     data.entries.find((r) => r.slot === key || r.slot === "field:" + key);
   function choose(k: string) {
@@ -250,11 +260,12 @@ export function Responses({
             keys.length > 0 && (
               <button
                 key={g}
-                aria-pressed={!history && g === group}
+                aria-pressed={!showRecords && g === group}
                 disabled={busy}
                 onClick={() => {
+                  clearRecord();
                   showHistory(false);
-                  if (g !== group)
+                  if (!task || g !== group)
                     choose(keys.find((k) => !saved(k)) || keys[0]);
                 }}
               >
@@ -265,7 +276,7 @@ export function Responses({
         })}
         <button
           disabled={busy}
-          aria-pressed={history}
+          aria-pressed={showRecords}
           onClick={() => showHistory(true)}
         >
           Records · {data.entries.length}
@@ -276,8 +287,13 @@ export function Responses({
           {notice}
         </p>
       )}
-      {history ? (
+      {showRecords ? (
         <>
+          {recordSlot && !data.entries.some((r) => r.slot === recordSlot) && (
+            <p role="status">
+              This saved answer is unavailable in this project.
+            </p>
+          )}
           <p className="sub">
             Only planned consumer reviews contribute to the baseline. Provider
             results, generated tasks and missing answers remain separate.
@@ -297,8 +313,14 @@ export function Responses({
           {[...data.entries]
             .sort((a, b) => b.observed_at.localeCompare(a.observed_at))
             .map((r) => (
-              <details className="rcArchive" key={r.slot}>
-                <summary>
+              <details
+                className="rcArchive"
+                key={r.slot}
+                open={r.slot === recordSlot || undefined}
+              >
+                <summary
+                  ref={r.slot === recordSlot ? selectedRecord : undefined}
+                >
                   {r.surface || data.plan[r.slot]?.surface} ·{" "}
                   {r.origin === "operator"
                     ? "Planned"
