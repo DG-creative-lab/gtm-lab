@@ -12,6 +12,7 @@ from ..evaluators.coverage import coverage
 from ..experiments import wording
 from ..feedback import reconcile
 from ..identity import resolution_report
+from ..merchant import report as merchant_report
 from ..planning import planning_report
 
 
@@ -23,6 +24,9 @@ class Tools:
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def inspect_merchant_readiness(self):
+        return merchant_report(self.study)
 
     def generate_queries(self):
         return query_report(self.study)
@@ -125,6 +129,7 @@ HANDLERS = {
         Tools.inspect_coverage,
         Tools.check_sources,
         Tools.compare_offers,
+        Tools.inspect_merchant_readiness,
         Tools.compare_competitors,
         Tools.propose_hypotheses,
         Tools.test_copy,

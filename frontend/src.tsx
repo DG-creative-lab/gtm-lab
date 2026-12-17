@@ -1,3 +1,4 @@
+import { Merchant } from "./plugins/ai_visibility/Merchant";
 import { Competition } from "./plugins/ai_visibility/Competition";
 import { Campaign, downloadCampaign } from "./campaign";
 import { Investigation, Mark, Prose } from "./Investigation";
@@ -42,6 +43,7 @@ import {
   Sun,
   ClipboardList,
   Scale,
+  Store,
   ArrowLeft,
   Plus,
   Copy,
@@ -52,6 +54,7 @@ type Page =
   | "Evaluation"
   | "Chat"
   | "Digital coverage"
+  | "Merchant readiness"
   | "Competitors"
   | "Product matching"
   | "Plugins"
@@ -131,6 +134,7 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
+          {a.merchant && <Merchant data={a.merchant} />}
           {a.competition && (
             <Competition
               data={a.competition}
@@ -324,6 +328,7 @@ function App() {
       if (recordSlot) params.set("response", recordSlot);
     }
     if (page === "Product matching") params.set("products", "1");
+    if (page === "Merchant readiness") params.set("merchant", "1");
     if (page === "Competitors") params.set("competitors", "1");
     if (page === "Digital coverage") params.set("discovery", "1");
     if (page === "Evaluation") params.set("evaluation", evalView);
@@ -410,24 +415,31 @@ function App() {
           init && new URLSearchParams(window.location.search).has("evaluation")
             ? "Evaluation"
             : init &&
-                next.competition &&
+                next.merchant &&
                 next.project.active &&
-                new URLSearchParams(window.location.search).has("competitors")
-              ? "Competitors"
+                new URLSearchParams(window.location.search).has("merchant")
+              ? "Merchant readiness"
               : init &&
-                  Object.keys(next.tasks).length &&
-                  new URLSearchParams(window.location.search).has("responses")
-                ? "Capture queue"
+                  next.competition &&
+                  next.project.active &&
+                  new URLSearchParams(window.location.search).has("competitors")
+                ? "Competitors"
                 : init &&
-                    next.discovery.identity &&
-                    new URLSearchParams(window.location.search).has("products")
-                  ? "Product matching"
+                    Object.keys(next.tasks).length &&
+                    new URLSearchParams(window.location.search).has("responses")
+                  ? "Capture queue"
                   : init &&
+                      next.discovery.identity &&
                       new URLSearchParams(window.location.search).has(
-                        "discovery",
+                        "products",
                       )
-                    ? "Digital coverage"
-                    : landing,
+                    ? "Product matching"
+                    : init &&
+                        new URLSearchParams(window.location.search).has(
+                          "discovery",
+                        )
+                      ? "Digital coverage"
+                      : landing,
         );
         setRecordSlot(savedResponse);
         if (
@@ -815,6 +827,19 @@ function App() {
               Competitors
             </button>
           )}
+          {active && data.merchant && (
+            <button
+              className={
+                "row " + (page === "Merchant readiness" ? "selected" : "")
+              }
+              onClick={() => {
+                go("Merchant readiness");
+                void load(pid, thread);
+              }}
+            >
+              <Store /> Merchant readiness
+            </button>
+          )}
           {hasPlan && (
             <button
               className={
@@ -1124,6 +1149,21 @@ function App() {
                 ) : (
                   <p>Activate AI Visibility to explore sources.</p>
                 ))}
+              {page === "Merchant readiness" && active && data.merchant && (
+                <Merchant
+                  key={pid}
+                  project={pid}
+                  data={data.merchant}
+                  saved={(next) =>
+                    setData((prev) =>
+                      prev?.project.id === pid
+                        ? { ...prev, merchant: next }
+                        : prev,
+                    )
+                  }
+                  ask={() => fresh(requests.inspect_merchant_readiness)}
+                />
+              )}
               {page === "Competitors" && active && data.competition && (
                 <Competition
                   data={data.competition}

@@ -9,7 +9,12 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if (
+    if re.search(
+        r"merchant (?:readiness|feeds?|cent(?:er|re))|product (?:representation|data|feeds?|markup|schema)|structured (?:product )?data|json[- ]?ld|variant urls?|visible (?:blend|selection)|blend selector|merchant exports?|canonical|buy links?|\bucp\b|feed (?:audit|export|comparison|checks?)",
+        q,
+    ):
+        path = ["inspect_merchant_readiness"]
+    elif (
         compare
         and re.search(r"\b(?:test(?:s|ing|able)?|hypothes[ie]s|experiments?)\b", q)
         and re.search(

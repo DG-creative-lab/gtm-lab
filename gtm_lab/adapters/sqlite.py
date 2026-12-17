@@ -38,6 +38,9 @@ class SQLiteStore:
                 CREATE TABLE IF NOT EXISTS campaign_data(
                   project TEXT PRIMARY KEY REFERENCES projects(id), snapshot TEXT NOT NULL,
                   previous_revision TEXT);
+                CREATE TABLE IF NOT EXISTS merchant_audits(
+                  project TEXT NOT NULL REFERENCES projects(id), campaign TEXT NOT NULL,
+                  stamp TEXT NOT NULL, snapshot TEXT NOT NULL, PRIMARY KEY(project,campaign));
                 CREATE TABLE IF NOT EXISTS discovery_runs(
                   seq INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id),
                   campaign TEXT NOT NULL, stamp TEXT NOT NULL, snapshot TEXT NOT NULL,
@@ -101,6 +104,32 @@ class SQLiteStore:
                 "INSERT INTO discovery_runs(project,campaign,stamp,snapshot) VALUES (?,?,?,?)",
                 (self.project, campaign, stamp, snapshot),
             )
+
+    def merchant_snapshot(self, campaign):
+        with self.db() as db:
+            row = db.execute(
+                "SELECT snapshot FROM merchant_audits WHERE project=? AND campaign=?",
+                (self.project, campaign),
+            ).fetchone()
+            return json.loads(row[0]) if row else None
+
+    def save_merchant(self, campaign, previous, stamp, state):
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT active FROM projects WHERE id=?", (self.project,)).fetchone()[
+                0
+            ]:
+                raise Conflict("Activate AI Visibility first.")
+            changed = db.execute(
+                """
+                INSERT INTO merchant_audits VALUES(?,?,?,?)
+                ON CONFLICT(project,campaign) DO UPDATE SET stamp=excluded.stamp,
+                    snapshot=excluded.snapshot WHERE merchant_audits.stamp=?
+                """,
+                (self.project, campaign, stamp, encode(state), previous),
+            ).rowcount
+            if not changed:
+                raise Conflict("Merchant evidence changed. Reload before saving.")
 
     def projects(self):
         with self.db() as db:

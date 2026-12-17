@@ -7,11 +7,10 @@ from .collection import offer_destinations
 from .discovery import supported
 from .feedback import destination, reconcile
 from .identity import listings
+from .merchant_pages import HOUSE, TASTER, TORRIE, landing, visible_selection
 from .uk_scan import response_product
 
 REVIEW_DATE = "2026-12-17"
-TORRIE = "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods"
-TASTER = "https://grind.co.uk/products/taster-pack-pods"
 SOURCES = [
     ("Torrié · Decaf", TORRIE, "Ten Original pods, £4.49, TÜV wording and a buy-once option."),
     (
@@ -304,7 +303,7 @@ def observations(study, entries, feedback, items):
     return observations
 
 
-def hypotheses(entries, feedback, rows, items):
+def hypotheses(study, entries, feedback, rows, items):
     """A rule must be supported by the specific observation and current, reviewed catalogue."""
     tests = []
     seen = set()
@@ -343,16 +342,39 @@ def hypotheses(entries, feedback, rows, items):
             ):
                 continue
             seen.add(offer["id"])
+            evidence = ""
+            mismatch = False
+            if url == TASTER and offer["sku"] == "PODTRIAL-D" and variant == HOUSE:
+                evidence = (
+                    " "
+                    + study.merchant["checked"][:10]
+                    + " · "
+                    + landing(study.merchant)
+                    + " "
+                    + visible_selection(study.merchant)
+                )
+                mismatch = (study.merchant.get("browser") or {}).get("variant") in (
+                    "House",
+                    "Other blend",
+                )
             tests.append(
                 {
                     "slot": row["slot"],
                     "task": row["task"],
-                    "title": "Open the recommended blend directly",
-                    "signal": f"{row['surface']} recommended {offer['blend']} ({offer['sku']}). The link points to a shared product page and does not specify a blend.",
-                    "hypothesis": "A link that preselects the recommended blend may reduce wrong-blend landings.",
-                    "design": "First verify both URLs in clean sessions. Randomly split matched visits between the original link and the variant link. Keep price, copy and stock fixed.",
+                    "title": "Check why the storefront shows another blend"
+                    if mismatch
+                    else "Open the recommended blend directly",
+                    "signal": f"{row['surface']} recommended {offer['blend']} ({offer['sku']}). The link points to a shared product page and does not specify a blend.{evidence}",
+                    "hypothesis": "The storefront may ignore the variant parameter when it sets the visible blend."
+                    if mismatch
+                    else "A link that preselects the recommended blend may reduce wrong-blend landings.",
+                    "design": "Open both URLs in separate fresh sessions. Reverse the order and repeat on mobile and desktop. Record the displayed blend before interaction. Keep the feed unchanged."
+                    if mismatch
+                    else "First verify both URLs in clean sessions. Randomly split matched visits between the original link and the variant link. Keep price, copy and stock fixed.",
                     "metric": "Share of visits showing the recommended blend before any click. Track wrong-blend basket additions separately.",
-                    "stop": "Reject if the variant fails to persist or a powered comparison shows no improvement. Measure AI ranking separately.",
+                    "stop": "If House Decaf consistently appears on the variant URL, investigate session effects. Otherwise check storefront selection before any feed experiment."
+                    if mismatch
+                    else "Reject if the variant fails to persist or a powered comparison shows no improvement. Measure AI ranking separately.",
                     "control": url,
                     "variant": variant,
                     "followup": f"If preselection works, test discoverability separately. With merchant approval, change only the {offer['blend']} product URL in one feed. After confirmed ingestion, repeat fixed and held-out prompts against an unchanged comparison blend. Measure exact-variant links per eligible answer, including absences. No relative improvement weakens the hypothesis.",
@@ -367,7 +389,7 @@ def intelligence(study, entries, feedback=None):
     feedback = feedback or reconcile(study, entries, study.board)
     items = listings(study.board)
     rows = observations(study, entries, feedback, items)
-    tests = hypotheses(entries, feedback, rows, items)
+    tests = hypotheses(study, entries, feedback, rows, items)
     product = comparison(study, items)
     attributed = next((r for r in rows if r["reasons"]), None)
     explanation = (

@@ -79,7 +79,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 15
+    assert len(data["tools"]) == 16
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -286,7 +286,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 16 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 17 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -348,9 +348,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 17
+    assert len(data["plugin"]["skills"]) == 18
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 15
+    assert len(data["tools"]) == 16
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -1759,3 +1759,98 @@ def test_competitor_keeps_archived_generated_observation(client, monkeypatch):
     assert after["competition"] == before
     assert row["torrie"] == "#1 · First pick" and row["label"] == "Composting"
     assert before["tests"][0]["slot"] == row["slot"] == after["entries"][0]["slot"]
+
+
+def test_merchant_workflow_scoping_and_agent(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import merchant_pages as pages
+
+    path = "/api/projects/grind/merchant"
+    original = client.get("/api/workspace").json()
+    state = original["merchant"]
+    assert (
+        "regular House" in state["summary"]
+        and state["feeds"]["grind"]["status"] == "No export supplied"
+    )
+    body = {
+        "action": "import",
+        "revision": state["revision"],
+        "brand": "grind",
+        "content": f"id,title,link,price,availability,item_group_id,private\nPODTRIAL-D,Grind House Decaf 10 pods,{pages.TASTER},4.75 GBP,in_stock,example,SECRET_MARKER",
+    }
+    result = client.post(path, json=body)
+    assert result.status_code == 200
+    saved = result.json()
+    assert saved["feeds"]["grind"]["issues"] == ["Shared link omits House Decaf"]
+    assert client.post(path, json=body).status_code == 409
+    current = client.get("/api/workspace").json()
+    assert current["merchant"] == saved and current["discovery"] == original["discovery"]
+    assert "SECRET_MARKER" not in json.dumps(current)
+    reply = events(
+        send(
+            client,
+            new(client),
+            "Compare Torrié and Grind structured product data, variant URLs and merchant feeds",
+        )
+    )[-1]["result"]
+    assert reply["skills"][0]["id"] == "merchant_readiness"
+    assert reply["report"]["merchant"] == saved
+    assert "Shared link omits House Decaf" in reply["report"]["answer"]
+    other = client.post("/api/projects", json={"name": "Other brand", "template": "grind"}).json()[
+        "id"
+    ]
+    assert client.get("/api/workspace?project=" + other).json()["merchant"] == state
+    calls = []
+
+    def check(key):
+        calls.append(key)
+        return state["pages"][key] if key != "variant" else {"error": "Unavailable"}
+
+    monkeypatch.setattr(pages, "fetch_page", check)
+    assert client.post(path, json={"action": "scan", "revision": "expired"}).status_code == 409
+    assert not calls
+    latest = client.post(path, json={"action": "scan", "revision": saved["revision"]}).json()
+    assert len(calls) == 3 and "Recheck" in latest["summary"]
+    assert latest["browser"] is None
+    assert (
+        "Reimport" in latest["feeds"]["grind"]["status"]
+        and "issues" not in latest["feeds"]["grind"]
+    )
+    cleared = client.post(
+        path, json={"action": "clear", "revision": latest["revision"], "brand": "grind"}
+    ).json()
+    assert cleared["feeds"] == state["feeds"]
+    assert client.post("/api/projects/grind/visibility", json={"active": False}).status_code == 200
+    assert (
+        client.post(path, json={"action": "scan", "revision": cleared["revision"]}).status_code
+        == 409
+    )
+    assert len(calls) == 3
+
+
+def test_merchant_scope_rejects_other_campaigns(client):
+    pid = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    assert client.get("/api/workspace?project=" + pid).json()["merchant"] is None
+    assert (
+        client.post(
+            f"/api/projects/{pid}/merchant", json={"action": "scan", "revision": "x"}
+        ).status_code
+        == 409
+    )
+
+
+def test_visible_selection_is_independent_of_html(client):
+    state = client.get("/api/workspace").json()["merchant"]
+    assert "Reproduce the mismatch" in state["inspection"]
+    endpoint = "/api/projects/grind/merchant"
+    body = {"action": "observe", "revision": state["revision"]}
+    assert client.post(endpoint, json=body).status_code == 422
+    observation = client.post(
+        endpoint, json={**body, "selection": {"grind": "House", "variant": "House Decaf"}}
+    ).json()
+    assert observation["summary"] == state["summary"]
+    assert "Repeat in clean sessions" in observation["inspection"]
+    reply = events(send(client, new(client), "What is the visible blend?"))[-1]["result"]
+    assert observation["inspection"] in reply["report"]["answer"]
+    assert "Reproduce the mismatch" not in reply["report"]["answer"]

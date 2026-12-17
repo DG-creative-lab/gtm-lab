@@ -1,0 +1,152 @@
+"""Synthetic merchant data only. Never call a merchant or a provider in tests."""
+
+import json
+
+import pytest
+
+from gtm_lab.plugins.ai_visibility import merchant, uk_scan
+from gtm_lab.plugins.ai_visibility import merchant_pages as pages
+from gtm_lab.plugins.ai_visibility.merchant_pages import HOUSE, TASTER, TORRIE
+
+
+def group():
+    return {
+        "@type": "ProductGroup",
+        "brand": {"name": "Grind"},
+        "url": TASTER,
+        "hasVariant": [
+            {
+                "@type": "Product",
+                "name": "10 Pod Box - House",
+                "sku": "PODTRIAL-H",
+                "url": TASTER + "?variant=100",
+            },
+            {
+                "@type": "Product",
+                "name": "10 Pod Box - House Decaf",
+                "sku": "PODTRIAL-D",
+                "url": HOUSE,
+                "offers": {
+                    "@type": "Offer",
+                    "url": HOUSE,
+                    "price": "4.75",
+                    "priceCurrency": "GBP",
+                    "availability": "https://schema.org/InStock",
+                },
+            },
+        ],
+    }
+
+
+def html(data, buy="100"):
+    return f"""<link rel="canonical" href="{TASTER}">
+    <link rel="buy" href="/buy/{buy}:1?private=value">
+    <link rel="ucp" href="/.well-known/ucp">
+    <script type="application/ld+json">invalid</script>
+    <script type="application/ld+json">{json.dumps({"@graph": [data]})}</script>"""
+
+
+def test_page_identity_and_purchase_target_are_distinct():
+    g = pages.inspect("grind", html(group()))
+    v = pages.inspect("variant", html(group(), "40922412449849"))
+    assert g["canonical"] == v["canonical"] == "Shared page"
+    assert g["link"] == v["link"] == HOUSE and g["ucp"]
+    assert g["buy"] == "House · PODTRIAL-H" and v["buy"] == "House Decaf · PODTRIAL-D"
+    assert g["price"] == "4.75" and g["stock"] == "in_stock"
+    assert "private" not in json.dumps(g)
+    assert "not observed" in pages.landing({"pages": {"grind": v, "variant": v}})
+
+
+@pytest.mark.parametrize(
+    "issue", ["duplicate", "foreign", "blend", "price_range", "other_pack", "mismatch"]
+)
+def test_conflicting_product_cannot_supply_offer(issue):
+    data = group()
+    target = data["hasVariant"][1]
+    if issue == "duplicate":
+        data["hasVariant"].append(target)
+    elif issue == "foreign":
+        data["url"] = "https://elsewhere.example/"
+    elif issue == "blend":
+        target["name"] = "10 Pod Box - Dark Decaf"
+    elif issue == "price_range":
+        target["offers"]["@type"] = "AggregateOffer"
+    elif issue == "other_pack":
+        target["name"] = "20 Pod Box - House Decaf"
+    else:
+        target["offers"]["url"] = TASTER
+    result = pages.inspect("grind", html(data))
+    assert "error" in result and "price" not in result
+
+
+def test_standalone_torrie_product():
+    item = {
+        "@type": "Product",
+        "name": "Decaf Pods",
+        "sku": "WKB-250767",
+        "brand": {"name": "Torrié"},
+        "gtin13": "'5601487302882",
+        "offers": {"@type": "Offer", "url": TORRIE, "price": 4.49, "priceCurrency": "GBP"},
+    }
+    page = pages.inspect("torrie", "Pack of 10 pods" + html(item))
+    assert page["gtin"] == "Leading apostrophe" and page["stock"] == "unknown"
+    assert page["price"] == "4.49"
+    assert "error" in pages.inspect("torrie", html(item))
+    assert pages.barcode({"gtin13": "4006381333931"}) == "4006381333931"
+    assert pages.barcode({"gtin13": "4006381333932"}) == "Invalid format"
+
+
+def test_only_three_fixed_urls_and_no_following_links(monkeypatch):
+    with pytest.raises(ValueError):
+        uk_scan.fetch(HOUSE + "&redirect=1", merchant=True)
+    assert not uk_scan.permitted(HOUSE) and not uk_scan.permitted(TORRIE)
+    calls = []
+
+    def fetch(url, *, merchant):
+        calls.append(url)
+        assert merchant
+        if url == TORRIE:
+            raise TimeoutError
+        return html(group())
+
+    monkeypatch.setattr(uk_scan, "fetch", fetch)
+    checked = pages.scan()
+    assert sorted(calls) == sorted(pages.PAGES.values())
+    assert "error" in checked["pages"]["torrie"] and checked["pages"]["grind"]["price"] == "4.75"
+
+
+def test_feed_drift_and_privacy():
+    content = f"""id,title,link,price,availability,sku,gtin,notes
+unrelated,Private product,https://elsewhere.example,4.75 GBP,in_stock,X,,Private
+PODTRIAL-D,Dark Decaf 20 pods,{TASTER},3.75 GBP,out_of_stock,WRONG,123,Private"""
+    result = merchant.compare_feed(content, "grind", merchant.initial())
+    assert result["line"] == 3 and {
+        "SKU differs",
+        "Pack size differs",
+        "Price or currency differs",
+        "Availability differs",
+        "Invalid feed GTIN",
+        "Shared link omits House Decaf",
+    } <= set(result["issues"])
+    assert "Private" not in json.dumps(result)
+    with pytest.raises(ValueError, match="Ambiguous"):
+        merchant.feed_row(content + "\n" + content.splitlines()[-1], "grind")
+
+
+def test_torrie_export_and_gtin_conflict():
+    content = f"id\ttitle\tlink\tprice\tavailability\tgtin\nWKB-250767\tTorrié Decaf 10 pods\t{TORRIE}?utm_source=test\t4.49 GBP\tin stock\t4006381333931"
+    state = merchant.initial()
+    result = merchant.compare_feed(content, "torrie", state)
+    assert not result["issues"] and result["unknown"] == ["No usable page GTIN to compare"]
+    state["pages"]["torrie"]["gtin"] = "5060574950210"
+    assert "GTIN differs" in merchant.compare_feed(content, "torrie", state)["issues"]
+    with pytest.raises(ValueError, match="No candidate"):
+        merchant.feed_row(content, "grind")
+
+
+def test_failed_refresh_preserves_state(monkeypatch):
+    state = merchant.initial()
+    monkeypatch.setattr(pages, "fetch_page", lambda key: {"error": "unavailable"})
+    with pytest.raises(ValueError, match="retained"):
+        merchant.update(state, merchant.Action(revision="a", action="scan"))
+    assert state == merchant.initial()

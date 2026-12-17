@@ -1,0 +1,56 @@
+{
+  "checked": "2026-12-17T07:32:15.131056+00:00",
+  "pages": {
+    "grind": {
+      "digest": "7df1a2a3df572eeaccbb472d766f760f5509c487cd109e4bf95b10a9c2882622",
+      "canonical": "Shared page",
+      "ucp": true,
+      "schema": "ProductGroup",
+      "variants": 21,
+      "group": "6925611401273",
+      "sku": "PODTRIAL-D",
+      "gtin": "Not observed",
+      "link": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+      "price": "4.75",
+      "currency": "GBP",
+      "stock": "in_stock",
+      "buy": "House · PODTRIAL-H"
+    },
+    "variant": {
+      "digest": "0b8576c6500ae895ebcad3ca0f8dda4c963ed9c857e38c84e93ccf2a48a04adc",
+      "canonical": "Shared page",
+      "ucp": true,
+      "schema": "ProductGroup",
+      "variants": 21,
+      "group": "6925611401273",
+      "sku": "PODTRIAL-D",
+      "gtin": "Not observed",
+      "link": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+      "price": "4.75",
+      "currency": "GBP",
+      "stock": "in_stock",
+      "buy": "House Decaf · PODTRIAL-D"
+    },
+    "torrie": {
+      "digest": "0ab6f87d767b3a93eb0fc5eba38dcc66693ee439e28bd359afeb3dadfccac4df",
+      "canonical": "Self",
+      "ucp": false,
+      "schema": "Product",
+      "variants": 1,
+      "group": "",
+      "sku": "WKB-250767",
+      "gtin": "Leading apostrophe",
+      "link": "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods",
+      "price": "4.49",
+      "currency": "GBP",
+      "stock": "in_stock",
+      "buy": "Not observed"
+    }
+  },
+  "browser": {
+    "date": "2026-12-17",
+    "grind": "House",
+    "variant": "House",
+    "method": "Reference · same browser session"
+  }
+}
