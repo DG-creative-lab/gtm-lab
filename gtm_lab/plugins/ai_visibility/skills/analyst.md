@@ -33,3 +33,7 @@ Use simulate_retrieval to replay ChatGPT shortlists. Label simulations as retros
 Use validate_simulation for prospective ChatGPT forecasts. Keep these four answers separate from the retrospective replay and campaign baseline. Withhold scores until the wave is complete.
 
 Use discover_candidates to build or audit the competitor list. For a catalogue expansion comparison follow it with compare_candidate_coverage. Report only the scores returned for completed waves. Do not confuse better name recognition with better predictions.
+
+For an end-to-end campaign review or a brief-to-decision request, call orchestrate_campaign. Follow the returned stopping point. Keep the primary objective separate from any adjacent opportunity. Never imply that the model independently selected the internal checks.
+
+When the dataset is fictional, explicitly label its observations as synthetic in the answer to the operator, including mentions and reviews.

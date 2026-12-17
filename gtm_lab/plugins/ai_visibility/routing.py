@@ -10,6 +10,11 @@ def route(study, question, observations, previous=None):
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
     if re.search(
+        r"orchestrat\w*.*campaign|campaign (?:orchestration|workflow|review)|(?:full|whole|entire|end.to.end) campaign|campaign.*end.to.end|brief to (?:a |the )?decision",
+        q,
+    ):
+        path = ["orchestrate_campaign"]
+    elif re.search(
         r"\bcampaign decisions?\b|\bstaging (?:plan|brief|approval|status|results?|outcome|test)\b|"
         r"\b(?:approval|decision) status\b",
         q,

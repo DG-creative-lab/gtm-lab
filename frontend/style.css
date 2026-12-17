@@ -2883,3 +2883,53 @@ dialog:has(.planner) {
     grid-template-columns: 1fr;
   }
 }
+
+.campaignPath {
+  margin: 22px 0;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.campaignPath .handoff {
+  padding: 14px 18px;
+  border-left: 3px solid var(--em);
+  background: var(--float);
+}
+.campaignPath p {
+  margin: 5px 0 12px;
+  white-space: pre-line;
+}
+.campaignPath summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.campaignPath .step {
+  display: grid;
+  grid-template-columns: 6.4em minmax(0, 1fr);
+  gap: 12px;
+  border-top: 1px solid var(--edge);
+  padding: 14px 0;
+}
+.campaignPath small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.campaignPath .step p {
+  margin-bottom: 0;
+}
+.campaignPath details {
+  margin: 16px 0;
+}
+.campaignPath .step > span {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--quiet);
+}
+.campaignPath .step > span.miss {
+  color: var(--em);
+}
+@media (max-width: 530px) {
+  .campaignPath .step {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

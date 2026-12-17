@@ -247,3 +247,27 @@ def test_bad_trace(mutation):
         r["reads"] = []
     with pytest.raises(ValueError):
         review.audit(r)
+
+
+def test_campaign_review_links_the_supported_task_to_staging(campaign):
+    from gtm_lab.harness.ports import Question
+    from gtm_lab.plugins.ai_visibility.tools.registry import Tools
+
+    study, rows = campaign
+    saved = deepcopy(rows)
+    question = Question(text="Review the campaign end to end")
+    flow = Tools(study, question, rows).orchestrate_campaign()["workflow"]
+    assert flow["stage"] == "Draft" and flow["state"] == "review"
+    assert flow["hypothesis"]["tasks"] == [rows[1]["task"]]
+    assert flow["reviewed"] == 0 and flow["baseline_task"]["slot"]
+    assert "PRIVATE MARKER" not in json.dumps(flow)
+    assert [s["tool"] for s in flow["steps"]][-4:] == [
+        "inspect_merchant_readiness",
+        "simulate_interventions",
+        "review_campaign_decision",
+        "next_capture",
+    ]
+    assert rows == saved and not study.decisions
+    rows[1]["revision"] = "stale"
+    rerun = Tools(study, question, rows).orchestrate_campaign()["workflow"]
+    assert "stage" not in rerun and rerun["snapshot"] != flow["snapshot"]

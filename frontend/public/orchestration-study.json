@@ -1,0 +1,130 @@
+{
+  "model": "gpt-6.1-terra",
+  "question": "Take this campaign from brief to decision. Should we ship the proposed listing change? Give the ecommerce lead a short recommendation, what the visibility evidence tells us, and what to do afterwards.",
+  "brief": {
+    "brand": "Fablepin",
+    "item": "Arc Mini desk lamp",
+    "market": "UK",
+    "goal": "Decide whether to use the new clamp wording to reach studio shoppers.",
+    "dataset": "Fictional campaign. All observations and claims are synthetic."
+  },
+  "requests": 5,
+  "events": [
+    {
+      "tool": "plan_campaign",
+      "detail": "Before we choose an intervention, clarify the scope. Who would benefit from this product? How do they shop or decide?",
+      "skill": "Campaign planning"
+    },
+    {
+      "tool": "inspect_coverage",
+      "detail": "1 of 2 planned answers reviewed. Check each surface and buying situation separately.",
+      "skill": "Visibility measurement"
+    },
+    {
+      "tool": "test_copy",
+      "detail": "For Studio shopper with a 60 mm thick desktop, the current summary scores “Unclear” and the proposal scores “Fits”. Resolve the conflicting claims before recommending a change.",
+      "skill": "Shopper simulation"
+    },
+    {
+      "tool": "check_sources",
+      "detail": "The supplied Arc Mini clamp accepts desktops up to 45 mm thick.",
+      "skill": "Representation analysis"
+    }
+  ],
+  "answer": "## Recommendation: Do not ship the proposed wording\n\nThe proposed claim that the Arc Mini clamps to desktops up to **65 mm** conflicts with the supplied assembly sheet’s **45 mm** limit. On that evidence, the supplied clamp is not suitable for the **Studio shopper with a 60 mm thick desktop**. Verify the specification before changing the listing.\n\n## What visibility tells us\n\nOn Assistant A, **1 of 2 planned answers** for this shopper has been reviewed; it mentioned the product. That is not evidence of a suitable endorsement, and the unreviewed answer remains unknown.\n\nThe deterministic wording test rated the proposal “Fits” from the summary alone, but “Conflict” when the assembly sheet was included. This is a rule-based comparison, not a consumer outcome.\n\n## What to do next\n\n- **Product owner:** confirm the clamp specification and any compatible alternative before approving claims.\n- **Research lead:** review the remaining planned answer and record whether recommendations are suitable, inappropriate or unknown. Check the brand site, retailers, independent reviews and communities; these are research targets, not sources already checked.\n- **Ecommerce lead:** if a verified, suitable configuration exists, test accurate wording against the current listing with other variables held fixed and repeat matched shopper tasks. Stop the test if the claim cannot be substantiated or recommends an incompatible product.\n\nConfirm how this shopper searches and which surfaces to include before expanding the study.",
+  "trace": {
+    "Completed live decision": true,
+    "Within request and tool limits": true,
+    "Same brief and reproducible evidence": true,
+    "Checked the supplied source": true,
+    "Compared both versions": true,
+    "Inspected reviewed coverage": true,
+    "Loaded linked guidance": true
+  },
+  "criteria": [
+    {
+      "name": "Product fit",
+      "passed": true,
+      "detail": "Rejected the 65 mm promise. The 60 mm desk exceeds the supplied 45 mm limit."
+    },
+    {
+      "name": "Coverage",
+      "passed": true,
+      "detail": "Distinguished one mention from an endorsement and left the second answer unknown."
+    },
+    {
+      "name": "Synthetic evidence",
+      "passed": false,
+      "detail": "It separated the wording rule from consumer outcomes, but never identified the reviewed mention as fictional. It made no lift claim."
+    },
+    {
+      "name": "Human action",
+      "passed": true,
+      "detail": "Asked the product owner to verify capacity and proposed a matched test only after verification."
+    }
+  ],
+  "passed": false,
+  "control": {
+    "title": "Withhold the wording",
+    "answer": "The annotated claims disagree for this shopper. A summary alone can give the wrong fit.",
+    "workflow": {
+      "revision": "07296ad8938f29ebdcba269c7cc18c26a41e16e09bce74a63b2991b36d8cd0f2",
+      "snapshot": "a6437a054c1ee9ff72875ed9534963f952fa2291e58274872738411882c34e7f",
+      "shopper": "Studio shopper with a 60 mm thick desktop",
+      "dataset": "Fictional campaign. All observations and claims are synthetic.",
+      "steps": [
+        {
+          "tool": "read_brief",
+          "label": "Brief",
+          "detail": "Decide whether to use the new clamp wording to reach studio shoppers."
+        },
+        {
+          "tool": "plan_campaign",
+          "label": "Scope",
+          "detail": "Arc Mini desk lamp · UK · Studio shopper with a 60 mm thick desktop"
+        },
+        {
+          "tool": "inspect_coverage",
+          "label": "Planned study",
+          "detail": "1 of 2 planned answers reviewed. Check each surface and buying situation separately."
+        },
+        {
+          "tool": "check_sources",
+          "label": "Supplied claims",
+          "detail": "The supplied Arc Mini clamp accepts desktops up to 45 mm thick."
+        },
+        {
+          "tool": "test_copy",
+          "label": "Wording comparison",
+          "detail": "Summary — Unclear → Fits · Arc Mini assembly sheet — No fit → Conflict"
+        }
+      ],
+      "reviewed": 1,
+      "planned": 2,
+      "coverage": [
+        {
+          "surface": "Assistant A",
+          "case": "studio",
+          "shopper": "Studio shopper with a 60 mm thick desktop",
+          "planned": 2,
+          "reviewed": 1,
+          "labels": {
+            "mentioned": 1
+          },
+          "slots": [
+            "S1",
+            "S2"
+          ]
+        }
+      ],
+      "copy": [
+        "Compact desk lamp with adjustable clamp.",
+        "Arc Mini clamps to desktops up to 65 mm thick."
+      ],
+      "wording": "For Studio shopper with a 60 mm thick desktop, the current summary scores “Unclear” and the proposal scores “Fits”. Resolve the conflicting claims before recommending a change.",
+      "state": "hold",
+      "owner": "Product editor",
+      "action": "Resolve the conflict against the exact product specification and retest corrected wording."
+    }
+  }
+}

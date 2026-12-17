@@ -124,7 +124,8 @@ async def exercise(plugin, rows, question, model=None):
             Path(temp) / "fixture.sqlite", seed=ProjectSeed("trial", "Synthetic only", "brief")
         )
         scoped = db.scoped("trial", db.create_chat("Trial"))
-        scoped.captures = lambda: rows
+        for row in rows:
+            scoped.add(row)
         harness = Harness(plugin, scoped, offline)
         return await harness.ask("trial", question, model, route="personal" if model else None)
 
@@ -157,7 +158,9 @@ def main():
     study, rows = fixture()
     plugin = Blind(study)
     if not args.parse_args().live:
-        print(json.dumps(record(asyncio.run(exercise(plugin, rows, QUESTION))), indent=2))
+        print(
+            json.dumps(record(asyncio.run(exercise(Visibility(study), rows, QUESTION))), indent=2)
+        )
         return
     from gtm_lab.server import personal_key
 

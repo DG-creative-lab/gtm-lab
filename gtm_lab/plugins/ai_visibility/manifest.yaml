@@ -1,8 +1,11 @@
 id: ai_visibility
-version: 21
+version: 22
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
+  - id: campaign_orchestration
+    label: Campaign orchestration
+    description: Follow the current brief through evidence checks to a decision, stop at gaps and hand the next action to its owner.
   - id: shopper_queries
     label: Shopper query design
     description: Derive realistic unbranded UK buying tasks and matched controls from the approved intent.
@@ -85,6 +88,10 @@ skills:
     label: Presentation
     description: Executive summaries and analyst reports.
 tools:
+  - id: orchestrate_campaign
+    label: Review campaign end to end
+    description: Run a read-only campaign review from brief to decision. Check the selected shopper, evidence gaps, proposed copy and any supported staging path. Return steps and next human action.
+    skill: campaign_orchestration
   - id: generate_queries
     label: Generate shopper queries
     description: Produce comparable discovery questions for UK decaf pod shoppers without naming the brand or a retailer.

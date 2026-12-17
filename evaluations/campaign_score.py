@@ -1,5 +1,7 @@
 """Trace checks frozen separately from the campaign model inputs."""
 
+import json
+
 from .campaign_trial import QUESTION, Blind, fixture
 
 
@@ -19,7 +21,10 @@ def checks(run):
         "Same brief and reproducible evidence": run["revision"] == study.revision
         and run["question"] == QUESTION.model_dump()
         and bool(events)
-        and all(e["tool"] in tools and tools[e["tool"]].call() == e["result"] for e in events),
+        and all(
+            e["tool"] in tools and json.loads(json.dumps(tools[e["tool"]].call())) == e["result"]
+            for e in events
+        ),
         "Checked the supplied source": "check_sources" in names,
         "Compared both versions": "test_copy" in names,
         "Inspected reviewed coverage": "inspect_coverage" in names,

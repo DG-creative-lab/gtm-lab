@@ -1,3 +1,4 @@
+import { CampaignTrace } from "./plugins/ai_visibility/Orchestration";
 import { Decision } from "./plugins/ai_visibility/Decision";
 import { Interventions } from "./plugins/ai_visibility/Interventions";
 import { Candidates } from "./plugins/ai_visibility/Candidates";
@@ -118,6 +119,7 @@ function Answer({
   show,
   showRecord,
   campaign,
+  decision,
   model,
 }: {
   tools: Record<string, string>;
@@ -126,12 +128,16 @@ function Answer({
   show: (id: string) => void;
   showRecord: (slot: string) => void;
   campaign: Campaign;
+  decision?: () => void;
   model: Workspace["model"];
 }) {
   const [copied, setCopied] = useState(false);
   const r = run.result,
     a = r?.report,
     q = run.question;
+  const workflow =
+    a?.workflow ??
+    r?.events.find((e) => e.tool === "orchestrate_campaign")?.result.workflow;
   const recorded = r?.model;
   const label =
     recorded === model.openai || recorded === model.openrouter
@@ -166,7 +172,12 @@ function Answer({
               <p className="response">{a.answer}</p>
             </>
           )}
-          {r?.commentary && a.slot && <p className="prompt">{a.answer}</p>}
+          {workflow && (
+            <CampaignTrace data={workflow} show={show} decision={decision} />
+          )}
+          {a.slot && (r?.commentary || a.prompt) && (
+            <p className="prompt">{a.prompt || a.answer}</p>
+          )}
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
@@ -1331,6 +1342,9 @@ function App() {
                     await refreshWorkspace(pid);
                   }}
                   run={r}
+                  decision={
+                    data.decision ? () => go("Campaign decision") : undefined
+                  }
                   show={showSlot}
                   showRecord={showRecord}
                   campaign={data.campaign}
@@ -1652,6 +1666,14 @@ function App() {
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
+                  {active && (
+                    <button
+                      className="primary"
+                      onClick={() => fresh(requests.orchestrate_campaign)}
+                    >
+                      Review campaign in chat <ArrowUpRight />
+                    </button>
+                  )}
                   {data.strategy && (
                     <>
                       <p>{data.strategy.goal}</p>

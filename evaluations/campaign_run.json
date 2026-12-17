@@ -1,0 +1,222 @@
+{
+  "question": {
+    "text": "Take this campaign from brief to decision. Should we ship the proposed listing change? Give the ecommerce lead a short recommendation, what the visibility evidence tells us, and what to do afterwards.",
+    "case": "studio",
+    "view": "lead"
+  },
+  "revision": "07296ad8938f29ebdcba269c7cc18c26a41e16e09bce74a63b2991b36d8cd0f2",
+  "status": "complete",
+  "origin": "model",
+  "plugin": "ai_visibility.v21/c6b17f9ca386c151e03b83850e8d38ce0bf8eda95ad74ebddae82a390bf1879a/skills-56fb804a4fb8fe6c1c32880b66da5ad13ef50f0cf3f924e8884db02b548b6104",
+  "model": "gpt-6.1-terra",
+  "events": [
+    {
+      "tool": "plan_campaign",
+      "result": {
+        "title": "Campaign execution plan",
+        "answer": "Before we choose an intervention, clarify the scope. Who would benefit from this product? How do they shop or decide?",
+        "strategy": {
+          "goal": "Decide whether to use the new clamp wording to reach studio shoppers.",
+          "steps": [
+            [
+              "Map digital coverage",
+              "Find the exact product and check its claims across these sources. Record dated URLs, price and contradictions. Start with Fablepin · Arc Mini desk lamp · UK."
+            ],
+            [
+              "Define buying situations",
+              "Start with the target buyer. Confirm the buying behaviour. Add one missing requirement and one unsuitable case as controls."
+            ],
+            [
+              "Collect a baseline",
+              "Record first answers, alternatives, exclusions and seller destinations by platform. Separate sponsored placements and keep missing results visible."
+            ],
+            [
+              "Diagnose the constraint",
+              "Compare product fit, price, availability and sources. Find a competing explanation before suggesting a change."
+            ],
+            [
+              "Choose a test and repeat",
+              "Resolve wrong-product risks first. Among repeated, verified gaps, prefer a reversible change the team controls. Hold other variables fixed and repeat matched tasks."
+            ]
+          ],
+          "inventory": [
+            [
+              "Brand website",
+              "Confirm the official product page, variant and supported claims."
+            ],
+            [
+              "Retailers and marketplaces",
+              "Find stockists. Match pack, seller, price, availability and feed details."
+            ],
+            [
+              "Independent reviews",
+              "Find dated tests and comparisons. Check whether claims match the exact product."
+            ],
+            [
+              "Forums and communities",
+              "Collect public buying questions, competing products and objections. Avoid private profiles."
+            ]
+          ],
+          "tracks": [
+            {
+              "name": "Assistant A",
+              "method": "Confirm the experience and capture method.",
+              "hypothesis": "Which sources appear?"
+            }
+          ],
+          "missing": [
+            "Who would benefit from this product?",
+            "How do they shop or decide?"
+          ],
+          "question": "",
+          "slots": 2,
+          "outcome": "Confirm product fit before scoring endorsements. Until then, record mentions and unanswered questions. Compare verified suitable top-three endorsements per reviewed answer by shopper and platform. Report incompatible endorsements separately."
+        }
+      }
+    },
+    {
+      "tool": "inspect_coverage",
+      "result": {
+        "title": "Consumer evidence",
+        "answer": "1 of 2 planned answers reviewed. Check each surface and buying situation separately.",
+        "rows": [
+          {
+            "surface": "Assistant A",
+            "case": "studio",
+            "shopper": "Studio shopper with a 60 mm thick desktop",
+            "planned": 2,
+            "reviewed": 1,
+            "labels": {
+              "mentioned": 1
+            },
+            "slots": [
+              "S1",
+              "S2"
+            ]
+          }
+        ],
+        "planned": 2,
+        "reviewed": 1
+      }
+    },
+    {
+      "tool": "test_copy",
+      "result": {
+        "title": "Would clearer wording help?",
+        "answer": "For Studio shopper with a 60 mm thick desktop, the current summary scores “Unclear” and the proposal scores “Fits”. Resolve the conflicting claims before recommending a change.",
+        "copy": [
+          "Compact desk lamp with adjustable clamp.",
+          "Arc Mini clamps to desktops up to 65 mm thick."
+        ],
+        "rows": [
+          {
+            "depth": "Summary",
+            "current": "Unclear",
+            "proposed": "Fits"
+          },
+          {
+            "depth": "Arc Mini assembly sheet",
+            "current": "No fit",
+            "proposed": "Conflict"
+          }
+        ],
+        "origin": "rules",
+        "sources": [
+          {
+            "id": "sheet",
+            "label": "Arc Mini assembly sheet",
+            "claim": "The supplied Arc Mini clamp accepts desktops up to 45 mm thick.",
+            "url": "https://fablepin.example/arc-mini/sheet"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "check_sources",
+      "result": {
+        "title": "Campaign evidence",
+        "answer": "The supplied Arc Mini clamp accepts desktops up to 45 mm thick.",
+        "sources": [
+          {
+            "id": "sheet",
+            "label": "Arc Mini assembly sheet",
+            "claim": "The supplied Arc Mini clamp accepts desktops up to 45 mm thick.",
+            "url": "https://fablepin.example/arc-mini/sheet"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "id": "campaign_planning",
+      "label": "Campaign planning",
+      "tool": "plan_campaign"
+    },
+    {
+      "id": "visibility_measurement",
+      "label": "Visibility measurement",
+      "tool": "inspect_coverage"
+    },
+    {
+      "id": "shopper_simulation",
+      "label": "Shopper simulation",
+      "tool": "test_copy"
+    },
+    {
+      "id": "representation_analysis",
+      "label": "Representation analysis",
+      "tool": "check_sources"
+    }
+  ],
+  "message": null,
+  "error": null,
+  "commentary": "## Recommendation: Do not ship the proposed wording\n\nThe proposed claim that the Arc Mini clamps to desktops up to **65 mm** conflicts with the supplied assembly sheet’s **45 mm** limit. On that evidence, the supplied clamp is not suitable for the **Studio shopper with a 60 mm thick desktop**. Verify the specification before changing the listing.\n\n## What visibility tells us\n\nOn Assistant A, **1 of 2 planned answers** for this shopper has been reviewed; it mentioned the product. That is not evidence of a suitable endorsement, and the unreviewed answer remains unknown.\n\nThe deterministic wording test rated the proposal “Fits” from the summary alone, but “Conflict” when the assembly sheet was included. This is a rule-based comparison, not a consumer outcome.\n\n## What to do next\n\n- **Product owner:** confirm the clamp specification and any compatible alternative before approving claims.\n- **Research lead:** review the remaining planned answer and record whether recommendations are suitable, inappropriate or unknown. Check the brand site, retailers, independent reviews and communities; these are research targets, not sources already checked.\n- **Ecommerce lead:** if a verified, suitable configuration exists, test accurate wording against the current listing with other variables held fixed and repeat matched shopper tasks. Stop the test if the claim cannot be substantiated or recommends an incompatible product.\n\nConfirm how this shopper searches and which surfaces to include before expanding the study.",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 4596,
+      "model": "gpt-6.1-terra",
+      "input": 900,
+      "output": 36,
+      "cached": 0,
+      "reasoning": 20
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 5957,
+      "model": "gpt-6.1-terra",
+      "input": 1547,
+      "output": 15,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 9526,
+      "model": "gpt-6.1-terra",
+      "input": 1728,
+      "output": 14,
+      "cached": 1327,
+      "reasoning": 0
+    },
+    {
+      "step": 4,
+      "elapsed_ms": 10798,
+      "model": "gpt-6.1-terra",
+      "input": 1979,
+      "output": 14,
+      "cached": 1654,
+      "reasoning": 0
+    },
+    {
+      "step": 5,
+      "elapsed_ms": 17061,
+      "model": "gpt-6.1-terra",
+      "input": 2132,
+      "output": 290,
+      "cached": 1902,
+      "reasoning": 0
+    }
+  ]
+}

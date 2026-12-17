@@ -3,7 +3,7 @@
 from gtm_lab.harness.ports import Capability
 from gtm_lab.knowledge_base import references
 
-from .. import candidate_coverage, decisions
+from .. import candidate_coverage, decisions, orchestration
 from ..collection import query_report, response_report
 from ..competitors import report
 from ..discoverability import report as experiment_report
@@ -30,6 +30,9 @@ class Tools:
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def orchestrate_campaign(self):
+        return orchestration.review(self)
 
     def discover_candidates(self):
         return candidate_coverage.report(self.study)
@@ -155,6 +158,7 @@ class Tools:
 HANDLERS = {
     method.__name__: method
     for method in (
+        Tools.orchestrate_campaign,
         Tools.generate_queries,
         Tools.inspect_responses,
         Tools.plan_campaign,

@@ -55,6 +55,7 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  workflow?: import("./plugins/ai_visibility/Orchestration").Workflow;
   candidates?: import("./plugins/ai_visibility/Candidates").CandidateData;
   validation?: import("./plugins/ai_visibility/Validation").ValidationData;
   simulation?: import("./plugins/ai_visibility/Retrieval").Simulation;
@@ -73,6 +74,7 @@ export type Report = {
   copy?: string[];
   sources?: Source[];
   slot?: string;
+  prompt?: string;
   setup?: string;
   currency?: string;
   offers?: {

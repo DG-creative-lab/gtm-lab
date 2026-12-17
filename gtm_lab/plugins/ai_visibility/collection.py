@@ -596,7 +596,13 @@ def feedback_sources(feedback):
 
 def response_report(study, entries, feedback):
     reviewed = [r for r in study.indexed(entries).values() if "matches" in r]
-    trials = [r for r in entries if r["origin"] == "exploration" and r["surface"] != DOTS]
+    trials = [
+        r
+        for r in entries
+        if r["origin"] == "exploration"
+        and r["surface"] != DOTS
+        and r.get("revision") == study.revision
+    ]
     providers = sum(r["origin"] == "serpapi" for r in entries)
     summary = []
     changes = []
