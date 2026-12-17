@@ -12,6 +12,7 @@ from ..evaluators import fit
 from ..evaluators.coverage import coverage
 from ..experiments import wording
 from ..feedback import reconcile
+from ..holdout import report as validation_report
 from ..identity import resolution_report
 from ..intent import report as intent_report
 from ..merchant import report as merchant_report
@@ -28,6 +29,9 @@ class Tools:
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def validate_simulation(self):
+        return validation_report(self.study, self.reviewed)
 
     def simulate_retrieval(self):
         return simulation_report(self.study, self.reviewed)
@@ -145,6 +149,7 @@ HANDLERS = {
         Tools.inspect_coverage,
         Tools.check_sources,
         Tools.compare_offers,
+        Tools.validate_simulation,
         Tools.simulate_retrieval,
         Tools.interpret_shopper_intent,
         Tools.compare_discoverability,

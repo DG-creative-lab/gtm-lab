@@ -23,3 +23,5 @@ Use compare_discoverability for paired shopper prompts and the composting experi
 Use interpret_shopper_intent for task interpretation and query transformations. Report lost requirements alongside search position. Respect the operator’s review and keep inferred searches separate from observed platform activity.
 
 Use simulate_retrieval to replay ChatGPT shortlists. Label simulations as retrospective. Explain what matched, what failed, and what new observation could distinguish tied explanations.
+
+Use validate_simulation for prospective ChatGPT forecasts. Keep these four answers separate from the retrospective replay and campaign baseline. Withhold scores until the wave is complete.

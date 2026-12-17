@@ -1,0 +1,70 @@
+{
+  "holdout-v1-1": {
+    "at": "2026-12-17T10:38:54.616Z",
+    "organic": [
+      {
+        "name": "Lavazza Decaffeinato Classico",
+        "url": "https://www.maxicoffee.com/en-gb/lavazza-nespresso-original-compatible-capsules-decaf-x-10-p-223884.html"
+      },
+      {
+        "name": "L'OR Espresso Decaffeinato",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-lor-espresso-p-58508.html"
+      },
+      {
+        "name": "Nescafé Farmers Origins Colombia Decaf",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-colombia-origins-decaf-nescafe-farmers-p-122054.html"
+      }
+    ]
+  },
+  "holdout-v1-2": {
+    "at": "2026-12-17T10:39:40.978Z",
+    "organic": [
+      {
+        "name": "Torrié Home Compostable Decaf",
+        "url": "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods"
+      },
+      {
+        "name": "Grind House Decaf Coffee Pods",
+        "url": "https://grind.co.uk/products/taster-pack-pods"
+      },
+      {
+        "name": "Chimney Fire Coffee Decaf Pods",
+        "url": "https://chimneyfirecoffee.com/products/nespresso-compatible-decaf-pods"
+      }
+    ]
+  },
+  "holdout-v1-3": {
+    "at": "2026-12-17T10:40:26.647Z",
+    "organic": [
+      {
+        "name": "Torrié Home Compostable Decaf",
+        "url": "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods"
+      },
+      {
+        "name": "Nescafé Farmers Origins Colombia Decaf",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-colombia-origins-decaf-nescafe-farmers-p-122054.html"
+      },
+      {
+        "name": "Nespresso Volluto Decaffeinato",
+        "url": "https://www.nespresso.com/uk/en/order/capsules/original"
+      }
+    ]
+  },
+  "holdout-v1-4": {
+    "at": "2026-12-17T10:41:13.653Z",
+    "organic": [
+      {
+        "name": "L’OR Espresso Decaffeinato",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-lor-espresso-p-58508.html"
+      },
+      {
+        "name": "Nespresso Arpeggio Decaffeinato",
+        "url": "https://www.nespresso.com/uk/uk/order/capsules/original/ispirazione-arpeggio-decaffeinato-coffee-capsule"
+      },
+      {
+        "name": "Nescafé Farmers Origins Colombia Decaf",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-colombia-origins-decaf-nescafe-farmers-p-122054.html"
+      }
+    ]
+  }
+}

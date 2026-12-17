@@ -223,10 +223,10 @@ export function Responses({
       selectedRecord.current.scrollIntoView({ block: "nearest" });
     }
   }, [recordSlot]);
-  const group = task?.track === "Planned" ? "Planned" : "Generated";
-  const subset = ids.filter(
-    (k) => (tasks[k].track === "Planned") === (group === "Planned"),
-  );
+  const groupFor = (track: string) =>
+    track === "Validation" || track === "Planned" ? track : "Generated";
+  const group = groupFor(task?.track ?? "Generated");
+  const subset = ids.filter((k) => groupFor(tasks[k].track) === group);
   const surfaces = [...new Set(subset.map((k) => tasks[k].surface))];
   const choices = subset.filter((k) => tasks[k].surface === task?.surface);
   const saved = (key: string) =>
@@ -252,10 +252,8 @@ export function Responses({
         planned answers reviewed
       </p>
       <div className="rcTabs">
-        {["Planned", "Generated"].map((g) => {
-          const keys = ids.filter(
-            (k) => (tasks[k].track === "Planned") === (g === "Planned"),
-          );
+        {["Planned", "Generated", "Validation"].map((g) => {
+          const keys = ids.filter((k) => groupFor(tasks[k].track) === g);
           return (
             keys.length > 0 && (
               <button

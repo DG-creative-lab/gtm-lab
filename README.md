@@ -24,7 +24,7 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | --- | --- | --- |
 | [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
 | [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Twenty-two skills, twenty read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Twenty-three skills, twenty-one read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
 **Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
@@ -92,6 +92,10 @@ Open [Shopper intent](http://127.0.0.1:8774/?intent=1) and ask **“Which requir
 ### Replay the two ChatGPT shortlists
 
 Open [Retrieval simulation](http://127.0.0.1:8774/?simulation=1) in the project containing both reviewed answers. Ask **“Which retrieval strategies come closest to reproducing both ChatGPT answers?”** Inspect six ranking rules, switch to retrieval depth and check how many query pairs agree at each cutoff. The [method and limitations](docs/retrieval-simulation.md) explain why several approaches can fit the same observations. Projects without both answers can explore predictions without receiving a score.
+
+### Validate the forecasts
+
+Open [Validation](http://127.0.0.1:8774/?validation=1) and ask **“How well did our frozen strategies predict the new ChatGPT recommendations?”** Compare the six rules with four first answers. The preselected rule matched 4/12 ranks. Seven positions featured products outside the panel. [See the questions, results and scoring limits](docs/simulation-validation.md). A fresh project shows the questions and waits for its own reviews.
 
 ### Explore a possible intervention
 

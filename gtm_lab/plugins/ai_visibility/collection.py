@@ -129,6 +129,10 @@ def tasks(study):
                 "repeat": 1,
                 "guidance": GUIDANCE[surface],
             }
+    if study.merchant and "ChatGPT Search" in surfaces and budget and ten and buying:
+        from .validation import experiments
+
+        result.update(experiments())
     return result
 
 
@@ -478,6 +482,12 @@ def record(study, data):
             "slot": "field:" + data.task,
             "revision": study.revision,
         }
+    if task["track"] == "Validation":
+        from . import validation
+
+        validation.check_time(data.observed_at)
+        validation.cards(lines)
+        row.update(origin="validation", forecast=validation.frozen()["digest"])
     return {
         **row,
         "task": data.task,
@@ -490,7 +500,7 @@ def record(study, data):
 
 def query_report(study):
     prompts = tasks(study)
-    generated = {k: v for k, v in prompts.items() if v["track"] != "Planned"}
+    generated = {k: v for k, v in prompts.items() if v["track"] not in ("Planned", "Validation")}
     if not generated:
         return {
             "title": "Shopper questions",

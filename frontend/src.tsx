@@ -1,3 +1,4 @@
+import { Validation } from "./plugins/ai_visibility/Validation";
 import { Retrieval } from "./plugins/ai_visibility/Retrieval";
 import { ShopperIntent } from "./plugins/ai_visibility/ShopperIntent";
 import { Discoverability } from "./plugins/ai_visibility/Discoverability";
@@ -52,6 +53,7 @@ import {
   ListOrdered,
   TextSearch,
   GitCompare,
+  ListChecks,
   ArrowLeft,
   Plus,
   Copy,
@@ -75,6 +77,7 @@ type Page =
   | "Evaluation"
   | "Chat"
   | "Digital coverage"
+  | "Validation"
   | "Retrieval simulation"
   | "Shopper intent"
   | "Discoverability"
@@ -159,6 +162,7 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
+          {a.validation && <Validation data={a.validation} show={show} />}
           {a.simulation && (
             <Retrieval data={a.simulation} showRecord={showRecord} />
           )}
@@ -373,6 +377,7 @@ function App() {
       if (recordSlot) params.set("response", recordSlot);
     }
     if (page === "Product matching") params.set("products", "1");
+    if (page === "Validation") params.set("validation", "1");
     if (page === "Retrieval simulation") params.set("simulation", "1");
     if (page === "Shopper intent") params.set("intent", "1");
     if (page === "Discoverability") params.set("experiment", "1");
@@ -508,6 +513,12 @@ function App() {
       let destination: Page = savedResponse ? "Capture queue" : landing;
       if (init) {
         if (params.has("evaluation")) destination = "Evaluation";
+        else if (
+          next.project.active &&
+          next.validation &&
+          params.has("validation")
+        )
+          destination = "Validation";
         else if (
           next.project.active &&
           next.simulation &&
@@ -1050,6 +1061,17 @@ function App() {
               <GitCompare /> Retrieval simulation
             </button>
           )}
+          {active && data.validation && (
+            <button
+              className={"row " + (page === "Validation" ? "selected" : "")}
+              onClick={() => {
+                go("Validation");
+                void refreshWorkspace(pid);
+              }}
+            >
+              <ListChecks /> Validation
+            </button>
+          )}
           {hasPlan && (
             <button
               className={
@@ -1361,6 +1383,15 @@ function App() {
                 ) : (
                   <p>Activate AI Visibility to explore sources.</p>
                 ))}
+              {page === "Validation" && active && data.validation && (
+                <Validation
+                  key={pid}
+                  data={data.validation}
+                  entries={data.entries}
+                  show={showSlot}
+                  ask={() => fresh(requests.validate_simulation)}
+                />
+              )}
               {page === "Retrieval simulation" && active && data.simulation && (
                 <Retrieval
                   key={pid}

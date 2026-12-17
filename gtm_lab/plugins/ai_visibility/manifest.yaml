@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 14
+version: 15
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -36,6 +36,9 @@ skills:
   - id: shopper_simulation
     label: Shopper simulation
     description: Wording tests across evidence levels.
+  - id: simulation_validation
+    label: Simulation validation
+    description: Test frozen forecasts against new ChatGPT answers and separate product coverage from ranking errors.
   - id: retrieval_simulation
     label: Retrieval simulation
     description: Assess candidate selection and reranking hypotheses against two reviewed UK ChatGPT Search shortlists.
@@ -106,6 +109,10 @@ tools:
     label: Check product sources
     description: Check current research evidence for a listing claim.
     skill: representation_analysis
+  - id: validate_simulation
+    label: Validate retrieval predictions
+    description: Score six frozen strategies on four new UK shopper prompts after review. Inspect exact ranks, overlap, links and Grind presence.
+    skill: simulation_validation
   - id: simulate_retrieval
     label: Simulate assistant retrieval
     description: Replay six ranking rules and test Grind search depth against two reviewed ChatGPT questions. Compare product order, overlap, first picks and missed cards.

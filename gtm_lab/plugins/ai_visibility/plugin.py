@@ -10,6 +10,7 @@ from .domain.study import Study
 from .evaluators.answers import LESSONS, assess_output
 from .evaluators.coverage import coverage
 from .feedback import workspace_board
+from .holdout import overview as validation_overview
 from .intent import overview as intent_overview
 from .merchant import readiness, revision
 from .planning import execution_plan
@@ -57,6 +58,7 @@ class Visibility:
         comparison = intelligence(self.study, entries, board["feedback"])
         evidence = intent_overview(self.study)
         return {
+            "validation": validation_overview(self.study, entries),
             "simulation": retrieval_overview(self.study, entries, evidence),
             "intent": evidence,
             "experiment": experiment_overview(

@@ -9,7 +9,12 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if compare and (
+    if compare and re.search(
+        r"hold[ -]?out|simulation validation|validat.*(?:simulation|retrieval|prediction)|predict.*(?:chatgpt|recommend|accur)|frozen (?:strateg|forecast|predict|rule)|prospective (?:test|validation)",
+        q,
+    ):
+        path = ["validate_simulation"]
+    elif compare and (
         re.search(
             r"\bretrieval[- ](?:replay|simulation)\b|"
             r"\b(?:simulate|replay) (?:the |a |both )?(?:reviewed |observed )?"
