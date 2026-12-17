@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from gtm_lab.bootstrap import default_plugin
 from gtm_lab.plugins.ai_visibility import merchant, uk_scan
 from gtm_lab.plugins.ai_visibility import merchant_pages as pages
 from gtm_lab.plugins.ai_visibility.merchant_pages import HOUSE, TASTER, TORRIE
@@ -79,8 +80,8 @@ def test_conflicting_product_cannot_supply_offer(issue):
     assert "error" in result and "price" not in result
 
 
-def test_standalone_torrie_product():
-    item = {
+def torrie_item():
+    return {
         "@type": "Product",
         "name": "Decaf Pods",
         "sku": "WKB-250767",
@@ -88,12 +89,45 @@ def test_standalone_torrie_product():
         "gtin13": "'5601487302882",
         "offers": {"@type": "Offer", "url": TORRIE, "price": 4.49, "priceCurrency": "GBP"},
     }
-    page = pages.inspect("torrie", "Pack of 10 pods" + html(item))
+
+
+def torrie_payload(item, **extra):
+    product = {
+        "slug": TORRIE.rsplit("/", 1)[-1],
+        "linnworks_sku": item["sku"],
+        "name": item["name"],
+        "pack_size": 10,
+        "pack_unit": "pods",
+        **extra,
+    }
+    event = json.dumps([1, "1e:" + json.dumps(product) + "\n"])
+    return f"<script>self.__next_f.push({event})</script>"
+
+
+def test_standalone_torrie_product():
+    item = torrie_item()
+    page = pages.inspect("torrie", html(item) + torrie_payload(item))
     assert page["gtin"] == "Leading apostrophe" and page["stock"] == "unknown"
     assert page["price"] == "4.49"
     assert "error" in pages.inspect("torrie", html(item))
     assert pages.barcode({"gtin13": "4006381333931"}) == "4006381333931"
     assert pages.barcode({"gtin13": "4006381333932"}) == "Invalid format"
+
+
+@pytest.mark.parametrize("name", ["Decaf Pods", "Decaf Pods - Pack of 20"])
+def test_related_product_cannot_supply_torrie_pack_evidence(name):
+    item = {**torrie_item(), "name": name}
+    unrelated = torrie_payload(item, linnworks_sku="OTHER-SKU")
+    assert "error" in pages.inspect(
+        "torrie", "<aside>Related product: 10 pods</aside>" + html(item) + unrelated
+    )
+    if "Pack of 20" in name:
+        assert "error" in pages.inspect("torrie", html(item) + torrie_payload(item))
+
+
+def test_torrie_can_use_pack_evidence_on_its_own_product():
+    item = {**torrie_item(), "description": "A box containing 10 home compostable capsules."}
+    assert pages.inspect("torrie", html(item))["price"] == "4.49"
 
 
 def test_only_three_fixed_urls_and_no_following_links(monkeypatch):
@@ -131,6 +165,43 @@ PODTRIAL-D,Dark Decaf 20 pods,{TASTER},3.75 GBP,out_of_stock,WRONG,123,Private""
     assert "Private" not in json.dumps(result)
     with pytest.raises(ValueError, match="Ambiguous"):
         merchant.feed_row(content + "\n" + content.splitlines()[-1], "grind")
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_feed_audit_uses_the_exact_destination(available):
+    content = (
+        "id,title,link,price,availability,item_group_id\n"
+        f"PODTRIAL-D,Grind House Decaf 10 pods,{HOUSE},4.75 GBP,in_stock,example"
+    )
+    state = merchant.initial()
+    state["pages"]["variant"] = (
+        {**state["pages"]["variant"], "price": "5.75", "stock": "out_of_stock"}
+        if available
+        else {"error": "Page unavailable"}
+    )
+    result = merchant.compare_feed(content, "grind", state)
+    if available:
+        assert result["issues"] == ["Price or currency differs", "Availability differs"]
+    else:
+        assert not result["issues"] and "Feed destination page unavailable" in result["unknown"]
+    state["feeds"]["grind"] = result
+    study = default_plugin().study
+    study.merchant = state
+    feed = merchant.readiness(study)["feeds"]["grind"]
+    assert feed["status"] == (
+        "Differences found" if available else "Destination comparison unknown"
+    )
+
+
+def test_feed_imports_without_destination_evidence_need_reimport():
+    study = default_plugin().study
+    study.merchant["feeds"]["grind"] = {
+        "issues": [],
+        "unknown": [],
+        "checked": study.merchant["checked"],
+        "at": "2026-12-17T08:00:00Z",
+    }
+    assert "Reimport" in merchant.readiness(study)["feeds"]["grind"]["status"]
 
 
 def test_torrie_export_and_gtin_conflict():

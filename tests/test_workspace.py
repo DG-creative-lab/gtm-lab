@@ -1827,6 +1827,31 @@ def test_merchant_workflow_scoping_and_agent(client, monkeypatch):
     assert len(calls) == 3
 
 
+def test_merchant_compares_a_reviewed_exact_variant(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import merchant_pages as pages
+
+    w = review_taster(
+        client,
+        pages.HOUSE,
+        variants=[{"blend": "House decaf", "sku": "PODTRIAL-D"}],
+    )
+    assert not any(p["url"] == pages.TASTER for p in w["discovery"]["pages"])
+    state = w["merchant"]
+    assert not any("No verified comparison" in warning for warning in state["warnings"])
+    assert not any("Resolve differences" in warning for warning in state["warnings"])
+
+    def check(key):
+        page = state["pages"][key]
+        return {**page, "price": "5.75"} if key == "variant" else page
+
+    monkeypatch.setattr(pages, "fetch_page", check)
+    r = client.post(
+        "/api/projects/grind/merchant", json={"action": "scan", "revision": state["revision"]}
+    )
+    assert r.status_code == 200, r.text
+    assert "Grind · Resolve differences with the reviewed catalogue" in r.json()["warnings"]
+
+
 def test_merchant_scope_rejects_other_campaigns(client):
     pid = client.post(
         "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
@@ -1838,6 +1863,11 @@ def test_merchant_scope_rejects_other_campaigns(client):
         ).status_code
         == 409
     )
+
+    question = "What product data supports the clearer wording?"
+    result = events(send(client, new(client, pid), question, pid))
+    assert [event["tool"] for event in result if "tool" in event] == ["check_sources", "test_copy"]
+    assert result[-1]["result"]["report"]["rows"][0]["proposed"] == "Fits"
 
 
 def test_visible_selection_is_independent_of_html(client):

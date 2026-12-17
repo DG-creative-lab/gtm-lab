@@ -4,7 +4,7 @@ Open [Merchant readiness](http://127.0.0.1:8774/?merchant=1) in an active UK Gri
 
 ## Read the three pages
 
-The [reference](../data/examples/uk-merchant-pages.json) records the public HTML observed on 17 December 2026. The [connector](../gtm_lab/plugins/ai_visibility/merchant_pages.py) matches the target brand, SKU, product type, blend, pack evidence and destination. It checks the product's own offer, never a group minimum or another recommended item. It reads canonical, UCP and buy links without following them. All three inputs are fixed, HTTPS only, size and time limited, with redirects disabled. A change to an identifier or a different page layout requires review.
+The [reference](../data/examples/uk-merchant-pages.json) records the public HTML observed on 17 December 2026. The [connector](../gtm_lab/plugins/ai_visibility/merchant_pages.py) matches the target brand, SKU, product type, blend, pack evidence and destination. It checks the product's own offer. Torrié's pack count must come from that product's markup or from the storefront record with the same SKU, slug and name. It reads canonical, UCP and buy links without following them. All three inputs are fixed, HTTPS only, size and time limited, with redirects disabled. A change to an identifier or a different page layout requires review.
 
 | Page | Product data | What to investigate |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ example-2,Torrié Decaf 10 pods,https://www.torriecoffee.co.uk/products/decaf-bi
 ```
 
 - Required columns are `id`, `title`, `link`, `price` and `availability`. Optional columns are `brand`, `sku`, `item_group_id` and `gtin`. Preserve GTIN leading zeros. Use the UK one-off price before delivery.
-- The [checker](../gtm_lab/plugins/ai_visibility/merchant.py) requires one candidate by SKU, exact URL or House Decaf title on the shared page. A duplicate target ID or ambiguous rows stop the import. Fields that contradict the product are flagged. A merchant item ID can differ from a SKU. Feed group ID presence is checked separately because merchant and storefront identifiers can differ.
+- The [checker](../gtm_lab/plugins/ai_visibility/merchant.py) requires one candidate by SKU, exact URL or House Decaf title on the shared page. A duplicate target ID or ambiguous rows stop the import. Fields that contradict the product are flagged. A merchant item ID can differ from a SKU. Feed group ID presence is checked separately because merchant and storefront identifiers can differ. Price and stock come from the checked feed destination. If that page could not be read, the comparison reports unknowns. Saved comparisons made before destination checks require reimport.
 - The example Grind row should flag a shared link. Change only the link to the House Decaf URL in a local copy and compare again. The warning should disappear. Missing identifier evidence remains unresolved. This checks the parser, not assistant performance.
 - CSV data goes to the loopback server. It saves only the latest findings, import time, line number, page check time and file hash per project, campaign and brand. Imported URLs are never fetched. A live model turn can receive the resulting report. Clearing results does not remove earlier chat reports.
 - A successful refresh marks previous feed comparisons for reimport. Partial scans display unknowns. A completely failed check retains prior evidence. Stale writes return a conflict. The catalogue, saved answers and baseline counts stay intact.

@@ -15,6 +15,7 @@ from pydantic import StringConstraints
 from gtm_lab.contracts import Value
 
 from . import merchant_pages as pages
+from .collection import offer_destinations
 from .discovery import canonical, supported
 from .identity import gtin_key, listings, validate_gtin
 from .merchant_pages import HOUSE, PAGES, SKUS, TASTER, TORRIE, landing
@@ -112,20 +113,28 @@ def feed_row(content, brand):
 
 
 def compare_feed(content, brand, state):
-    page = state["pages"][brand]
-    if page.get("error"):
-        raise ValueError("Refresh the product page before comparing this export.")
     line, row, link = feed_row(content, brand)
     target = HOUSE if brand == "grind" else TORRIE
+    page_key = next((key for key, url in PAGES.items() if url == link), None)
+    # A recognized SKU still cannot authorize an arbitrary URL or another merchant's page.
+    if page_key not in ({"grind", "variant"} if brand == "grind" else {"torrie"}):
+        page_key = None
+    page = state["pages"].get(page_key)
     title = row["title"].casefold()
     sku = row.get("sku", "")
     issues = []
     unknown = []
+    if not page or page.get("error"):
+        unknown.append(
+            "Feed destination page unavailable" if page_key else "Feed destination not checked"
+        )
+        page = None
+    expected_sku = page["sku"] if page else SKUS[brand]
     if not row["id"]:
         issues.append("Missing item ID")
-    if sku and sku != page["sku"]:
+    if sku and sku != expected_sku:
         issues.append("SKU differs")
-    elif not sku and row["id"] != page["sku"]:
+    elif not sku and row["id"] != expected_sku:
         unknown.append("SKU not confirmed")
     if (row.get("brand") and row["brand"].casefold().replace("é", "e") != brand) or re.search(
         r"\b(vertuo|beans|ground coffee|"
@@ -138,10 +147,10 @@ def compare_feed(content, brand, state):
         r"\b" + (r"house (?:blend )?" if brand == "grind" else "") + r"decaf(?:feinated)?\b", title
     ):
         issues.append("Title does not identify the decaf blend")
-    counts = re.findall(r"\b(\d+)[ -]*(?:pods?|capsules?|pack)\b|\bpack of (\d+)\b", title)
+    counts = pages.pack_sizes(title)
     if not counts:
         unknown.append("Check ten-pack size")
-    elif any((a or b) != "10" for a, b in counts):
+    elif counts != {10}:
         issues.append("Pack size differs")
     if link != target:
         issues.append(
@@ -149,19 +158,21 @@ def compare_feed(content, brand, state):
             if brand == "grind" and link == TASTER
             else "Unexpected destination"
         )
-    if link != page["link"] and link == target:
+    if page and link == target and link != page["link"]:
         issues.append("Link differs from page offer")
     price = re.fullmatch(r"([0-9]{1,5}(?:\.[0-9]{1,2})?)\s+([A-Z]{3})", row["price"])
     if not price or price[2] != "GBP":
         issues.append("Use a GBP price such as 4.75 GBP")
-    elif not page["price"] or not page["currency"]:
-        unknown.append("Page price unavailable")
-    elif page["currency"] != "GBP" or f"{float(price[1]):.2f}" != page["price"]:
-        issues.append("Price or currency differs")
-    if page["stock"] == "unknown":
-        unknown.append("Page availability unknown")
-    elif row["availability"].casefold().replace(" ", "_") != page["stock"]:
-        issues.append("Availability differs")
+    elif page:
+        if not page["price"] or not page["currency"]:
+            unknown.append("Page price unavailable")
+        elif page["currency"] != "GBP" or f"{float(price[1]):.2f}" != page["price"]:
+            issues.append("Price or currency differs")
+    if page:
+        if page["stock"] == "unknown":
+            unknown.append("Page availability unknown")
+        elif row["availability"].casefold().replace(" ", "_") != page["stock"]:
+            issues.append("Availability differs")
     code = row.get("gtin", "")
     if not code:
         unknown.append("No feed GTIN")
@@ -171,15 +182,16 @@ def compare_feed(content, brand, state):
         except ValueError:
             issues.append("Invalid feed GTIN")
         else:
-            if not page["gtin"].isdigit():
+            if page and not page["gtin"].isdigit():
                 unknown.append("No usable page GTIN to compare")
-            elif gtin_key(code) != gtin_key(page["gtin"]):
+            elif page and gtin_key(code) != gtin_key(page["gtin"]):
                 issues.append("GTIN differs")
     if brand == "grind" and not row.get("item_group_id"):
         unknown.append("No feed item group ID")
     # Never persist original identifiers, text, URLs or extra columns from an upload.
     return {
         "line": line,
+        "page": page_key if page else None,
         "issues": issues,
         "unknown": unknown,
         "at": datetime.now(UTC).isoformat(),
@@ -215,6 +227,24 @@ def update(state, action):
     return {**state, "feeds": feeds}
 
 
+def catalogue_agrees(offer, page):
+    return (
+        not offer["conflict"]
+        and offer["pack"] == 10
+        and offer["sku"] == page["sku"]
+        and page["link"] in offer_destinations(offer)
+        and page["currency"] == "GBP"
+        and offer["price"] == "£" + page["price"]
+        and (offer["availability"], page["stock"])
+        in {("Order option", "in_stock"), ("Sold out", "out_of_stock")}
+        and (
+            not offer["gtin"]
+            or not page["gtin"].isdigit()
+            or gtin_key(offer["gtin"]) == gtin_key(page["gtin"])
+        )
+    )
+
+
 def readiness(study):
     if not supported(study.data.brief):
         return None
@@ -241,24 +271,17 @@ def readiness(study):
         )
     ):
         warnings.append("Grind · The shared and variant pages disagree on the offer")
-    direct = [
-        i for i in listings(study.board) if i["url"] == TASTER and i["blend"] == "House decaf"
+    offers = [
+        offer
+        for offer in listings(study.board)
+        if offer["blend"] == "House decaf" and {TASTER, HOUSE} & offer_destinations(offer)
     ]
-    if direct and not g.get("error"):
-        d = direct[0]
-        if (
-            d["conflict"]
-            or d["pack"] != 10
-            or d["sku"] != g["sku"]
-            or d["variant_url"] != g["link"]
-            or d["price"] != "£" + g["price"]
-            or (d["availability"], g["stock"])
-            not in {("Order option", "in_stock"), ("Sold out", "out_of_stock")}
-            or (d["gtin"] and g["gtin"].isdigit() and gtin_key(d["gtin"]) != gtin_key(g["gtin"]))
-        ):
-            warnings.append("Grind · Resolve differences with the reviewed catalogue")
-    else:
+    exact = [offer for offer in offers if HOUSE in offer_destinations(offer)]
+    candidates, checked_page = (exact, v) if exact else (offers, g)
+    if not candidates or checked_page.get("error"):
         warnings.append("Grind · No verified comparison with this project’s House Decaf listing")
+    elif len(candidates) != 1 or not catalogue_agrees(candidates[0], checked_page):
+        warnings.append("Grind · Resolve differences with the reviewed catalogue")
     feeds = {}
     for brand in BRANDS:
         feed = state["feeds"].get(brand)
@@ -266,11 +289,18 @@ def readiness(study):
             feeds[brand] = {"status": "No export supplied"}
         elif feed["checked"] != state["checked"]:
             feeds[brand] = {"status": "Page check changed. Reimport the export.", "at": feed["at"]}
+        elif "page" not in feed:
+            feeds[brand] = {
+                "status": "Destination check changed. Reimport the export.",
+                "at": feed["at"],
+            }
         else:
             feeds[brand] = {
                 **feed,
                 "status": "Differences found"
                 if feed["issues"]
+                else "Destination comparison unknown"
+                if feed["page"] is None
                 else "Partial agreement"
                 if feed["unknown"]
                 else "Checked fields agree",

@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from hashlib import sha256
 from http.client import HTTPException
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from . import uk_scan
 from .identity import validate_gtin
@@ -29,14 +29,33 @@ class Document(uk_scan.Extract):
     def __init__(self):
         super().__init__()
         self.relations = {"canonical": set(), "buy": set(), "ucp": set()}
+        self.product_segments = []
+        self.in_script = False
 
     def handle_starttag(self, tag, attrs):
+        if tag == "script" and not self.skip:
+            self.in_script = True
         if tag == "link" and not self.skip:
             a = dict(attrs)
             for rel in (a.get("rel") or "").lower().split():
                 if rel in self.relations and a.get("href"):
                     self.relations[rel].add(a["href"])
         super().handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.in_script = False
+        super().handle_endtag(tag)
+
+    def handle_data(self, data):
+        if (
+            self.in_script
+            and len(self.product_segments) < 40
+            and len(data) < 500_000
+            and data.lstrip().startswith("self.__next_f.push(")
+        ):
+            self.product_segments.append(data)
+        super().handle_data(data)
 
 
 def objects(value):
@@ -59,6 +78,51 @@ def brand_of(node):
     if isinstance(brand, dict):
         brand = brand.get("name")
     return str(brand).casefold().replace("é", "e")
+
+
+def pack_sizes(text):
+    numbers = re.findall(
+        r"\b(\d{1,5})[ -]*(?:(?:home[ -])?compostable[ -]+)?(?:pods?|capsules?|packs?)\b"
+        r"|\bpack of (\d{1,5})\b",
+        text,
+        re.IGNORECASE,
+    )
+    return {int(a or b) for a, b in numbers}
+
+
+def torrie_pack_sizes(doc, item):
+    counts = pack_sizes(str(item["name"])) | pack_sizes(str(item.get("description", "")))
+    # The storefront also publishes a product record in its Next.js payload.
+    # Decode data only and require the same URL slug, SKU and name.
+    slug = urlsplit(TORRIE).path.rsplit("/", 1)[-1]
+    for script in doc.product_segments:
+        segment = re.fullmatch(r"\s*self\.__next_f\.push\((\[.*\])\);?\s*", script, re.DOTALL)
+        if not segment:
+            continue
+        try:
+            event = json.loads(segment[1])
+        except (ValueError, RecursionError):
+            continue
+        if len(event) != 2 or event[0] != 1 or not isinstance(event[1], str):
+            continue
+        for line in event[1].splitlines()[:100]:
+            key, _, raw = line.partition(":")
+            if not re.fullmatch(r"[0-9a-f]+", key) or not raw.startswith("{"):
+                continue
+            try:
+                product = json.loads(raw)
+            except (ValueError, RecursionError):
+                continue
+            size = product.get("pack_size")
+            if (
+                product.get("slug") == slug
+                and product.get("linnworks_sku") == item["sku"]
+                and product.get("name") == item["name"]
+                and product.get("pack_unit") in ("pods", "capsules")
+                and isinstance(size, int)
+            ):
+                counts.add(size)
+    return counts
 
 
 def identify(doc, brand):
@@ -103,8 +167,7 @@ def identify(doc, brand):
         or not re.search(r"\bdecaf(?:feinated)?\b", name)
         or "pods" not in name
         or "vertuo" in name
-        or any(n != "10" for n in re.findall(r"\b(\d+)[ -]*(?:pods?|pack|capsules?)\b", name))
-        or not re.search(r"\b(?:pack of )?10 (pods|capsules)\b", " ".join(doc.text), re.IGNORECASE)
+        or torrie_pack_sizes(doc, item) != {10}
     ):
         return None
     return node, products, item, offer

@@ -9,7 +9,7 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if re.search(
+    if compare and re.search(
         r"merchant (?:readiness|feeds?|cent(?:er|re))|product (?:representation|data|feeds?|markup|schema)|structured (?:product )?data|json[- ]?ld|variant urls?|visible (?:blend|selection)|blend selector|merchant exports?|canonical|buy links?|\bucp\b|feed (?:audit|export|comparison|checks?)",
         q,
     ):
@@ -46,7 +46,11 @@ def route(study, question, observations, previous=None):
         path = ["resolve_products"]
     elif (
         previous
-        and (compare or previous["last_tool"] not in {"compare_competitors", "propose_hypotheses"})
+        and (
+            compare
+            or previous["last_tool"]
+            not in {"compare_competitors", "propose_hypotheses", "inspect_merchant_readiness"}
+        )
         and re.search(r"^(same|repeat|again|what about|and for)\b", q)
     ):
         path = [previous["last_tool"]]
