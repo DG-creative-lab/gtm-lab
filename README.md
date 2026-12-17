@@ -41,6 +41,12 @@ make demo
 
 Open [the local demo](http://127.0.0.1:8774/). It starts offline with its own database at `.local/demo.sqlite`. No API key is needed. The offline agent matches questions to tools and returns their results. You can also inspect saved evaluations without spending credits.
 
+### Pull request checks
+
+The [PR workflow](.github/workflows/pr-checks.yml) checks the candidate merge into main. Documentation-only changes skip dependency installation. Python test and evaluation changes run the Python suite. Frontend changes build and smoke-test the workspace. Backend runtime, Python dependency and shared configuration changes run both sets of checks.
+
+After dependencies are installed, run `make check` and then `make smoke` locally. The smoke test serves the compiled frontend from FastAPI, records and reopens a reviewed answer in temporary SQLite, and checks that the offline agent can find it. It uses synthetic data and needs no provider credentials.
+
 ### Try the Grind campaign
 
 [Open the UK discovery brief](http://127.0.0.1:8774/?plan=grind) or start a new chat in the bundled project and ask **“How can we improve AI visibility for Grind?”** Guided setup works offline. Supply the market, product, audience and buying behaviour, then choose which experiences to study. Review the digital coverage map and hypotheses before approving the project.
