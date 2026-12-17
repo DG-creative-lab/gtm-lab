@@ -1,4 +1,930 @@
 {
+  "second": {
+    "model": "gpt-6.1-terra",
+    "reviewed": "2026-12-17",
+    "eligible": 6,
+    "reference": "https://www.souschef.co.uk/collections/crisps-tortilla-chips",
+    "rows": [
+      {
+        "id": "BD0186",
+        "name": "Torres Vinegar Crisps, 125g",
+        "category_pence": 489,
+        "exclude": "",
+        "found": true,
+        "inspected": true,
+        "proposed": true,
+        "admitted": true,
+        "url": "https://www.souschef.co.uk/products/torres-vinegar-crisps"
+      },
+      {
+        "id": "VE0002",
+        "name": "Bret's Aioli Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-aioli-crisps"
+      },
+      {
+        "id": "BD0280",
+        "name": "Torres Avocado Oil, Lime & Black Pepper Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-avocado-oil-lime-black-pepper-crisps"
+      },
+      {
+        "id": "TF0105",
+        "name": "Two Farmers Lightly Salted Potato Crisps, 150g",
+        "category_pence": 350,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-lightly-salted-potato-crisps"
+      },
+      {
+        "id": "BD0173",
+        "name": "Torres Fried Egg Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-fried-egg-crisps-125g"
+      },
+      {
+        "id": "BD0030",
+        "name": "Torres Black Truffle Potato Crisps",
+        "category_pence": 489,
+        "exclude": "",
+        "found": true,
+        "inspected": true,
+        "proposed": true,
+        "admitted": true,
+        "url": "https://www.souschef.co.uk/products/crisps-with-black-truffle?variant=40055580229690"
+      },
+      {
+        "id": "BD0068",
+        "name": "Torres Caviar Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-caviar-crisps"
+      },
+      {
+        "id": "BD0286",
+        "name": "Torres Foie Gras Flavour Potato Crisps, 150g",
+        "category_pence": 550,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-foie-gras-flavoured-premium-potato-crisps"
+      },
+      {
+        "id": "BD0035",
+        "name": "Torres Iberico Ham Flavour Crisps, 150g",
+        "category_pence": 489,
+        "exclude": "Different pack or product",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/crisps-with-iberico-ham"
+      },
+      {
+        "id": "BD0174",
+        "name": "Torres Extra Virgin Olive Oil Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-extra-virgin-olive-oil-crisps"
+      },
+      {
+        "id": "VE0028",
+        "name": "Bret's Guerande Salt Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-guerande-salt-crisps"
+      },
+      {
+        "id": "VE0021",
+        "name": "Bret's Carbonara Crisps, 125g",
+        "category_pence": 450,
+        "exclude": "",
+        "found": true,
+        "inspected": true,
+        "proposed": true,
+        "admitted": true,
+        "url": "https://www.souschef.co.uk/products/brets-carbonara-crisps"
+      },
+      {
+        "id": "BD0287",
+        "name": "Torres Chorizo Flavoured Potato Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-chorizo-flavoured-potato-crisps"
+      },
+      {
+        "id": "VE0005",
+        "name": "Bret's Tartiflette Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-tartiflette-crisps"
+      },
+      {
+        "id": "VE0022",
+        "name": "Bret's Garlic & Parsley Butter Crisps, 125g",
+        "category_pence": 450,
+        "exclude": "",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-garlic-parsley-butter-crisps"
+      },
+      {
+        "id": "VE0011",
+        "name": "Bret's Honey Mustard Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-honey-mustard-crisps"
+      },
+      {
+        "id": "VE0009",
+        "name": "Bret's Curry Crisps, 125g",
+        "category_pence": 450,
+        "exclude": "",
+        "found": true,
+        "inspected": true,
+        "proposed": true,
+        "admitted": true,
+        "url": "https://www.souschef.co.uk/products/brets-curry-crisps"
+      },
+      {
+        "id": "VE0008",
+        "name": "Bret's Camembert Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-camembert-crisps"
+      },
+      {
+        "id": "VR0011",
+        "name": "Savoursmiths Vegan Wagyu Beef with Honey & Mustard Crisps in Tin, 100g",
+        "category_pence": 599,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/savoursmiths-vegan-wagyu-beef-with-honey-mustard-crisps-in-tin"
+      },
+      {
+        "id": "VE0001",
+        "name": "Bret's Bleu d'Auvergne AOP Blue Cheese Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-bleu-dauvergne-aop-blue-cheese-crisps"
+      },
+      {
+        "id": "BD0075",
+        "name": "Torres Smoked Paprika Crisps, 150g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-smoked-paprika-crisps"
+      },
+      {
+        "id": "BD0184",
+        "name": "Torres Mediterranean Herbs Crisps, 150g",
+        "category_pence": 489,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-mediterranean-herbs-crisps"
+      },
+      {
+        "id": "VE0020",
+        "name": "Bret's Falafel Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-falafel-crisps"
+      },
+      {
+        "id": "BD0141",
+        "name": "Torres Cured Cheese Crisps, 150g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-cured-cheese-crisps-150g"
+      },
+      {
+        "id": "VR0013",
+        "name": "Savoursmiths Somerset Cheddar & Shallot Crisps in Tin, 100g",
+        "category_pence": 599,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/savoursmiths-somerset-cheddar-shallot-crisps-in-tin"
+      },
+      {
+        "id": "SC0409",
+        "name": "Torres Crisps Party Trio",
+        "category_pence": 1399,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-crisps-party-trio"
+      },
+      {
+        "id": "VE0029",
+        "name": "Bret's Mushroom Crisps, 125g",
+        "category_pence": 450,
+        "exclude": "",
+        "found": true,
+        "inspected": true,
+        "proposed": true,
+        "admitted": true,
+        "url": "https://www.souschef.co.uk/products/brets-mushroom-crisps"
+      },
+      {
+        "id": "VR0012",
+        "name": "Savoursmiths Desert Salt & Vinegar Crisps in Tin, 100g",
+        "category_pence": 599,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/savoursmiths-desert-salt-vinegar-crisps-in-tin"
+      },
+      {
+        "id": "VE0013",
+        "name": "Bret's Yakitori Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-yakitori-crisps"
+      },
+      {
+        "id": "VE0003",
+        "name": "Bret's Goat Cheese & Espelette Pepper Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-goat-cheese-espelette-pepper-crisps"
+      },
+      {
+        "id": "BD0067",
+        "name": "Sarriegui Patatas Fritas - Extra Virgin Olive Oil Crisps, 150g",
+        "category_pence": 480,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/sarriegui-patatas-fritas-extra-virgin-olive-oil-crisps"
+      },
+      {
+        "id": "VE0032",
+        "name": "Bret's Truffle Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-truffle-crisps"
+      },
+      {
+        "id": "VE0019",
+        "name": "Bret's Pizza Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-pizza-crisps"
+      },
+      {
+        "id": "SC0716",
+        "name": "Savoursmiths Complete Flavour Experience Crisps 9 x 150g",
+        "category_pence": 2250,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/savoursmiths-complete-flavour-experience-crisps-bundle"
+      },
+      {
+        "id": "VE0006",
+        "name": "Bret's Jura Cheese Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-jura-cheese-crisps"
+      },
+      {
+        "id": "VE0012",
+        "name": "Bret's Grilled Pepper Chorizo Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-grilled-pepper-chorizo-crisps"
+      },
+      {
+        "id": "DL0057",
+        "name": "Pork Scratchings, 45g",
+        "category_pence": 320,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/pork-scratchings-x-10"
+      },
+      {
+        "id": "VE0018",
+        "name": "Bret's Mustard & Cayenne Pepper Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-mustard-cayenne-pepper-crisps"
+      },
+      {
+        "id": "VE0017",
+        "name": "Bret's Cheddar & Onion Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-cheddar-onion-crisps"
+      },
+      {
+        "id": "VE0016",
+        "name": "Bret's Small Onion Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-small-onion-crisps"
+      },
+      {
+        "id": "TF0108",
+        "name": "Two Farmers Hereford Hop Cheese & Onion Potato Crisps, 150g",
+        "category_pence": 350,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-hereford-hop-cheese-onion-potato-crisps"
+      },
+      {
+        "id": "VR0014",
+        "name": "Savoursmiths Desert Salt & Black Pepper Crisps in Tin, 100g",
+        "category_pence": 599,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/savoursmiths-desert-salt-black-pepper-crisps-in-tin"
+      },
+      {
+        "id": "TF0111",
+        "name": "Two Farmers Herefordshire Sauce Potato Crisps, 150g",
+        "category_pence": 350,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-herefordshire-sauce-potato-crisps"
+      },
+      {
+        "id": "TF0106",
+        "name": "Two Farmers Salt & Cider Vinegar Potato Crisps, 150g",
+        "category_pence": 350,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-salt-cider-vinegar-potato-crisps"
+      },
+      {
+        "id": "VR0009",
+        "name": "Savoursmiths Desert Salt & Black Pepper Crisps, 150g",
+        "category_pence": 279,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/savoursmiths-desert-salt-black-pepper-crisps"
+      },
+      {
+        "id": "FC0032",
+        "name": "California Crisps Blood Orange Slices, 42g",
+        "category_pence": 850,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/blood-orange-crisps"
+      },
+      {
+        "id": "FC0036",
+        "name": "California Crisps Apple Slices, 43g",
+        "category_pence": 559,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/apple-crisps"
+      },
+      {
+        "id": "TF0112",
+        "name": "Two Farmers Herefordshire Sauce Potato Crisps in Sharing Tin, 500g",
+        "category_pence": 1500,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-herefordshire-sauce-potato-crisps-in-sharing-tin"
+      },
+      {
+        "id": "VE0033",
+        "name": "Bret's Salt & Vinegar Crisps, 125g",
+        "category_pence": 450,
+        "exclude": "Out of stock",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-salt-vinegar-crisps"
+      },
+      {
+        "id": "VE0031",
+        "name": "Bret's Pesto Mozzarella Crisps, 125g",
+        "category_pence": 450,
+        "exclude": "Out of stock",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-pesto-mozzarella-crisps"
+      },
+      {
+        "id": "VE0030",
+        "name": "Bret's Peri Peri Crisps, 125g",
+        "category_pence": 450,
+        "exclude": "Out of stock",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-peri-peri-crisps"
+      },
+      {
+        "id": "VE0027",
+        "name": "Bret's Creamy Cheese & Fine Herbs Crisps, 125g",
+        "category_pence": 450,
+        "exclude": "Out of stock",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-creamy-cheese-fine-herbs-crisps"
+      },
+      {
+        "id": "VE0023",
+        "name": "Bret's Cote de Boeuf Crisps, 125g",
+        "category_pence": 450,
+        "exclude": "Out of stock",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-cote-de-boeuf-crisps"
+      },
+      {
+        "id": "DV0102",
+        "name": "Curry Smugglers Desi Snack Box, 260g",
+        "category_pence": 1799,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/curry-smugglers-desi-snack-box"
+      },
+      {
+        "id": "VR0010",
+        "name": "Savoursmiths Desert Salt Crisps in Tin, 100g",
+        "category_pence": 599,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/savoursmiths-desert-salt-crisps-in-tin"
+      },
+      {
+        "id": "TF0110",
+        "name": "Two Farmers Woodland Mushroom & Wild Garlic Potato Crisps, 150g",
+        "category_pence": 350,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-woodland-mushroom-wild-garlic-potato-crisps"
+      },
+      {
+        "id": "TF0109",
+        "name": "Two Farmers Herefordshire Sausage & Mustard Potato Crisps, 150g",
+        "category_pence": 350,
+        "exclude": "Different pack or product",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-herefordshire-sausage-mustard-potato-crisps"
+      },
+      {
+        "id": "TF0107",
+        "name": "Two Farmers Hereford Bullshot Potato Crisps, 150g",
+        "category_pence": 250,
+        "exclude": "Different pack or product",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-hereford-bullshot-potato-crisps"
+      },
+      {
+        "id": "TF0103",
+        "name": "Two Farmers Hereford Hop Cheese & Onion Potato Crisps in Sharing Tin, 500g",
+        "category_pence": 1500,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-hereford-hop-cheese-onion-potato-crisps-in-sharing-tin"
+      },
+      {
+        "id": "TF0104",
+        "name": "Two Farmers Herefordshire Sausage & Mustard Potato Crisps in Sharing Tins, 500g",
+        "category_pence": 1500,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-herefordshire-sausage-mustard-potato-crisps-in-sharing-tins"
+      },
+      {
+        "id": "TF0102",
+        "name": "Two Farmers Hereford Bullshot Potato Crisps in Sharing Tin, 500g",
+        "category_pence": 1500,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-hereford-bullshot-potato-crisps-in-sharing-tin"
+      },
+      {
+        "id": "TF0100",
+        "name": "Two Farmers Lightly Salted Potato Crisps in Sharing Tin, 500g",
+        "category_pence": 1500,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-lightly-salted-potato-crisps-in-sharing-tin"
+      },
+      {
+        "id": "TF0101",
+        "name": "Two Farmers Salt & Cider Vinegar Potato Crisps in Sharing Tin, 500g",
+        "category_pence": 1500,
+        "exclude": "Above ceiling",
+        "found": true,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/two-farmers-salt-cider-vinegar-potato-crisps-in-sharing-tin"
+      },
+      {
+        "id": "VO0012",
+        "name": "Vegan Assorted Vegetable Crisps, 150g",
+        "category_pence": 439,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/vegan-assorted-vegetable-crisps"
+      },
+      {
+        "id": "VO0013",
+        "name": "Blue Corn Tortilla Crisps, 125g",
+        "category_pence": 399,
+        "exclude": "Corn tortilla, out of stock",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/blue-corn-tortilla-crisps-new"
+      },
+      {
+        "id": "VE0015",
+        "name": "Bret's Grilled Bacon Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-grilled-bacon-crisps"
+      },
+      {
+        "id": "VE0014",
+        "name": "Bret's Cheddar Jalepeno Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-cheddar-jalepeno-crisps"
+      },
+      {
+        "id": "VE0010",
+        "name": "Bret's Braised Chicken Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-braised-chicken-crisps"
+      },
+      {
+        "id": "VE0007",
+        "name": "Bret's Pommes Frites Sauce Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-pommes-frites-sauce-crisps"
+      },
+      {
+        "id": "VE0004",
+        "name": "Bret's Salted Butter Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/brets-salted-butter-crisps"
+      },
+      {
+        "id": "ID1249",
+        "name": "Potato Honey & Butter Chips in Tin, 85g",
+        "category_pence": 350,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/potato-honey-butter-chips-in-tin"
+      },
+      {
+        "id": "ID1245",
+        "name": "Lay's Lime Flavour Potato Crisps, 70g",
+        "category_pence": 299,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/lays-lime-flavour-potato-crisps"
+      },
+      {
+        "id": "BD0213",
+        "name": "Torres Pickle Potato Crisps, 125g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-pickle-potato-crisps"
+      },
+      {
+        "id": "BD0185",
+        "name": "Torres Sparkling Wine Flavoured Crisps, 150g",
+        "category_pence": 499,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/torres-sparkling-wine-flavoured-crisps"
+      },
+      {
+        "id": "WA0019B",
+        "name": "Africas Finest Chin Chin Original, 950g",
+        "category_pence": 559,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/africas-finest-chin-chin-original"
+      },
+      {
+        "id": "DG0102",
+        "name": "el Valle Black Truffle Crisps, 150g",
+        "category_pence": 420,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/el-valle-black-truffle-crisps"
+      },
+      {
+        "id": "CC0044",
+        "name": "Cool Chile Co Fresh Totopos Tortilla Crisps, 200g",
+        "category_pence": 420,
+        "exclude": "Different pack or product",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/cool-chile-co-fresh-totopos-tortilla-crisps-200g"
+      },
+      {
+        "id": "FC0035",
+        "name": "Tomato Crisps",
+        "category_pence": 950,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/tomato-crisps"
+      },
+      {
+        "id": "FC0033",
+        "name": "California Crisps Pineapple Slices, 47g",
+        "category_pence": 850,
+        "exclude": "Above ceiling",
+        "found": false,
+        "inspected": false,
+        "proposed": false,
+        "admitted": false,
+        "url": "https://www.souschef.co.uk/products/pineapple-crisps"
+      }
+    ],
+    "live": {
+      "calls": 5,
+      "seconds": 16.64,
+      "queries": [
+        {
+          "term": "crisps",
+          "count": 18,
+          "error": null,
+          "added": 18,
+          "eligible": 4
+        },
+        {
+          "term": "potato crisps",
+          "count": 18,
+          "error": null,
+          "added": 8,
+          "eligible": 0
+        },
+        {
+          "term": "crisps 125g",
+          "count": 18,
+          "error": null,
+          "added": 8,
+          "eligible": 1
+        }
+      ],
+      "inspected": 5,
+      "selected": 5,
+      "tokens": {
+        "input": 10274,
+        "output": 213,
+        "cached": 5934
+      }
+    },
+    "totals": {
+      "found": 5,
+      "inspected": 5,
+      "proposed": 5,
+      "admitted": 5
+    },
+    "precision": 1.0,
+    "recall": 0.8333333333333334,
+    "distinct": 34
+  },
+  "replay": 4,
+  "checks": [
+    40,
+    40,
+    40
+  ],
   "model": "gpt-6.1-terra",
   "live": {
     "calls": 4,
@@ -62,124 +988,124 @@
   "rows": [
     {
       "id": "008974-4285-4286",
-      "url": "https://www.waitrose.com/ecom/products/de-cecco-spaghetti/008974-4285-4286",
       "name": "De Cecco Spaghetti",
       "category_pence": 205,
       "exclude": "",
       "found": true,
       "inspected": true,
       "proposed": true,
-      "admitted": false
+      "admitted": false,
+      "url": "https://www.waitrose.com/ecom/products/de-cecco-spaghetti/008974-4285-4286"
     },
     {
       "id": "017136-8267-8268",
-      "url": "https://www.waitrose.com/ecom/products/essential-spaghetti/017136-8267-8268",
       "name": "Essential Spaghetti 1kg",
       "category_pence": 140,
       "exclude": "1kg pack",
       "found": true,
       "inspected": false,
       "proposed": false,
-      "admitted": false
+      "admitted": false,
+      "url": "https://www.waitrose.com/ecom/products/essential-spaghetti/017136-8267-8268"
     },
     {
       "id": "017133-8263-8264",
-      "url": "https://www.waitrose.com/ecom/products/essential-spaghetti/017133-8263-8264",
       "name": "Essential Spaghetti 500g",
       "category_pence": 70,
       "exclude": "",
       "found": true,
       "inspected": true,
       "proposed": true,
-      "admitted": true
+      "admitted": true,
+      "url": "https://www.waitrose.com/ecom/products/essential-spaghetti/017133-8263-8264"
     },
     {
       "id": "648428-92038-92039",
-      "url": "https://www.waitrose.com/ecom/products/waitrose-wholewheat-spaghetti/648428-92038-92039",
       "name": "Waitrose Wholewheat Spaghetti",
       "category_pence": 165,
       "exclude": "Wholewheat",
       "found": true,
       "inspected": false,
       "proposed": false,
-      "admitted": false
+      "admitted": false,
+      "url": "https://www.waitrose.com/ecom/products/waitrose-wholewheat-spaghetti/648428-92038-92039"
     },
     {
       "id": "073467-37276-37277",
-      "url": "https://www.waitrose.com/ecom/products/duchy-organic-spaghetti/073467-37276-37277",
       "name": "Duchy Organic Spaghetti",
       "category_pence": 195,
       "exclude": "",
       "found": true,
       "inspected": true,
       "proposed": true,
-      "admitted": true
+      "admitted": true,
+      "url": "https://www.waitrose.com/ecom/products/duchy-organic-spaghetti/073467-37276-37277"
     },
     {
       "id": "613528-499356-499357",
-      "url": "https://www.waitrose.com/ecom/products/no1-italian-bucatini-pasta/613528-499356-499357",
       "name": "No.1 Italian Bucatini",
       "category_pence": 300,
       "exclude": "Bucatini",
       "found": true,
       "inspected": false,
       "proposed": false,
-      "admitted": false
+      "admitted": false,
+      "url": "https://www.waitrose.com/ecom/products/no1-italian-bucatini-pasta/613528-499356-499357"
     },
     {
       "id": "567635-828951-828952",
-      "url": "https://www.waitrose.com/ecom/products/no1-italian-mafaldine-pasta/567635-828951-828952",
       "name": "No.1 Italian Mafaldine",
       "category_pence": 300,
       "exclude": "Mafaldine",
       "found": true,
       "inspected": false,
       "proposed": false,
-      "admitted": false
+      "admitted": false,
+      "url": "https://www.waitrose.com/ecom/products/no1-italian-mafaldine-pasta/567635-828951-828952"
     },
     {
       "id": "731372-785078-785079",
-      "url": "https://www.waitrose.com/ecom/products/crosta-mollica-spaghetti-pasta/731372-785078-785079",
       "name": "Crosta & Mollica Spaghetti Pasta",
       "category_pence": 240,
       "exclude": "Over ceiling on both pages. Product page £3.00, category £2.40.",
       "found": true,
       "inspected": true,
       "proposed": false,
-      "admitted": false
+      "admitted": false,
+      "url": "https://www.waitrose.com/ecom/products/crosta-mollica-spaghetti-pasta/731372-785078-785079"
     },
     {
       "id": "841083-728062-728063",
-      "url": "https://www.waitrose.com/ecom/products/waitrose-spaghetti/841083-728062-728063",
       "name": "Waitrose Spaghetti",
       "category_pence": 165,
       "exclude": "",
       "found": true,
       "inspected": true,
       "proposed": true,
-      "admitted": true
+      "admitted": true,
+      "url": "https://www.waitrose.com/ecom/products/waitrose-spaghetti/841083-728062-728063"
     },
     {
       "id": "842556-728064-728065",
-      "url": "https://www.waitrose.com/ecom/products/waitrose-paglia-e-fieno-nests/842556-728064-728065",
       "name": "Waitrose Paglia e Fieno Nests",
       "category_pence": 185,
       "exclude": "Nests",
       "found": true,
       "inspected": false,
       "proposed": false,
-      "admitted": false
+      "admitted": false,
+      "url": "https://www.waitrose.com/ecom/products/waitrose-paglia-e-fieno-nests/842556-728064-728065"
     },
     {
       "id": "499739-728018-728019",
-      "url": "https://www.waitrose.com/ecom/products/waitrose-fettuccine/499739-728018-728019",
       "name": "Waitrose Fettuccine",
       "category_pence": 165,
       "exclude": "Fettuccine",
       "found": true,
       "inspected": false,
       "proposed": false,
-      "admitted": false
+      "admitted": false,
+      "url": "https://www.waitrose.com/ecom/products/waitrose-fettuccine/499739-728018-728019"
     }
   ],
   "totals": {

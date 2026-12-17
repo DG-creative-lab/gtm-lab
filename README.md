@@ -136,7 +136,7 @@ The reviewer decides which methods to reinforce. The system never promotes a gen
 | [Project runs](http://127.0.0.1:8774/?evaluation=project) | Recent runs, checks and reviewer decisions for the selected project |
 | [First study](http://127.0.0.1:8774/?evaluation=terra) | [Eight saved investigations](docs/terra-evaluation.md), including a retest where an apparent gain disappears after matching the evidence |
 | [Terra challenges](http://127.0.0.1:8774/?evaluation=challenge) | [Five synthetic cases](docs/observability.md#challenge-run-01) testing conflicting sources, missing coverage and shopper harm |
-| [Blind discovery](http://127.0.0.1:8774/?evaluation=blind) | [Waitrose competitor study](docs/autonomous-discovery.md) comparing live search and a saved-page diagnostic against a separately researched shelf |
+| [Blind discovery](http://127.0.0.1:8774/?evaluation=blind) | [Sous Chef and Waitrose studies](docs/autonomous-discovery.md) comparing live discovery, product verification and separately reviewed shelves |
 | [Lesson test](http://127.0.0.1:8774/?evaluation=feedback) | [Eight paired cases](docs/lesson-test.md) comparing answers with and without an approved reminder |
 
 In the lesson test, both conditions got all eight decisions right. Three explanations met an additional criterion with reminders. This small synthetic study leaves open whether reminders reliably improve future decisions.

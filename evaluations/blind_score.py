@@ -140,6 +140,25 @@ def dashboard():
     ):
         raise ValueError("Expected the original live failure and a matched diagnostic")
 
+    def study_rows(result):
+        return [
+            {
+                k: row[k]
+                for k in (
+                    "id",
+                    "name",
+                    "category_pence",
+                    "exclude",
+                    "found",
+                    "inspected",
+                    "proposed",
+                    "admitted",
+                )
+            }
+            | {"url": row.get("offer", row["url"])}
+            for row in result["rows"]
+        ]
+
     def summary(run):
         return {
             "calls": len(run["calls"]),
@@ -155,14 +174,41 @@ def dashboard():
             },
         }
 
+    second_run = json.loads((REFERENCE.parent / "sous-chef/live.json").read_text())
+    second = score(second_run)
+    replay = admit(
+        Brief.model_validate(diagnostic["brief"]), diagnostic["selected"], diagnostic["pages"]
+    )
+    smoke = json.loads(REFERENCE.with_name("waitrose-check.json").read_text())
+    new = {
+        "model": second_run["model"],
+        "reviewed": second["reviewed"],
+        "eligible": second["eligible"],
+        "reference": second["reference"],
+        "rows": study_rows(second),
+        "live": summary(second_run),
+        "totals": {stage: m["hits"] for stage, m in second["metrics"].items()},
+        "precision": second["metrics"]["admitted"]["precision"],
+        "recall": second["metrics"]["admitted"]["recall"],
+        "distinct": second["metrics"]["found"]["total"],
+    }
+    seen = set()
+    eligible = {row["id"] for row in second["rows"] if not row["exclude"]}
+    for query, event in zip(new["live"]["queries"], second_run["searches"], strict=True):
+        added = set(event["ids"]) - seen
+        query.update(added=len(added), eligible=len(added & eligible))
+        seen.update(added)
     return {
+        "second": new,
+        "replay": sum(not issues for issues in replay.values()),
+        "checks": [len(s["ids"]) for s in smoke["searches"]],
         "model": diagnostic["model"],
         "live": summary(live),
         "diagnostic": summary(diagnostic),
         "reviewed": result["reviewed"],
         "reference": result["reference"],
         "eligible": result["eligible"],
-        "rows": result["rows"],
+        "rows": study_rows(result),
         "totals": {stage: m["hits"] for stage, m in result["metrics"].items()},
     }
 

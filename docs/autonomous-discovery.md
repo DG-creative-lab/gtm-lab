@@ -1,6 +1,28 @@
 # Can the agent discover competitors from a brief alone?
 
-[Open the two runs](http://127.0.0.1:8774/?evaluation=blind) · [Frozen brief](../data/examples/blind-brief.json) · [Research protocol](../evaluations/blind/protocol.md) · [Analyst skill](../gtm_lab/plugins/ai_visibility/retail/SKILL.md)
+[Open the studies](http://127.0.0.1:8774/?evaluation=blind) · [Frozen brief](../data/examples/blind-brief.json) · [Research protocol](../evaluations/blind/protocol.md) · [Analyst skill](../gtm_lab/plugins/ai_visibility/retail/SKILL.md)
+
+## New live study · Sous Chef UK, 17 December 2026
+
+The [fictional brief](../data/examples/blind-crisps.json) asks for one in-stock 125g bag of potato crisps for £4.90 or less, any flavour. The evaluator reviewed both pages of the [Sous Chef category](https://www.souschef.co.uk/collections/crisps-tortilla-chips), screened 79 shelf cards and inspected 12 plausible product pages. Six offers qualified. This [reference](../evaluations/blind/sous-chef/reference.json) and [protocol](../evaluations/blind/sous-chef/protocol.md) were frozen before the analyst ran. As in the first study, the two paths share a retailer and the reference has no second human reviewer.
+
+The analyst had no category URL, expected count, competitor names or saved results. The [single live run](../evaluations/blind/sous-chef/live.json) used five model requests, three searches and five product reads in 16.64 seconds. It used 10,274 input tokens including 5,934 cached and 213 output tokens.
+
+| Query | First page | Newly seen | Newly seen eligible |
+| --- | ---: | ---: | ---: |
+| crisps | 18 | 18 | 4 |
+| potato crisps | 18 | 8 | 0 |
+| crisps 125g | 18 | 8 | 1 |
+
+**Five of six eligible offers surfaced.** The agent inspected and proposed all five and each passed verification. Precision was 5/5 and recall was 5/6. The five were Torres Black Truffle and Vinegar, plus Bret’s Carbonara, Curry and Mushroom. There were no unsupported, unjudged or rejected proposals. [Bret’s Garlic & Parsley Butter](https://www.souschef.co.uk/products/brets-garlic-parsley-butter-crisps) was missing from all three batches. The search tool reads only the first page. A future experiment could compare a second page with a second query under the same request budget.
+
+The connector checks a result card's stock code and product link against the product’s structured offers. For multi-size products it also requires the advertised variant ID. [Torres Black Truffle](https://www.souschef.co.uk/products/crisps-with-black-truffle) has two sizes. The selected variant was 125g at £4.89. The 500g offer at £16.99 could not supply the price or availability. The product rule checks for a potato first ingredient, a single bag and no excluded format. A merchant statement is evidence of listed availability only.
+
+### Waitrose repair and retrospective check
+
+Waitrose served two layouts during diagnosis. One used Next.js data and the other embedded a preloaded state string. The previous parser rejected the second form. The connector now decodes either as data, verifies the search term and joins search grid membership to product links. The first run's generic errors cannot establish which layout it actually received.
+
+The [live connector check](../evaluations/blind/waitrose-check.json) returned 40 listings per original query and re-read De Cecco successfully. This was a fixed set of requests without a model. Verification v2 permits an ambient-storage inference only when plain durum semolina, the pasta and spaghetti category path and suitable storage guidance agree. Fresh, chilled or contradictory descriptions override drying cues. De Cecco now passes. Replaying the original diagnostic yielded four accepted offers instead of three. This is regression evidence on a known case. The original score below remains frozen under v1.
 
 ## First test · Waitrose UK, 17 December 2026
 
@@ -30,7 +52,7 @@ The analyst received just the brief, instructions and two tools. It chose search
 
 Proposed precision and recall were both 4/4. Accepted precision was 3/3 and recall was 3/4. Neither set had unsupported proposals, false positives or unjudged offers. Unknown IDs are reported separately and count against the conservative precision estimate. Repeated IDs count once. The evidence check looks for dry, dried or drying in descriptive or storage text. De Cecco's storage instructions warn against dampness. The check missed it. Storage language alone is also weak affirmative evidence, as in Essential's case.
 
-Keep this score fixed. Before changing the check, create a new test with shelf-stable pasta lacking explicit drying terms and fresh alternatives carrying similar storage advice. Test live connectivity separately. A successful saved-page score cannot establish open-web coverage, generalisation across retailers or consumer recommendation frequency.
+The regression tests pair indirect storage wording with fresh, chilled and contradictory counterexamples. These two retail studies cannot establish open-web coverage or consumer recommendation frequency.
 
 ## How to inspect or run the study
 
@@ -38,7 +60,8 @@ Run the following offline from the repository root.
 
 ```sh
 .venv/bin/python -m evaluations.blind_score evaluations/blind/diagnostic.json
-.venv/bin/python -m pytest -q tests/test_blind_discovery.py
+.venv/bin/python -m evaluations.blind_score evaluations/blind/sous-chef/live.json
+.venv/bin/python -m pytest -q tests/test_blind_discovery.py tests/test_souschef.py
 ```
 
 Running the scorer without arguments prints the demo data. Tests compare it with the bundled dashboard. The scorer checks the frozen input hashes, budget, listing provenance and agreement between stored and recomputed decisions. The stored facts and page digests support decision replay. Full merchant HTML is excluded. The historical diagnostic now serves as a regression case.
@@ -50,6 +73,6 @@ mkdir -p .local/evaluations
 .venv/bin/python -m gtm_lab.plugins.ai_visibility.retail --brief data/examples/blind-brief.json --output .local/evaluations/new-run.json --allow-paid
 ```
 
-The model can make up to five requests, three short retailer searches and twelve distinct listing reads. Failed reads consume budget. The connector checks returned IDs, embedded product data, structured offers, GBP price, quantity and stock. The brief sets brand, product, grams, price and qualitative constraints. Only spaghetti has an additional category-specific rule today. Other qualitative comparisons depend on the analyst and require review before use. The module is isolated from project chat and never updates the client catalogue automatically.
+The model can make up to five requests, three short retailer searches and twelve distinct listing reads. Failed reads consume budget. The connector checks returned IDs, embedded product data, structured offers, GBP price, quantity and stock. The brief sets brand, product, grams, price and qualitative constraints. Spaghetti and potato crisps have additional category-specific checks. Other qualitative comparisons depend on the analyst and require review before use. The module is isolated from project chat and never updates the client catalogue automatically.
 
-Adding `--saved-search evaluations/blind/search.json` still incurs model usage and live listing reads. A fresh blind study needs a new sealed brief and independently collected reference before the next agent run.
+For a Sous Chef study, use `data/examples/blind-crisps.json` in place of the Waitrose brief. The saved-search option is Waitrose only. Adding `--saved-search evaluations/blind/search.json` still incurs model usage and live listing reads. A fresh blind study needs a new sealed brief and independently collected reference before the next agent run.

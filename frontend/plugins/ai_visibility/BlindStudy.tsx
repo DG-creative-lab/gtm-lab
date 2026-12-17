@@ -6,7 +6,13 @@ type Run = {
   inspected: number;
   selected: number;
   tokens: { input: number; cached: number; output: number };
-  queries: { term: string; count: number; error: string | null }[];
+  queries: {
+    term: string;
+    count: number;
+    error: string | null;
+    added?: number;
+    eligible?: number;
+  }[];
 };
 const labels = {
   found: "In search results",
@@ -21,7 +27,7 @@ type Study = {
   eligible: number;
   reference: string;
   live: Run;
-  diagnostic: Run;
+
   totals: Record<Stage, number>;
   rows: ({
     id: string;
@@ -32,10 +38,19 @@ type Study = {
   } & Record<Stage, boolean>)[];
 };
 
+type Archive = Study & {
+  diagnostic: Run;
+  checks: number[];
+  replay: number;
+  second: Study & { precision: number; recall: number; distinct: number };
+};
+const percent = (value: number) =>
+  (100 * value).toFixed(1).replace(/\.0$/, "") + "%";
+
 export function BlindStudy() {
-  const [study, setStudy] = useState<Study>(),
+  const [archive, setStudy] = useState<Archive>(),
     [error, setError] = useState(false);
-  const [saved, setSaved] = useState(false),
+  const [view, setView] = useState("crisps"),
     [all, setAll] = useState(false);
   useEffect(() => {
     fetch("/terra-blind.json")
@@ -43,52 +58,102 @@ export function BlindStudy() {
       .then(setStudy)
       .catch(() => setError(true));
   }, []);
-  if (!study)
+  if (!archive)
     return (
       <p role="status">
         {error ? "Couldn’t open this study." : "Opening discovery results…"}
       </p>
     );
-  const run = saved ? study.diagnostic : study.live;
+  const crisps = view === "crisps",
+    saved = view === "saved";
+  const study = crisps ? archive.second : archive;
+  const run = saved ? archive.diagnostic : study.live;
   const rows = study.rows.filter((r) => all || !r.exclude);
   return (
     <section className="evaluation">
+      <div className="filters" role="group" aria-label="Discovery studies">
+        {[
+          ["crisps", "Sous Chef · Live"],
+          ["saved", "Waitrose · Diagnostic"],
+          ["original", "Waitrose · First attempt"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            aria-pressed={view === key}
+            onClick={() => {
+              setView(key);
+              setAll(false);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="evalMeta">
-        <span>WAITROSE UK / BLIND DISCOVERY</span>
+        <span>{crisps ? "SOUS CHEF UK" : "WAITROSE UK"} / BLIND DISCOVERY</span>
         <span>
           {study.reviewed} · {study.model}
         </span>
       </div>
-      <h1>Which products compete with Fieldstone Pantry?</h1>
-      <p>
-        Find plain dried durum spaghetti for a fictional launch. Include organic
-        and own labels in a single 500g pack at £2.25 or less. Check each offer
-        against its product page.
-      </p>
+      <h1>
+        Which products compete with{" "}
+        {crisps ? "Moorfield Kitchen" : "Fieldstone Pantry"}?
+      </h1>
+      {crisps ? (
+        <p>
+          Find in-stock potato crisps in a single 125g bag at £4.90 or less for
+          a fictional launch. Include all flavours and verify the exact pack
+          before recommending it.
+        </p>
+      ) : (
+        <p>
+          Find plain dried durum spaghetti for a fictional launch. Include
+          organic and own labels in a single 500g pack at £2.25 or less. Check
+          each offer against its product page.
+        </p>
+      )}
       <p className="sub">
         A separate review of the{" "}
         <a href={study.reference} target="_blank" rel="noreferrer">
-          Waitrose shelf
+          {crisps ? "Sous Chef shelf" : "Waitrose shelf"}
         </a>{" "}
         found {study.eligible} eligible listings among {study.rows.length}. The
         agent received the brief without the names or count.
       </p>
-      <div className="filters" role="group" aria-label="Collection method">
-        <button aria-pressed={!saved} onClick={() => setSaved(false)}>
-          Live search · Incomplete
-        </button>
-        <button aria-pressed={saved} onClick={() => setSaved(true)}>
-          Saved search · Diagnostic
-        </button>
-      </div>
-      {saved ? (
+      {!crisps && (
+        <p className="sub">
+          After the fix, the three live connector checks returned{" "}
+          {archive.checks.join(", ")} results respectively. Rechecking the
+          original proposals with the new rule accepted {archive.replay} of{" "}
+          {archive.eligible}, including De Cecco. These checks used no
+          additional model calls. The original results follow.
+        </p>
+      )}
+      {saved || crisps ? (
         <>
-          <h3>Four correct choices. One held for review.</h3>
-          <p>
-            The agent searched a saved page of 40 results and opened{" "}
-            {run.inspected} live listings. Each count below tracks the four
-            eligible products.
-          </p>
+          {crisps ? (
+            <>
+              <h3>
+                {percent(archive.second.precision)} precision ·{" "}
+                {percent(archive.second.recall)} recall
+              </h3>
+              <p>
+                Three searches surfaced {archive.second.distinct} distinct
+                listings. The agent checked {run.inspected} live pages and
+                selected the correct 125g variant of Torres Black Truffle. The
+                counts below track the six eligible products.
+              </p>
+            </>
+          ) : (
+            <>
+              <h3>Four correct choices. One held for review.</h3>
+              <p>
+                The agent searched a saved page of 40 results and opened{" "}
+                {run.inspected} live listings. Each count below tracks the four
+                eligible products.
+              </p>
+            </>
+          )}
           <div className="evalTotals">
             {(Object.keys(labels) as Stage[]).map((key) => (
               <div key={key}>
@@ -99,15 +164,33 @@ export function BlindStudy() {
               </div>
             ))}
           </div>
-          <p>
-            All three accepted offers matched the reference. The drying check
-            held De Cecco because its storage advice mentions avoiding dampness
-            without using the word “dry”. That brought recall down to 75%.
-          </p>
-          <p className="sub">
-            This measures selection and verification on one saved page. Live
-            search remains unproven.
-          </p>
+          {crisps ? (
+            <p>
+              <strong>Where coverage fell short</strong> ·{" "}
+              {rows
+                .filter((r) => !r.exclude && !r.found)
+                .map((r) => (
+                  <a key={r.id} href={r.url} target="_blank" rel="noreferrer">
+                    {r.name}
+                  </a>
+                ))}{" "}
+              was absent from all three first pages. Every eligible offer
+              returned by search passed verification.
+            </p>
+          ) : (
+            <>
+              <p>
+                All three accepted offers matched the reference. The drying
+                check held De Cecco because its storage advice mentions avoiding
+                dampness without using the word “dry”. That brought recall down
+                to 75%.
+              </p>
+              <p className="sub">
+                This diagnostic measures selection and verification on one saved
+                page.
+              </p>
+            </>
+          )}
         </>
       ) : (
         <>
@@ -117,7 +200,7 @@ export function BlindStudy() {
             inspect. Precision and recall are unavailable. The original run did
             not record the cause of the failures.
           </p>
-          <button className="openStudy" onClick={() => setSaved(true)}>
+          <button className="openStudy" onClick={() => setView("saved")}>
             See what happened with the saved search →
           </button>
         </>
@@ -129,13 +212,28 @@ export function BlindStudy() {
             <tr>
               <th>Agent query</th>
               <th>Outcome</th>
+              {crisps && (
+                <>
+                  <th>New listings</th>
+                  <th>New matches</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
             {run.queries.map((q) => (
               <tr key={q.term}>
                 <td>{q.term}</td>
-                <td>{q.error || q.count + " saved results"}</td>
+                <td>
+                  {q.error ||
+                    q.count + (crisps ? " live results" : " saved results")}
+                </td>
+                {crisps && (
+                  <>
+                    <td>{q.added}</td>
+                    <td>{q.eligible}</td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
@@ -148,7 +246,7 @@ export function BlindStudy() {
         {run.tokens.cached.toLocaleString("en-GB")} cached) ·{" "}
         {run.tokens.output} output tokens
       </p>
-      {saved && (
+      {(saved || crisps) && (
         <>
           <h3>Reference comparison</h3>
           <label>
