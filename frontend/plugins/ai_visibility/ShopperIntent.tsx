@@ -7,6 +7,7 @@ type Arm = (typeof arms)[number];
 const names = { original: "Original", composting: "Home composting" };
 type Reading = {
   prompt: string;
+  prompt_digest: string;
   proposed: string;
   suggestion: string | null;
   task: string;
@@ -28,7 +29,7 @@ type Result = {
   omitted: string[];
   checks: string[];
   ids: string[];
-  more: boolean;
+  more: boolean | null;
   original_claim: boolean;
   compost_claim: boolean;
 };
@@ -40,10 +41,10 @@ type Pair = Record<Arm, Result> & {
 };
 export type Intent = {
   pairs: Pair[];
-  origin: string;
+  origin: string | null;
   version: string;
   summary: string;
-  evidence: string;
+  evidence: string | null;
   limits: string;
   count: number;
   labels: Record<string, string>;
@@ -98,7 +99,8 @@ export function ShopperIntent({
   }, []);
   const pair = data.pairs[index];
   const reading = data.readings[arm];
-  const row = pair[arm];
+  const row = pair?.[arm];
+  const first = data.pairs[0]?.original;
   const suggested = data.pairs.findIndex(
     (item) => item.key === reading.suggestion,
   );
@@ -110,7 +112,9 @@ export function ShopperIntent({
       const response = await post("/api/projects/" + project + "/merchant", {
         action,
         revision,
-        ...(task ? { review: { arm, task } } : {}),
+        ...(task
+          ? { review: { arm, task, prompt_digest: reading.prompt_digest } }
+          : {}),
       });
       if (!response.ok) {
         const detail = (await response.json()).detail;
@@ -135,20 +139,23 @@ export function ShopperIntent({
             <small>Grind · UK · Query transformation</small>
             <h1>Shopper intent</h1>
           </div>
-          <button
-            title="Export JSON"
-            aria-label="Export intent evidence"
-            onClick={() => save(data)}
-          >
-            <Download />
-          </button>
+          {first && (
+            <button
+              title="Export JSON"
+              aria-label="Export intent evidence"
+              onClick={() => save(data)}
+            >
+              <Download />
+            </button>
+          )}
         </div>
       )}
       <div className="mrControls">
-        <small>
-          {data.origin} ·{" "}
-          {data.pairs[0].original.at.slice(0, 19).replace("T", " ")} UTC
-        </small>
+        {first && (
+          <small>
+            {data.origin} · {first.at.slice(0, 19).replace("T", " ")} UTC
+          </small>
+        )}
         {project && (
           <button disabled={!!busy} onClick={() => submit()}>
             <RefreshCw />
@@ -164,40 +171,44 @@ export function ShopperIntent({
         </p>
       )}
       <div className="ciReason">
-        <strong>What changes when the question gets shorter?</strong>
+        {first && <strong>What changes when the question gets shorter?</strong>}
         <p>{data.summary}</p>
-        <small>{data.evidence}</small>
+        {data.evidence && <small>{data.evidence}</small>}
       </div>
-      <h3>10 Pod Box position on Grind UCP</h3>
-      <small>
-        Choose a row to inspect the wording and the details it leaves out.
-      </small>
-      <div className="intentGrid">
-        <div>
-          <span>Search</span>
-          <span>Original</span>
-          <span>Composting</span>
-          <span>Change</span>
-        </div>
-        {data.pairs.map((item, i) => (
-          <button
-            key={item.key}
-            aria-pressed={index === i}
-            onClick={() => select(i)}
-          >
-            <span>{item.name}</span>
-            <Rank row={item.original} />
-            <Rank row={item.composting} />
-            <span>
-              {item.change === null
-                ? "—"
-                : item.change === 0
-                  ? "Same"
-                  : (item.change < 0 ? "↑ " : "↓ ") + Math.abs(item.change)}
-            </span>
-          </button>
-        ))}
-      </div>
+      {first && (
+        <>
+          <h3>10 Pod Box position on Grind UCP</h3>
+          <small>
+            Choose a row to inspect the wording and the details it leaves out.
+          </small>
+          <div className="intentGrid">
+            <div>
+              <span>Search</span>
+              <span>Original</span>
+              <span>Composting</span>
+              <span>Change</span>
+            </div>
+            {data.pairs.map((item, i) => (
+              <button
+                key={item.key}
+                aria-pressed={index === i}
+                onClick={() => select(i)}
+              >
+                <span>{item.name}</span>
+                <Rank row={item.original} />
+                <Rank row={item.composting} />
+                <span>
+                  {item.change === null
+                    ? "—"
+                    : item.change === 0
+                      ? "Same"
+                      : (item.change < 0 ? "↑ " : "↓ ") + Math.abs(item.change)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="ciTest">
         <nav className="rcTabs" aria-label="Shopper question">
           {arms.map((k) => (
@@ -211,66 +222,75 @@ export function ShopperIntent({
             </button>
           ))}
         </nav>
-        <div aria-live="polite">
-          <h3>
-            {pair.name} · <Rank row={row} />
-          </h3>
-          <p className="intentQuery">{row.query}</p>
-          <small>{pair.note}</small>
-          <dl>
-            <div>
-              <dt>Retained</dt>
-              <dd>
-                {row.kept.join(" · ")}
-                <small>
-                  Every request sets the country to GB.
-                  {arm === "composting" &&
-                    pair.key !== "full" &&
-                    " The keywords lose the distinction between a preference and a requirement."}
-                </small>
-              </dd>
-            </div>
-            <div>
-              <dt>Left out</dt>
-              <dd>{row.omitted.join(" · ") || "Original wording preserved"}</dd>
-            </div>
-            <div>
-              <dt>House Decaf</dt>
-              <dd>
-                {row.sku
-                  ? [
-                      row.sku,
-                      row.price ? "£" + row.price : "Price unknown",
-                      row.stock?.replaceAll("_", " "),
-                    ].join(" · ")
-                  : "Not observed"}
-                {row.sku && (
+        {row && (
+          <div aria-live="polite">
+            <h3>
+              {pair.name} · <Rank row={row} />
+            </h3>
+            <p className="intentQuery">{row.query}</p>
+            <small>{pair.note}</small>
+            <dl>
+              <div>
+                <dt>Retained</dt>
+                <dd>
+                  {row.kept.join(" · ")}
                   <small>
-                    Merchant description mentions{" "}
-                    {[
-                      row.original_claim && "Nespresso Original",
-                      row.compost_claim && "home composting",
-                    ]
-                      .filter(Boolean)
-                      .join(" and ") || "neither tracked claim"}
-                    .
+                    Every request sets the country to GB.
+                    {arm === "composting" &&
+                      pair.key !== "full" &&
+                      " The keywords lose the distinction between a preference and a requirement."}
                   </small>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Still to check</dt>
-              <dd>
-                {row.checks.join(" · ") ||
-                  "Verify the landing page and final offer."}
-              </dd>
-            </div>
-          </dl>
-          <small>
-            {row.at.slice(0, 19).replace("T", " ")} UTC · {row.ids.length}{" "}
-            products{row.more ? " · More pages" : ""}
-          </small>
-        </div>
+                </dd>
+              </div>
+              <div>
+                <dt>Left out</dt>
+                <dd>
+                  {row.omitted.join(" · ") || "Original wording preserved"}
+                </dd>
+              </div>
+              <div>
+                <dt>House Decaf</dt>
+                <dd>
+                  {row.sku
+                    ? [
+                        row.sku,
+                        row.price ? "£" + row.price : "Price unknown",
+                        row.stock?.replaceAll("_", " "),
+                      ].join(" · ")
+                    : "Not observed"}
+                  {row.sku && (
+                    <small>
+                      Merchant description mentions{" "}
+                      {[
+                        row.original_claim && "Nespresso Original",
+                        row.compost_claim && "home composting",
+                      ]
+                        .filter(Boolean)
+                        .join(" and ") || "neither tracked claim"}
+                      .
+                    </small>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Still to check</dt>
+                <dd>
+                  {row.checks.join(" · ") ||
+                    "Verify the landing page and final offer."}
+                </dd>
+              </div>
+            </dl>
+            <small>
+              {row.at.slice(0, 19).replace("T", " ")} UTC · {row.ids.length}{" "}
+              products ·{" "}
+              {row.more === null
+                ? "Next page unknown"
+                : row.more
+                  ? "More pages"
+                  : "No more pages"}
+            </small>
+          </div>
+        )}
       </div>
       <h3>What did the shopper ask for?</h3>
       <p>{reading.prompt}</p>
@@ -351,9 +371,9 @@ export function ShopperIntent({
         </p>
         {project && (
           <p>
-            Export before repeating to keep the current run. Only the fixed
-            queries go to Grind. A complete run replaces the last set of
-            searches in this project.
+            {first && "Export before repeating to keep the current run. "}
+            Only the fixed queries go to Grind. A complete run replaces the last
+            set of searches in this project.
           </p>
         )}
       </details>

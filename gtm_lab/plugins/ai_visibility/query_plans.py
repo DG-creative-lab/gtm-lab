@@ -43,7 +43,7 @@ class Rewrite:
         return ("home compostable " if arm == "composting" else "") + self.base
 
     def describe(self, arm):
-        active = [k for k in SIGNALS if k != "compost" or arm == "composting"]
+        active = [key for key, (_, quote) in SIGNALS.items() if quote in SEARCHES[arm]]
         kept = [k for k in active if k in self.keeps or k in ("country", "compost")]
         return {
             "query": self.query(arm),

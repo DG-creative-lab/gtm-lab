@@ -33,6 +33,12 @@ READS = {
     "lookup": ("lookup_catalog", {"ids": [DECAF]}),
 }
 FAILURES = (OSError, HTTPException, ValueError, TypeError, RecursionError)
+ORIGINAL_FORMAT = r"(?:original[- ]style nespresso|nespresso original)"
+HOME_COMPOSTABLE = r"home[- ]compostable"
+AFFIRMATIVE_CLAIMS = {
+    "original_affirmed": rf"compatible with {ORIGINAL_FORMAT}(?: machines?)?",
+    "compost_affirmed": HOME_COMPOSTABLE,
+}
 
 
 def request_for(step):
@@ -152,6 +158,34 @@ def content(payload):
     return data
 
 
+def affirmative_description_claims(text):
+    """Recognise stand-alone merchant claims in simple descriptions."""
+    paragraphs = (
+        re.findall(r"<p>([^<>]*)</p>", text)
+        if re.fullmatch(r"(?:\s*<p>[^<>]*</p>)+\s*", text)
+        else [text]
+    )
+    claims = {}
+    for paragraph in paragraphs:
+        for sentence in re.split(r"\.\s+", " ".join(paragraph.split()).removesuffix(".")):
+            statement = re.sub(
+                r"^(?:(?:our|these|the) )?(?:coffee )?(?:pods|capsules) are ", "", sentence
+            )
+            matched = next(
+                (
+                    key
+                    for key, pattern in AFFIRMATIVE_CLAIMS.items()
+                    if re.fullmatch(pattern, statement)
+                ),
+                None,
+            )
+            # Other prose can qualify or contradict the claim.
+            if matched is None:
+                return {}
+            claims[matched] = True
+    return claims
+
+
 def extract(step, payload):
     """Require identifiers, option and SKU to agree. Keep only bounded fields."""
     data = content(payload)
@@ -227,8 +261,9 @@ def extract(step, payload):
         "has_variant_url": bool(variant.get("url")),
         "checkout_link": bool(variant.get("checkout_url")),
         "plan": "Required" if plans is True else "Not required" if plans is False else "Unknown",
-        "home_compostable": bool(re.search(r"\bhome[- ]compostable\b", text)),
-        "original": "original-style nespresso" in text,
+        "home_compostable": bool(re.search(rf"\b{HOME_COMPOSTABLE}\b", text)),
+        "original": bool(re.search(rf"\b{ORIGINAL_FORMAT}\b", text)),
+        **affirmative_description_claims(text),
         "names_decaf": "decaf" in text,
         "options": sum(
             len(rows(o.get("values", [])))

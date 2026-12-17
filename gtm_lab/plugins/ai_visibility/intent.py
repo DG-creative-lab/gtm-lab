@@ -4,7 +4,9 @@ import json
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
+
+from pydantic import Field
 
 from gtm_lab.contracts import Value
 
@@ -22,23 +24,36 @@ ACTIONS = {
     "unclear": "Ask whether to compare options or first check a specific product. Hold the recommendation.",
 }
 LABELS = {"compare": "Compare options", "fit": "Check product fit", "unclear": "Unclear"}
+DESTINATION_ISSUES = {
+    "missing": "No variant URL returned",
+    "shared": "Variant URL points to the shared product page",
+    "unconfirmed": "House Decaf variant URL unconfirmed",
+}
 
 
 class Review(Value):
     arm: Literal["original", "composting"]
     task: Literal["compare", "fit", "unclear"]
+    prompt_digest: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+
+
+class ReviewPromptChanged(ValueError):
+    pass
 
 
 def record_review(state, review):
     if review is None:
         raise ValueError("Choose a shopper question and a task.")
+    source = ucp.digest(SEARCHES[review.arm])
+    if review.prompt_digest != source:
+        raise ReviewPromptChanged("The shopper question changed. Reload it before saving.")
     current = state.get("intent_reviews", {})
     return {
         **current,
         review.arm: {
             "task": review.task,
             "at": datetime.now(UTC).isoformat(),
-            "source": ucp.digest(SEARCHES[review.arm]),
+            "source": source,
         },
     }
 
@@ -53,7 +68,8 @@ def interpret(prompt, review=None):
         for key, (label, quote) in SIGNALS.items()
         if quote in prompt
     ]
-    if review and review["source"] != ucp.digest(prompt):
+    prompt_digest = ucp.digest(prompt)
+    if review and review["source"] != prompt_digest:
         review = None
     proposed = "compare" if TASK in prompt else "unclear"
     task = review["task"] if review else proposed
@@ -64,6 +80,7 @@ def interpret(prompt, review=None):
         )
     return {
         "prompt": prompt,
+        "prompt_digest": prompt_digest,
         "signals": signals,
         "suggestion": {"compare": "category", "fit": "fit", "unclear": None}[task],
         "proposed": proposed,
@@ -79,18 +96,38 @@ def interpret(prompt, review=None):
 def measure(step, at, payload):
     row = discoverability.measure(step, at, payload)
     details = ucp.extract("search", payload)
+    link = details.get("variant_url")
+    destination = (
+        "exact"
+        if link == ucp.HOUSE
+        else "shared"
+        if link == ucp.TASTER
+        else "unconfirmed"
+        if details.get("has_variant_url")
+        else "missing"
+    )
     return {
         **row,
         "plan": details.get("plan", "Unknown"),
         "original_claim": details.get("original", False),
         "compost_claim": details.get("home_compostable", False),
-        "variant_url": details.get("has_variant_url", False),
+        "original_affirmed": details.get("original_affirmed", False),
+        "compost_affirmed": details.get("compost_affirmed", False),
+        "variant_destination": destination,
+        "variant_url": destination == "exact",
     }
 
 
 def scan():
     return discoverability.run_searches(
         ORDER, QUERIES, measure, "Could not verify every rewrite. Previous results retained."
+    )
+
+
+def variant_destination(row):
+    # Earlier trials recorded presence only, so a URL of unknown identity stays unconfirmed.
+    return row.get(
+        "variant_destination", "missing" if row.get("variant_url") is False else "unconfirmed"
     )
 
 
@@ -108,12 +145,12 @@ def checks(row, arm):
         issues.append(
             "Subscription required" if row["plan"] == "Required" else "One-off purchase unconfirmed"
         )
-    if not row["original_claim"]:
+    if row.get("original_affirmed") is not True:
         issues.append("Check Original compatibility")
-    if arm == "composting" and not row["compost_claim"]:
+    if arm == "composting" and row.get("compost_affirmed") is not True:
         issues.append("Check home composting claim")
-    if not row["variant_url"]:
-        issues.append("No variant URL returned")
+    if issue := DESTINATION_ISSUES.get(variant_destination(row)):
+        issues.append(issue)
     return issues
 
 
@@ -128,37 +165,77 @@ def summarise(pairs):
         return f"#{a} → #{b}"
 
     lines = [
-        f"With home composting added, the full question gave {movement(full)} and “decaf coffee pods” gave {movement(category)}."
+        (
+            f"With home composting added, the full question gave {movement(full)} "
+            f"and “{category['original']['query']}” gave {movement(category)}."
+        )
     ]
     if (full["change"] or 0) * (category["change"] or 0) < 0:
         lines.append("The direction reversed when we shortened the question.")
     broad = pairs[-1]
     if all(broad[arm]["position"] == 1 for arm in SEARCHES):
         lines.append(
-            "Both searches without decaf placed the group first, but lost the requested blend."
+            "Both searches whose wording omitted the decaf requirement placed the group first."
         )
     return " ".join(lines)
+
+
+def matches_plan(run, displayed_queries):
+    return (
+        run is not None
+        and run.get("queries") == QUERIES == displayed_queries
+        and [r.get("arm") for r in run.get("trials", [])] == list(ORDER)
+    )
 
 
 def overview(study):
     if not study.merchant:
         return None
-    run = study.merchant.get("intent") or json.loads(REFERENCE.read_text())
-    if run["queries"] != QUERIES or [r["arm"] for r in run["trials"]] != list(ORDER):
-        # Keep the project usable after a protocol change without relabelling its old results.
-        run = json.loads(REFERENCE.read_text())
-        run["origin"] = "Public reference · Saved project used a different plan"
-    readings = {
-        key: interpret(prompt, study.merchant.get("intent_reviews", {}).get(key))
-        for key, prompt in SEARCHES.items()
+    context = {
+        "readings": {
+            key: interpret(prompt, study.merchant.get("intent_reviews", {}).get(key))
+            for key, prompt in SEARCHES.items()
+        },
+        "labels": LABELS,
+        "limits": LIMITS,
+        "count": len(ORDER),
     }
+    descriptions = {f"{plan.key}_{arm}": plan.describe(arm) for plan in PLANS for arm in SEARCHES}
+    displayed_queries = {step: desc["query"] for step, desc in descriptions.items()}
+    saved = study.merchant.get("intent")
+    if matches_plan(saved, displayed_queries):
+        run = saved
+        origin = run["origin"]
+    else:
+        run = json.loads(REFERENCE.read_text())
+        if not matches_plan(run, displayed_queries):
+            return {
+                **context,
+                "version": ucp.VERSION,
+                "origin": None,
+                "pairs": [],
+                "summary": "No measured results are available for the current query plan.",
+                "evidence": None,
+            }
+        origin = run["origin"]
+        if saved is not None:
+            origin += " · Saved project used a different plan"
+
     trials = {row["arm"]: row for row in run["trials"]}
     pairs = []
     for plan in PLANS:
         rows = {}
         for arm in SEARCHES:
-            trial = trials[f"{plan.key}_{arm}"]
-            rows[arm] = {**trial, **plan.describe(arm), "checks": checks(trial, arm)}
+            step = f"{plan.key}_{arm}"
+            trial = trials[step]
+            destination = variant_destination(trial)
+            rows[arm] = {
+                **trial,
+                **descriptions[step],
+                "variant_destination": destination,
+                "variant_url": destination == "exact",
+                "checks": checks(trial, arm),
+            }
         comparison = discoverability.compare(rows["original"], rows["composting"])
         pairs.append({**comparison, "name": plan.name, "key": plan.key, "note": plan.note})
     hits = [r for r in run["trials"] if r["sku"]]
@@ -169,17 +246,21 @@ def overview(study):
         and len({r["price"] for r in hits}) == 1
     ):
         evidence += f" Every hit showed £{hits[0]['price']} and in stock."
-    if hits and all(r["plan"] == "Unknown" and not r["variant_url"] for r in hits):
-        evidence += " None confirmed a one-off purchase or supplied a variant URL."
+    if hits and all(r["plan"] == "Unknown" for r in hits):
+        evidence += " None confirmed a one-off purchase."
+    if hits:
+        destinations = {variant_destination(r) for r in hits}
+        if destinations == {"missing"}:
+            evidence += " No variant URLs were returned."
+        elif "exact" not in destinations:
+            evidence += " No recognised House Decaf variant URL was confirmed."
     return {
         **{k: v for k, v in run.items() if k not in ("trials", "queries")},
-        "readings": readings,
-        "labels": LABELS,
+        **context,
+        "origin": origin,
         "pairs": pairs,
         "summary": summarise(pairs),
         "evidence": evidence,
-        "limits": LIMITS,
-        "count": len(ORDER),
     }
 
 
@@ -188,11 +269,14 @@ def report(study):
     title = "Shopper intent and query transformation"
     if not data:
         return {"title": title, "answer": "Select a UK Grind decaf pod project."}
-    lines = [
-        f"{data['pairs'][0]['original']['at'][:10]} · GB · Grind UCP",
-        data["summary"],
-        data["evidence"],
-    ]
+    if data["pairs"]:
+        lines = [
+            f"{data['pairs'][0]['original']['at'][:10]} · GB · Grind UCP",
+            data["summary"],
+            data["evidence"],
+        ]
+    else:
+        lines = ["GB · Grind UCP", data["summary"]]
     for arm, reading in data["readings"].items():
         source = "Reviewer" if reading["reviewed"] else "Proposed"
         lines.append(f"{arm.title()} · {source} · {LABELS[reading['task']]} · {reading['action']}")

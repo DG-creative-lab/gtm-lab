@@ -19,7 +19,7 @@ from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility import collection, feedback, merchant
+from gtm_lab.plugins.ai_visibility import collection, feedback, intent, merchant
 from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
 from gtm_lab.plugins.ai_visibility.identity import Pair, listings, selected_pair
@@ -146,6 +146,8 @@ def create_app(harness, *, personal=False):
             raise Conflict("Merchant evidence changed. Reload before saving.")
         try:
             state = merchant.update(study.merchant, action)
+        except intent.ReviewPromptChanged as exc:
+            raise Conflict(str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         view.save_merchant(study.revision, action.revision, merchant.revision(state), state)
