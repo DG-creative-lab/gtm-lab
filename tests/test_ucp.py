@@ -293,6 +293,28 @@ def test_experiment_counterbalances_and_filters(monkeypatch):
     assert "varied" in discoverability.finding([first, discoverability.compare(c, d)])
 
 
+def test_experiment_keeps_observed_rank_when_pagination_is_omitted(monkeypatch):
+    other = {"id": "gid://shopify/Product/42"}
+
+    def fetch(key):
+        if key in ("profile", "list"):
+            return mock_fetch(key)
+        products = [target(), other] if key == "original" else [other, target()]
+        return response(products=products)
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    trials = discoverability.scan()["trials"]
+    assert [trial["arm"] for trial in trials] == list(discoverability.ORDER)
+    assert [trial["position"] for trial in trials] == [1, 2, 2, 1]
+    assert all(trial["sku"] == "PODTRIAL-D" and trial["more"] is None for trial in trials)
+    assert (
+        discoverability.measure(
+            "original", "now", response(products=[target()], pagination={"has_next_page": False})
+        )["more"]
+        is False
+    )
+
+
 def test_missing_group_and_missing_variant_are_distinct():
     a, b, c = [
         discoverability.measure("original", "now", x)
@@ -307,7 +329,9 @@ def test_missing_group_and_missing_variant_are_distinct():
     assert same["change"] == 0 and "missing" in discoverability.finding([missing, same])
 
 
-@pytest.mark.parametrize("fault", ["duplicate", "identity", "pagination", "timeout", "id"])
+@pytest.mark.parametrize(
+    "fault", ["duplicate", "identity", "pagination", "pagination_object", "timeout", "id"]
+)
 def test_experiment_rejects_partial_pairs(monkeypatch, fault):
     def fetch(key):
         if key in ("profile", "list"):
@@ -321,7 +345,8 @@ def test_experiment_rejects_partial_pairs(monkeypatch, fault):
         return {
             "duplicate": page(target(), target()),
             "identity": page(bad),
-            "pagination": response(products=[target()]),
+            "pagination": response(products=[target()], pagination={"has_next_page": "true"}),
+            "pagination_object": response(products=[target()], pagination=None),
             "id": page({"id": "invalid"}),
         }[fault]
 

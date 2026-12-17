@@ -153,7 +153,9 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
-          {a.experiment && <Discoverability data={a.experiment} show={show} />}
+          {a.experiment && (
+            <Discoverability data={a.experiment} showRecord={showRecord} />
+          )}
           {a.protocols && <Protocols data={a.protocols} />}
           {a.merchant && <Merchant data={a.merchant} />}
           {a.competition && (
@@ -1325,7 +1327,7 @@ function App() {
                     data={data.experiment}
                     revision={data.merchant.revision}
                     refresh={refreshCurrentWorkspace}
-                    show={showSlot}
+                    showRecord={showRecord}
                     ask={() => fresh(requests.compare_discoverability)}
                   />
                 )}

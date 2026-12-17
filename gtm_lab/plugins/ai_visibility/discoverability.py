@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import ucp
-from .collection import tasks
 from .competitors import observations
 from .feedback import reconcile
+from .identity import listings
 
 REFERENCE = Path(__file__).resolve().parents[3] / "data/examples/grind-discoverability.json"
 ORDER = ("original", "composting", "composting", "original")
@@ -53,9 +53,11 @@ def measure(step, at, payload):
         "Decaf outside returned variants",
     }:
         raise ValueError("Unresolved product identity")
-    more = content.get("pagination", {}).get("has_next_page")
-    if type(more) is not bool:
-        raise ValueError("Unconfirmed page boundary")
+    more = None
+    if "pagination" in content:
+        more = ucp.record(content["pagination"]).get("has_next_page")
+        if type(more) is not bool:
+            raise ValueError("Unconfirmed page boundary")
     return {
         "arm": step,
         "at": at,
@@ -137,8 +139,10 @@ def finding(pairs):
 
 def answers(study, entries, queries, reviewed=None):
     if reviewed is None:
-        reviewed = observations(study, entries, reconcile(study, entries, study.board))
-    questions = tasks(study)
+        reviewed = observations(
+            study, entries, reconcile(study, entries, study.board), listings(study.board)
+        )
+    prompts = {entry["slot"]: entry.get("prompt") for entry in entries}
     result = {}
     for key, text in queries.items():
         matches = [
@@ -146,11 +150,11 @@ def answers(study, entries, queries, reviewed=None):
             for r in reviewed
             if r["surface"] == "ChatGPT Search"
             and r["track"] == "Exploratory"
-            and questions.get(r["task"], {}).get("prompt") == text
+            and prompts.get(r["slot"]) == text
         ]
         if len(matches) == 1:
             r = matches[0]
-            result[key] = {k: r[k] for k in ("date", "task", "grind", "torrie")}
+            result[key] = {k: r[k] for k in ("date", "task", "slot", "grind", "torrie")}
     return result
 
 
@@ -203,6 +207,8 @@ def report(study, entries):
     ]
     if data["identical"]:
         parts.append("Each question returned the same response hash on repeat.")
+    if any(pair[arm]["more"] is None for pair in data["pairs"] for arm in ucp.SEARCHES):
+        parts.append("Next-page availability is unknown for responses without pagination.")
     for index, pair in enumerate(data["pairs"], 1):
         if pair["passed"]:
             names = ", ".join(data["labels"][item] for item in pair["passed"])

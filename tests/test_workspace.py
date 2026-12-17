@@ -2086,6 +2086,7 @@ def test_experiment_workspace_and_reviewed_answers(client, monkeypatch):
     data = before["experiment"]
     assert set(data["answers"]) == {"composting"}
     assert data["answers"]["composting"]["grind"] == "#2 · Recommended"
+    assert data["answers"]["composting"]["slot"] == before["entries"][0]["slot"]
     assert "PRIVATE TEST MARKER" not in json.dumps(data)
     calls = []
 
@@ -2127,3 +2128,118 @@ def test_experiment_workspace_and_reviewed_answers(client, monkeypatch):
     assert client.get("/api/workspace?project=" + audio).json()["experiment"] is None
     assert client.post(f"/api/projects/{audio}/merchant", json=body).status_code == 409
     assert len(calls) == 2
+
+
+def test_experiment_keeps_the_exact_saved_prompt_when_tasks_change(client, monkeypatch, tmp_path):
+    from gtm_lab.plugins.ai_visibility import collection
+
+    comparison_fixture(client)
+    before = client.get("/api/workspace").json()
+    (entry,) = before["entries"]
+    (observation,) = before["competition"]["observations"]
+    monkeypatch.setattr(
+        collection,
+        "SCENARIOS",
+        tuple(
+            (label, cue + " Include delivery times.", term, fit)
+            if label == "Composting"
+            else (label, cue, term, fit)
+            for label, cue, term, fit in collection.SCENARIOS
+        ),
+    )
+
+    workspace = client.get("/api/workspace").json()
+    assert entry["task"] not in workspace["tasks"]
+    assert workspace["competition"]["observations"] == [observation]
+    assert workspace["experiment"]["answers"]["composting"]["slot"] == entry["slot"]
+    reply = events(
+        send(client, new(client), "Compare UCP and ChatGPT for the composting preference")
+    )[-1]["result"]
+    assert reply["report"]["experiment"] == workspace["experiment"]
+
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    second = {**entry, "task": "archived-composting", "slot": "field:archived-composting"}
+    assert store.add(
+        {
+            **second,
+            "task": "muse-composting",
+            "slot": "field:muse-composting",
+            "surface": "Meta Muse",
+        }
+    )
+    assert (
+        client.get("/api/workspace").json()["experiment"]["answers"]
+        == workspace["experiment"]["answers"]
+    )
+    assert store.add(second)
+    assert client.get("/api/workspace").json()["experiment"]["answers"] == {}
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Does ChatGPT use UCP to retrieve this product?",
+        "Can Grind’s UCP pass through a composting preference?",
+        "What impact does a composting preference have on how Grind’s UCP handles the request?",
+    ],
+)
+def test_general_commerce_prompts_keep_the_protocol_tool(client, question):
+    result = events(send(client, new(client), question))[-1]["result"]
+    assert result["skills"][0]["id"] == "commerce_protocols"
+    assert "protocols" in result["report"]
+
+
+def test_experiment_intent_respects_the_active_campaign(client):
+    audio = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    question = "Compare the paired UCP searches with our ChatGPT answers."
+    reply = events(send(client, new(client, audio), question, project=audio))
+    assert "compare_discoverability" not in {event.get("tool") for event in reply}
+    assert "experiment" not in reply[-1]["result"]["report"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Can you test copy about the composting preference?",
+        "Can you test catalogue copy about the composting preference?",
+    ],
+)
+def test_composting_copy_prompts_keep_the_copy_workflow(client, question):
+    result = events(send(client, new(client), question))
+    assert [event["tool"] for event in result if "tool" in event] == ["check_sources", "test_copy"]
+    assert "experiment" not in result[-1]["result"]["report"]
+
+
+@pytest.mark.parametrize(
+    ("question", "tool"),
+    [
+        (
+            "Inspect reviewed AI answers from paired searches in ChatGPT Search and Google AI Mode.",
+            "inspect_responses",
+        ),
+        (
+            "Compare reviewed AI responses to the same shopper prompts in ChatGPT Search and Google AI Mode.",
+            "inspect_coverage",
+        ),
+        (
+            (
+                "Compare the paired UCP searches with our ChatGPT answers. "
+                "How did the composting preference change discovery of Grind House Decaf?"
+            ),
+            "compare_discoverability",
+        ),
+        (
+            "Compare the same shopper prompts in Grind’s UCP search and ChatGPT Search.",
+            "compare_discoverability",
+        ),
+        (
+            "Compare paired searches of the Grind catalogue.",
+            "compare_discoverability",
+        ),
+    ],
+)
+def test_paired_search_routes_respect_catalogue_experiment_context(client, question, tool):
+    reply = events(send(client, new(client), question))
+    assert next(event["tool"] for event in reply if "tool" in event) == tool

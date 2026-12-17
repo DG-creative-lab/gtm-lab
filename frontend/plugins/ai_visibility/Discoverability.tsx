@@ -8,7 +8,7 @@ const titles = { original: "Original", composting: "Home composting" };
 type Trial = {
   ids: string[];
   at: string;
-  more: boolean;
+  more: boolean | null;
   sku: string | null;
   position: number | null;
   status: string;
@@ -21,7 +21,13 @@ type Pair = Record<Arm, Trial> & {
   overlap: number;
   passed: string[];
 };
-type Answer = { task: string; grind: string; torrie: string; date: string };
+type Answer = {
+  task: string;
+  slot?: string;
+  grind: string;
+  torrie: string;
+  date: string;
+};
 export type Experiment = {
   origin: string;
   version: string;
@@ -122,14 +128,14 @@ function Positions({ data, pair }: { data: Experiment; pair: Pair }) {
 }
 export function Discoverability({
   data,
-  show,
+  showRecord,
   project,
   revision,
   refresh,
   ask,
 }: {
   data: Experiment;
-  show: (id: string) => void;
+  showRecord: (slot: string) => void;
   project?: string;
   revision?: string;
   refresh?: () => Promise<void>;
@@ -269,7 +275,11 @@ export function Discoverability({
                   <td key={k}>
                     {a ? (
                       <>
-                        <button onClick={() => show(a.task)}>
+                        <button
+                          onClick={() =>
+                            showRecord(a.slot ?? "field:" + a.task)
+                          }
+                        >
                           {a.grind} <ArrowUpRight />
                         </button>
                         <small>{a.date}</small>
@@ -321,7 +331,12 @@ export function Discoverability({
             {(i ? [...arms].reverse() : arms).map((k) => (
               <p key={k}>
                 {titles[k]} · {p[k].at.slice(11, 23)} UTC · {p[k].ids.length}{" "}
-                products{p[k].more ? " · more pages" : ""}
+                products
+                {p[k].more === null
+                  ? " · next page unknown"
+                  : p[k].more
+                    ? " · more pages"
+                    : ""}
                 <small>
                   {p[k].sku || p[k].status} {p[k].price && " · £" + p[k].price}{" "}
                   {p[k].stock?.replaceAll("_", " ")}
