@@ -13,7 +13,7 @@ from pydantic_ai import Agent, Tool, UsageLimits
 from gtm_lab.contracts import Name, Text, Value
 from gtm_lab.harness.activity import activity_hook
 
-from . import souschef
+from . import adaptive, souschef
 from .waitrose import Session
 
 SKILL = Path(__file__).with_name("SKILL.md")
@@ -113,7 +113,10 @@ async def investigate(brief, model, session=None):
     session = session or retailer_session(brief)
     if session.retailer != brief.retailer:
         raise ValueError("Wrong retailer")
-    instructions = SKILL.read_text()
+    adaptive_run = isinstance(session, adaptive.Session)
+    if adaptive_run and session.brief != brief:
+        raise ValueError("Different discovery brief")
+    instructions = (SKILL.with_name("ADAPTIVE.md") if adaptive_run else SKILL).read_text()
     calls = []
     start = monotonic()
     record = {
@@ -159,6 +162,11 @@ async def investigate(brief, model, session=None):
             record["status"] = "complete"
     except Exception as exc:  # noqa: BLE001 - Never publish raw model messages or provider exceptions.
         record["error"] = type(exc).__name__
+    if adaptive_run:
+        record["strategy"] = "adaptive"
+        record["coverage"] = adaptive.estimate(
+            session.searches, session.pages, admit(brief, session.pages, session.pages)
+        )
     record["finished"] = datetime.now(UTC).isoformat()
     record["seconds"] = round(monotonic() - start, 2)
     return record

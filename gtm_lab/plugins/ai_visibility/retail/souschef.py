@@ -40,8 +40,9 @@ def read_product(url):
 class Cards(HTMLParser):
     """Bind a search card to its own image link. Discard tracking parameters."""
 
-    def __init__(self):
+    def __init__(self, *, collection=False):
         super().__init__()
+        self.collection = collection
         self.card = None
         self.rows = {}
 
@@ -54,7 +55,9 @@ class Cards(HTMLParser):
         card, self.card = self.card, None
         href = urlsplit(urljoin(SITE, a.get("href", "")))
         if not (
-            href.scheme == "https" and href.netloc == "www.souschef.co.uk" and "_pos=" in href.query
+            href.scheme == "https"
+            and href.netloc == "www.souschef.co.uk"
+            and (self.collection or "_pos=" in href.query)
         ):
             return
         url = product_url(SITE + href.path)
@@ -76,11 +79,11 @@ class Cards(HTMLParser):
             raise ValueError("Conflicting search cards")
 
 
-def listings(html, query):
+def listings(html, query, *, cards=None):
     title = re.search("<title[^>]*>(.*?)</title>", html, re.DOTALL | re.IGNORECASE)
     if not title or '"' + query.casefold() + '"' not in unescape(title[1]).casefold():
         raise ValueError("Wrong search page")
-    cards = Cards()
+    cards = cards if cards is not None else Cards()
     cards.feed(html)
     if not cards.rows and not re.search(r"\b0 results\b", title[1]):
         raise ValueError("No readable search results")
