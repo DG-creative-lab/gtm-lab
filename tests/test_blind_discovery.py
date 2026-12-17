@@ -173,8 +173,11 @@ def test_agent_uses_only_brief_and_two_tools(available):
         steps.append(len(messages))
         if len(steps) == 1:
             assert {t.name for t in info.function_tools} == {"search_products", "inspect_products"}
-            initial = str(messages) + str(info.instructions)
-            assert "Fieldstone Pantry" in initial
+            # Random request IDs can contain three numeric groups like a SKU.
+            (request,) = messages
+            (prompt,) = request.parts
+            assert json.loads(prompt.content) == BRAND.model_dump()
+            initial = prompt.content + str(info.instructions)
             assert not re.search(r"\b\d+-\d+-\d+\b", initial)
             tool, args = "search_products", {"query": "spaghetti"}
         elif len(steps) == 2:

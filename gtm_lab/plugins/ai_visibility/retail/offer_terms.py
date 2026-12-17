@@ -3,6 +3,7 @@
 import re
 from decimal import Decimal
 from html import unescape
+from itertools import pairwise
 
 from ..collection import SUBSCRIPTION_REQUIRED
 from ..merchant_pages import pack_evidence
@@ -168,21 +169,24 @@ def negative_subject(text):
         action = sale.search(subject, 1, claim.start())
         if not action:
             return True
-        # Take the head of the noun phrase, including compounds such as
-        # "discount pack" and "capsule discount". Ignore relative clauses.
+        # "Neither SKU [that] the retailer sells" embeds a second subject
+        # before the sales action. No catalogue of seller or product names is needed.
         prefix = subject[: action.start()].removeprefix("of the ").strip()
-        head = re.split(
-            r"\s+(?:that|which|who|the|a|an|for|in|from|with|on|by|at|to|of)\b", prefix, maxsplit=1
-        )[0]
-        # Sellers can be named. Check what the action describes instead of
-        # requiring the subject to match a seller vocabulary.
-        product_subject = re.search(
-            r"\b(?:pods?|capsules?|blends?|packs?|products?|roasts?|coffees?|boxes|box|items?|variet(?:y|ies))$",
-            head,
+        words = prefix.split()
+        embedded_sale = any(word in {"that", "which", "who", "whom"} for word in words) or any(
+            word in {"the", "a", "an"}
+            and previous
+            not in {"of", "in", "at", "by", "on", "for", "from", "to", "under", "and", "nor", "or"}
+            for previous, word in pairwise(words)
         )
         complement = subject[action.end() : claim.start()]
-        describes_purchase = re.search(r"\b(?:that|which|who|to)\b", complement)
-        if product_subject or not describes_purchase:
+        # A relative or conditional clause can describe the item being sold.
+        # "to work" is an infinitive, but "to subscribers" is a destination.
+        describes_purchase = re.search(
+            r"\b(?:that|which|who|when|if|whenever|where|provided|unless)\b|\bto\s*$",
+            complement,
+        )
+        if embedded_sale or not describes_purchase:
             return True
     return False
 
