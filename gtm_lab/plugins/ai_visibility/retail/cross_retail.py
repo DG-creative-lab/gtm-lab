@@ -168,6 +168,13 @@ def admission(pages, selected):
 
 def estimate(brief, searches, pages, selected):
     """Measure sampling and corroboration separately. No extrapolation beyond the returned cards."""
+    if len(pages) > waitrose.MAX_PAGES:
+        raise ValueError("Unexposed listing")
+    return project_offers(brief, searches, pages, selected)
+
+
+def project_offers(brief, searches, pages, selected):
+    """Combine seller evidence after the caller has enforced each wave's budget."""
     source = {s["shop"]: s for s in searches}
     if len(source) != len(searches) or set(source) - shelves.ROUTES.keys():
         raise ValueError("Unexpected source")
@@ -196,7 +203,7 @@ def estimate(brief, searches, pages, selected):
                 "plausible": len(seen & queue.keys()),
             }
         )
-    if len(pages) > waitrose.MAX_PAGES or pages.keys() - queue.keys():
+    if pages.keys() - queue.keys():
         raise ValueError("Unexposed listing")
     groups = defaultdict(list)
     for key, page in pages.items():
