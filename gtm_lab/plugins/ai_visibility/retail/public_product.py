@@ -210,6 +210,14 @@ class ProductMarkup(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        # HTML permits list items to end at the next sibling or the end of the list.
+        if tag == "li":
+            for open_tag, _ in reversed(self.stack):
+                if open_tag in {"ul", "ol", "menu"}:
+                    break
+                if open_tag == "li":
+                    self.handle_endtag("li")
+                    break
         parent = self.stack[-1][1] if self.stack else None
         scope = parent
         prop = a.get("itemprop")
@@ -299,7 +307,13 @@ class ProductMarkup(HTMLParser):
                 chunks.append(data)
 
     def handle_endtag(self, tag):
-        if self.stack and self.stack[-1][0] == tag:
+        # Closing an ancestor also closes children with omitted end tags.
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                break
+        else:
+            return
+        while len(self.stack) > index:
             self.stack.pop()
             if self.captures and self.captures[-1][0] == len(self.stack):
                 _, scope, prop, chunks = self.captures.pop()

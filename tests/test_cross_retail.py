@@ -296,6 +296,8 @@ def test_no_preference_uplift_without_positive_home_claim(claim):
         {"name": "20 capsules"},
         {"description": "Nespresso Original is unsupported."},
         {"description": "Does not ship to the UK."},
+        {"description": "UK delivery is not available for this offer."},
+        {"description": "Does not work with Nespresso Vertuo or with Nespresso Original."},
         {"name": "Not compatible with Nespresso Original"},
         {"description": "No UK delivery."},
         {"description": "Not compatible with Nespresso Vertuo or Nespresso Original."},
