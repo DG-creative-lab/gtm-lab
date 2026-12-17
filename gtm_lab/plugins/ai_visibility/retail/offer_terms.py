@@ -147,10 +147,12 @@ def original_denied(text):
     denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
     # A negative subject must govern the compatibility verb itself. A retailer
     # can waive fees on "pods compatible with Original" without denying a fit.
+    boundary = r"\b(?:but|however|yet|charges?|pays?|levies|imposes?|requires?|sells?|ships?)\b"
+    modifiers = r"(?:(?:[a-z]+ly|at all|in fact|even|ever|yet|quite|very|in any way) ){0,4}"
     negative_subject = (
-        r"\b(?:neither|nor)\b(?:(?!\b(?:but|however|yet|charges? (?:for )?(?:delivery|shipping|postage))\b)[^,.!?;]){0,80}?\b"
-        r"(?:works? (?:with|in)|supports?|fits?|"
-        r"(?:is|are|was|were) (?:compatible with|suitable for|designed for)) "
+        rf"\b(?:neither|nor)\b(?:(?!{boundary})[^,.!?;]){{0,80}}?\b"
+        rf"(?:works? {modifiers}(?:with|in)|supports?|fits?|"
+        rf"(?:is|are|was|were) {modifiers}(?:compatible with|suitable for|designed for)) "
         rf"(?:the )?{MACHINE}"
     )
     coordinated = (
