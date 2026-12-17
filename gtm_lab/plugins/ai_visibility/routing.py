@@ -2,11 +2,29 @@
 
 import re
 
+from .discovery import supported
+
 
 def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
-    if re.search(
+    compare = supported(study.data.brief)
+    if (
+        compare
+        and re.search(r"\b(?:test(?:s|ing|able)?|hypothes[ie]s|experiments?)\b", q)
+        and re.search(
+            r"\b(?:torri[eé]|competitors?|reviewed product links|"
+            r"variant[- ](?:specific|links?|landings?)|wrong[- ]blend)\b",
+            q,
+        )
+    ):
+        path = ["propose_hypotheses"]
+    elif compare and re.search(
+        r"\btorri[eé]\b|competitor intelligence|compare competitors|why .*(?:recommended first|first pick|win the shortlist)",
+        q,
+    ):
+        path = ["compare_competitors"]
+    elif re.search(
         r"generate (?:realistic |some |unbranded )?(?:shopper |shopping )?(?:queries|questions|prompts)|shopper queries|realistic shopper|question variants",
         q,
     ):
@@ -21,7 +39,11 @@ def route(study, question, observations, previous=None):
         q,
     ):
         path = ["resolve_products"]
-    elif previous and re.search(r"^(same|repeat|again|what about|and for)\b", q):
+    elif (
+        previous
+        and (compare or previous["last_tool"] not in {"compare_competitors", "propose_hypotheses"})
+        and re.search(r"^(same|repeat|again|what about|and for)\b", q)
+    ):
         path = [previous["last_tool"]]
     elif re.search(r"discover sources|search queries|find sources|research queries", q):
         path = ["discover_sources"]

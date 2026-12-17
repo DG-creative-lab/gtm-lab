@@ -79,7 +79,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 13
+    assert len(data["tools"]) == 15
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -227,8 +227,9 @@ def test_imported_campaign_drives_the_same_tools_and_evidence(client):
 
     saved = client.get("/api/workspace?project=" + pid).json()
     assert saved["tools"] == client.get("/api/workspace").json()["tools"]
-    assert work("Test the copy")["rows"][0]["proposed"] == "Fits"
+    assert work("What should we test about the clearer wording?")["rows"][0]["proposed"] == "Fits"
     assert work("Repeat the test", "wireless")["rows"][0]["proposed"] == "No fit"
+    assert work("Compare competitors")["currency"] == "EUR"
     assert "Reference marker" in work("Read policies")["answer"]
     assert work("compare offers")["currency"] == "EUR"
     assert work("next capture", "wireless")["slot"] == "de-01"
@@ -285,7 +286,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 14 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 16 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -347,9 +348,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 15
+    assert len(data["plugin"]["skills"]) == 17
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 13
+    assert len(data["tools"]) == 15
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -1366,6 +1367,10 @@ def test_cited_destination_verification_and_replay(client, monkeypatch):
     fresh = client.get("/api/workspace").json()
     assert fresh["entries"] == [original] and fresh["coverage"] == data["coverage"]
     assert fresh["discovery"] == updated
+    (proposal,) = fresh["competition"]["tests"]
+    assert proposal["control"] == url and proposal["variant"] == url + "?variant=100"
+    assert "EX-D" in proposal["signal"]
+    assert "held-out" in proposal["followup"]
     refs = updated["feedback"]["links"][0]["uses"]
     assert [(u["before"], u["after"], u["rank"]) for u in refs] == [
         ("Candidate", "Listing match", 2),
@@ -1459,3 +1464,298 @@ def test_response_links_outside_connector_are_manual_only(client, monkeypatch):
     ).json()
     assert result["pages"][-1]["check"] is None
     assert result["identity"] == board["identity"]
+
+
+def comparison_fixture(
+    client, role="Recommended", picked=True, url=None, wording=None, grind_url=None
+):
+    from gtm_lab.plugins.ai_visibility.competitors import TASTER, TORRIE
+
+    data = client.get("/api/workspace").json()
+    key = next(
+        k
+        for k, t in data["tasks"].items()
+        if t["surface"] == "ChatGPT Search"
+        and t["track"] == "Exploratory"
+        and t["label"] == "Composting"
+    )
+    url = url or TORRIE + "?utm_source=example"
+    line = {"role": role, "link": url, "quote": "Torrie Decaf 10 pods"}
+    if role == "Recommended":
+        line.update(rank=1, pick=picked)
+    grind_url = grind_url or TASTER
+    other = {
+        "role": "Recommended",
+        "link": grind_url,
+        "quote": "Grind House Decaf 10 pods",
+        "rank": 2,
+    }
+    reason = wording or "Torrié – best match. I like the TÜV marking and the buy once option."
+    body = {
+        **response_fixture(data, key),
+        "lines": [line, other],
+        "sources": [url, grind_url],
+        "text": "\n".join([line["quote"], other["quote"], reason, "PRIVATE TEST MARKER"]),
+        "review": {"label": "unknown", "note": "Fixture only"},
+    }
+    saved = client.post("/api/projects/grind/responses/review", json=body)
+    assert saved.status_code == 200
+    return client.get("/api/workspace").json()["competition"]
+
+
+def review_taster(client, url=None, **terms):
+    from gtm_lab.plugins.ai_visibility.competitors import TASTER
+
+    url = url or TASTER
+    path = "/api/projects/grind/discovery"
+    board = client.get("/api/workspace").json()["discovery"]
+    if url not in {page["url"] for page in board["pages"]}:
+        add = client.post(
+            path, json={"action": "add", "urls": [url], "revision": board["revision"]}
+        )
+        assert add.status_code == 200, add.text
+        board = add.json()
+    review = client.post(
+        path,
+        json={
+            "action": "review",
+            "urls": [url],
+            "revision": board["revision"],
+            "evidence": {
+                "kind": "Brand",
+                "match": "Named blend",
+                "pack": 10,
+                "availability": "Order option",
+                "price": "£4.75",
+                "one_off": True,
+                "one_off_price": "£4.75",
+                "note": "Reviewed terms for the ten-pod House Decaf offer.",
+                "variants": [{"blend": "House decaf", "sku": "EX-D"}],
+                **terms,
+            },
+        },
+    )
+    assert review.status_code == 200, review.text
+    return client.get("/api/workspace").json()
+
+
+def test_competitor_evidence_and_test_generation(client):
+    comp = comparison_fixture(client)
+    (row,) = comp["observations"]
+    assert row["first"] and row["grind"] == "#2 · Recommended"
+    assert len(row["reasons"]) == 2 and "26p" in comp["delta"]
+    assert comp["destinations"] == {"grind": 1, "torrie": 1}
+    assert not comp["tests"]
+    comp = review_taster(client)["competition"]
+    (test,) = comp["tests"]
+    assert "purchase terms" in test["title"] and test["slot"] == row["slot"]
+    assert "PRIVATE TEST MARKER" not in json.dumps(comp)
+    tid = new(client)
+    for text, skill in [
+        ("Why did ChatGPT prefer Torrie to Grind?", "competitor_intelligence"),
+        (
+            "Which testable hypotheses follow from the reviewed product links and purchase terms?",
+            "hypothesis_design",
+        ),
+    ]:
+        result = events(send(client, tid, text))[-1]["result"]
+        assert result["skills"][0]["id"] == skill
+        assert result["report"]["competition"] == comp
+    assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 0
+    other = client.post("/api/projects", json={"name": "Independent", "template": "grind"}).json()[
+        "id"
+    ]
+    scoped = client.get("/api/workspace?project=" + other).json()["competition"]
+    assert not scoped["observations"] and not scoped["tests"]
+    assert scoped["destinations"] == {"torrie": 0, "grind": 0}
+
+
+@pytest.mark.parametrize("role", ["Sponsored", "Mention", "Citation", "Excluded", "Recommended"])
+def test_competitor_rank_is_not_a_first_choice(client, role):
+    comp = comparison_fixture(client, role=role, picked=False)
+    (row,) = comp["observations"]
+    assert not row["first"] and not row["reasons"] and not comp["tests"]
+    assert row["torrie"] == ("#1 · Recommended" if role == "Recommended" else role)
+
+
+def test_competitor_hypotheses_leave_ordinary_copy_tests_available(client):
+    tid = new(client)
+    copy = events(send(client, tid, "What should we test about the clearer wording?"))
+    assert [event["tool"] for event in copy if "tool" in event] == ["check_sources", "test_copy"]
+    variant = events(send(client, tid, "What should we test about variant-specific links?"))
+    assert [event["tool"] for event in variant if "tool" in event] == ["propose_hypotheses"]
+
+
+def test_competitor_needs_exact_product_link(client):
+    comp = comparison_fixture(
+        client, url="https://www.torriecoffee.co.uk.example.org/products/decaf"
+    )
+    assert comp["observations"][0]["torrie"] == "No matched excerpt"
+    assert not comp["tests"] and not comp["destinations"]["torrie"]
+
+
+@pytest.mark.parametrize(
+    ("wording", "reasons"),
+    [
+        ("Torrié – best match, but not for TÜV or the buy once option.", []),
+        ("Torrié – Best match for price. Check whether a buy once option is available.", []),
+        ("Torrié – Best match for price, with a buy once option still to be confirmed.", []),
+        ("Torrié – Best match for price, with a buy once option.", []),
+        ("Torrié – I like the buy once option, assuming it is available.", []),
+        ("Torrié – My first pick for the buy-once option?", []),
+        (
+            "Torrié – My first pick for the buy-once option? I like the TÜV marking.",
+            ["explicit home-compostability certification"],
+        ),
+        (
+            "Torrié – My first pick for the buy-once option.",
+            ["a clear one-off purchase option"],
+        ),
+        (
+            "Torrié – Best match for price and its buy-once option.",
+            ["a clear one-off purchase option"],
+        ),
+        (
+            "Torrié – Best match because of the TÜV marking. It might offer buy once.",
+            ["explicit home-compostability certification"],
+        ),
+    ],
+)
+def test_competitor_reasons_require_affirmative_evidence(client, wording, reasons):
+    comp = comparison_fixture(client, wording=wording)
+    assert comp["observations"][0]["first"]
+    assert comp["observations"][0]["reasons"] == reasons
+    tests = review_taster(client)["competition"]["tests"]
+    assert bool(tests) == ("a clear one-off purchase option" in reasons)
+
+
+def test_competitor_uses_reviewed_one_off_price(client):
+    comparison_fixture(client)
+    comp = review_taster(client, price="£3.50", one_off_price="£7.00")["competition"]
+    assert comp["delta"] == "Torrié costs 251p less per box"
+    assert ("Offer", "One-off box price", "£4.49 · 44.9p per pod", "£7.00 · 70.0p per pod") in [
+        tuple(row) for row in comp["rows"]
+    ]
+    assert len(comp["tests"]) == 1
+
+    for one_off in (False, None, True):
+        comp = review_taster(client, price="£3.50", one_off=one_off, one_off_price="")[
+            "competition"
+        ]
+        assert comp["delta"] == "Price comparison pending" and not comp["tests"]
+        if one_off is False:
+            assert [
+                "Offer",
+                "One-off purchase",
+                "Explicit “Buy once” option",
+                "Subscription required",
+            ] in comp["rows"]
+
+
+@pytest.mark.parametrize("review_base", [False, True])
+def test_competitor_recognises_manually_reviewed_variant_without_base_check(client, review_base):
+    from gtm_lab.plugins.ai_visibility.competitors import TASTER
+
+    variant = TASTER + "?variant=100"
+    if review_base:
+        review_taster(client)
+    review_taster(client, variant, price="£3.99", one_off_price="£3.99")
+    comp = comparison_fixture(client, grind_url=variant)
+    data = client.get("/api/workspace").json()
+    assert not any(p["check"] for p in data["discovery"]["pages"] if p["url"] == TASTER)
+    (offer,) = [i for i in data["discovery"]["identity"]["items"] if i["url"] == variant]
+    assert not offer.get("base_url")
+    (row,) = comp["observations"]
+    assert data["discovery"]["feedback"]["current"][row["slot"]][1]["state"] == "Listing match"
+    assert row["grind"] == "#2 · Recommended" and row["grind_url"] == variant
+    assert comp["delta"] == "Grind costs 50p less per box"
+
+
+@pytest.mark.parametrize("selector", ["", "?variant=100"])
+def test_competitor_excludes_rejected_destination_from_coverage(client, selector):
+    from gtm_lab.plugins.ai_visibility.competitors import TASTER
+
+    url = TASTER + selector
+    review_taster(client, url)
+    before = comparison_fixture(client, grind_url=url)
+    assert before["destinations"] == {"grind": 1, "torrie": 1}
+    assert len(before["tests"]) == 1
+    (saved,) = client.get("/api/workspace").json()["entries"]
+
+    after = review_taster(
+        client,
+        url,
+        match="Different product",
+        availability="Unknown",
+        price="",
+        one_off=None,
+        one_off_price="",
+        variants=[],
+        note="The destination was reviewed again and points to a different product.",
+    )
+    (link,) = after["discovery"]["feedback"]["links"]
+    assert link["url"] == url and link["stage"] == "Excluded"
+    comp = after["competition"]
+    (row,) = comp["observations"]
+    assert row["slot"] == saved["slot"] and after["entries"] == [saved]
+    assert row["grind"] == "#2 · Recommended" and row["grind_url"] == url
+    assert comp["destinations"] == {"grind": 0, "torrie": 1}
+    assert not comp["tests"]
+
+
+def test_competitor_matches_deduplicated_taster_variant(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility.competitors import TASTER
+
+    variant = TASTER + "?variant=100"
+    comparison_fixture(client, grind_url=variant)
+    board = client.get("/api/workspace").json()["discovery"]
+    monkeypatch.setattr(
+        "gtm_lab.plugins.ai_visibility.uk_scan.fetch",
+        lambda url: page_fixture(grind_markup(url)),
+    )
+    path = "/api/projects/grind/discovery"
+    action = {"action": "check_response", "urls": [variant], "revision": board["revision"]}
+    check = client.post(path, json=action)
+    assert check.status_code == 200, check.text
+    confirm = client.post(
+        path,
+        json={**action, "action": "confirm_offer", "revision": check.json()["revision"]},
+    )
+    assert confirm.status_code == 200, confirm.text
+
+    data = review_taster(client, variant, price="£3.50", one_off_price="£7.00")
+    (offer,) = [i for i in data["discovery"]["identity"]["items"] if i["sku"] == "EX-D"]
+    assert offer["url"] == variant and offer["base_url"] == TASTER
+    comp = data["competition"]
+    (row,) = comp["observations"]
+    assert data["discovery"]["feedback"]["current"][row["slot"]][1]["state"] == "Listing match"
+    assert row["grind"] == "#2 · Recommended" and row["grind_url"] == variant
+    assert comp["delta"] == "Torrié costs 251p less per box"
+    assert all(test.get("control") != variant for test in comp["tests"])
+
+
+def test_competitor_keeps_archived_generated_observation(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import collection
+
+    comparison_fixture(client)
+    data = review_taster(client)
+    before = data["competition"]
+    (row,) = before["observations"]
+    assert row["task"] in data["tasks"]
+
+    monkeypatch.setattr(
+        collection,
+        "SCENARIOS",
+        tuple(
+            ("Home composting", cue + " I want to try something new.", machine, fit)
+            if name == "Composting"
+            else (name, cue, machine, fit)
+            for name, cue, machine, fit in collection.SCENARIOS
+        ),
+    )
+    after = client.get("/api/workspace").json()
+    assert row["task"] not in after["tasks"]
+    assert row["slot"] in after["discovery"]["feedback"]["current"]
+    assert after["competition"] == before
+    assert row["torrie"] == "#1 · First pick" and row["label"] == "Composting"
+    assert before["tests"][0]["slot"] == row["slot"] == after["entries"][0]["slot"]

@@ -24,7 +24,7 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | --- | --- | --- |
 | [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
 | [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Fifteen skills, thirteen read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Seventeen skills, fifteen read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
 **Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
@@ -68,6 +68,10 @@ Open [Product matching](http://127.0.0.1:8774/?products=1) from **Digital covera
 Open [AI responses](http://127.0.0.1:8774/?responses=1). Choose a planned question or try a generated shopper scenario. Check the first answer against the reviewed catalogue, distinguish paid cards and citations from organic recommendations, then ask **“Inspect reviewed AI responses”**. The [collection guide](docs/response-collection.md) covers personal assistant consent, Google imports, optional live SerpApi searches and what counts towards the baseline.
 
 From **Records → Linked offers**, check newly cited pages, review the variant evidence and compare [original and current matches](docs/response-collection.md#follow-an-answer-into-digital-coverage). Catalogue updates leave the observation and its rank intact.
+
+### Compare competing recommendations
+
+Open [Competitors](http://127.0.0.1:8774/?competitors=1) for a UK Grind decaf project. Compare Torrié with Grind House Decaf, open a shopper row to see the reviewed answer, and inspect the evidence behind each proposed test. Ask **“Why did ChatGPT prefer Torrié?”** or **“What hypotheses can we test?”**. [Evidence and test design](docs/competitor-intelligence.md)
 
 ### Explore a possible intervention
 

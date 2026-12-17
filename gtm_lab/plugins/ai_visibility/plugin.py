@@ -4,6 +4,7 @@ from hashlib import sha256
 
 from .catalogue import INSTRUCTIONS, MANIFEST, SKILLS
 from .collection import tasks
+from .competitors import intelligence
 from .domain.study import Study
 from .evaluators.answers import LESSONS, assess_output
 from .evaluators.coverage import coverage
@@ -43,9 +44,11 @@ class Visibility:
 
     def overview(self, entries):
         """Public catalogue and study data for the workspace and evidence views."""
+        board = workspace_board(self.study, entries, self.study.board)
         return {
             "tasks": tasks(self.study),
-            "discovery": workspace_board(self.study, entries, self.study.board),
+            "discovery": board,
+            "competition": intelligence(self.study, entries, board["feedback"]),
             "campaign": self.study.data.model_dump(mode="json"),
             "plugin": self.manifest.model_dump(exclude={"tools"}),
             "tools": [t.model_dump() for t in self.manifest.tools],

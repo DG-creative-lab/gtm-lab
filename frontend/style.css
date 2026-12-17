@@ -2404,3 +2404,181 @@ dialog:has(.planner) {
     margin: 0;
   }
 }
+
+.competition {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.competition .ciHead,
+.ciLinks,
+.ciPage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.competition .ciHead h1 {
+  margin: 6px 0 0;
+}
+.competition .rcTabs {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+}
+.competition .rcTabs button {
+  font-size: 14px;
+}
+.competition h3 {
+  font-size: 18px;
+  letter-spacing: -0.035em;
+  margin: 24px 0 10px;
+}
+.competition h4 {
+  margin: 4px 0 10px;
+  font-size: 16px;
+}
+.competition p {
+  margin: 8px 0 14px;
+}
+.competition small {
+  display: block;
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 400;
+}
+.ciTable table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  text-align: left;
+  font-size: 14px;
+}
+.ciTable th,
+.ciTable td {
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  padding: 13px 9px;
+}
+.ciTable th {
+  font-weight: 550;
+}
+.ciTable thead th {
+  background: var(--nav);
+}
+.ciTable th:first-child {
+  width: 30%;
+}
+.ciTable button,
+.ciTest button {
+  padding: 0;
+  font-size: 14px;
+  gap: 5px;
+  justify-content: start;
+  text-align: left;
+}
+.competition a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+.competition a:hover {
+  color: var(--em);
+}
+.competition button svg {
+  width: 15px;
+  height: 15px;
+}
+.ciFirst {
+  color: var(--em);
+  font-weight: 600;
+}
+.ciReason {
+  padding: 14px 18px;
+  border-left: 3px solid var(--accent);
+  background: var(--nav);
+  border-radius: 0 10px 10px 0;
+  margin: 18px 0;
+}
+.ciReason p {
+  margin: 4px 0;
+}
+.ciColumns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.ciColumns > div,
+.ciTest {
+  padding: 17px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.ciColumns > div > div {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ciColumns p {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.ciPage {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  flex-wrap: wrap;
+}
+.ciTest {
+  margin: 16px 0;
+}
+.ciTest > small {
+  color: var(--em);
+}
+.ciTest dl > div {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.ciTest dl {
+  margin: 16px 0 0;
+}
+.ciTest dt {
+  font-weight: 550;
+}
+.ciTest dd {
+  margin: 0;
+}
+.ciLinks {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  color: var(--em);
+}
+.competition .primary {
+  margin-top: 19px;
+}
+@media (max-width: 610px) {
+  .competition .rcTabs {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .competition .rcTabs button,
+  .ciTable table,
+  .ciTable button {
+    font-size: 12px;
+  }
+  .ciTable th,
+  .ciTable td {
+    padding: 9px 4px;
+  }
+  .ciTable small {
+    font-size: 11px;
+  }
+  .ciColumns {
+    grid-template-columns: 1fr;
+  }
+  .ciTest dl > div {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

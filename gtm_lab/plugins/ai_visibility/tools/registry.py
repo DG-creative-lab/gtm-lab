@@ -4,6 +4,7 @@ from gtm_lab.harness.ports import Capability
 from gtm_lab.knowledge_base import references
 
 from ..collection import query_report, response_report
+from ..competitors import report
 from ..discovery import research_report, supported, verification_report
 from ..domain.study import Study
 from ..evaluators import fit
@@ -77,6 +78,12 @@ class Tools:
     def check_sources(self):
         return references.check_sources(self.knowledge)
 
+    def compare_competitors(self):
+        return report(self.study, self.reviewed)
+
+    def propose_hypotheses(self):
+        return report(self.study, self.reviewed, ideas=True)
+
     def compare_offers(self):
         return fit.compare_offers(self.study, self.case)
 
@@ -118,6 +125,8 @@ HANDLERS = {
         Tools.inspect_coverage,
         Tools.check_sources,
         Tools.compare_offers,
+        Tools.compare_competitors,
+        Tools.propose_hypotheses,
         Tools.test_copy,
         Tools.next_capture,
         Tools.plan_retest,

@@ -1,3 +1,4 @@
+import { Competition } from "./plugins/ai_visibility/Competition";
 import { Campaign, downloadCampaign } from "./campaign";
 import { Investigation, Mark, Prose } from "./Investigation";
 import { EvaluationHub, TurnChecks } from "./EvaluationHub";
@@ -40,6 +41,7 @@ import {
   Moon,
   Sun,
   ClipboardList,
+  Scale,
   ArrowLeft,
   Plus,
   Copy,
@@ -50,6 +52,7 @@ type Page =
   | "Evaluation"
   | "Chat"
   | "Digital coverage"
+  | "Competitors"
   | "Product matching"
   | "Plugins"
   | "Evidence"
@@ -74,6 +77,7 @@ function Answer({
   tools,
   run,
   show,
+  showRecord,
   campaign,
   model,
 }: {
@@ -81,6 +85,7 @@ function Answer({
   run: Run;
   save: (verdict: Feedback["verdict"], lesson: string | null) => Promise<void>;
   show: (id: string) => void;
+  showRecord: (slot: string) => void;
   campaign: Campaign;
   model: Workspace["model"];
 }) {
@@ -126,6 +131,14 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
+          {a.competition && (
+            <Competition
+              data={a.competition}
+              compact
+              ideas={a.title === "Testable hypotheses"}
+              showRecord={showRecord}
+            />
+          )}
           {a.strategy && <StrategyView plan={a.strategy} />}
           {a.queries &&
             Object.entries(a.queries).map(([label, q]) => (
@@ -311,6 +324,7 @@ function App() {
       if (recordSlot) params.set("response", recordSlot);
     }
     if (page === "Product matching") params.set("products", "1");
+    if (page === "Competitors") params.set("competitors", "1");
     if (page === "Digital coverage") params.set("discovery", "1");
     if (page === "Evaluation") params.set("evaluation", evalView);
     if (pid !== data.default_project) params.set("project", pid);
@@ -396,17 +410,24 @@ function App() {
           init && new URLSearchParams(window.location.search).has("evaluation")
             ? "Evaluation"
             : init &&
-                Object.keys(next.tasks).length &&
-                new URLSearchParams(window.location.search).has("responses")
-              ? "Capture queue"
+                next.competition &&
+                next.project.active &&
+                new URLSearchParams(window.location.search).has("competitors")
+              ? "Competitors"
               : init &&
-                  next.discovery.identity &&
-                  new URLSearchParams(window.location.search).has("products")
-                ? "Product matching"
+                  Object.keys(next.tasks).length &&
+                  new URLSearchParams(window.location.search).has("responses")
+                ? "Capture queue"
                 : init &&
-                    new URLSearchParams(window.location.search).has("discovery")
-                  ? "Digital coverage"
-                  : landing,
+                    next.discovery.identity &&
+                    new URLSearchParams(window.location.search).has("products")
+                  ? "Product matching"
+                  : init &&
+                      new URLSearchParams(window.location.search).has(
+                        "discovery",
+                      )
+                    ? "Digital coverage"
+                    : landing,
         );
         setRecordSlot(savedResponse);
         if (
@@ -782,6 +803,18 @@ function App() {
               <ClipboardList /> AI responses
             </button>
           )}
+          {active && data.competition && (
+            <button
+              className={"row " + (page === "Competitors" ? "selected" : "")}
+              onClick={() => {
+                go("Competitors");
+                void load(pid, thread);
+              }}
+            >
+              <Scale />
+              Competitors
+            </button>
+          )}
           {hasPlan && (
             <button
               className={
@@ -953,6 +986,7 @@ function App() {
                   }}
                   run={r}
                   show={showSlot}
+                  showRecord={showRecord}
                   campaign={data.campaign}
                 />
               ))}
@@ -1090,6 +1124,19 @@ function App() {
                 ) : (
                   <p>Activate AI Visibility to explore sources.</p>
                 ))}
+              {page === "Competitors" && active && data.competition && (
+                <Competition
+                  data={data.competition}
+                  showRecord={showRecord}
+                  ask={(ideas) =>
+                    fresh(
+                      ideas
+                        ? requests.propose_hypotheses
+                        : requests.compare_competitors,
+                    )
+                  }
+                />
+              )}
               {page === "Evidence" && (
                 <Evidence data={data} open={() => showSlot(slot)} />
               )}
