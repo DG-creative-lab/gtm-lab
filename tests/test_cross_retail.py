@@ -1,0 +1,283 @@
+"""Cross-retailer boundaries with a synthetic two-seller item and a failed third source."""
+
+import asyncio
+import json
+
+import pytest
+from pydantic_ai.messages import ModelResponse, ToolCallPart
+from pydantic_ai.models.function import FunctionModel
+
+from evaluations import cross_retail as study
+from gtm_lab.plugins.ai_visibility.retail import agent, shelves
+from gtm_lab.plugins.ai_visibility.retail import cross_retail as cr
+from gtm_lab.plugins.ai_visibility.validation import digest
+
+BR = cr.PodBrief(
+    brand="Grind",
+    product="Decaf Eco Pods",
+    market="UK",
+    pack=10,
+    under_pence=600,
+    preference="Home compostable when documented",
+)
+NAME = "Other Decaf Nespresso Original Capsules 10s"
+MAXI = "https://www.maxicoffee.com/en-gb/other-p-123.html"
+DIRECT = shelves.DIRECT + "/products/123"
+IDS = ["maxi:123", "direct:123"]
+SEARCH = shelves.ROUTES
+
+
+def schema(payload):
+    return '<script type="application/ld+json">' + json.dumps(payload) + "</script>"
+
+
+def product(url):
+    return {
+        "@type": "Product",
+        "name": NAME,
+        "url": url,
+        "brand": {"name": "Other"},
+        "gtin13": "8003753168142",
+        "sku": "123",
+        "@id": "/products/123#product",
+        "offers": {
+            "@type": "Offer",
+            "url": url if url == MAXI else url + "?variant=34",
+            "priceCurrency": "GBP",
+            "price": "5.99",
+            "availability": "https://schema.org/InStock",
+        },
+    }
+
+
+def reader(url):
+    if url == SEARCH["waitrose"][1]:
+        raise TimeoutError("do not expose")
+    if url == SEARCH["direct"][1]:
+        return (
+            '<title>Search: 2 results found for "nespresso decaf"</title>'
+            f'<a href="/products/123?_pos=1&amp;_sid=1" aria-label="{NAME}"></a>'
+            f'<a href="//evil.invalid/products/123?_pos=2&amp;_sid=2" aria-label="{NAME}"></a>'
+        )
+    if url == SEARCH["maxi"][1]:
+        return f'<a href="{MAXI}"></a>' + schema(
+            {
+                "@graph": [
+                    {"@type": "CollectionPage", "url": url},
+                    {"@type": "ItemList", "itemListElement": [{"item": product(MAXI)}]},
+                ]
+            }
+        )
+    if url == MAXI:
+        return (
+            schema({"@graph": [product(url)]})
+            + '<button class="add-to-cart" data-pid="123"></button>'
+        )
+    assert url == DIRECT
+    return schema(product(url))
+
+
+def session():
+    s = cr.Session(BR, reader)
+    s.discover_retailers(list(SEARCH))
+    s.inspect_products(IDS)
+    return s
+
+
+def test_agent_deduplicates_without_borrowing_claims_or_double_charging():
+    s = cr.Session(BR, reader)
+
+    def model(messages, info):
+        assert "Lavazza" not in str(messages)
+        if not s.searches:
+            return ModelResponse(
+                parts=[ToolCallPart("discover_retailers", {"retailers": list(SEARCH)})]
+            )
+        if not s.pages:
+            assert list(s.hits) == IDS
+            return ModelResponse(parts=[ToolCallPart("inspect_products", {"ids": IDS})])
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    info.output_tools[0].name,
+                    {
+                        "selected_ids": [*IDS, "maxi:unknown", IDS[0]],
+                        "limitations": "one source failed",
+                    },
+                )
+            ]
+        )
+
+    record = asyncio.run(agent.investigate(BR, FunctionModel(model), s))
+    assert record["status"] == "complete" and len(record["calls"]) == 3
+    assert record["admission"]["maxi:unknown"]
+    c = record["coverage"]
+    assert (c["unavailable"], c["plausible"], c["verified"], c["groups"]) == (1, 2, 2, 1)
+    assert record["confidence"]["corroborated"] == 1
+    assert record["confidence"]["minimum_retention"] == 1
+    assert "do not expose" not in str(record)
+    assert not s.discover_retailers(list(SEARCH))["batches"]
+    assert s.inspect_products(IDS)["remaining"] == 10
+
+
+@pytest.mark.parametrize("change", ["code", "name", "brand", "missing", "held", "unselected"])
+def test_one_bad_witness_prevents_corroboration(change):
+    s = session()
+    p = s.pages[IDS[0]]
+    selected = IDS.copy()
+    if change == "code":
+        p["gtin"] = "08003753168128"
+    if change == "name":
+        p["name"] = s.searches[1]["cards"][0]["name"] = NAME + " Dark"
+    if change == "brand":
+        p["brand"] = "Another brand"
+    if change == "missing":
+        p["gtin"] = ""
+    if change == "held":
+        p["issues"] = ["Price conflict"]
+    if change == "unselected":
+        selected.pop()
+    report = cr.estimate(BR, list(reversed(s.searches)), s.pages, selected)
+    assert cr.confidence(report, s.pages)["corroborated"] == 0
+    assert report["groups"] == report["verified"]
+
+
+@pytest.mark.parametrize(
+    "case", ["duplicate", "cross-seller", "url", "missing", "stock", "price", "pack", "machine"]
+)
+def test_forged_observations_cannot_upgrade_a_sample(case):
+    s = session()
+    p = s.pages[IDS[0]]
+    if case == "duplicate":
+        s.searches.append(s.searches[1])
+    elif case == "cross-seller":
+        s.searches[1]["cards"][0]["url"] = DIRECT
+    elif case == "missing":
+        s.searches.pop()
+    else:
+        key, val = {
+            "url": ("url", DIRECT),
+            "price": ("pence", 600),
+            "pack": ("packs", [10, 20]),
+            "machine": ("original", False),
+            "stock": ("stock", "OutOfStock"),
+        }[case]
+        p[key] = val
+    with pytest.raises(ValueError):
+        cr.estimate(BR, s.searches, s.pages, IDS)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "10x10",
+        "2 × 10",
+        "20s",
+        "100 Espresso Decaf Capsules",
+        "x 30",
+        "Grind 10s",
+        "Vertuo 10s",
+        "Tassimo 10s",
+    ],
+)
+def test_screen_rejects_case_counts_target_and_wrong_machine(text):
+    assert not cr.screen(BR, {"name": text + " Decaf Coffee Pods"})
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "currency",
+        "price",
+        "stock",
+        "incompatible",
+        "negated",
+        "bundle",
+        "pack",
+        "target",
+        "switch",
+        "disabled",
+    ],
+)
+def test_primary_product_constraints_override_merchant_card(change):
+    hit = {"id": IDS[0], "name": NAME, "url": MAXI, "price": "£5.99"}
+    p = product(MAXI)
+    if change == "currency":
+        p["offers"]["priceCurrency"] = "EUR"
+    if change == "price":
+        p["offers"]["price"] = "6.00"
+    if change == "stock":
+        p["offers"]["availability"] = "https://schema.org/OutOfStock"
+    if change == "incompatible":
+        p["description"] = "Not compatible with Nespresso Original"
+    if change == "negated":
+        p["description"] = "Nespresso Original machines are not supported"
+    if change == "bundle":
+        p["description"] = "Subscription only"
+    if change == "pack":
+        p["description"] = "Box of 20"
+    if change == "target":
+        p["brand"]["name"] = "Grind"
+    if change == "switch":
+        p["sku"] = "321"
+    button = '<button class="add-to-cart" data-pid="123"></button>' if change != "disabled" else ""
+    html = schema({"@graph": [p]}) + button
+    if change == "switch":
+        with pytest.raises(ValueError):
+            cr.verify(BR, hit, html)
+    else:
+        assert cr.verify(BR, hit, html)["issues"]
+
+
+def test_shared_budget_charges_failures_and_rejects_guessed_ids():
+    calls = []
+
+    def fail(url):
+        calls.append(url)
+        if url == SEARCH["direct"][1]:
+            return reader(url) + "".join(
+                f'<a href="/products/{i}?_pos={i}&amp;_sid=1" aria-label="{NAME}"></a>'
+                for i in range(1, 14)
+            )
+        raise TimeoutError
+
+    s = cr.Session(BR, fail)
+    s.discover_retailers(["direct", "direct"])
+    assert "error" in s.inspect_products(["maxi:123"])
+    assert s.inspect_products(list(s.hits)[:12])["remaining"] == 0
+    assert "error" in s.inspect_products(["direct:13"])
+    assert len(calls) == 13
+    report = cr.estimate(BR, s.searches, s.pages, list(s.pages))
+    assert report["verified"] == report["inspected"] == 0
+    assert cr.confidence(report, s.pages)["minimum_retention"] is None
+    empty = cr.estimate(BR, [], {}, [])
+    assert cr.confidence(empty, {})["sample_checked"] is None
+
+
+def test_study_replays_live_outcomes_and_preserves_control_misses():
+    report = study.dashboard()
+    # Pin the complete cross-retail.json report reviewed in 1b815ad.
+    assert digest(report) == "4ab07aa9a8dc03bf2d55f96c91741afaae1b0752ba1a9296605e2af346234760"
+    assert [
+        report[k] for k in ("found", "matched", "controls_seen", "controls_admitted", "unlabelled")
+    ] == [5, 4, 5, 0, 2]
+    assert [s["verified"] for s in report["sources"]] == [1, 5, 0]
+    assert report["confidence"]["retained"] == {"maxi": 1, "waitrose": 5, "direct": 6}
+    assert report["confidence"]["unread"] == 11
+    assert [p["reason"] for p in report["confidence"]["pairs"]] == ["Different barcodes"] * 2
+    assert [r["id"] for r in report["offers"] if r["home"]] == ["maxi:90768"]
+    run = json.loads((study.DATA / "retail_run.json").read_text())
+    run["coverage"]["verified"] += 1
+    with pytest.raises(ValueError, match="Coverage mismatch"):
+        study.score(run, {})
+
+
+@pytest.mark.parametrize(
+    "claim", ["Industrial compostable", "Home compostable: no", "Not home compostable"]
+)
+def test_no_preference_uplift_without_positive_home_claim(claim):
+    p = product(MAXI)
+    p["description"] = claim
+    html = schema({"@graph": [p]}) + '<button class="add-to-cart" data-pid="123"></button>'
+    row = cr.verify(BR, {"id": IDS[0], "name": NAME, "url": MAXI, "price": "£5.99"}, html)
+    assert not row["home"] and not row["issues"]

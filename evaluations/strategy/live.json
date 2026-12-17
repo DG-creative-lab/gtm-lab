@@ -1,0 +1,450 @@
+{
+  "policy": "v2",
+  "mode": "live",
+  "started": "2026-12-17T17:28:59.572203+00:00",
+  "brief": {
+    "brand": "Fenwick Shore",
+    "retailer": "Sous Chef UK",
+    "product": "salt",
+    "grams": 125,
+    "ceiling_pence": 600,
+    "scope": "For our fictional launch find competing culinary salts in a single 125g pack up to £6 before delivery. Include plain, smoked and flavoured edible salts. Exclude kits, gift sets, multipacks and seasonings where salt is not the main product. Require an in-stock offer for the exact size."
+  },
+  "model": "gpt-6.1-terra",
+  "skill": "e71adb8fe0f3330a36f2a06675e7a3d7337ed8b679b13530f785fbc3702d98fb",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 4138,
+      "model": "gpt-6.1-terra",
+      "input": 462,
+      "output": 14,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 6584,
+      "model": "gpt-6.1-terra",
+      "input": 1157,
+      "output": 14,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 8726,
+      "model": "gpt-6.1-terra",
+      "input": 1460,
+      "output": 14,
+      "cached": 1031,
+      "reasoning": 0
+    },
+    {
+      "step": 4,
+      "elapsed_ms": 11083,
+      "model": "gpt-6.1-terra",
+      "input": 1801,
+      "output": 63,
+      "cached": 1334,
+      "reasoning": 0
+    },
+    {
+      "step": 5,
+      "elapsed_ms": 16564,
+      "model": "gpt-6.1-terra",
+      "input": 2661,
+      "output": 72,
+      "cached": 1675,
+      "reasoning": 0
+    }
+  ],
+  "searches": [
+    {
+      "query": "salt",
+      "ids": [
+        "EN0001A",
+        "IL0013",
+        "NT0107",
+        "NT0100A",
+        "BE0023",
+        "BP0023",
+        "GO0011",
+        "HL0003",
+        "NT0104",
+        "MO0160",
+        "MO0158",
+        "EN0002",
+        "TE1331",
+        "BE0022",
+        "NT0108",
+        "GU0064",
+        "TE1069B",
+        "MO0156"
+      ],
+      "source": "/search",
+      "page": 1,
+      "term": "salt",
+      "digest": "168af050df182fa647c88a5dd6f74f17c3966c8e27f215664fe55efc12632c50",
+      "candidates": [
+        "EN0001A",
+        "NT0107",
+        "NT0100A",
+        "BE0023",
+        "BP0023",
+        "NT0104",
+        "EN0002",
+        "BE0022"
+      ],
+      "added": 18,
+      "overlap": 0,
+      "new_candidates": 8,
+      "withheld": 0,
+      "routes": {
+        "route-1": {
+          "source": "salt",
+          "page": 1
+        },
+        "route-2": {
+          "source": "salt-pepper-grinders",
+          "page": 1
+        },
+        "route-3": {
+          "source": "salt",
+          "page": 2
+        }
+      },
+      "action": "search",
+      "reason": "Start with the product in the brief"
+    },
+    {
+      "query": "route-1",
+      "ids": [
+        "IL0013",
+        "TE1331",
+        "HL0003",
+        "GR0505",
+        "GR0507",
+        "MO0160",
+        "EN0002",
+        "GO0011",
+        "BE0023",
+        "MO0158",
+        "EN0001A",
+        "NT0108",
+        "MO0156",
+        "TE1069B",
+        "MO0159",
+        "HL0022",
+        "NT0107",
+        "GO0015"
+      ],
+      "source": "/collections/salt",
+      "page": 1,
+      "term": "",
+      "digest": "d8a2ef6ed52e1a7043b8c657b1a37d51476e8954c1443b56a746c6fa0a422786",
+      "candidates": [
+        "EN0002",
+        "BE0023",
+        "EN0001A",
+        "NT0107"
+      ],
+      "added": 5,
+      "overlap": 13,
+      "new_candidates": 0,
+      "withheld": 32,
+      "routes": {
+        "route-2": {
+          "source": "salt-pepper-grinders",
+          "page": 1
+        },
+        "route-3": {
+          "source": "salt",
+          "page": 2
+        },
+        "route-4": {
+          "source": "himalayan-pink-salt",
+          "page": 1
+        },
+        "route-5": {
+          "source": "smoked-salt",
+          "page": 1
+        },
+        "route-6": {
+          "source": "salt",
+          "page": 2
+        }
+      },
+      "action": "category",
+      "reason": "Try a relevant shelf before repeating a keyword search"
+    },
+    {
+      "query": "salt 125g",
+      "ids": [
+        "NT0107",
+        "EN0001A",
+        "EN0002",
+        "NT0104",
+        "NT0100A",
+        "NT0106",
+        "BE0023",
+        "BP0023",
+        "IL0013",
+        "BE0022",
+        "XQ0006",
+        "NT0105",
+        "GO0011",
+        "MO0160",
+        "TE1244",
+        "TE1069B",
+        "HL0006",
+        "DG0122"
+      ],
+      "source": "/search",
+      "page": 1,
+      "term": "salt 125g",
+      "digest": "58f2ba112d231c378da3f3466e301750531f134f39fd3437125f6154fa31499c",
+      "candidates": [
+        "NT0107",
+        "EN0001A",
+        "EN0002",
+        "NT0104",
+        "NT0100A",
+        "NT0106",
+        "BE0023",
+        "BP0023",
+        "BE0022",
+        "NT0105",
+        "DG0122"
+      ],
+      "added": 6,
+      "overlap": 12,
+      "new_candidates": 3,
+      "withheld": 0,
+      "routes": {
+        "route-2": {
+          "source": "salt-pepper-grinders",
+          "page": 1
+        },
+        "route-3": {
+          "source": "salt",
+          "page": 2
+        },
+        "route-4": {
+          "source": "himalayan-pink-salt",
+          "page": 1
+        },
+        "route-5": {
+          "source": "smoked-salt",
+          "page": 1
+        },
+        "route-6": {
+          "source": "salt",
+          "page": 2
+        },
+        "route-7": {
+          "source": "salt 125g",
+          "page": 2
+        }
+      },
+      "action": "refine",
+      "reason": "Use the pack constraint to reduce overlap or noise"
+    }
+  ],
+  "inspections": [
+    [
+      "EN0001A",
+      "NT0107",
+      "NT0100A",
+      "BE0023",
+      "BP0023",
+      "NT0104",
+      "EN0002",
+      "BE0022",
+      "NT0106",
+      "NT0105",
+      "DG0122"
+    ]
+  ],
+  "pages": {
+    "EN0001A": {
+      "id": "EN0001A",
+      "url": "https://www.souschef.co.uk/products/maldon-sea-salt",
+      "offer": "https://www.souschef.co.uk/products/maldon-sea-salt?variant=16895749554234",
+      "name": "Maldon Sea Salt - 250g",
+      "size": "250g",
+      "pence": 399,
+      "ingredients": "Sea salt flakes with no additives.",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "9295ae2f02a802417c67d160fcc5d878a2ea5be87323eb2f68b564b46554c300"
+    },
+    "NT0107": {
+      "id": "NT0107",
+      "url": "https://www.souschef.co.uk/products/belamandil-fleur-de-sel",
+      "offer": "https://www.souschef.co.uk/products/belamandil-fleur-de-sel",
+      "name": "Belamandil Fleur De Sel, 125g",
+      "size": "125g",
+      "pence": 499,
+      "ingredients": "Fleur de sel",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "76b51939aefe64475ca87173a313a9cec192016ea9f1b7d02092d150a192acf0"
+    },
+    "NT0100A": {
+      "id": "NT0100A",
+      "url": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel",
+      "offer": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel?variant=40277677867066",
+      "name": "Marnoto Fleur De Sel - 500g (Zip Lock Bag)",
+      "size": "500g",
+      "pence": 540,
+      "ingredients": "Fleur de sel",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "0d8658af0fc799395ffb7dc56710f1fcc01cd1c75e717588086f1fe682b4dd3c"
+    },
+    "BE0023": {
+      "id": "BE0023",
+      "url": "https://www.souschef.co.uk/products/adriatic-fine-sea-salt",
+      "offer": "https://www.souschef.co.uk/products/adriatic-fine-sea-salt",
+      "name": "Fine Sea Salt, 1kg",
+      "size": "",
+      "pence": 350,
+      "ingredients": "Sea salt",
+      "stock": "InStock",
+      "issues": [
+        "Size unconfirmed"
+      ],
+      "digest": "d78a5d936abc3981782e7e26fc78438142ef5ac34b9ad37902ccd4be6c3fbb5c"
+    },
+    "BP0023": {
+      "id": "BP0023",
+      "url": "https://www.souschef.co.uk/products/coarse-grey-sea-salt",
+      "offer": "https://www.souschef.co.uk/products/coarse-grey-sea-salt",
+      "name": "Coarse Grey Sea Salt, 1kg",
+      "size": "",
+      "pence": 529,
+      "ingredients": "100% coarse grey sea salt",
+      "stock": "InStock",
+      "issues": [
+        "Size unconfirmed"
+      ],
+      "digest": "08aceb6f285f660200244c780218eb01a194b18aa2d86aceaa76b997b19d97dc"
+    },
+    "NT0104": {
+      "id": "NT0104",
+      "url": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel-with-piri-piri",
+      "offer": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel-with-piri-piri",
+      "name": "Marnoto Fleur De Sel with Piri-Piri, 125g",
+      "size": "125g",
+      "pence": 560,
+      "ingredients": "Fleur de sel, piri-piri chilli",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "e2c819d72ec5805f79f465056b45e271e34b8bd5ebd25c0d124ab7c338ab512b"
+    },
+    "EN0002": {
+      "id": "EN0002",
+      "url": "https://www.souschef.co.uk/products/smoked-maldon-sea-salt",
+      "offer": "https://www.souschef.co.uk/products/smoked-maldon-sea-salt?variant=39751910522938",
+      "name": "Smoked Maldon Sea Salt - 125g",
+      "size": "125g",
+      "pence": 380,
+      "ingredients": "Smoked sea salt flakes",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "ae16bf808cbc407664cac61e8e46a5a4aea2ca97a61636169605f1dfa96b95cf"
+    },
+    "BE0022": {
+      "id": "BE0022",
+      "url": "https://www.souschef.co.uk/products/coarse-sea-salt",
+      "offer": "https://www.souschef.co.uk/products/coarse-sea-salt",
+      "name": "Coarse Sea Salt, 1kg",
+      "size": "",
+      "pence": 350,
+      "ingredients": "Sea salt",
+      "stock": "InStock",
+      "issues": [
+        "Size unconfirmed"
+      ],
+      "digest": "eb594286f810a4f285c4023fdfd4fa5e78b26a3358df9f7d277cb40763ae024c"
+    },
+    "NT0106": {
+      "id": "NT0106",
+      "url": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel-with-garlic",
+      "offer": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel-with-garlic",
+      "name": "Marnoto Fleur De Sel with Garlic, 125g",
+      "size": "125g",
+      "pence": 499,
+      "ingredients": "Fleur de sel, garlic",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "e1d10635b1697f66e69259bfc3742713dec336397c2293b22b68a7ce46d9daac"
+    },
+    "NT0105": {
+      "id": "NT0105",
+      "url": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel-with-oregano",
+      "offer": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel-with-oregano",
+      "name": "Marnoto Fleur De Sel with Oregano, 125g",
+      "size": "125g",
+      "pence": 490,
+      "ingredients": "Fleur de sel, oregano",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "a03249cc7ba2feb4d7e52250264837390dd27df51394833b130964f4dec918ab"
+    },
+    "DG0122": {
+      "id": "DG0122",
+      "url": "https://www.souschef.co.uk/products/valencia-fried-almonds-with-salt",
+      "offer": "https://www.souschef.co.uk/products/valencia-fried-almonds-with-salt",
+      "name": "Valencia Fried Almonds with Salt, 125g",
+      "size": "125g",
+      "pence": 520,
+      "ingredients": "Valencia almonds, sunflower oil, sea salt.",
+      "stock": "InStock",
+      "issues": [],
+      "digest": "8d6396dfb8e1dd43bb298aeadf7625f88bdaa6b695813cae5ac86f2257a5b207"
+    }
+  },
+  "status": "complete",
+  "selected": [
+    "NT0107",
+    "NT0104",
+    "EN0002",
+    "NT0106",
+    "NT0105"
+  ],
+  "admission": {
+    "NT0107": [],
+    "NT0104": [],
+    "EN0002": [],
+    "NT0106": [],
+    "NT0105": []
+  },
+  "limitations": "BE0023, BP0023 and BE0022 have unconfirmed sizes and were held. Discovery was budget-limited; coverage is not necessarily complete.",
+  "strategy": "selector-v1",
+  "coverage": {
+    "distinct": 29,
+    "screened_in": 11,
+    "checked": 11,
+    "inspection_fraction": 1,
+    "unresolved": [
+      "BE0022",
+      "BE0023",
+      "BP0023"
+    ],
+    "supported": [
+      "DG0122",
+      "EN0002",
+      "NT0104",
+      "NT0105",
+      "NT0106",
+      "NT0107"
+    ],
+    "withheld": 32,
+    "failed": 0,
+    "market_recall": null
+  },
+  "finished": "2026-12-17T17:29:16.144745+00:00",
+  "seconds": 16.57
+}

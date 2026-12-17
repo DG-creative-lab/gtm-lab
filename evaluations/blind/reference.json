@@ -1,0 +1,84 @@
+{
+  "reviewed": "2026-12-17",
+  "method": "Manual UK category census and individual listing checks before the run. Scope is these 11 products. Unlisted IDs require adjudication.",
+  "category": "https://www.waitrose.com/ecom/shop/browse/groceries/food_cupboard/rice_pasta_and_pulses/pasta/spaghetti",
+  "rows": [
+    {
+      "id": "008974-4285-4286",
+      "url": "https://www.waitrose.com/ecom/products/de-cecco-spaghetti/008974-4285-4286",
+      "name": "De Cecco Spaghetti",
+      "category_pence": 205,
+      "exclude": ""
+    },
+    {
+      "id": "017136-8267-8268",
+      "url": "https://www.waitrose.com/ecom/products/essential-spaghetti/017136-8267-8268",
+      "name": "Essential Spaghetti 1kg",
+      "category_pence": 140,
+      "exclude": "1kg pack"
+    },
+    {
+      "id": "017133-8263-8264",
+      "url": "https://www.waitrose.com/ecom/products/essential-spaghetti/017133-8263-8264",
+      "name": "Essential Spaghetti 500g",
+      "category_pence": 70,
+      "exclude": ""
+    },
+    {
+      "id": "648428-92038-92039",
+      "url": "https://www.waitrose.com/ecom/products/waitrose-wholewheat-spaghetti/648428-92038-92039",
+      "name": "Waitrose Wholewheat Spaghetti",
+      "category_pence": 165,
+      "exclude": "Wholewheat"
+    },
+    {
+      "id": "073467-37276-37277",
+      "url": "https://www.waitrose.com/ecom/products/duchy-organic-spaghetti/073467-37276-37277",
+      "name": "Duchy Organic Spaghetti",
+      "category_pence": 195,
+      "exclude": ""
+    },
+    {
+      "id": "613528-499356-499357",
+      "url": "https://www.waitrose.com/ecom/products/no1-italian-bucatini-pasta/613528-499356-499357",
+      "name": "No.1 Italian Bucatini",
+      "category_pence": 300,
+      "exclude": "Bucatini"
+    },
+    {
+      "id": "567635-828951-828952",
+      "url": "https://www.waitrose.com/ecom/products/no1-italian-mafaldine-pasta/567635-828951-828952",
+      "name": "No.1 Italian Mafaldine",
+      "category_pence": 300,
+      "exclude": "Mafaldine"
+    },
+    {
+      "id": "731372-785078-785079",
+      "url": "https://www.waitrose.com/ecom/products/crosta-mollica-spaghetti-pasta/731372-785078-785079",
+      "name": "Crosta & Mollica Spaghetti Pasta",
+      "category_pence": 240,
+      "exclude": "Over ceiling on both pages. Product page £3.00, category £2.40."
+    },
+    {
+      "id": "841083-728062-728063",
+      "url": "https://www.waitrose.com/ecom/products/waitrose-spaghetti/841083-728062-728063",
+      "name": "Waitrose Spaghetti",
+      "category_pence": 165,
+      "exclude": ""
+    },
+    {
+      "id": "842556-728064-728065",
+      "url": "https://www.waitrose.com/ecom/products/waitrose-paglia-e-fieno-nests/842556-728064-728065",
+      "name": "Waitrose Paglia e Fieno Nests",
+      "category_pence": 185,
+      "exclude": "Nests"
+    },
+    {
+      "id": "499739-728018-728019",
+      "url": "https://www.waitrose.com/ecom/products/waitrose-fettuccine/499739-728018-728019",
+      "name": "Waitrose Fettuccine",
+      "category_pence": 165,
+      "exclude": "Fettuccine"
+    }
+  ]
+}

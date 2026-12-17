@@ -174,6 +174,12 @@ Reusing an identical operation in the same database returns the saved outcome. I
 
 </details>
 
+### Retail discovery and verification
+
+The Candidates workspace uses saved offers. Operators can separately run `gtm_lab.plugins.ai_visibility.retail`, `gtm_lab.plugins.ai_visibility.retail.verification` and `gtm_lab.plugins.ai_visibility.retail.source_discovery` with `.venv/bin/python -m`. Use `--help` for the inputs to each stage. Live runs require explicit paid access and a new output path.
+
+Replay the recorded evidence offline with `.venv/bin/python -m evaluations.source_discovery`. The other report modules are `evaluations.blind_score`, `evaluations.retrieval_strategy`, `evaluations.cross_retail` and `evaluations.verification`. Each prints JSON to standard output. New searches can return different pages and prices. Keep the saved inputs while the verification and reconciliation workflows depend on them.
+
 ## Design history and attribution
 
 The [original study design](docs/design-background.md) and [implementation plan](docs/implementation-plan.md) document the AI Visibility pilot. The [architecture map](docs/architecture.md) describes the current code.

@@ -1,0 +1,77 @@
+{
+  "started": "2026-12-17T15:39:37.456826+00:00",
+  "brief": {
+    "brand": "Fieldstone Pantry",
+    "retailer": "Waitrose UK",
+    "product": "spaghetti",
+    "grams": 500,
+    "ceiling_pence": 225,
+    "scope": "Find competing SKUs for our fictional launch. Plain dried durum wheat spaghetti only. Include organic and own labels. Exclude wholewheat, gluten-free, fresh, flavoured, prepared dishes, sauces, multipacks and other shapes. Require a single pack at or below the price ceiling, listed in stock, before delivery."
+  },
+  "model": "gpt-6.1-terra",
+  "skill": "e545fdf13ae67c61975fac2b847f2aae8bdc73988a42aab2ee2d3a3b7b944f85",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 5456,
+      "model": "gpt-6.1-terra",
+      "input": 528,
+      "output": 19,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 15596,
+      "model": "gpt-6.1-terra",
+      "input": 575,
+      "output": 40,
+      "cached": 0,
+      "reasoning": 18
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 20219,
+      "model": "gpt-6.1-terra",
+      "input": 644,
+      "output": 19,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 4,
+      "elapsed_ms": 27058,
+      "model": "gpt-6.1-terra",
+      "input": 691,
+      "output": 48,
+      "cached": 0,
+      "reasoning": 0
+    }
+  ],
+  "searches": [
+    {
+      "query": "spaghetti",
+      "ids": [],
+      "error": "Search unavailable or invalid terms"
+    },
+    {
+      "query": "dried spaghetti",
+      "ids": [],
+      "error": "Search unavailable or invalid terms"
+    },
+    {
+      "query": "pasta",
+      "ids": [],
+      "error": "Search unavailable or invalid terms"
+    }
+  ],
+  "inspections": [],
+  "pages": {},
+  "status": "incomplete",
+  "selected": [],
+  "admission": {},
+  "limitations": "All three retailer searches returned 'Search unavailable or invalid terms'. No listings could be inspected or verified, so competing offers cannot be determined.",
+  "finished": "2026-12-17T15:40:04.544210+00:00",
+  "seconds": 27.09,
+  "mode": "live"
+}

@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-17",
+  "scope": "Purposive control set for UK decaf ten-packs. Product evidence reviewed before the agent run. Unlabelled offers are outside this score.",
+  "positives": {
+    "waitrose:661699-778356-778357": "Lavazza Decaf Cremoso",
+    "maxi:128202": "illy Classico Decaf",
+    "maxi:90768": "Destination Organic Mild",
+    "maxi:122054": "Nescafé Farmers Colombia",
+    "maxi:58508": "L’OR Espresso Decaffeinato",
+    "maxi:223884": "Lavazza Classico, previously reviewed outside the category"
+  },
+  "controls": {
+    "waitrose:660251-803352-803353": "Grind target",
+    "waitrose:867444-769589-769590": "Original Blend does not establish machine line",
+    "maxi:223894": "Lavazza thirty-pack",
+    "direct:lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible": "Generic compatibility only",
+    "direct:bonini-espresso-decaffeinato-capsules-20-x-10-nespresso-compatible-pods": "Case of twenty boxes"
+  }
+}
