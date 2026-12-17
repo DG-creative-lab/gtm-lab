@@ -3,7 +3,6 @@
 import re
 from decimal import Decimal
 from html import unescape
-from itertools import pairwise
 
 from ..collection import SUBSCRIPTION_REQUIRED
 from ..merchant_pages import pack_evidence
@@ -151,9 +150,6 @@ def negative_subject(text):
         rf"(?:is|are|was|were) {modifiers}(?:compatible with|suitable for|designed for)) "
         rf"(?:the )?{MACHINE}"
     )
-    # Locate the subject of the first action. A sale can modify a pod
-    # ("pod the shop sells") or govern the whole statement ("shop sells
-    # pods"). Only the latter leaves the fit of those pods unchallenged.
     sale = re.compile(
         r"\b(?:charges?|pays?|adds?|waives?|imposes?|levies|sells?|applies|apply|"
         r"covers?|includes?|offers?|provides?)\b"
@@ -169,24 +165,22 @@ def negative_subject(text):
         action = sale.search(subject, 1, claim.start())
         if not action:
             return True
-        # "Neither SKU [that] the retailer sells" embeds a second subject
-        # before the sales action. No catalogue of seller or product names is needed.
-        prefix = subject[: action.start()].removeprefix("of the ").strip()
-        words = prefix.split()
-        embedded_sale = any(word in {"that", "which", "who", "whom"} for word in words) or any(
-            word in {"the", "a", "an"}
-            and previous
-            not in {"of", "in", "at", "by", "on", "for", "from", "to", "under", "and", "nor", "or"}
-            for previous, word in pairwise(words)
-        )
+        # Work back from the compatibility verb. A relative clause about
+        # the seller can itself contain a sale, and an unrelated condition
+        # ("if ordered online") can modify a sale embedded in the subject.
         complement = subject[action.end() : claim.start()]
-        # A relative or conditional clause can describe the item being sold.
-        # "to work" is an infinitive, but "to subscribers" is a destination.
-        describes_purchase = re.search(
-            r"\b(?:that|which|who|when|if|whenever|where|provided|unless)\b|\bto\s*$",
-            complement,
+        relative = (
+            r"\b(?:that|which|who) "
+            r"(?:(?:we|you|they|i) \w+ |[^,;]{1,60} (?:and|or) )?"
+            rf"(?:(?:can|could|will|would|should|may|might|must|do|does) )?{modifiers}$"
         )
-        if embedded_sale or not describes_purchase:
+        conditional = (
+            r"\b(?:when|if|whenever|where|provided|unless) "
+            r"(?!(?:\w+ ){0,7}(?:is|are|was|were|has|have) )"
+            r"(?!\w+ed (?:$|online |offline |\w+ly |\b(?:in|by|on|from|at) ))"
+            r"(?:[\w’-]+ ){1,8}$"
+        )
+        if not re.search(rf"{relative}|{conditional}|\bto $", complement):
             return True
     return False
 
