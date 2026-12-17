@@ -428,6 +428,7 @@ def test_identity_replay_stays_in_review():
     [
         "Nespresso Original is unsupported.",
         "Not compatible with Nespresso Vertuo or Nespresso Original.",
+        "Not compatible with Vertuo or purpose-built for Nespresso Original machines.",
         "Neither this blend nor the dark roast works with Nespresso Original.",
         "Neither of these blends is compatible with Nespresso Original.",
         "These capsules are not compatible with Vertuo or suitable for Nespresso Original machines.",
@@ -462,6 +463,9 @@ def test_original_denials_keep_the_barcode_but_block_the_alternative(denial, sco
         "Compatible with Nespresso Original. Not compatible with Nespresso Vertuo.",
         "Nespresso Original, not Vertuo.",
         "No UK delivery fees on this item.",
+        "Neither a subscription nor a minimum spend is required to order pods compatible with Nespresso Original.",
+        "Not for Vertuo - purpose-built for Nespresso Original.",
+        "Not for Vertuo, purpose-built for Nespresso Original.",
         "Not for Vertuo — designed for Nespresso Original machines.",
         "(Not for Vertuo) Designed for Nespresso Original machines.",
         "Neither a subscription nor a minimum order is required for Nespresso Original capsules.",

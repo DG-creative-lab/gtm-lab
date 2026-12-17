@@ -111,6 +111,13 @@ def allows_uk(offer, text):
     )
 
 
+# Strip only the waived purchasing requirement. Any following machine claim
+# still needs to be evaluated independently.
+PURCHASE_WAIVER = re.compile(
+    r"\b(?:neither (?=[^.!?;]{0,70}\b(?:subscription|minimum|membership|order|purchase)\b)"
+    r"[^.!?;]{1,40} nor [^.!?;]{1,40} (?:is|are) (?:required|needed|necessary)|"
+    r"no subscription (?:is )?required)\b"
+)
 MACHINE = r"\bnespresso[®*™\s-]+original(?:line)?\b"
 
 
@@ -119,10 +126,12 @@ OTHER_MACHINE = r"(?:(?:nespresso[®*™\s-]+)?vertuo\w*|dolce gusto|a modo mio)
 # "or suitable for" continues a denial. A contrast or a separate affirmative
 # clause can instead introduce an independent compatibility statement.
 PREDICATE = (
-    r"(?:compatible with|works? with|supports?|fits?|[a-z]+ for|"
+    r"(?:compatible with|works? with|supports?|fits?|[a-z]+(?:-[a-z]+)* for|"
     r"(?:for )?use (?:with|in)|designed to (?:fit|work with))\b"
 )
-NEW_CLAIM = rf"(?:\b(?:but|however|yet)\b|(?:[,):–—\](-]\s*|\band\s+)(?!or\b|nor\b){PREDICATE})"
+NEW_CLAIM = (
+    rf"(?:\b(?:but|however|yet)\b|(?:[,):–—\](]\s*|\s+-\s+|\band\s+)(?!or\b|nor\b){PREDICATE})"
+)
 OTHER_EXCLUSION = re.compile(
     rf"\b(?:not|incompatible|unsupported|except|excluding|excludes|does not|doesn['’]t)"
     rf"(?: (?:compatible|suitable|work|fit|support|use))?(?: (?:with|on|for|in))? {OTHER_MACHINE}\b"
@@ -134,12 +143,12 @@ OTHER_EXCLUSION = re.compile(
 
 
 def original_denied(text):
-    text = OTHER_EXCLUSION.sub(" ", text)
+    text = OTHER_EXCLUSION.sub(" ", PURCHASE_WAIVER.sub(" ", text))
     denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
     # A shared subject can place "neither" well before "works with".
     # Only extend its scope through a machine-specific predicate.
     negative_subject = (
-        r"\b(?:neither|nor)\b(?:(?!\b(?:but|however|yet)\b)[^,.!?;]){0,80}?\b"
+        r"\b(?:neither|nor)\b(?:(?!\b(?:but|however|yet|required|needed|necessary)\b)[^,.!?;]){0,80}?\b"
         r"(?:works? (?:with|in)|compatible with|supports?|fits?|suitable for|designed for) "
         rf"(?:the )?{MACHINE}"
     )
