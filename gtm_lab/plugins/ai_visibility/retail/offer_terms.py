@@ -142,29 +142,36 @@ OTHER_EXCLUSION = re.compile(
 )
 
 
-def original_denied(text):
-    text = OTHER_EXCLUSION.sub(" ", PURCHASE_WAIVER.sub(" ", text))
-    denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
-    # "Neither pod that needs an adapter works" denies compatibility.
-    # In "Neither seller charges for pods that work", the relative clause
-    # describes the pods and the negation governs the seller's action.
+def negative_subject(text):
+    """Distinguish a negated product claim from a sale involving compatible products."""
     modifiers = r"(?:(?:[a-z]+ly|at all|in fact|even|ever|yet|quite|very|in any way) ){0,4}"
     predicate = (
         rf"(?:works? {modifiers}(?:with|in)|supports?|fits?|"
         rf"(?:is|are|was|were) {modifiers}(?:compatible with|suitable for|designed for)) "
         rf"(?:the )?{MACHINE}"
     )
-    # A transaction can describe compatible products without denying a fit.
-    # A relative clause in a pod description cannot end the main claim.
+    # The order matters. A seller can charge for a pod, or a pod can
+    # have a seller's fee in its description and still be the subject.
+    product = r"\b(?:pods?|capsules?|blends?|packs?|products?|roasts?|varieties|variety|that|which)\b"
     transaction = (
-        r"(?:charges?|pays?|adds?|waives?|imposes?|levies) "
-        r"(?:for\b|[^,.!?;]{0,40}\b(?:fees?|delivery|shipping|postage|extra|surcharge)\b)"
+        r"\b(?:charges?|pays?|adds?|waives?|imposes?|levies|sells?|"
+        r"applies to|apply to|covers?|includes?|offers? (?:free|a|any)|provides?|discounts?|vouchers?|promotions?|coupons?)\b"
     )
-    boundary = rf"\b(?:but|however|yet|{transaction})\b"
-    negative_subject = (
-        rf"\b(?:neither|nor)\b(?:(?!{boundary})[^,.!?;]){{0,160}}?\b"
-        rf"(?<!that )(?<!which )(?<!who ){predicate}"
-    )
+    for clause in re.split(r"[.!?;,]|\b(?:but|however|yet)\b", text):
+        for subject in re.split(r"\b(?:neither|nor)\b", clause)[1:]:
+            match = re.search(rf"\b{predicate}", subject)
+            if not match:
+                continue
+            before = subject[: match.start()]
+            head = re.split(product, before, maxsplit=1)[0]
+            if not re.search(transaction, head):
+                return True
+    return False
+
+
+def original_denied(text):
+    text = OTHER_EXCLUSION.sub(" ", PURCHASE_WAIVER.sub(" ", text))
+    denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
     coordinated = (
         r"\b(?:neither|nor) (?:(?:does|do|is|are) (?:it|they|these|the capsules) )?"
         rf"(?:{PREDICATE} |with |for )?(?:the )?{MACHINE}"
@@ -173,9 +180,9 @@ def original_denied(text):
         r"\b(?:incompatible|unsupported|excluded|"
         r"(?:not|(?:does|do|is|are|wo|ca)n['’]t) (?:supported|compatible|work|fit|suitable))\b"
     )
-    return bool(
+    return negative_subject(text) or bool(
         re.search(
-            rf"{negative_subject}|{coordinated}|{denial}[^.!?]{{0,40}}{MACHINE}|{MACHINE}[^.!?]{{0,36}}{after}|vertuo|dolce gusto|a modo mio",
+            rf"{coordinated}|{denial}[^.!?]{{0,40}}{MACHINE}|{MACHINE}[^.!?]{{0,36}}{after}|vertuo|dolce gusto|a modo mio",
             text,
         )
     )

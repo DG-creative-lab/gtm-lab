@@ -399,6 +399,33 @@ def test_eligible_offer_with_unrelated_exclusions(text):
 @pytest.mark.parametrize(
     ("description", "eligible"),
     [
+        ("Neither pod that the retailer charges extra for works with Nespresso Original.", False),
+        (
+            "Neither capsule the retailer charges a delivery fee for is compatible with Nespresso Original.",
+            False,
+        ),
+        (
+            "Neither pod for which the retailer adds a surcharge works with Nespresso Original.",
+            False,
+        ),
+        ("Neither pod that the retailer sells separately works with Nespresso Original.", False),
+        ("Neither retailer charges extra for either pod that works with Nespresso Original.", True),
+        ("Neither discount applies to pods that reliably work with Nespresso Original.", True),
+        ("Neither voucher covers capsules which are designed for Nespresso Original.", True),
+        ("Neither voucher covers pods which are tested and work with Nespresso Original.", True),
+        (
+            "Neither offer includes a discount on pods that consistently work with Nespresso Original.",
+            True,
+        ),
+        (
+            "Neither retailer offers free delivery on pods that consistently work with Nespresso Original.",
+            True,
+        ),
+        ("Neither discount applies to pods that work with Nespresso Original.", True),
+        (
+            "Neither retailer pays the shipping fee for pods that work with Nespresso Original.",
+            True,
+        ),
         ("Neither retailer charges delivery on pods that can work with Nespresso Original.", True),
         (
             "Neither retailer charges shipping on pods which have been tested to work with Nespresso Original.",
