@@ -721,6 +721,69 @@ def test_response_trials_and_review(client):
     assert client.get("/api/workspace?project=" + other).json()["entries"] == []
 
 
+def test_response_save_rejects_catalogue_change_after_validation(client, monkeypatch):
+    data = client.get("/api/workspace").json()
+    body = response_fixture(data)
+    add = SQLiteStore.add
+
+    def add_after_correction(store, row, **kwargs):
+        correction = client.post(
+            "/api/projects/grind/discovery",
+            json={
+                "action": "review",
+                "urls": body["sources"],
+                "revision": body["revision"],
+                "evidence": {
+                    "kind": "Retailer",
+                    "match": "Different product",
+                    "note": "Corrected during capture validation",
+                },
+            },
+        )
+        assert correction.status_code == 200
+        return add(store, row, **kwargs)
+
+    monkeypatch.setattr(SQLiteStore, "add", add_after_correction)
+    assert client.post("/api/projects/grind/responses/review", json=body).status_code == 409
+    latest = client.get("/api/workspace").json()
+    assert latest["entries"] == [] and latest["coverage"]["reviewed"] == 0
+
+
+@pytest.mark.parametrize(
+    "quote_suffix", [" only with a subscription", " (a subscription is required)"]
+)
+def test_subscription_only_answer_cannot_be_verified(client, quote_suffix):
+    body = response_fixture(client.get("/api/workspace").json())
+    body["text"] += quote_suffix
+    body["lines"][0]["quote"] = body["text"]
+    assert client.post("/api/projects/grind/responses/review", json=body).status_code == 422
+
+
+def test_one_off_purchase_must_be_reviewed_for_a_no_subscription_task(client):
+    data = client.get("/api/workspace").json()
+    row = response_fixture(data)
+    quote = row["text"] + " (no subscription required)"
+    row.update(text=quote, lines=[{**row["lines"][0], "quote": quote}])
+    url = row["sources"][0]
+    finding = next(p["finding"] for p in data["discovery"]["pages"] if p["url"] == url)
+    evidence = {k: v for k, v in finding.items() if k not in {"checked", "reviewer"}}
+    for one_off, status in [(None, 422), (False, 422), (True, 200)]:
+        result = client.post(
+            "/api/projects/grind/discovery",
+            json={
+                "action": "review",
+                "urls": [url],
+                "revision": row["revision"],
+                "evidence": {**evidence, "one_off": one_off},
+            },
+        )
+        assert result.status_code == 200
+        row["revision"] = result.json()["revision"]
+        capture = client.post("/api/projects/grind/responses/review", json=row)
+        assert capture.status_code == status, capture.text
+    assert capture.json()["entry"]["matches"][0]["result"]["candidates"][0]["one_off"] is True
+
+
 def test_reject_unsupported_attribution(client):
     data = client.get("/api/workspace").json()
     row = response_fixture(data)
@@ -953,6 +1016,98 @@ def page_fixture(data):
         + json.dumps(data)
         + "</script>"
     )
+
+
+@pytest.mark.parametrize("selector", ["100", "999"])
+def test_check_new_grind_variant_destination(client, monkeypatch, selector):
+    url = "https://grind.co.uk/products/selector-test"
+    target = url + "?variant=" + selector
+    body = response_fixture(client.get("/api/workspace").json())
+    body["text"] = "Grind House Decaf, 10 pods"
+    body["lines"][0].update(quote=body["text"], link=target)
+    body["sources"] = [target]
+    body["review"] = {"label": "unknown", "note": "Resolve the linked variant"}
+    reviewed = client.post("/api/projects/grind/responses/review", json=body).json()["entry"]
+    calls = []
+
+    def fetch(link):
+        calls.append(link)
+        return page_fixture(grind_markup(url))
+
+    monkeypatch.setattr("gtm_lab.plugins.ai_visibility.uk_scan.fetch", fetch)
+    path = "/api/projects/grind/discovery"
+    board = client.get("/api/workspace").json()["discovery"]
+    action = {"action": "check_response", "revision": board["revision"], "urls": [target]}
+    checked = client.post(path, json=action).json()
+    assert calls == [url] and checked["pages"][-1]["url"] == url
+    (link,) = checked["feedback"]["links"]
+    assert link["url"] == target
+    approved = client.post(
+        path, json={**action, "action": "confirm_offer", "revision": checked["revision"]}
+    )
+    if selector == "999":
+        assert link["stage"] == "Manual review" and approved.status_code == 422
+    else:
+        assert link["stage"] == "Ready for review" and approved.status_code == 200
+        (match,) = approved.json()["feedback"]["current"][reviewed["slot"]]
+        assert match["state"] == "Listing match"
+        assert match["candidates"][0]["sku"] == "EX-D"
+    assert client.get("/api/workspace").json()["entries"] == [reviewed]
+    assert reviewed["matches"][0]["link"] == target
+
+
+def test_failed_refresh_keeps_reviewed_selector_evidence(client, monkeypatch):
+    url = "https://grind.co.uk/products/refresh-test"
+    variant = url + "?variant=100"
+    response_link(client, url)
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    fail = False
+    replacement = False
+
+    def fetch(link):
+        if link == uk_scan.INDEXES[0]:
+            return f'<title>Catalogue</title><a href="{url}">New decaf pods</a>'
+        if link != url:
+            return "<title>Catalogue</title>"
+        if fail:
+            raise TimeoutError
+        schema = grind_markup(url)
+        if replacement:
+            house = schema["hasVariant"][0]
+            house["url"] = house["offers"]["url"] = url + "?variant=102"
+        return page_fixture(schema)
+
+    monkeypatch.setattr(uk_scan, "fetch", fetch)
+    path = "/api/projects/grind/discovery"
+    board = client.get("/api/workspace").json()["discovery"]
+    action = {"action": "check_response", "revision": board["revision"], "urls": [url]}
+    checked = client.post(path, json=action).json()
+    client.post(path, json={**action, "action": "confirm_offer", "revision": checked["revision"]})
+    workspace = client.get("/api/workspace").json()
+    body = response_fixture(workspace)
+    body["text"] = "Grind House Decaf, 10 pods"
+    body["lines"][0].update(quote=body["text"], link=variant)
+    body["sources"] = [variant]
+    body["review"] = {"label": "unknown", "note": "Check selector after a failed refresh"}
+    entry = client.post("/api/projects/grind/responses/review", json=body).json()["entry"]
+    board = workspace["discovery"]
+    assert entry["matches"][0]["result"]["state"] == "Listing match"
+    fail = True
+    for _ in range(2):
+        board = client.post(path, json={"action": "scan", "revision": board["revision"]}).json()
+        page = next(p for p in board["pages"] if p["url"] == url)
+        assert page["check"]["status"] == "Could not read page"
+        assert page["last_successful_check"] == checked["pages"][-1]["check"]
+        assert board["feedback"]["current"][entry["slot"]][0]["state"] == "Listing match"
+    assert client.get("/api/workspace").json()["discovery"] == board
+
+    fail, replacement = False, True
+    refreshed = client.post(path, json={"action": "scan", "revision": board["revision"]}).json()
+    page = next(p for p in refreshed["pages"] if p["url"] == url)
+    assert "last_successful_check" not in page
+    assert page["check"]["offers"][0]["selector"] == "102"
+    assert refreshed["feedback"]["current"][entry["slot"]][0]["state"] == "Candidate"
 
 
 def test_cited_destination_verification_and_replay(client, monkeypatch):

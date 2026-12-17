@@ -22,6 +22,7 @@ type Candidate = {
   url: string;
   availability: string;
   price?: string;
+  one_off?: boolean;
   product_id: string | null;
 };
 export type Match = {
@@ -49,6 +50,8 @@ function EvidenceLine({ m }: { m: Match }) {
           </a>{" "}
           · {r.blend} · {r.pack || "?"} pods {r.price && " · " + r.price} ·{" "}
           {r.availability}
+          {r.one_off === true && " · One-off purchase"}
+          {r.one_off === false && " · Subscription required"}
           {r.sku && " · " + r.sku}{" "}
           {r.variant_url && (
             <a href={r.variant_url} target="_blank" rel="noreferrer">
@@ -692,7 +695,9 @@ function Capture({
                       For a verified endorsement, confirm the exact offer, the
                       shopper’s machine and any price, pack or subscription
                       constraints. Use the matched offer URL below. Catalogue
-                      prices and order options reflect the last review.
+                      prices and order options reflect the last review. If the
+                      shopper asks to buy without subscribing, the source review
+                      must confirm a one-off purchase option.
                     </p>
                     <p className="sub">
                       Check each excerpt against the answer. Add missed

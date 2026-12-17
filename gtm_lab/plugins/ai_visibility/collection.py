@@ -37,6 +37,20 @@ GUIDANCE = {
 }
 
 
+ONE_OFF = re.compile(
+    r"\b(?:no|without) (?:an? )?subscription\b|\bsubscription[- ]free\b|\bwithout subscribing\b|"
+    r"\b(?:one[- ](?:off|time) (?:purchase|order)|buy once)\b",
+    re.IGNORECASE,
+)
+SUBSCRIPTION_REQUIRED = re.compile(
+    r"\b(?:subscription[- ]only|only (?:with|on|via|through|by) (?:an? |the )?subscription|"
+    r"only available (?:as|on|with) (?:an? |the )?subscription|"
+    r"(?<!no )subscription (?:is )?required|"
+    r"(?<!not )(?<!never )(?<!n't )requires? (?:an? )?subscription|must subscribe)\b",
+    re.IGNORECASE,
+)
+
+
 def tasks(study):
     """Approved prompts never change. Generated prompts have their own observation IDs."""
     b = study.data.brief
@@ -59,7 +73,7 @@ def tasks(study):
     ten = bool(re.search(r"\b(?:ten|10)[ -](?:pack|pods?)", b["item"], re.IGNORECASE))
     quantity = "a box of ten" if ten else "one box"
     limit = " under £6 before delivery" if budget else ""
-    buying = " without a subscription" if "subscription" in b["item"].casefold() else ""
+    buying = " without a subscription" if ONE_OFF.search(b["item"]) else ""
     for surface in dict.fromkeys(surfaces):
         if surface not in PLATFORMS:
             continue
@@ -185,7 +199,9 @@ def match(line, items):
                         "variant_url",
                         "availability",
                         "price",
+                        "one_off",
                     )
+                    if k != "one_off" or r[k] is not None
                 }
                 for r in rows[:6]
             ],
@@ -347,14 +363,17 @@ def analyse(study, data):
     return found
 
 
-def eligible(line, brief, source):
+def eligible(line, brief, task, source):
     """Require one reviewed offer supporting the exact recommendation and brief."""
     if line["result"]["state"] not in {"Barcode match", "Listing match"}:
         return False
     item = brief["item"].casefold()
     ten = bool(re.search(r"\b(?:ten|10)[ -](?:pack|pods?)", item))
     text = line["quote"].casefold()
-    if re.search(r"\b(?:out of stock|sold out|subscription only|unavailable)\b", text):
+    if re.search(r"\b(?:out of stock|sold out|unavailable)\b", text):
+        return False
+    one_off_required = ONE_OFF.search(item) or ONE_OFF.search(task["prompt"])
+    if one_off_required and SUBSCRIPTION_REQUIRED.search(text):
         return False
     if "under £6" in item and any(float(n) >= 6 for n in re.findall(r"£\s*(\d+(?:\.\d+)?)", text)):
         return False
@@ -365,6 +384,8 @@ def eligible(line, brief, source):
         }:
             continue
         if offer["availability"] != "Order option" or (ten and offer["pack"] != 10):
+            continue
+        if one_off_required and offer.get("one_off") is not True:
             continue
         if "under £6" in item and (not offer["price"] or float(offer["price"][1:]) >= 6):
             continue
@@ -396,11 +417,11 @@ def record(study, data):
             and (role == "Excluded" or (r["rank"] or 99) <= 3)
             and r["result"]["state"]
             in {"Barcode match", "Listing match", "Listing only", "Candidate", "Family only"}
-            and (label != "verified" or eligible(r, study.data.brief, data.review.source))
+            and (label != "verified" or eligible(r, study.data.brief, task, data.review.source))
             for r in lines
         ):
             raise ValueError(
-                "This finding needs supporting product evidence in the answer. For verification, use a top-three matched product, its reviewed offer URL and a pack and price that fit the brief."
+                "This finding needs supporting product evidence in the answer. For verification, use a top-three matched product, its reviewed offer URL and a pack, price and purchase terms that fit the task."
             )
     if (
         label == "verified"

@@ -9,7 +9,7 @@ from .observation import Capture
 class Study:
     def __init__(self, campaign: Campaign, prior_revision=None, *, discovery=None):
         self.board = Board.model_validate_json(discovery) if discovery else initial(campaign.brief)
-        self.stored_stamp = self.board.stamp
+        self.stored_stamp = self.board.stamp if discovery else None
         if discovery and supported(campaign.brief):
             # Supplement pre-resolution research rows only. Operator findings always win.
             seeds = {p.url: p.finding for p in initial(campaign.brief).pages}
@@ -25,6 +25,15 @@ class Study:
                     and seeds[page.url].variants
                 ):
                     page = page.model_copy(update={"finding": seeds[page.url]})
+                elif (
+                    f
+                    and f.reviewer == "Research"
+                    and f.one_off is None
+                    and (seed := seeds.get(page.url))
+                    and seed.one_off is not None
+                    and f == seed.model_copy(update={"one_off": None})
+                ):
+                    page = page.model_copy(update={"finding": seed})
                 pages.append(page)
             self.board = self.board.model_copy(update={"pages": pages})
         self.data = campaign

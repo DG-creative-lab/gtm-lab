@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
-from pydantic import AnyHttpUrl, Field, TypeAdapter, field_validator, model_validator
+from pydantic import AnyHttpUrl, Field, StrictBool, TypeAdapter, field_validator, model_validator
 
 from gtm_lab.contracts import Name, Value
 
@@ -45,6 +45,7 @@ class Evidence(Value):
     price: str = Field(default="", pattern=r"^(?:£\d{1,5}\.\d{2})?$")
     note: str = Field(min_length=8, max_length=480)
     variants: list[Variant] = Field(default_factory=list, max_length=2, exclude_if=lambda v: not v)
+    one_off: StrictBool | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def direct_only(self):
@@ -60,7 +61,7 @@ class Evidence(Value):
             if len(ids) != len(set(ids)):
                 raise ValueError("Different blends cannot share a barcode on this listing.")
         if (self.kind not in ("Brand", "Retailer") or self.match == "Different product") and (
-            self.availability != "Unknown" or self.price
+            self.availability != "Unknown" or self.price or self.one_off is not None
         ):
             raise ValueError("Only a matching seller page can support an offer.")
         return self
@@ -111,7 +112,21 @@ class Page(Value):
     discovered: str = ""
     response_slots: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
 
+    last_successful_check: Check | None = Field(default=None, exclude_if=lambda v: v is None)
+
     _url = field_validator("url")(canonical)
+
+    @property
+    def successful_check(self):
+        return self.check if self.check and self.check.digest else self.last_successful_check
+
+    def with_check(self, check: Check):
+        return self.model_copy(
+            update={
+                "check": check,
+                "last_successful_check": None if check.digest else self.successful_check,
+            }
+        )
 
 
 class Board(Value):
@@ -228,9 +243,9 @@ def caution(page):
         return "Review the link before counting it."
     if f.match == "Different product":
         return ""
+    if page.check and not page.check.digest:
+        return "Check manually. The last request failed."
     if page.check and page.check.at > f.checked:
-        if not page.check.digest:
-            return "Check manually. The last request failed."
         flags = page.check.signals
         for offer in page.check.offers:
             if f.price and offer.price and offer.price != f.price:

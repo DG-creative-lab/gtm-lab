@@ -49,23 +49,24 @@ def listings(board):
         if not f or f.kind not in ("Brand", "Retailer") or f.match == "Different product":
             continue
         variants = f.variants or [Variant(blend="Unknown")]
+        check = page.successful_check
         for variant in variants:
             blend = variant.blend
             row_id = sha256(f"{page.url}\n{blend}".encode()).hexdigest()[:16]
             variant_url = ""
-            if page.check and variant.sku:
+            if check and variant.sku:
                 ids = {
                     o.selector
-                    for o in page.check.offers
+                    for o in check.offers
                     if o.selector and o.sku == variant.sku and o.pack == f.pack and o.blend == blend
                 }
                 if len(ids) == 1:
                     variant_url = page.url + "?variant=" + ids.pop()
             codes = set()
-            if page.check and page.check.at > f.checked:
+            if check and check.at > f.checked:
                 if len(variants) == 1:
-                    codes.update(page.check.barcodes)
-                for offer in page.check.offers:
+                    codes.update(check.barcodes)
+                for offer in check.offers:
                     if (
                         offer.gtin
                         and offer.blend == blend
@@ -92,6 +93,7 @@ def listings(board):
                     "conflict": conflict,
                     "price": f.price,
                     "availability": f.availability,
+                    "one_off": f.one_off,
                     "note": f.note,
                     "reviewer": f.reviewer,
                     "checked": f.checked,

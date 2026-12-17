@@ -85,14 +85,17 @@ class SQLiteStore:
             ).fetchone()
             return row[0] if row else None
 
+    def discovery_stamp(self, db, campaign):
+        row = db.execute(
+            "SELECT stamp FROM discovery_runs WHERE project=? AND campaign=? ORDER BY seq DESC LIMIT 1",
+            (self.project, campaign),
+        ).fetchone()
+        return row[0] if row else None
+
     def save_discovery(self, campaign, previous, stamp, snapshot):
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute(
-                "SELECT stamp FROM discovery_runs WHERE project=? AND campaign=? ORDER BY seq DESC LIMIT 1",
-                (self.project, campaign),
-            ).fetchone()
-            if row and row[0] != previous:
+            if self.discovery_stamp(db, campaign) != previous:
                 raise Conflict("Source evidence changed. Reload before saving.")
             db.execute(
                 "INSERT INTO discovery_runs(project,campaign,stamp,snapshot) VALUES (?,?,?,?)",
@@ -315,9 +318,13 @@ class SQLiteStore:
             for i, q, r, t, seq, verdict, lesson in rows
         ]
 
-    def add(self, row):
+    def add(self, row, *, catalogue_guard=None):
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
+            if catalogue_guard is not None:
+                campaign, expected = catalogue_guard
+                if self.discovery_stamp(db, campaign) != expected:
+                    raise Conflict("The catalogue changed. Reload and check the matches.")
             old = db.execute(
                 "SELECT data FROM captures WHERE slot=?", (self.slot_key(row["slot"]),)
             ).fetchone()

@@ -42,6 +42,16 @@ def permitted(url):
     )
 
 
+def response_product(url):
+    """Resolve a single numeric selector only on an allowlisted Grind product."""
+    parts = urlsplit(url)
+    selector = re.fullmatch(r"variant=([0-9]{1,24})", parts.query)
+    base = parts._replace(query="").geturl()
+    if selector and parts.netloc == "grind.co.uk" and permitted(base):
+        return base, selector[1]
+    return url, ""
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
@@ -332,10 +342,10 @@ def scan(board):
         urls = [
             url
             for url, p in pages.items()
-            if permitted(url) and (p.origin in {"UK research", "Index link"} or p.via)
+            if permitted(url) and (p.origin in {"UK research", "Index link"} or p.via or p.check)
         ][:12]
         for url, (check, _) in zip(urls, pool.map(inspect, urls), strict=True):
-            pages[url] = pages[url].model_copy(update={"check": check})
+            pages[url] = pages[url].with_check(check)
     return Board(pages=list(pages.values()), indexes=indexes)
 
 

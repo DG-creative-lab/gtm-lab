@@ -6,6 +6,7 @@ export type Feedback = {
   current: Record<string, NonNullable<Match["result"]>[]>;
   links: {
     url: string;
+    page_url: string;
     label: string;
     stage: string;
     can_check: boolean;
@@ -45,9 +46,13 @@ export function LinkedOffers({
         its variants and compare the matches. Original answers and rankings stay
         locked.
       </p>
-      {links.map(({ url, label, stage, uses, can_check, proposal }) => {
-        const page = board.pages.find((p) => p.url === url);
+      {links.map((link) => {
+        const { url, page_url, label, stage, uses, can_check, proposal } = link;
+        const page = board.pages.find((p) => p.url === page_url);
         const check = page?.check;
+        const evidenceCheck = check?.digest
+          ? check
+          : page?.last_successful_check;
         const finding = page?.finding;
         const evidence = finding || proposal;
         const slots = [...new Set(uses.map((u) => u.slot))];
@@ -65,13 +70,19 @@ export function LinkedOffers({
                 {check.status} · {check.at.slice(0, 10)}
                 <br />
                 {check.signals.join(" · ")}
+                {page?.last_successful_check && (
+                  <>
+                    Last successful check ·{" "}
+                    {page.last_successful_check.at.slice(0, 10)}
+                  </>
+                )}
               </p>
             )}
             {evidence && (
               <>
                 <div className="variantList">
                   {evidence.variants?.map((v) => {
-                    const offer = check?.offers.find(
+                    const offer = evidenceCheck?.offers.find(
                       (o) => o.sku === v.sku && o.blend === v.blend,
                     );
                     return (
@@ -84,7 +95,7 @@ export function LinkedOffers({
                         {v.sku && <code>{v.sku}</code>}
                         {offer?.selector && (
                           <a
-                            href={url + "?variant=" + offer.selector}
+                            href={page_url + "?variant=" + offer.selector}
                             target="_blank"
                             rel="noreferrer"
                           >
@@ -96,6 +107,13 @@ export function LinkedOffers({
                   })}
                 </div>
                 <p>{evidence.note}</p>
+                {finding && finding.one_off != null && (
+                  <p>
+                    {finding.one_off
+                      ? "One-off purchase available"
+                      : "Subscription required"}
+                  </p>
+                )}
               </>
             )}
             {!evidence &&
@@ -131,14 +149,14 @@ export function LinkedOffers({
                 </div>
               ))}
             </div>
-            {!finding && page && !proposal && (
+            {stage === "Manual review" && (
               <p>
                 Review the source manually in the register below. The available
                 evidence is insufficient for a proposed offer.
               </p>
             )}
             <div className="offerActions">
-              {!finding && (!page || can_check) && (
+              {stage !== "Excluded" && (can_check || !page) && (
                 <button
                   className={proposal ? "" : "primary"}
                   disabled={busy}

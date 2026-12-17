@@ -299,6 +299,8 @@ def create_app(harness, *, personal=False):
                 row = collection.missed(study, data.task, task, data)
             else:
                 row = collection.record(study, data)
+                inserted = view.add(row, catalogue_guard=(study.revision, study.stored_stamp))
+                return {"inserted": inserted, "entry": row}
             return {"inserted": view.add(row), "entry": row}
         except ValueError as exc:
             message = exc.errors()[0]["msg"] if hasattr(exc, "errors") else str(exc)

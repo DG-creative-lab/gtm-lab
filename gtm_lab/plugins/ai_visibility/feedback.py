@@ -10,7 +10,7 @@ from .discovery import LIMIT, Board, Evidence, Finding, Page, canonical, overvie
 from .identity import Variant, listings
 
 
-def proposal(page):
+def proposal(page, selector=""):
     """Only propose consistent, variant-scoped offers. A reviewer must accept them."""
     if not page or page.finding or not page.check or not page.check.digest:
         return None
@@ -19,6 +19,7 @@ def proposal(page):
     if (
         not offers
         or len(offers) > 2
+        or (selector and not any(o.selector == selector for o in offers))
         or not uk_scan.permitted(page.url)
         or urlsplit(page.url).hostname != "grind.co.uk"
     ):
@@ -76,7 +77,7 @@ def reconcile(study, entries, board):
     eligible = study.indexed(entries)
     inventory = listings(board)
     pages = {p.url: p for p in board.pages}
-    aliases = {i["variant_url"]: i["url"] for i in inventory if i["variant_url"]}
+    known_variants = {i["variant_url"] for i in inventory if i["variant_url"]}
     grouped = {}
     for row in entries:
         if (
@@ -96,7 +97,6 @@ def reconcile(study, entries, board):
             url = destination(m)
             if not url or len(url) > 1000 or line.role == "Unclassified":
                 continue
-            url = aliases.get(url, url)
             # Never send unassigned source lists or competitor-only recommendations for a check.
             if urlsplit(url).hostname != "grind.co.uk" and not re.search(
                 r"\bgrind\b", re.sub(r"https?://\S+", "", line.quote), re.IGNORECASE
@@ -119,15 +119,16 @@ def reconcile(study, entries, board):
             )
         result["current"][row["slot"]] = current
     for url, uses in grouped.items():
-        p = pages.get(url)
-        draft = proposal(p)
+        page_url, selector = uk_scan.response_product(url)
+        p = pages.get(page_url)
+        draft = proposal(p, selector)
         stage = (
             "New destination"
             if not p
             else "Excluded"
             if p.finding and p.finding.match == "Different product"
             else "Reviewed"
-            if p.finding
+            if p.finding and (not selector or url in known_variants)
             else "Ready for review"
             if draft
             else "Manual review"
@@ -141,10 +142,11 @@ def reconcile(study, entries, board):
         result["links"].append(
             {
                 "url": url,
+                "page_url": page_url,
                 "label": p.label if p else label[:140],
                 "uses": uses,
                 "stage": stage,
-                "can_check": uk_scan.permitted(url),
+                "can_check": uk_scan.permitted(page_url),
                 "proposal": draft.model_dump() if draft else None,
             }
         )
@@ -161,12 +163,10 @@ def from_response(study, entries, action):
     item = next((x for x in feedback["links"] if action.urls == [x["url"]]), None)
     if not item or action.revision != board.stamp:
         raise ValueError("Select one linked destination from a current reviewed answer.")
-    url = item["url"]
+    url = item["page_url"]
     pages = {p.url: p for p in board.pages}
     page = pages.get(url)
     stamp = datetime.now(UTC).isoformat()
-    if page and page.finding:
-        raise ValueError("This source already has a review.")
     if action.action == "check_response":
         if not page and len(pages) >= LIMIT:
             raise ValueError("The catalogue already contains 50 pages.")
@@ -176,7 +176,11 @@ def from_response(study, entries, action):
             raise ValueError("Use the manual review form for this destination.")
         check = uk_scan.inspect(url)[0] if item["can_check"] else None
         slots = list(dict.fromkeys(x["slot"] for x in item["uses"]))
-        pages[url] = page.model_copy(update={"check": check, "response_slots": slots})
+        if check is not None:
+            page = page.with_check(check)
+        pages[url] = page.model_copy(
+            update={"response_slots": list(dict.fromkeys(page.response_slots + slots))}
+        )
     elif action.action == "confirm_offer" and page and item["proposal"]:
         finding = Finding(**item["proposal"], checked=stamp, reviewer="Research")
         pages[url] = page.model_copy(update={"finding": finding})

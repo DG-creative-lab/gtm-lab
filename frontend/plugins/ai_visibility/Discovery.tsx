@@ -25,6 +25,7 @@ export type Finding = {
   note: string;
   checked?: string;
   reviewer?: string;
+  one_off?: boolean | null;
   variants?: Variant[];
 };
 type Check = {
@@ -51,6 +52,7 @@ type Page = {
   discovered: string;
   finding: Finding | null;
   check: Check | null;
+  last_successful_check?: Check | null;
 };
 export type Board = {
   feedback: Feedback;
@@ -451,7 +453,8 @@ export function Discovery({
       )}
       {rows.map((p) => {
         const f = p.finding,
-          c = p.check;
+          c = p.check,
+          evidenceCheck = c?.digest ? c : p.last_successful_check;
         return (
           <div className="dcRecord" key={p.url}>
             <div className="dcLine">
@@ -473,6 +476,8 @@ export function Discovery({
                     f.pack && f.pack + " pods",
                     f.price,
                     f.availability !== "Unknown" && f.availability,
+                    f.one_off === true && "One-off purchase",
+                    f.one_off === false && "Subscription required",
                   ]
                     .filter(Boolean)
                     .map((t) => (
@@ -482,13 +487,17 @@ export function Discovery({
                 <p className="dcNote">{f.note}</p>
               </>
             )}
-            {c?.barcodes?.length ? (
-              <p className="sub">Page barcode · {c.barcodes.join(", ")}</p>
+            {evidenceCheck?.barcodes?.length ? (
+              <p className="sub">
+                Page barcode · {evidenceCheck.barcodes.join(", ")}
+              </p>
             ) : null}
-            {!!c?.offers.length && (
+            {!!evidenceCheck?.offers.length && (
               <div className="dcOffers">
-                <strong>Product markup · {c.at.slice(0, 10)}</strong>
-                {c.offers.map((offer, i) => (
+                <strong>
+                  Product markup · {evidenceCheck.at.slice(0, 10)}
+                </strong>
+                {evidenceCheck.offers.map((offer, i) => (
                   <div key={i}>
                     {[
                       offer.blend,
@@ -569,6 +578,12 @@ export function Discovery({
                       variants: readVariants(fields),
                       pack: Number(fields.get("pack")) || null,
                       availability: fields.get("availability") || "Unknown",
+                      one_off:
+                        fields.get("one_off") === "yes"
+                          ? true
+                          : fields.get("one_off") === "no"
+                            ? false
+                            : null,
                       price: fields.get("price") || "",
                       note: fields.get("note"),
                     },
@@ -631,6 +646,19 @@ export function Discovery({
                           ].map((k) => (
                             <option key={k}>{k}</option>
                           ))}
+                        </select>
+                      </label>
+                      <label>
+                        One-off purchase for these variants
+                        <select
+                          name="one_off"
+                          defaultValue={
+                            f?.one_off == null ? "" : f.one_off ? "yes" : "no"
+                          }
+                        >
+                          <option value="">Unknown</option>
+                          <option value="yes">Available</option>
+                          <option value="no">Subscription required</option>
                         </select>
                       </label>
                       <label>

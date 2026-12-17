@@ -65,7 +65,11 @@ def test_reviewed_and_extracted_identifier_disagreement_blocks_grouping():
     board = default_plugin().study.board
     pages = list(board.pages)
     pages[2] = pages[2].model_copy(
-        update={"check": Check(at="2026-12-17", status="Read", barcodes=["4006381333931"])}
+        update={
+            "check": Check(
+                at="2026-12-17", status="Read", digest="test-fixture", barcodes=["4006381333931"]
+            )
+        }
     )
     a, _, b, *_ = listings(Board(pages=pages))
     assert a["product_id"] is None and b["product_id"] is None
