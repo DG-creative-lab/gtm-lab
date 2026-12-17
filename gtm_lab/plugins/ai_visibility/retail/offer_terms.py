@@ -12,6 +12,21 @@ from ..merchant_pages import pack_evidence
 DECAF = r"\b(?:decaf\w*|deca|dek)\b"
 DECAF_EXCLUSION = re.compile(rf"\b(?:non[\s‐‑–-]+|not\s+(?:actually\s+)?){DECAF}")
 
+CAFFEINE_EXCLUSION = re.compile(r"\b(?:not\s+(?:actually\s+)?|non[\s‐‑–-]+|no\s+)caffeinated\b")
+CAFFEINATED_CLAIM = re.compile(
+    r"\b(?:contains?|uses?|made (?:from|with)|(?:is|are))\s+(?:(?:regular|fully)\s+)?caffeinated\b|"
+    r"(?:^|[.;]\s*)(?:(?:regular|fully)\s+)?caffeinated(?:\s+coffee)?(?:\s+(?:capsules?|pods?))?(?=\s*(?:[.;]|$))"
+)
+
+
+def decaf_conflict(name, description):
+    return (
+        DECAF_EXCLUSION.search(name + " " + description)
+        or re.search(r"\bcaffeinated\b", CAFFEINE_EXCLUSION.sub(" ", name))
+        or CAFFEINATED_CLAIM.search(CAFFEINE_EXCLUSION.sub(" ", description))
+    )
+
+
 UK_REGIONS = {
     "gb",
     "gbr",
@@ -52,6 +67,9 @@ UK_EXCLUDED = re.compile(
 
 def pack_text(text):
     text = re.sub(r"\b(\d+)\s*(?:pcs|pk)\b", r"\1 pods", text)
+    text = re.sub(
+        r"\b(?:twin|double|triple|multi)[ -]?(?:packs?|sleeves?|boxes?)\b", "two boxes", text
+    )
     text = re.sub(r"\bsleeves\b", "boxes", text)
     return re.sub(r"\bpacks(?=\s+of\b)", "boxes", text)
 
@@ -232,10 +250,10 @@ def offer_copy(offer):
 
 
 MONEY = r"(?:£|gbp)\s*(\d+(?:\.\d{1,2})?)(?!\d|\.\d)"
-ONE_OFF = r"\b(?:one[ ‐‑-]off|one[ ‐‑-]time|buy (?:it )?once|single purchase)\b"
-PLAN = r"\b(?:subscriptions?|subscribers?|subscribe(?: (?:and|&) save)?)\b"
+ONE_OFF = r"\b(?:one[ ‐‑-]off|one[ ‐‑-]time|buy (?:it )?once|single purchase|without (?:subscribing|(?:a )?subscription))\b"
+PLAN = r"\b(?:subscriptions?|subscribers?|subscribe(?: (?:and|&) save)?|(?:month|week|year|day)(?:ly)?|every (?:\d+ )?(?:days?|weeks?|months?|years?))\b"
 PRICE_LINK = (
-    r"(?: (?:purchase|price|cost|is|of|for|with|on|a|an|at|only|monthly|your|our))*\s*[:=-]?\s*"
+    r"(?: (?:purchase|price|cost|is|of|for|with|on|a|an|at|only|monthly|your|our|per))*\s*[:=-]?\s*"
 )
 MINIMUM = r"\bmin(?:imum)?\.? (?:basket|order|spend|purchase)(?: (?:value|amount|spend))?\b"
 
@@ -253,14 +271,27 @@ def one_off_price(text, pence):
     regular = amounts(ONE_OFF, text)
     if regular:
         return regular == {pence}
-    return pence not in amounts(PLAN, text)
+    return pence not in amounts(PLAN, re.sub(r"/\s*(?=(?:month|week|year|day)\b)", " per ", text))
 
 
 def basket_allowed(offer, text, pence):
-    for clause in re.split(r"[,;!?]|\.(?!\d)|\b(?:and|but)\b", text):
-        if re.search(r"\bfree[ -](?:delivery|shipping|postage)\b", clause):
+    # Only waive the threshold linked to a promotion. An order minimum
+    # that also comes with free delivery still applies to the purchase.
+    threshold = rf"(?:{MINIMUM}{PRICE_LINK}{MONEY}|{MONEY}{PRICE_LINK}{MINIMUM})"
+    free = r"free[ -](?:delivery|shipping|postage)\b"
+    text = re.sub(r"\bmin\. ", "minimum ", text)
+    for match in re.finditer(threshold, text):
+        before, after = text[: match.start()], text[match.end() :]
+        if (
+            re.search(r"\bno (?:longer )?$", before)
+            or re.search(
+                rf"\b{free}(?: (?:on|with|for|requires|a|an|orders|over|of))*[: ]+$", before
+            )
+            or re.match(rf" (?:required )?(?:for|to (?:get|qualify for)) {free}", after)
+            or re.match(r" (?:is )?(?:waived|not required)\b", after)
+        ):
             continue
-        if any(pence is None or price > pence for price in amounts(MINIMUM, clause)):
+        if pence is None or Decimal(match[1] or match[2]) * 100 > pence:
             return False
     if "eligibleTransactionVolume" not in offer:
         return True
@@ -319,13 +350,37 @@ def current_offer(offer, now):
     return True
 
 
+def price_current(offer, pence, now):
+    if not current_offer(offer, now):
+        return False
+    for spec in entries(offer.get("priceSpecification", [])):
+        if not isinstance(spec, dict) or spec.get("_conflict"):
+            return False
+        # A different list price or a different currency cannot expire
+        # the bound GBP price.
+        if spec.get("priceCurrency", "GBP") != "GBP":
+            continue
+        if "price" in spec:
+            try:
+                amount = Decimal(str(spec["price"]))
+                if not amount.is_finite():
+                    return False
+                if amount * 100 != pence:
+                    continue
+            except ArithmeticError:
+                return False
+        if not current_offer(spec, now):
+            return False
+    return True
+
+
 def restrictions(offer, text, offer_text, pack, pence, *, uk=True):
     issues = []
     text = " ".join(unescape(re.sub(r"<[^>]*>", " ", text)).split())
     combined = text + ". " + offer_text
-    if DECAF_EXCLUSION.search(offer_text):
+    if decaf_conflict(str(offer.get("name", "")).casefold(), offer_text):
         issues.append("Check decaf coffee pods")
-    if not current_offer(offer, datetime.now(UTC)):
+    if not price_current(offer, pence, datetime.now(UTC)):
         issues.append("Check offer dates")
     if not one_off_price(combined, pence):
         issues.append("Check one-off price")

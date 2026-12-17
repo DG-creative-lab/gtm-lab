@@ -623,6 +623,66 @@ def test_bound_compatibility_claims_across_sellers_and_alternatives(description,
 @pytest.mark.parametrize(
     "item_fields,terms,eligible",
     [
+        ({}, {"description": "£5.99/month. Buy without subscribing for £7.50."}, False),
+        ({}, {"description": "£5.99 per month."}, False),
+        ({}, {"description": "£5.99 every 4 weeks."}, False),
+        ({}, {"description": "£4.50/month. Buy without subscribing for £5.99."}, True),
+        ({}, {"description": "Minimum order £20 with free delivery."}, False),
+        ({}, {"description": "Min. order £20."}, False),
+        ({}, {"description": "No £20 minimum order."}, True),
+        ({}, {"description": "No minimum order of £20."}, True),
+        ({}, {"description": "Free delivery with a £20 minimum spend."}, True),
+        ({}, {"description": "£20 minimum spend required for free shipping."}, True),
+        (
+            {},
+            {
+                "priceSpecification": {
+                    "@type": "UnitPriceSpecification",
+                    "price": "5.99",
+                    "priceCurrency": "GBP",
+                    "validThrough": "2020-01-01",
+                }
+            },
+            False,
+        ),
+        (
+            {},
+            {
+                "priceSpecification": [
+                    {
+                        "@type": "UnitPriceSpecification",
+                        "price": "5.99",
+                        "priceCurrency": "GBP",
+                        "validFrom": "2099-01-01",
+                    }
+                ]
+            },
+            False,
+        ),
+        (
+            {},
+            {
+                "priceSpecification": [
+                    {
+                        "@type": "UnitPriceSpecification",
+                        "price": "7.99",
+                        "priceCurrency": "GBP",
+                        "validThrough": "2020-01-01",
+                    },
+                    {"@type": "UnitPriceSpecification", "price": "5.99", "priceCurrency": "GBP"},
+                ]
+            },
+            True,
+        ),
+        ({}, {"description": "Twin pack, 10 capsules per sleeve."}, False),
+        ({"description": "Twin pack, 10 capsules per sleeve."}, {}, False),
+        ({}, {"description": "Contains regular caffeinated coffee."}, False),
+        ({}, {"description": "Not caffeinated."}, True),
+        ({}, {"description": "A decaf alternative to caffeinated coffee."}, True),
+        ({}, {"description": "Subscription £4.99 / One-off £5.99"}, True),
+        ({}, {"description": "One-off £5.99 / Subscription £4.99"}, True),
+        ({"description": "Caffeinated coffee."}, {}, False),
+        ({}, {"description": "Caffeinated capsules."}, False),
         ({}, {"description": "£5.99 with subscription. One-off price £7.50."}, False),
         ({}, {"description": "Subscription price £5.99."}, False),
         ({}, {"description": "One-off price £5.99. Subscription price £4.99."}, True),

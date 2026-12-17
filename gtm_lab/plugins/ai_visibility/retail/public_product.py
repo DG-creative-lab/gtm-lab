@@ -17,9 +17,11 @@ from ..identity import gtin_key, validate_gtin
 from ..merchant_pages import pack_evidence
 from . import cross_retail, waitrose
 from .offer_terms import (
+    CAFFEINE_EXCLUSION,
     DECAF_EXCLUSION,
     OTHER_EXCLUSION,
     PURCHASE_WAIVER,
+    decaf_conflict,
     offer_copy,
     original_compatible,
     original_denied,
@@ -29,11 +31,6 @@ from .offer_terms import (
 
 REGION_FIELDS = {"eligibleRegion", "ineligibleRegion"}
 REGION_TYPES = {"Country", "DefinedRegion", "Place", "AdministrativeArea"}
-CAFFEINE_EXCLUSION = re.compile(r"\b(?:not\s+(?:actually\s+)?|non[\s‐‑–-]+|no\s+)caffeinated\b")
-CAFFEINATED_CLAIM = re.compile(
-    r"\b(?:contains?|uses?|made (?:from|with)|(?:is|are))\s+(?:(?:regular|fully)\s+)?caffeinated\b|"
-    r"(?:^|[.;]\s*)(?:(?:regular|fully)\s+)?caffeinated(?:\s+coffee)?(?=\s*(?:[.;]|$))"
-)
 
 
 def host(url):
@@ -270,6 +267,10 @@ class ProductMarkup(HTMLParser):
                 and (
                     (prop, kind) == ("shippingDetails", "OfferShippingDetails")
                     or (prop, kind) == ("eligibleQuantity", "QuantitativeValue")
+                    or (
+                        prop == "priceSpecification"
+                        and kind in {"PriceSpecification", "UnitPriceSpecification"}
+                    )
                     or (prop, kind) == ("eligibleTransactionVolume", "PriceSpecification")
                     or (prop in REGION_FIELDS and kind in REGION_TYPES)
                 )
@@ -328,7 +329,10 @@ class ProductMarkup(HTMLParser):
 
     @staticmethod
     def property(scope, prop, value):
-        if prop in REGION_FIELDS | {"shippingDetails", "shippingDestination"} and prop in scope:
+        if (
+            prop in REGION_FIELDS | {"shippingDetails", "shippingDestination", "priceSpecification"}
+            and prop in scope
+        ):
             previous = scope[prop]
             scope[prop] = [*previous, value] if isinstance(previous, list) else [previous, value]
         elif prop in scope:
@@ -448,9 +452,7 @@ def facts(url, html, targets):
     if (
         not re.search(cross_retail.DECAF, name, re.IGNORECASE)
         or not re.search(r"\b(?:capsules?|pods?)\b", text)
-        or DECAF_EXCLUSION.search(text)
-        or re.search(r"\bcaffeinated\b", CAFFEINE_EXCLUSION.sub(" ", name.lower()))
-        or CAFFEINATED_CLAIM.search(CAFFEINE_EXCLUSION.sub(" ", description))
+        or decaf_conflict(name.lower(), description)
     ):
         issues.append("Check decaf pod identity")
     if (

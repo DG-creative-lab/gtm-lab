@@ -16,8 +16,8 @@ from ..identity import gtin_key, validate_gtin
 from . import shelves, waitrose
 from .offer_terms import (
     DECAF,
-    DECAF_EXCLUSION,
     OTHER_EXCLUSION,
+    decaf_conflict,
     offer_copy,
     original_compatible,
     original_denied,
@@ -71,7 +71,8 @@ def screen(brief, hit):
 
 def verify(brief, hit, html):
     row = shelves.inspect(hit, html)
-    body = " ".join((row["name"] + " " + row.pop("text")).split()).casefold()
+    description = " ".join(row.pop("text").split()).casefold()
+    body = " ".join((row["name"] + " " + description).split()).casefold()
     reasons = row["issues"]
     offer = row.pop("offer", {})
     terms = offer_copy(offer)
@@ -90,9 +91,9 @@ def verify(brief, hit, html):
         body,
     )
     if (
-        DECAF_EXCLUSION.search(body)
+        decaf_conflict(row["name"].casefold(), description)
         or not re.search(r"\b(?:pods?|capsules?)\b", body)
-        or re.search(r"\b(?:not decaf\w*|half[ -]caf\w*|caffeinated|refillable|cleaning)\b", body)
+        or re.search(r"\b(?:not decaf\w*|half[ -]caf\w*|refillable|cleaning)\b", body)
     ):
         reasons.append("Check decaf coffee pods")
     if not screen(brief, hit) or brief.brand.casefold() in row["brand"].casefold():
