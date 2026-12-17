@@ -144,7 +144,7 @@ def extract(step, payload):
     """Require identifiers, option and SKU to agree. Keep only bounded fields."""
     data = record(result(payload).get("structuredContent"))
     meta = record(data.get("ucp"))
-    if meta.get("status") != "success" or meta.get("version") != VERSION:
+    if meta.get("status", "success") != "success" or meta.get("version") != VERSION:
         raise ValueError("Unexpected negotiation")
     products = (
         rows(data.get("products"))
@@ -261,8 +261,8 @@ def scan():
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         checks = dict(zip(READS, pool.map(check, READS), strict=True))
-    if all(c["status"] == "Unavailable or unrecognised" for c in checks.values()):
-        raise ValueError("All catalogue calls failed. Previous evidence retained.")
+    if not any("digest" in check for check in checks.values()):
+        raise ValueError("No catalogue calls succeeded. Previous evidence retained.")
     return {
         "checked": datetime.now(UTC).isoformat(),
         "origin": "Project check",

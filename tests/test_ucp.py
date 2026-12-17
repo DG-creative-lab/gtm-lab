@@ -137,6 +137,32 @@ def test_tools_and_partial_results_are_independent(monkeypatch):
     assert "not both confirmed" in protocols.selection_note(run)
 
 
+def test_scan_accepts_success_without_a_status(monkeypatch):
+    def without_status(step):
+        data = mock_fetch(step)
+        if step in ucp.READS:
+            del data["result"]["structuredContent"]["ucp"]["status"]
+        return data
+
+    monkeypatch.setattr(ucp, "fetch", without_status)
+    run = ucp.scan()
+    assert {key: row["status"] for key, row in run["checks"].items()} == dict.fromkeys(
+        ucp.READS, "Returned"
+    )
+
+
+def test_scan_without_advertised_reads_retains_evidence(monkeypatch):
+    def without_reads(step):
+        if step == "list":
+            return rpc({"tools": []})
+        assert step == "profile"
+        return profile()
+
+    monkeypatch.setattr(ucp, "fetch", without_reads)
+    with pytest.raises(ValueError, match="Previous evidence retained"):
+        ucp.scan()
+
+
 def test_no_search_hit_is_not_absence():
     page = response(products=[{"id": "unrelated"}], pagination={"has_next_page": True})
     row = ucp.extract("search", page)
@@ -182,15 +208,21 @@ def test_partial_and_contradictory_values():
     assert ucp.extract("selected", response(product=target(False)))["status"] == "Selection differs"
 
 
-def test_comparison_uses_latest_page_and_current_protocol(monkeypatch):
+@pytest.mark.parametrize("shared_link", ["url", "variant_url"])
+def test_comparison_uses_latest_page_and_current_protocol(monkeypatch, shared_link):
     monkeypatch.setattr(ucp, "fetch", mock_fetch)
     state = merchant.initial()
     state["protocol"] = ucp.scan()
+    selected = state["protocol"]["checks"]["selected"]
+    if shared_link == "variant_url":
+        selected.update(url="", variant_url=ucp.TASTER, has_variant_url=True)
     state["pages"]["variant"]["price"] = "4.95"
     state["pages"]["variant"]["stock"] = "out_of_stock"
     evidence = protocols.overview(state)
     assert "PODTRIAL-D" in evidence["selection"] and "regular House" in evidence["selection"]
     assert "shared product page" in evidence["destination"]
+    label = "Variant link" if shared_link == "variant_url" else "Product link"
+    assert next(row[1] for row in evidence["rows"] if row[0] == label) == "Shared page"
     assert {"price", "availability"} <= {
         w.split()[3] for w in evidence["warnings"] if "differ" in w
     }
@@ -198,7 +230,7 @@ def test_comparison_uses_latest_page_and_current_protocol(monkeypatch):
     assert "PRIVATE" not in json.dumps(evidence)
 
 
-@pytest.mark.parametrize("issue", ["id", "error", "isError", "status", "version"])
+@pytest.mark.parametrize("issue", ["id", "error", "isError", "status", "version", "null_status"])
 def test_protocol_errors_are_not_offer_evidence(issue):
     data = response(product=target())
     if issue in ("id", "error"):
@@ -206,6 +238,10 @@ def test_protocol_errors_are_not_offer_evidence(issue):
     elif issue == "isError":
         data["result"]["isError"] = True
     else:
-        data["result"]["structuredContent"]["ucp"][issue] = "unexpected"
+        meta = data["result"]["structuredContent"]["ucp"]
+        if issue in ("status", "null_status"):
+            meta["status"] = None if issue == "null_status" else "error"
+        else:
+            meta[issue] = "unexpected"
     with pytest.raises(ValueError):
         ucp.extract("selected", data)

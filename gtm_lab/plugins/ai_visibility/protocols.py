@@ -43,11 +43,12 @@ def link_note(probe):
     item = probe["checks"]["selected"]
     if item.get("blend") != "House Decaf":
         return "Verify the requested variant before comparing destinations."
-    if HOUSE in (item["url"], item["variant_url"]):
+    links = (item["url"], item["variant_url"])
+    if HOUSE in links:
         return (
             "The selected result includes the House Decaf product link. Verify which blend opens."
         )
-    if item["url"] == TASTER:
+    if TASTER in links:
         return "The selected result links to the shared product page. No recognised House Decaf storefront link was returned."
     return "No recognised Grind storefront link was found for the selection."
 

@@ -43,6 +43,112 @@ def events(response):
     return [json.loads(line) for line in response.text.splitlines()]
 
 
+def test_retry_recovers_an_interrupted_turn_without_replacing_an_answer(client, tmp_path):
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"text": "Test clearer wording", "case": "C", "route": "offline"}
+    original = events(client.post(path, json=turn))[-1]
+    assert original["result"]["status"] == "complete"
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+
+    assert "Pending or interrupted request" in events(client.post(path, json=turn))[-1]["error"]
+    retry = {**turn, "retry": True}
+    with store.scoped("grind", thread).claim_turn():
+        assert "already in progress" in events(client.post(path, json=retry))[-1]["error"]
+    changed = client.post(path, json={**retry, "text": "A different question"})
+    assert "different input" in events(changed)[-1]["error"]
+
+    recovered = events(client.post(path, json=retry))[-1]
+    assert recovered["result"]["status"] == "complete"
+    assert events(client.post(path, json=retry)) == [recovered]
+    history = client.get("/api/workspace", params={"thread": thread}).json()["history"]
+    assert [row["id"] for row in history] == [operation]
+    assert history[0]["result"] == recovered["result"]
+
+
+def test_interrupted_turn_uses_history_before_its_original_submission(client, tmp_path):
+    thread = new(client)
+    earlier = events(send(client, thread, "Read brief"))[-1]["result"]["id"]
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"text": "Repeat for this shopper", "route": "offline"}
+    assert events(client.post(path, json=turn))[-1]["result"]["context"]["operation"] == earlier
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    later = events(send(client, thread, "What product data supports the clearer wording?"))[-1][
+        "result"
+    ]
+    assert later["status"] == "complete"
+
+    resumed = events(client.post(path, json={**turn, "retry": True}))[-1]["result"]
+    assert resumed["context"]["operation"] == earlier
+    history = client.get("/api/workspace", params={"thread": thread}).json()["history"]
+    assert [row["id"] for row in history] == [later["id"], operation, earlier]
+
+
+def test_retry_reports_evidence_changes_and_replays_a_saved_answer(client, tmp_path):
+    thread = new(client)
+    completed = events(send(client, thread, "Read brief"))[-1]["result"]
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"text": "What is the visible blend?", "route": "offline"}
+    assert events(client.post(path, json=turn))[-1]["result"]["status"] == "complete"
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+
+    revision = client.get("/api/workspace").json()["merchant"]["revision"]
+    observation = client.post(
+        "/api/projects/grind/merchant",
+        json={
+            "action": "observe",
+            "revision": revision,
+            "selection": {"grind": "House", "variant": "House Decaf"},
+        },
+    )
+    assert observation.status_code == 200
+
+    stale = events(client.post(path, json={**turn, "retry": True}))[-1]
+    assert stale["code"] == "retry_evidence_changed"
+    assert "run with the current evidence" in stale["error"]
+    replay = client.post(
+        f"/api/projects/grind/chats/{thread}/{completed['id']}",
+        json={"text": "Read brief", "route": "offline", "retry": True},
+    )
+    assert events(replay) == [{"result": completed}]
+    fresh = events(send(client, thread, turn["text"]))[-1]["result"]
+    assert observation.json()["inspection"] in fresh["report"]["answer"]
+    history = client.get("/api/workspace", params={"thread": thread}).json()["history"]
+    assert history[1]["id"] == operation and history[1]["result"] is None
+
+
+def test_interrupted_retry_detects_new_reviewed_shopper_answers(client, tmp_path):
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"text": "Inspect reviewed AI responses and show response matches.", "route": "offline"}
+    original = events(client.post(path, json=turn))[-1]["result"]
+    assert "Waitrose" not in str(original["report"])
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+
+    workspace = client.get("/api/workspace").json()
+    saved = client.post("/api/projects/grind/responses/review", json=response_fixture(workspace))
+    assert saved.status_code == 200 and saved.json()["inserted"]
+
+    interrupted = events(client.post(path, json={**turn, "retry": True}))[-1]
+    assert interrupted["code"] == "retry_evidence_changed"
+    fresh = events(send(client, thread, turn["text"]))[-1]["result"]
+    assert "Waitrose" in str(fresh["report"])
+    assert fresh["plugin"] == original["plugin"]
+    assert store.scoped("grind", thread).history()[-1]["result"] is None
+
+
 def test_chat_stream_memory_and_replay(client):
     one, two = new(client), new(client)
     op = uuid4()
@@ -1937,3 +2043,32 @@ def test_protocol_workspace_tool_and_refresh(client, monkeypatch):
     assert client.get("/api/workspace?project=" + unsupported).json()["protocols"] is None
     assert client.post(f"/api/projects/{unsupported}/merchant", json=action).status_code == 409
     assert calls == ["scan"]
+
+    monkeypatch.undo()
+    attempts = []
+
+    def timeouts(step):
+        if step == "profile":
+            return {
+                "ucp": {
+                    "version": ucp.VERSION,
+                    "services": {
+                        "dev.ucp.shopping": [
+                            {"transport": "mcp", "version": ucp.VERSION, "endpoint": ucp.ENDPOINT}
+                        ]
+                    },
+                    "capabilities": {"dev.shopify.catalog": [{"version": ucp.VERSION}]},
+                }
+            }
+        if step == "list":
+            return {"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": "get_product"}]}}
+        attempts.append(step)
+        raise TimeoutError
+
+    monkeypatch.setattr(ucp, "fetch", timeouts)
+    failed = client.post(path, json={**action, "revision": now["merchant"]["revision"]})
+    assert failed.status_code == 422 and "Previous evidence retained" in failed.json()["detail"]
+    assert sorted(attempts) == ["default", "selected"]
+    saved = client.get("/api/workspace").json()
+    assert saved["protocols"] == now["protocols"]
+    assert saved["merchant"]["revision"] == now["merchant"]["revision"]

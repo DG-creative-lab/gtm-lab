@@ -2,8 +2,9 @@
 
 import json
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from copy import copy
+from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,11 +19,19 @@ class Conflict(Exception):
     pass
 
 
+class RetryEvidenceChanged(Conflict):
+    def __init__(self):
+        super().__init__(
+            "Workspace evidence changed since this question was submitted. Send the draft again to run with the current evidence."
+        )
+
+
 class SQLiteStore:
     def __init__(self, path, *, seed: ProjectSeed):
         self.path = Path(path)
         self.project = self.default_project = seed.id
         self.thread = "archive"
+        self._retry_interrupted = False
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.db() as db:
             db.executescript("""
@@ -61,8 +70,11 @@ class SQLiteStore:
                 "INSERT OR IGNORE INTO chats(id,project,title) VALUES ('archive',?,'Earlier investigations')",
                 (seed.id,),
             )
-            if "chat" not in {r[1] for r in db.execute("PRAGMA table_info(runs)")}:
+            run_columns = {r[1] for r in db.execute("PRAGMA table_info(runs)")}
+            if "chat" not in run_columns:
                 db.execute("ALTER TABLE runs ADD COLUMN chat TEXT NOT NULL DEFAULT 'archive'")
+            if "evidence_digest" not in run_columns:
+                db.execute("ALTER TABLE runs ADD COLUMN evidence_digest TEXT")
             db.execute("CREATE INDEX IF NOT EXISTS runs_chat ON runs(chat)")
 
     def scoped(self, project, thread=None):
@@ -218,8 +230,27 @@ class SQLiteStore:
         finally:
             conn.close()
 
-    def start(self, key, request):
-        request = encode(request)
+    @contextmanager
+    def claim_turn(self, *, retry=False):
+        """Keep a cross-process claim until the browser turn finishes."""
+        path = self.path.resolve()
+        locks = path.with_name(path.name + ".turn-locks")
+        locks.mkdir(exist_ok=True)
+        chat = sha256(self.thread.encode()).hexdigest()
+        # A separate database leaves the workspace writable while the model runs.
+        with closing(sqlite3.connect(locks / chat, timeout=0)) as claim:
+            try:
+                claim.execute("BEGIN EXCLUSIVE")
+            except sqlite3.OperationalError as exc:
+                if exc.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+                    raise
+                raise Conflict("An answer is already in progress.") from exc
+            view = copy(self)
+            view._retry_interrupted = retry
+            yield view
+
+    def start(self, key, request, *, evidence_digest=None):
+        encoded = encode(request)
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             if (
@@ -230,15 +261,31 @@ class SQLiteStore:
                 ).fetchone()
             ):
                 raise Conflict("Activate AI Visibility in this project first.")
-            row = db.execute("SELECT request,result,chat FROM runs WHERE id=?", (key,)).fetchone()
+            row = db.execute(
+                "SELECT request,result,chat,evidence_digest FROM runs WHERE id=?", (key,)
+            ).fetchone()
             if row:
-                if row[0] != request or row[2] != self.thread:
+                stored_request, result, chat, stored_digest = row
+                changed_version = stored_request != encoded
+                if chat != self.thread or (
+                    changed_version
+                    and (
+                        not self._retry_interrupted
+                        or {**json.loads(stored_request), "version": request.get("version")}
+                        != request
+                    )
+                ):
                     raise Conflict("Operation already used with different input")
-                if not row[1]:
+                if result is not None:
+                    return json.loads(result)
+                if not self._retry_interrupted:
                     raise Conflict("Pending or interrupted request. Inspect before repeating.")
-                return json.loads(row[1])
+                if changed_version or stored_digest != evidence_digest:
+                    raise RetryEvidenceChanged
+                return None
             db.execute(
-                "INSERT INTO runs(id,request,chat) VALUES(?,?,?)", (key, request, self.thread)
+                "INSERT INTO runs(id,request,chat,evidence_digest) VALUES(?,?,?,?)",
+                (key, encoded, self.thread, evidence_digest),
             )
 
     def finish(self, key, result):
@@ -328,13 +375,15 @@ class SQLiteStore:
             "revise": sum(v == "revise" for _, _, v in checked),
         }
 
-    def history(self, limit=30):
+    def history(self, limit=30, *, before=None):
         with self.db() as db:
             rows = db.execute(
                 """SELECT r.id,r.request,r.result,r.created,f.seq,f.verdict,f.lesson FROM runs r
                 LEFT JOIN answer_feedback f ON f.seq=(SELECT MAX(seq) FROM answer_feedback WHERE run=r.id)
-                WHERE r.chat=? ORDER BY r.rowid DESC LIMIT ?""",
-                (self.thread, limit),
+                LEFT JOIN runs boundary ON boundary.id=? AND boundary.chat=r.chat
+                WHERE r.chat=? AND (boundary.id IS NULL OR r.rowid < boundary.rowid)
+                ORDER BY r.rowid DESC LIMIT ?""",
+                (before, self.thread, limit),
             ).fetchall()
         return [
             {

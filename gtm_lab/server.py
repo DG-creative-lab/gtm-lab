@@ -14,7 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from gtm_lab.adapters.google_answers import sample
 from gtm_lab.adapters.models import MODEL_ID, MODEL_LABEL, ROUTER_ID, live
-from gtm_lab.adapters.sqlite import Conflict
+from gtm_lab.adapters.sqlite import Conflict, RetryEvidenceChanged
 from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
@@ -47,6 +47,7 @@ class AnswerReview(Value):
 
 class Turn(Question):
     route: Literal["offline", "personal", "openai", "openrouter"] = "offline"
+    retry: bool = False
 
 
 def personal_key():
@@ -239,15 +240,18 @@ def create_app(harness, *, personal=False):
                 raise HTTPException(401, "Connect a key for this provider.")
             model = live(turn.route, key=raw[7:])
         question = Question(text=turn.text, case=case, view=turn.view)
-        engine = Harness(plugin, view, harness.offline_model)
         updates = asyncio.Queue()
 
         async def run():
             try:
-                answer = await engine.ask(
-                    str(operation), question, model, emit=updates.put_nowait, route=turn.route
-                )
+                with view.claim_turn(retry=turn.retry) as claimed:
+                    engine = Harness(plugin, claimed, harness.offline_model)
+                    answer = await engine.ask(
+                        str(operation), question, model, emit=updates.put_nowait, route=turn.route
+                    )
                 updates.put_nowait({"result": answer})
+            except RetryEvidenceChanged as exc:
+                updates.put_nowait({"error": str(exc), "code": "retry_evidence_changed"})
             except Conflict as exc:
                 updates.put_nowait({"error": str(exc)})
             except Exception:  # noqa: BLE001 - keep provider diagnostics private

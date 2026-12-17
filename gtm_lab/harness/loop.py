@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from hashlib import sha256
 
 from pydantic_ai import Agent, ModelRetry, RunContext, Tool, UsageLimits
 from pydantic_ai.exceptions import UsageLimitExceeded
@@ -25,7 +26,12 @@ class Harness:
         request = {"question": question.model_dump(), "version": self.version, "model": name}
         if route:
             request["route"] = route
-        prior = self.store.start(key, request)
+        history = self.store.history(before=key)
+        reviewed = self.store.captures()
+        evidence = json.dumps({"history": history, "reviewed": reviewed}, sort_keys=True)
+        prior = self.store.start(
+            key, request, evidence_digest=sha256(evidence.encode()).hexdigest()
+        )
         if prior is not None:
             return prior
         trace = Trace(emit)
@@ -43,7 +49,7 @@ class Harness:
         try:
             skills = TurnSkills(self.plugin.skills, trace)
             result["skills"] = skills.loads
-            tools = self.plugin.tools(question, self.store.captures())
+            tools = self.plugin.tools(question, reviewed)
 
             def bind(cap):
                 async def call(ctx: RunContext) -> dict:
@@ -61,7 +67,6 @@ class Harness:
                     sequential=True,
                 )
 
-            history = self.store.history()
             catalog = getattr(self.plugin, "lessons", {})
             pins = reminders(history, result, catalog) if model and route else {}
             if pins:

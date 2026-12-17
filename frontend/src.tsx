@@ -52,6 +52,19 @@ import {
   BookOpen,
   FlaskConical,
 } from "lucide-react";
+type WorkspaceView = { project: string; thread: string };
+type TurnRequest = Run["question"] & { route: Route };
+type FailedQuestion = {
+  request: TurnRequest;
+  operation: string;
+  error: string;
+  needsFreshRun: boolean;
+};
+
+function chatKey(project: string, thread: string) {
+  return project + "/" + thread;
+}
+
 type Page =
   | "Evaluation"
   | "Chat"
@@ -289,7 +302,11 @@ function App() {
     [modal, setModal] = useState<Modal>("None"),
     [thread, setThread] = useState(""),
     [draft, setDraft] = useState(""),
-    [pending, setPending] = useState(""),
+    [questionInFlight, setQuestionInFlight] = useState<{
+      text: string;
+      view: WorkspaceView;
+      projectName: string;
+    }>(),
     [calls, setCalls] = useState<ModelCall[]>([]),
     [steps, setSteps] = useState<string[]>([]),
     [error, setError] = useState(""),
@@ -311,8 +328,16 @@ function App() {
     );
   const input = useRef<HTMLTextAreaElement>(null),
     scroll = useRef<HTMLDivElement>(null),
-    latest = useRef(0);
-  const busy = !!pending,
+    latestNavigation = useRef(0),
+    latestRefresh = useRef(0),
+    navigationWaiters = useRef<(() => void)[] | null>(null),
+    workspaceView = useRef<WorkspaceView>({ project: "", thread: "" }),
+    failedQuestions = useRef(new Map<string, FailedQuestion>());
+  const busy = !!questionInFlight,
+    pending =
+      questionInFlight?.view === workspaceView.current
+        ? questionInFlight.text
+        : "",
     project = data?.project,
     hasPlan = !!data?.coverage.planned,
     pid = project?.id || "";
@@ -379,31 +404,78 @@ function App() {
     setError("");
     scroll.current?.scrollTo(0, 0);
   }
+  function selectThread(id: string, project = workspaceView.current.project) {
+    workspaceView.current = { project, thread: id };
+    setThread(id);
+  }
   function fresh(text = "") {
     if (busy) return;
     go("Chat");
-    setDraft(text);
-    setThread("");
-    setBuyer(data?.campaign.default_case || "");
+    const failed = text
+      ? undefined
+      : failedQuestions.current.get(chatKey(pid, ""));
+    setDraft(failed?.request.text || text);
+    if (failed) {
+      setError(failed.error);
+      setView(failed.request.view);
+    }
+    selectThread("");
+    setBuyer(failed?.request.case || data?.campaign.default_case || "");
     setTimeout(() => input.current?.focus(), 30);
   }
-  async function load(
+  const workspaceError =
+    "Couldn’t load the workspace. Check the local server and retry.";
+  async function fetchWorkspace(p: string, t: string): Promise<Workspace> {
+    const res = await fetch(
+      "/api/workspace?" +
+        (p ? "project=" + encodeURIComponent(p) : "") +
+        (t ? "&thread=" + encodeURIComponent(t) : ""),
+    );
+    if (!res.ok) throw Error();
+    return res.json();
+  }
+  async function refreshWorkspace(p: string) {
+    if (p !== workspaceView.current.project) return;
+    const ticket = ++latestRefresh.current;
+    while (ticket === latestRefresh.current) {
+      const waiters = navigationWaiters.current;
+      if (waiters) {
+        await new Promise<void>((resolve) => waiters.push(resolve));
+        continue;
+      }
+      const view = workspaceView.current;
+      if (p !== view.project) return;
+      const navigation = latestNavigation.current;
+      const next = await fetchWorkspace(p, view.thread).catch(() => null);
+      if (ticket !== latestRefresh.current) return;
+      // The requested chat or project can change while the refresh is in flight.
+      if (
+        navigation !== latestNavigation.current ||
+        view !== workspaceView.current
+      )
+        continue;
+      if (next) {
+        setData(next);
+        return next;
+      }
+      setError(workspaceError);
+      return;
+    }
+  }
+  async function refreshCurrentWorkspace() {
+    await refreshWorkspace(pid);
+  }
+  async function navigate(
     p: string,
     t: string,
-    enter = false,
     init = false,
     landing: Page = "Chat",
   ) {
-    const ticket = ++latest.current;
+    const ticket = ++latestNavigation.current;
+    navigationWaiters.current ??= [];
     try {
-      const res = await fetch(
-        "/api/workspace?" +
-          (p ? "project=" + encodeURIComponent(p) : "") +
-          (t ? "&thread=" + encodeURIComponent(t) : ""),
-      );
-      if (!res.ok) throw Error();
-      const next: Workspace = await res.json();
-      if (ticket !== latest.current) return;
+      const next = await fetchWorkspace(p, t);
+      if (ticket !== latestNavigation.current) return;
       setData(next);
       if (
         init &&
@@ -411,69 +483,73 @@ function App() {
         localStorage.getItem("preferredRoute") !== "offline"
       )
         setRoute("personal");
-      if (enter) {
-        const params = new URLSearchParams(window.location.search);
-        const savedResponse =
-          init && params.has("responses") ? params.get("response") || "" : "";
-        let destination: Page = savedResponse ? "Capture queue" : landing;
-        if (init) {
-          if (params.has("evaluation")) destination = "Evaluation";
-          else if (
-            next.project.active &&
-            next.protocols &&
-            params.has("protocols")
-          )
-            destination = "Commerce protocols";
-          else if (
-            next.project.active &&
-            next.merchant &&
-            params.has("merchant")
-          )
-            destination = "Merchant readiness";
-          else if (
-            next.project.active &&
-            next.competition &&
-            params.has("competitors")
-          )
-            destination = "Competitors";
-          else if (Object.keys(next.tasks).length && params.has("responses"))
-            destination = "Capture queue";
-          else if (next.discovery.identity && params.has("products"))
-            destination = "Product matching";
-          else if (params.has("discovery")) destination = "Digital coverage";
-        }
-        go(destination);
-        setRecordSlot(savedResponse);
-        if (
-          init &&
-          new URLSearchParams(window.location.search).get("plan") === "grind"
+      const params = new URLSearchParams(window.location.search);
+      const savedResponse =
+        init && params.has("responses") ? params.get("response") || "" : "";
+      let destination: Page = savedResponse ? "Capture queue" : landing;
+      if (init) {
+        if (params.has("evaluation")) destination = "Evaluation";
+        else if (
+          next.project.active &&
+          next.protocols &&
+          params.has("protocols")
         )
-          startCampaign("", true);
-        setThread(t);
-        setDraft("");
-        const last = t && next.history[0]?.question.case;
-        setBuyer(
-          last && next.campaign.profiles[last]
-            ? last
-            : next.campaign.default_case,
-        );
-        setSlot(Object.keys(next.plan)[0] || "");
+          destination = "Commerce protocols";
+        else if (next.project.active && next.merchant && params.has("merchant"))
+          destination = "Merchant readiness";
+        else if (
+          next.project.active &&
+          next.competition &&
+          params.has("competitors")
+        )
+          destination = "Competitors";
+        else if (Object.keys(next.tasks).length && params.has("responses"))
+          destination = "Capture queue";
+        else if (next.discovery.identity && params.has("products"))
+          destination = "Product matching";
+        else if (params.has("discovery")) destination = "Digital coverage";
       }
+      go(destination);
+      setRecordSlot(savedResponse);
+      if (
+        init &&
+        new URLSearchParams(window.location.search).get("plan") === "grind"
+      )
+        startCampaign("", true);
+      selectThread(t, next.project.id);
+      const key = chatKey(next.project.id, t);
+      const stored = failedQuestions.current.get(key);
+      const saved =
+        stored &&
+        next.history.some((run) => run.id === stored.operation && run.result);
+      if (saved) failedQuestions.current.delete(key);
+      const failed = saved ? undefined : stored;
+      setDraft(failed?.request.text || "");
+      if (failed) {
+        setError(failed.error);
+        setView(failed.request.view);
+      }
+      const last =
+        failed?.request.case || (t && next.history[0]?.question.case);
+      setBuyer(
+        last && next.campaign.profiles[last]
+          ? last
+          : next.campaign.default_case,
+      );
+      setSlot(Object.keys(next.plan)[0] || "");
     } catch {
-      if (latest.current === ticket)
-        setError(
-          "Couldn’t load the workspace. Check the local server and retry.",
-        );
+      if (latestNavigation.current === ticket) setError(workspaceError);
+    } finally {
+      if (latestNavigation.current === ticket) {
+        const waiters = navigationWaiters.current;
+        navigationWaiters.current = null;
+        waiters?.forEach((resume) => resume());
+      }
     }
   }
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    void load(
-      params.get("project") || "",
-      params.get("chat") || "",
-      true,
-      true,
-    );
+    void navigate(params.get("project") || "", params.get("chat") || "", true);
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = light ? "light" : "dark";
@@ -517,7 +593,7 @@ function App() {
       active: !project?.active,
     }).catch(() => null);
     if (!res?.ok) return setError("Couldn’t change the plugin setting.");
-    await load(pid, thread);
+    await refreshWorkspace(pid);
   }
   async function ask() {
     const text = draft.trim();
@@ -545,13 +621,28 @@ function App() {
       return;
     }
     const selected = shopperFor(text, buyer, data!.campaign);
+    const request: TurnRequest = { text, case: selected, view, route };
+    const key = chatKey(pid, thread);
+    const retry = failedQuestions.current.get(key);
+    const unchanged =
+      retry &&
+      !retry.needsFreshRun &&
+      retry.request.text === request.text &&
+      retry.request.case === request.case &&
+      retry.request.view === request.view &&
+      retry.request.route === request.route;
+    const operation = unchanged ? retry.operation : crypto.randomUUID();
+    failedQuestions.current.delete(key);
+    let origin = workspaceView.current;
     setBuyer(selected);
     setError("");
-    setPending(text);
+    setQuestionInFlight({ text, view: origin, projectName: project.name });
     setCalls([]);
     setDraft("");
     setSteps([]);
     let t = thread;
+    let failure = "";
+    let needsFreshRun = false;
     try {
       const base = "/api/projects/" + pid + "/chats";
       if (!t) {
@@ -560,26 +651,34 @@ function App() {
         });
         if (!res.ok) throw Error("Couldn’t start a chat.");
         t = (await res.json()).id;
-        setThread(t);
-        setData((prev) =>
-          prev
-            ? {
-                ...prev,
-                history: [],
-                chats: [{ id: t, title: text.slice(0, 68) }, ...prev.chats],
-              }
-            : prev,
-        );
+        if (origin === workspaceView.current) {
+          selectThread(t);
+          origin = workspaceView.current;
+          setQuestionInFlight({
+            text,
+            view: origin,
+            projectName: project.name,
+          });
+          setData((prev) =>
+            prev?.project.id === pid
+              ? {
+                  ...prev,
+                  history: [],
+                  chats: [{ id: t, title: text.slice(0, 68) }, ...prev.chats],
+                }
+              : prev,
+          );
+        }
       }
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
       };
       if (connection && connection.route === route)
         headers.Authorization = "Bearer " + connection.key;
-      const res = await fetch(base + "/" + t + "/" + crypto.randomUUID(), {
+      const res = await fetch(base + "/" + t + "/" + operation, {
         method: "POST",
         headers,
-        body: JSON.stringify({ text, case: selected, view, route }),
+        body: JSON.stringify(unchanged ? { ...request, retry: true } : request),
       });
       if (!res.ok || !res.body)
         throw Error(
@@ -600,7 +699,12 @@ function App() {
         for (const line of lines) {
           if (!line) continue;
           const event = JSON.parse(line);
-          if (event.error) throw Error(event.error);
+          if (event.error) {
+            needsFreshRun = event.code === "retry_evidence_changed";
+            throw Error(event.error);
+          }
+          if (event.result) completed = true;
+          if (origin !== workspaceView.current) continue;
           if (event.call) setCalls((prev) => [...prev, event.call]);
           if (event.tool)
             setSteps((prev) => [...prev, tools[event.tool] || event.tool]);
@@ -609,7 +713,6 @@ function App() {
               ...prev,
               "Loaded skill · " + event.skill.label,
             ]);
-          if (event.result) completed = true;
         }
       }
       if (!completed)
@@ -617,14 +720,31 @@ function App() {
           "Connection interrupted. Check the saved result before resending.",
         );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Request interrupted.");
-      setDraft(text);
+      failure = e instanceof Error ? e.message : "Request interrupted.";
     } finally {
-      if (t) await load(pid, t);
-      setPending("");
+      const refreshed = t ? await refreshWorkspace(pid) : undefined;
+      if (
+        failure &&
+        !refreshed?.history.some((run) => run.id === operation && run.result)
+      ) {
+        failedQuestions.current.set(chatKey(pid, t), {
+          request,
+          operation,
+          error: failure,
+          needsFreshRun,
+        });
+        const currentView = workspaceView.current;
+        if (currentView.project === pid && currentView.thread === t) {
+          setError(failure);
+          setDraft((current) => current || text);
+        }
+      }
+      setQuestionInFlight(undefined);
       setCalls([]);
       setSteps([]);
-      setTimeout(() => input.current?.focus(), 30);
+      setTimeout(() => {
+        if (origin === workspaceView.current) input.current?.focus();
+      }, 30);
     }
   }
   if (!data || !project)
@@ -658,7 +778,7 @@ function App() {
       key={p.id}
       disabled={busy}
       className={"row " + (pid === p.id ? "selected" : "")}
-      onClick={() => load(p.id, "", true)}
+      onClick={() => navigate(p.id, "")}
     >
       <Folder />
       <span>{p.name}</span>
@@ -676,11 +796,15 @@ function App() {
           "row chatlink " +
           (t.id === thread && page === "Chat" ? "selected" : "")
         }
-        onClick={() => load(pid, t.id, true)}
+        onClick={() => navigate(pid, t.id)}
       >
         <span>{t.title}</span>
       </button>
     ));
+  const sendLabel = failedQuestions.current.get(chatKey(pid, thread))
+    ?.needsFreshRun
+    ? "Run with current evidence"
+    : "Send message";
   const composer = active ? (
     <div className="composer">
       <textarea
@@ -728,7 +852,8 @@ function App() {
         </button>
         <button
           className="send"
-          aria-label="Send message"
+          aria-label={sendLabel}
+          title={sendLabel}
           disabled={!draft.trim() || busy}
           onClick={ask}
         >
@@ -822,7 +947,7 @@ function App() {
               className={"row " + (page === "Competitors" ? "selected" : "")}
               onClick={() => {
                 go("Competitors");
-                void load(pid, thread);
+                void refreshWorkspace(pid);
               }}
             >
               <Scale />
@@ -836,7 +961,7 @@ function App() {
               }
               onClick={() => {
                 go("Merchant readiness");
-                void load(pid, thread);
+                void refreshWorkspace(pid);
               }}
             >
               <Store /> Merchant readiness
@@ -849,7 +974,7 @@ function App() {
               }
               onClick={() => {
                 go("Commerce protocols");
-                void load(pid, thread);
+                void refreshWorkspace(pid);
               }}
             >
               <Network /> Commerce protocols
@@ -1008,7 +1133,7 @@ function App() {
                   model={data.model}
                   key={r.id}
                   save={async (verdict, lesson) => {
-                    const idx = latest.current;
+                    const navigation = latestNavigation.current;
                     const response = await post(
                       "/api/projects/" +
                         pid +
@@ -1019,10 +1144,12 @@ function App() {
                       { verdict, lesson, expected_seq: r.feedback?.seq || 0 },
                     );
                     if (!response.ok) throw Error();
-                    if (idx === latest.current) {
+                    if (
+                      navigation === latestNavigation.current &&
+                      thread === workspaceView.current.thread
+                    )
                       focusRun.current = r.id;
-                      await load(pid, thread);
-                    }
+                    await refreshWorkspace(pid);
                   }}
                   run={r}
                   show={showSlot}
@@ -1030,7 +1157,7 @@ function App() {
                   campaign={data.campaign}
                 />
               ))}
-              {busy && (
+              {pending && (
                 <article>
                   <div className="bubble">{pending}</div>
                   <div className="working" role="status">
@@ -1062,7 +1189,7 @@ function App() {
                   }}
                   open={(chat, id) => {
                     focusRun.current = id;
-                    void load(pid, chat, true);
+                    void navigate(pid, chat);
                   }}
                 />
               )}
@@ -1173,7 +1300,7 @@ function App() {
                     project={pid}
                     data={data.protocols}
                     revision={data.merchant.revision}
-                    refresh={() => load(pid, thread)}
+                    refresh={refreshCurrentWorkspace}
                     merchant={() => go("Merchant readiness")}
                     ask={() => fresh(requests.inspect_commerce_protocols)}
                   />
@@ -1216,7 +1343,7 @@ function App() {
                   initial={slot}
                   recordSlot={recordSlot}
                   clearRecord={() => setRecordSlot("")}
-                  refresh={() => load(pid, thread)}
+                  refresh={refreshCurrentWorkspace}
                   discover={() => go("Digital coverage")}
                   inspect={() => fresh(requests.inspect_responses)}
                 />
@@ -1232,7 +1359,7 @@ function App() {
                       data={data}
                       id={slot}
                       setId={setSlot}
-                      refresh={() => load(pid, thread)}
+                      refresh={refreshCurrentWorkspace}
                     />
                   ) : (
                     <p>Activate AI Visibility to review answers.</p>
@@ -1312,6 +1439,12 @@ function App() {
             </div>
           )}
         </div>
+        {questionInFlight && !pending && (
+          <p className="measure sub" role="status">
+            A question is running in {questionInFlight.projectName}. You can
+            send messages or switch projects once it finishes.
+          </p>
+        )}
         {page === "Chat" && !start && (
           <div className="measure dock">{composer}</div>
         )}
@@ -1373,7 +1506,7 @@ function App() {
                 </button>
                 <Onboarding
                   templates={data.templates}
-                  created={(id) => load(id, "", true)}
+                  created={(id) => navigate(id, "")}
                 />
               </>
             ) : (
@@ -1381,7 +1514,7 @@ function App() {
                 initial={setup.initial}
                 example={setup.example}
                 manual={() => setSetup({ ...setup, advanced: true })}
-                created={(id) => load(id, "", true, false, "Project brief")}
+                created={(id) => navigate(id, "", false, "Project brief")}
               />
             ))}
           {modal === "Context" && (
