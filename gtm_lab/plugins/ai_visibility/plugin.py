@@ -10,6 +10,7 @@ from .domain.study import Study
 from .evaluators.answers import LESSONS, assess_output
 from .evaluators.coverage import coverage
 from .feedback import workspace_board
+from .intent import overview as intent_overview
 from .merchant import readiness, revision
 from .planning import execution_plan
 from .protocols import overview as protocol_overview
@@ -54,6 +55,7 @@ class Visibility:
         board = workspace_board(self.study, entries, self.study.board)
         comparison = intelligence(self.study, entries, board["feedback"])
         return {
+            "intent": intent_overview(self.study),
             "experiment": experiment_overview(
                 self.study, entries, comparison["observations"] if comparison else []
             ),

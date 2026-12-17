@@ -353,3 +353,106 @@ def test_experiment_rejects_partial_pairs(monkeypatch, fault):
     monkeypatch.setattr(ucp, "fetch", fetch)
     with pytest.raises(ValueError, match="retained"):
         discoverability.scan()
+
+
+def test_fixed_intent_query_plan():
+    from gtm_lab.plugins.ai_visibility import query_plans as qp
+
+    assert len(qp.ORDER) == len(set(qp.QUERIES.values())) == 12
+    for i, p in enumerate(qp.PLANS):
+        keys = [p.key + "_original", p.key + "_composting"]
+        assert list(qp.ORDER[2 * i : 2 * i + 2]) == (keys[::-1] if i % 2 else keys)
+        a, b = [qp.QUERIES[key] for key in keys]
+        if i == 0:
+            assert [a, b] == list(qp.SEARCHES.values())
+        else:
+            assert b == "home compostable " + a
+            assert "Preference strength" in p.describe("composting")["omitted"]
+        for key in keys:
+            req = ucp.request_for(key)
+            assert req.full_url == ucp.ENDPOINT
+            params = json.loads(req.data)["params"]
+            assert params["name"] == "search_catalog"
+            assert params["arguments"] == {
+                "catalog": {"query": qp.QUERIES[key], "context": {"address_country": "GB"}},
+                "meta": {"ucp-agent": {"profile": ucp.AGENT}},
+            }
+    assert "Decaf" in qp.PLANS[-1].describe("composting")["omitted"]
+    assert "Nespresso Original" in qp.PLANS[3].describe("original")["omitted"]
+    assert (
+        qp.QUERIES["synonym_original"].replace("capsules", "pods")
+        == qp.QUERIES["category_original"]
+    )
+    assert qp.QUERIES["broad_original"] == qp.QUERIES["synonym_original"].removeprefix("decaf ")
+    with pytest.raises(ValueError):
+        ucp.request_for("arbitrary query")
+
+
+def test_intent_review_stays_with_one_exact_question():
+    from gtm_lab.plugins.ai_visibility import intent
+
+    a, b = ucp.SEARCHES.values()
+    assert intent.interpret("Where can I buy this?")["task"] == "unclear"
+    assert not any(s["key"] == "compost" for s in intent.interpret(a)["signals"])
+    assert all(s["quote"] in b for s in intent.interpret(b)["signals"])
+    assert "Prefer home" in intent.interpret(b)["action"]
+    review = intent.record_review({}, intent.Review(arm="composting", task="fit"))["composting"]
+    assert intent.interpret(a, review)["suggestion"] == "category"
+    assert intent.interpret(b, review)["suggestion"] == "fit"
+    assert intent.interpret(b, review)["proposed"] == "compare"
+
+
+def test_intent_scan_validates_all_rewrites_and_filters(monkeypatch):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    calls = []
+
+    def fetch(key):
+        calls.append(key)
+        if key in ("profile", "list"):
+            return mock_fetch(key)
+        return page(target())
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    result = intent.scan()
+    assert calls == ["profile", "list", *intent.ORDER]
+    assert "PRIVATE" not in json.dumps(result)
+    row = result["trials"][0]
+    assert row["sku"] == "PODTRIAL-D" and row["compost_claim"]
+    bad = {
+        **row,
+        "price": "6.00",
+        "stock": "out_of_stock",
+        "plan": "Required",
+        "compost_claim": False,
+    }
+    assert {
+        "At or above £6",
+        "Subscription required",
+        "Out of stock",
+        "Check home composting claim",
+    } <= set(intent.checks(bad, "composting"))
+    assert "Check home composting claim" not in intent.checks(bad, "original")
+    monkeypatch.setattr(
+        ucp,
+        "fetch",
+        lambda step: page(target(), target()) if step == intent.ORDER[-1] else fetch(step),
+    )
+    with pytest.raises(ValueError, match="retained"):
+        intent.scan()
+
+
+def test_rewrites_keep_missing_rank_unknown():
+    from types import SimpleNamespace
+
+    from gtm_lab.plugins.ai_visibility import intent
+
+    run = json.loads(intent.REFERENCE.read_text())
+    assert run["queries"] == intent.QUERIES
+    run["trials"][0] = intent.measure("full_original", "now", page())
+    run["trials"][1] = intent.measure("full_composting", "now", page(target(False)))
+    report = intent.overview(SimpleNamespace(merchant={"intent": run}))
+    full = report["pairs"][0]
+    assert full["change"] is None
+    assert full["composting"]["position"] == 1 and not full["composting"]["sku"]
+    assert "reversed" not in report["summary"] and "10 of 12" in report["evidence"]

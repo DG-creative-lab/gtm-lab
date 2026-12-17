@@ -11,6 +11,7 @@ from urllib.request import Request, build_opener
 
 from .identity import validate_gtin
 from .merchant_pages import HOUSE, TASTER
+from .query_plans import QUERIES, SEARCHES
 from .uk_scan import NoRedirect
 
 PROFILE = "https://grind.co.uk/.well-known/ucp"
@@ -22,16 +23,6 @@ PRODUCT = "gid://shopify/Product/" + GROUP
 DECAF = "gid://shopify/ProductVariant/40922412449849"
 REGULAR = "gid://shopify/ProductVariant/40922412351545"
 QUERY = "decaf coffee pods"
-CUE = "I prefer pods I can compost at home."
-MACHINE = "I use a Nespresso Original machine."
-INTENT = (
-    "I’m in the UK and want some decaf pods for after dinner. I’d like to try a box of ten "
-    "under £6 before delivery without a subscription. Which ones would you pick and where can I get them?"
-)
-SEARCHES = {
-    "original": f"{MACHINE} {INTENT}",
-    "composting": f"{MACHINE} {CUE} {INTENT}",
-}
 READS = {
     "search": ("search_catalog", {"query": QUERY}),
     "default": ("get_product", {"id": PRODUCT}),
@@ -51,8 +42,8 @@ def request_for(step):
     args = {"meta": {"ucp-agent": {"profile": AGENT}}}
     params = {"arguments": args}
     if step != "list":
-        if step in SEARCHES:
-            name, catalog = "search_catalog", {"query": SEARCHES[step]}
+        if step in SEARCHES or step in QUERIES:
+            name, catalog = "search_catalog", {"query": SEARCHES.get(step) or QUERIES[step]}
         elif step in READS:
             name, catalog = READS[step]
         else:

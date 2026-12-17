@@ -59,6 +59,8 @@ export function suggestions(campaign: Campaign) {
       " in our reviewed answers?",
     check_sources:
       "What do our sources and brand policies say about " + brand + "?",
+    interpret_shopper_intent:
+      "How do query transformations change shopper intent and Grind UCP results? Which requirements get lost?",
     compare_discoverability:
       "Compare the paired UCP searches with our ChatGPT answers. How did the composting preference change discovery of Grind House Decaf?",
     inspect_commerce_protocols:

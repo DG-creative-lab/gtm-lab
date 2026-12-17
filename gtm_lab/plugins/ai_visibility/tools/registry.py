@@ -13,6 +13,7 @@ from ..evaluators.coverage import coverage
 from ..experiments import wording
 from ..feedback import reconcile
 from ..identity import resolution_report
+from ..intent import report as intent_report
 from ..merchant import report as merchant_report
 from ..planning import planning_report
 from ..protocols import report as protocol_report
@@ -26,6 +27,9 @@ class Tools:
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def interpret_shopper_intent(self):
+        return intent_report(self.study)
 
     def compare_discoverability(self):
         return experiment_report(self.study, self.reviewed)
@@ -137,6 +141,7 @@ HANDLERS = {
         Tools.inspect_coverage,
         Tools.check_sources,
         Tools.compare_offers,
+        Tools.interpret_shopper_intent,
         Tools.compare_discoverability,
         Tools.inspect_commerce_protocols,
         Tools.inspect_merchant_readiness,

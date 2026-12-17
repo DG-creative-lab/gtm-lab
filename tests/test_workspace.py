@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 18
+    assert len(data["tools"]) == 19
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 19 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 20 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -454,9 +454,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 20
+    assert len(data["plugin"]["skills"]) == 21
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 18
+    assert len(data["tools"]) == 19
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -2243,3 +2243,65 @@ def test_composting_copy_prompts_keep_the_copy_workflow(client, question):
 def test_paired_search_routes_respect_catalogue_experiment_context(client, question, tool):
     reply = events(send(client, new(client), question))
     assert next(event["tool"] for event in reply if "tool" in event) == tool
+
+
+def test_intent_review_repeat_and_isolation(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    path = "/api/projects/grind/merchant"
+    before = client.get("/api/workspace").json()
+    ref = before["intent"]
+    assert [p["change"] for p in ref["pairs"]] == [2, -5, -1, -2, -5, 0]
+    assert "reversed" in ref["summary"] and "12 of 12" in ref["evidence"]
+    assert {ref["readings"][k]["prompt"] for k in ref["readings"]} == set(
+        before["experiment"]["queries"].values()
+    )
+    calls = []
+
+    def scan():
+        calls.append(1)
+        if len(calls) > 1:
+            raise ValueError("Previous results retained.")
+        return {**json.loads(intent.REFERENCE.read_text()), "origin": "Project run"}
+
+    monkeypatch.setattr(intent, "scan", scan)
+    action = {"action": "review_intent", "revision": before["merchant"]["revision"]}
+    for bad in (
+        {},
+        {"review": {"arm": "original", "task": "buy now"}},
+        {"query": "private"},
+        {"action": "intent", "content": "private"},
+    ):
+        assert client.post(path, json={**action, **bad}).status_code == 422
+    action["review"] = {"arm": "original", "task": "unclear"}
+    saved = client.post(path, json=action)
+    assert saved.status_code == 200 and "intent_reviews" not in saved.json()
+    assert client.post(path, json=action).status_code == 409
+    reply = events(
+        send(client, new(client), "Compare shopper intent and query transformations on UCP")
+    )[-1]["result"]
+    assert reply["skills"][0]["id"] == "shopper_intent"
+    report = reply["report"]["intent"]
+    assert report["readings"]["original"]["proposed"] == "compare"
+    assert report["readings"]["original"]["suggestion"] is None
+    assert "Hold the recommendation" in reply["report"]["answer"]
+    assert report["readings"]["composting"] == ref["readings"]["composting"]
+    assert not calls
+    body = {"action": "intent", "revision": saved.json()["revision"]}
+    assert client.post(path, json=body).status_code == 200
+    now = client.get("/api/workspace").json()
+    assert now["intent"] == {**report, "origin": "Project run"}
+    assert (
+        client.post(path, json={**body, "revision": now["merchant"]["revision"]}).status_code == 422
+    )
+    assert client.get("/api/workspace").json()["intent"] == now["intent"]
+    for key in ("entries", "coverage", "experiment", "protocols", "discovery"):
+        assert before[key] == now[key]
+    pid = client.post("/api/projects", json={"name": "Another", "template": "grind"}).json()["id"]
+    assert client.get("/api/workspace?project=" + pid).json()["intent"] == ref
+    pid = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    assert client.get("/api/workspace?project=" + pid).json()["intent"] is None
+    assert client.post(f"/api/projects/{pid}/merchant", json=body).status_code == 409
+    assert len(calls) == 2

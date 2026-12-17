@@ -9,7 +9,12 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if compare and (
+    if compare and re.search(
+        r"(?:shopper|shopping|user|search|customer) intent|intent interpretation|query (?:transformation|rewrit|expansion)|(?:shorten|rewrit|transform|rephras).*(?:quer|search|prompt|question)|(?:lost|dropped|omitted) (?:constraints|requirements)|pods (?:vs|versus) capsules",
+        q,
+    ):
+        path = ["interpret_shopper_intent"]
+    elif compare and (
         re.search(
             r"\b(?:catalog(?:ue)? (?:discoverability|experiment)|compare discoverability|"
             r"discoverability experiment|compost(?:ability|ing) experiment)\b",

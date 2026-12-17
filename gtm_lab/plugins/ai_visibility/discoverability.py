@@ -9,6 +9,7 @@ from . import ucp
 from .competitors import observations
 from .feedback import reconcile
 from .identity import listings
+from .query_plans import CUE
 
 REFERENCE = Path(__file__).resolve().parents[3] / "data/examples/grind-discoverability.json"
 ORDER = ("original", "composting", "composting", "original")
@@ -73,7 +74,7 @@ def measure(step, at, payload):
     }
 
 
-def scan():
+def run_searches(order, queries, measure_trial, failure):
     """Keep complete runs together. No retries, previous-run substitutions or user text."""
     try:
         profile = ucp.fetch("profile")
@@ -83,25 +84,32 @@ def scan():
         if "search_catalog" not in ucp.tools(listing):
             raise ValueError("No public search")
         trials = []
-        for step in ORDER:
+        for step in order:
             at = datetime.now(UTC).isoformat()
-            trials.append(measure(step, at, ucp.fetch(step)))
+            trials.append(measure_trial(step, at, ucp.fetch(step)))
     except ucp.FAILURES as exc:
-        raise ValueError(
-            "Could not verify all four searches. Previous experiment retained."
-        ) from exc
+        raise ValueError(failure) from exc
     return {
         "origin": "Project run",
         "profile": ucp.PROFILE,
         "agent": ucp.AGENT,
         "version": ucp.VERSION,
         "country": "GB",
-        "queries": ucp.SEARCHES,
+        "queries": queries,
         "tool": "search_catalog",
         "profile_digest": ucp.digest(profile),
         "tools_digest": ucp.digest(listing),
         "trials": trials,
     }
+
+
+def scan():
+    return run_searches(
+        ORDER,
+        ucp.SEARCHES,
+        measure,
+        "Could not verify all four searches. Previous experiment retained.",
+    )
 
 
 def compare(a, b):
@@ -201,7 +209,7 @@ def report(study, entries):
         return {"title": title, "answer": "Select a UK Grind decaf pod project."}
     date = data["pairs"][0]["original"]["at"][:10]
     parts = [
-        f"{date} · Grind UCP · GB · First page. Added “{ucp.CUE}”",
+        f"{date} · Grind UCP · GB · First page. Added “{CUE}”",
         data["summary"],
         data["evidence"],
     ]
