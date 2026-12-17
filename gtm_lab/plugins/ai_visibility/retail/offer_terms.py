@@ -150,24 +150,29 @@ def negative_subject(text):
         rf"(?:is|are|was|were) {modifiers}(?:compatible with|suitable for|designed for)) "
         rf"(?:the )?{MACHINE}"
     )
-    # The order matters. A seller can charge for a pod, or a pod can
-    # have a seller's fee in its description and still be the subject.
-    product = (
-        r"\b(?:pods?|capsules?|blends?|packs?|products?|roasts?|varieties|variety|that|which)\b"
+    # Only a commercial action can move the negative scope away from the
+    # machine claim. "Discount pack" and "pack discount" are both noun phrases.
+    transaction = re.compile(
+        r"\b(?:charges?|pays?|adds?|waives?|imposes?|levies|sells?|applies|apply|"
+        r"covers?|includes?|offers?|provides?)\b"
     )
-    transaction = (
-        r"\b(?:charges?|pays?|adds?|waives?|imposes?|levies|sells?|"
-        r"applies to|apply to|covers?|includes?|offers? (?:free|a|any)|provides?|discounts?|vouchers?|promotions?|coupons?)\b"
-    )
-    for clause in re.split(r"[.!?;,]|\b(?:but|however|yet)\b", text):
-        for subject in re.split(r"\b(?:neither|nor)\b", clause)[1:]:
-            match = re.search(rf"\b{predicate}", subject)
-            if not match:
-                continue
+    # Preserve coordinated objects ("on pods, nor on capsules that work").
+    # A relative description following the sale is distinct from a relative
+    # description of a pod that precedes the sale ("pod that we charge for").
+    for clause in re.split(r"[.!?;]|,(?!\s*(?:nor|or)\b)|\b(?:but|however|yet)\b", text):
+        negative = re.search(r"\b(?:neither|nor)\b", clause)
+        if not negative:
+            continue
+        subject = clause[negative.end() :]
+        for match in re.finditer(rf"\b{predicate}", subject):
             before = subject[: match.start()]
-            head = re.split(product, before, maxsplit=1)[0]
-            if not re.search(transaction, head):
-                return True
+            action = transaction.search(before)
+            if action and re.search(
+                r"\b(?:that|which|who|designed to|made to|intended to|built to|tested to)\b",
+                before[action.end() :],
+            ):
+                continue
+            return True
     return False
 
 
