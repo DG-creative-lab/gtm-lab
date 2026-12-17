@@ -8,7 +8,7 @@ from pathlib import Path
 from gtm_lab.adapters.models import live
 from gtm_lab.server import personal_key
 
-from . import adaptive
+from . import adaptive, selection
 from .agent import Brief, investigate, retailer_session
 
 
@@ -22,18 +22,25 @@ def main():
         type=Path,
         help="Restrict searches to one saved result. Listing reads remain live.",
     )
-    parser.add_argument(
+    strategies = parser.add_mutually_exclusive_group()
+    strategies.add_argument(
+        "--select",
+        action="store_true",
+        help="Choose the next Sous Chef batch from observed evidence.",
+    )
+    strategies.add_argument(
         "--adaptive",
         action="store_true",
         help="Use live Sous Chef navigation and report sample coverage.",
     )
     args = parser.parse_args()
     brief = Brief.model_validate_json(args.brief.read_text())
-    if args.adaptive and (args.saved_search or brief.retailer != "Sous Chef UK"):
+    if (args.adaptive or args.select) and (args.saved_search or brief.retailer != "Sous Chef UK"):
         parser.error("Adaptive discovery requires live Sous Chef UK")
+    session_type = selection.Session if args.select else adaptive.Session
     session = (
-        adaptive.Session(brief)
-        if args.adaptive
+        session_type(brief)
+        if args.adaptive or args.select
         else retailer_session(
             brief, json.loads(args.saved_search.read_text()) if args.saved_search else None
         )

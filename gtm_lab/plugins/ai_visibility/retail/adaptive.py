@@ -136,19 +136,27 @@ class Session(souschef.Session):
         try:
             html = self.search_reader(url)
             rows = nav.read(html, url)
-            if any(self.hits.get(k, v) != v for k, v in rows.items()):
-                raise ValueError("Inconsistent search cards")
-            plausible = [k for k, v in rows.items() if self._plausible(v)]
+            event["digest"] = sha256(html.encode()).hexdigest()
+            self._remember(nav)
+            for path in sorted(nav.shelves, key=lambda p: -nav.shelves[p])[:4]:
+                self._offer("", path, 1)
+            if nav.has_next:
+                self._offer(nav.term, nav.path, nav.page + 1)
+            return self._merge(event, rows, len(nav.rows) - len(rows))
         except ERRORS as exc:
             event["error"] = failure(exc)
             return event
+
+    def _remember(self, nav):
+        """Baseline discards cards outside the first batch."""
+
+    def _merge(self, event, rows, withheld):
+        if any(self.hits.get(k, v) != v for k, v in rows.items()):
+            raise ValueError("Inconsistent search cards")
+        plausible = [k for k in rows if self._plausible(rows[k])]
         fresh = [k for k in rows if k not in self.hits]
         new = [k for k in plausible if k not in self.hits]
         self.hits.update(rows)
-        for path in sorted(nav.shelves, key=lambda p: -nav.shelves[p])[:4]:
-            self._offer("", path, 1)
-        if nav.has_next:
-            self._offer(nav.term, nav.path, nav.page + 1)
         routes = {
             k: {"source": term or path.split("/")[-1], "page": page}
             for k, (term, path, page) in self.routes.items()
@@ -156,12 +164,11 @@ class Session(souschef.Session):
         }
         event.update(
             ids=list(rows),
-            digest=sha256(html.encode()).hexdigest(),
             candidates=plausible,
             added=len(fresh),
             overlap=len(rows) - len(fresh),
             new_candidates=len(new),
-            withheld=len(nav.rows) - len(rows),
+            withheld=withheld,
             routes=routes,
         )
         return {

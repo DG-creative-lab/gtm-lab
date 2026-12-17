@@ -13,7 +13,7 @@ from pydantic_ai import Agent, Tool, UsageLimits
 from gtm_lab.contracts import Name, Text, Value
 from gtm_lab.harness.activity import activity_hook
 
-from . import adaptive, souschef
+from . import adaptive, selection, souschef
 from .waitrose import Session
 
 SKILL = Path(__file__).with_name("SKILL.md")
@@ -116,7 +116,9 @@ async def investigate(brief, model, session=None):
     adaptive_run = isinstance(session, adaptive.Session)
     if adaptive_run and session.brief != brief:
         raise ValueError("Different discovery brief")
-    instructions = (SKILL.with_name("ADAPTIVE.md") if adaptive_run else SKILL).read_text()
+    selector = isinstance(session, selection.Session)
+    skill = SKILL.with_name("ADAPTIVE.md") if adaptive_run else SKILL
+    instructions = (SKILL.with_name("SELECTION.md") if selector else skill).read_text()
     calls = []
     start = monotonic()
     record = {
@@ -140,7 +142,7 @@ async def investigate(brief, model, session=None):
         output_type=Decision,
         retries=0,
         tools=[
-            Tool(session.search_products, sequential=True),
+            Tool(session.retrieve_next if selector else session.search_products, sequential=True),
             Tool(session.inspect_products, sequential=True),
         ],
         capabilities=[activity_hook(calls, lambda event: None)],
@@ -167,6 +169,9 @@ async def investigate(brief, model, session=None):
         record["coverage"] = adaptive.estimate(
             session.searches, session.pages, admit(brief, session.pages, session.pages)
         )
+    if selector:
+        record["strategy"] = "selector-v1"
+        record["coverage"]["withheld"] = selection.sample(session.searches)
     record["finished"] = datetime.now(UTC).isoformat()
     record["seconds"] = round(monotonic() - start, 2)
     return record

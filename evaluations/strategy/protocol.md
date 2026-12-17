@@ -1,0 +1,9 @@
+# Strategy selection test
+
+Freeze the selector before collecting a new reference. Use the same model, three discovery steps of at most 18 distinct cards each, five model requests including the decision and at most twelve inspected SKUs. A subsequent batch on a cached page consumes a full step. Count HTTP reads separately. No fallback searches or repeat live turns to improve results.
+
+**Policy.** Start with the brief product. Stop when discovery or inspection capacity is full. Prefer continuing the current page if it still has withheld cards, yielded new candidates and had more new listings than repeats. Otherwise try the first relevant observed collection before revisiting a keyword source. Advance a productive, exhausted page through an offered link. Refine by pack size after sparse or repetitive results. Other shelves and broader terms are fallbacks. The conservative price and pack screen permits unknown sizes. These are engineering heuristics.
+
+**Development replay.** Use the recorded crisps search and shelf as a common prefix. Compare the recorded next page, a previously recorded size query and cards 19–36 of a separately captured shelf with the same first 18 IDs. Count distinct eligible IDs retrieved. Do not infer product inspection or acceptance for the replay. The developers know this case. Its outcome cannot estimate transfer.
+
+**Fresh test.** Freeze a new fictional Sous Chef brief and a separately researched category reference before one model run. Do not pass reference rows, previous answers, retail links, expected counts or choices based on hidden cards to the model. Score exact IDs after discovery, inspection, nomination and verification. Report unjudged IDs, unsupported proposals, failed reads, elapsed time and token counts. Preserve incomplete results. A single fresh run is a transfer check and cannot establish comparative superiority.
