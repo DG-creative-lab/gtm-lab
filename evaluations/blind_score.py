@@ -5,6 +5,7 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
+from evaluations import adaptive
 from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit
 from gtm_lab.plugins.ai_visibility.retail.waitrose import (
     MAX_PAGES,
@@ -51,6 +52,8 @@ def score(run):
         or len(run["pages"]) > MAX_PAGES
     ):
         raise ValueError("Discovery exceeded the budget")
+    if run.get("strategy") == "adaptive" or "coverage" in run:
+        adaptive.validate(run)
     if run.get("mode") == "saved-search":
         term, digest, hits = snapshot(
             frozen(
@@ -174,7 +177,11 @@ def dashboard():
             },
         }
 
-    second_run = json.loads((REFERENCE.parent / "sous-chef/live.json").read_text())
+    second_run = frozen(
+        REFERENCE.parent / "sous-chef/live.json",
+        "0e7cd01deae7e0502082b7f55b155c904482bfe17117a840223301ccfefbc64e",
+    )
+    experiment = json.loads((REFERENCE.parent / "sous-chef/adaptive.json").read_text())
     second = score(second_run)
     replay = admit(
         Brief.model_validate(diagnostic["brief"]), diagnostic["selected"], diagnostic["pages"]
@@ -199,6 +206,7 @@ def dashboard():
         query.update(added=len(added), eligible=len(added & eligible))
         seen.update(added)
     return {
+        "adaptive": adaptive.compare(second_run, experiment, second, score(experiment)),
         "second": new,
         "replay": sum(not issues for issues in replay.values()),
         "checks": [len(s["ids"]) for s in smoke["searches"]],

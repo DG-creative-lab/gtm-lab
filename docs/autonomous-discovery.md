@@ -2,7 +2,9 @@
 
 [Open the studies](http://127.0.0.1:8774/?evaluation=blind) · [Frozen brief](../data/examples/blind-brief.json) · [Research protocol](../evaluations/blind/protocol.md) · [Analyst skill](../gtm_lab/plugins/ai_visibility/retail/SKILL.md)
 
-## New live study · Sous Chef UK, 17 December 2026
+See the [adaptive follow-up](adaptive-discovery.md) for a same-budget comparison of category navigation and keyword search.
+
+## First live Sous Chef study · UK, 17 December 2026
 
 The [fictional brief](../data/examples/blind-crisps.json) asks for one in-stock 125g bag of potato crisps for £4.90 or less, any flavour. The evaluator reviewed both pages of the [Sous Chef category](https://www.souschef.co.uk/collections/crisps-tortilla-chips), screened 79 shelf cards and inspected 12 plausible product pages. Six offers qualified. This [reference](../evaluations/blind/sous-chef/reference.json) and [protocol](../evaluations/blind/sous-chef/protocol.md) were frozen before the analyst ran. As in the first study, the two paths share a retailer and the reference has no second human reviewer.
 

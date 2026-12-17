@@ -1,3 +1,4 @@
+import { AdaptiveStudy, type Comparison } from "./AdaptiveStudy";
 import { useEffect, useState } from "react";
 
 type Run = {
@@ -39,6 +40,7 @@ type Study = {
 };
 
 type Archive = Study & {
+  adaptive: Comparison;
   diagnostic: Run;
   checks: number[];
   replay: number;
@@ -50,7 +52,7 @@ const percent = (value: number) =>
 export function BlindStudy() {
   const [archive, setStudy] = useState<Archive>(),
     [error, setError] = useState(false);
-  const [view, setView] = useState("crisps"),
+  const [view, setView] = useState("adaptive"),
     [all, setAll] = useState(false);
   useEffect(() => {
     fetch("/terra-blind.json")
@@ -64,16 +66,17 @@ export function BlindStudy() {
         {error ? "Couldn’t open this study." : "Opening discovery results…"}
       </p>
     );
-  const crisps = view === "crisps",
+  const crisps = view === "crisps" || view === "adaptive",
     saved = view === "saved";
   const study = crisps ? archive.second : archive;
   const run = saved ? archive.diagnostic : study.live;
   const rows = study.rows.filter((r) => all || !r.exclude);
-  return (
-    <section className="evaluation">
+  const header = (
+    <>
       <div className="filters" role="group" aria-label="Discovery studies">
         {[
-          ["crisps", "Sous Chef · Live"],
+          ["adaptive", "Sous Chef · Adaptive"],
+          ["crisps", "Sous Chef · Keywords"],
           ["saved", "Waitrose · Diagnostic"],
           ["original", "Waitrose · First attempt"],
         ].map(([key, label]) => (
@@ -90,11 +93,26 @@ export function BlindStudy() {
         ))}
       </div>
       <div className="evalMeta">
-        <span>{crisps ? "SOUS CHEF UK" : "WAITROSE UK"} / BLIND DISCOVERY</span>
+        <span>
+          {crisps ? "SOUS CHEF UK" : "WAITROSE UK"} /{" "}
+          {view === "adaptive" ? "SAME-BRIEF RETEST" : "BLIND DISCOVERY"}
+        </span>
         <span>
           {study.reviewed} · {study.model}
         </span>
       </div>
+    </>
+  );
+  if (view === "adaptive")
+    return (
+      <section className="evaluation">
+        {header}
+        <AdaptiveStudy study={archive.adaptive} reference={study.reference} />
+      </section>
+    );
+  return (
+    <section className="evaluation">
+      {header}
       <h1>
         Which products compete with{" "}
         {crisps ? "Moorfield Kitchen" : "Fieldstone Pantry"}?

@@ -1,4 +1,142 @@
 {
+  "adaptive": {
+    "previous": {
+      "requests": 5,
+      "reads": 3,
+      "cards": 54,
+      "distinct": 34,
+      "inspected": 5,
+      "accepted": 5,
+      "precision": 1.0,
+      "recall": 0.8333333333333334,
+      "seconds": 16.64,
+      "tokens": {
+        "input": 10274,
+        "cached": 5934,
+        "output": 213
+      }
+    },
+    "current": {
+      "requests": 5,
+      "reads": 3,
+      "cards": 54,
+      "distinct": 41,
+      "inspected": 8,
+      "accepted": 5,
+      "precision": 1.0,
+      "recall": 0.8333333333333334,
+      "seconds": 14.12,
+      "tokens": {
+        "input": 9560,
+        "cached": 5251,
+        "output": 218
+      }
+    },
+    "coverage": {
+      "distinct": 41,
+      "screened_in": 9,
+      "checked": 8,
+      "inspection_fraction": 0.8888888888888888,
+      "unresolved": [
+        "VO0013"
+      ],
+      "supported": [
+        "BD0030",
+        "BD0186",
+        "VE0009",
+        "VE0021",
+        "VE0022"
+      ],
+      "withheld": 43,
+      "failed": 0,
+      "market_recall": null
+    },
+    "eligible": 6,
+    "steps": [
+      {
+        "source": "potato crisps",
+        "page": 1,
+        "added": 18,
+        "overlap": 0,
+        "candidates": 2,
+        "matches": 2,
+        "withheld": 0
+      },
+      {
+        "source": "crisps tortilla chips",
+        "page": 1,
+        "added": 10,
+        "overlap": 8,
+        "candidates": 3,
+        "matches": 3,
+        "withheld": 32
+      },
+      {
+        "source": "crisps tortilla chips",
+        "page": 2,
+        "added": 13,
+        "overlap": 5,
+        "candidates": 4,
+        "matches": 0,
+        "withheld": 11
+      }
+    ],
+    "swaps": [
+      {
+        "term": "crisps",
+        "hits": 5
+      },
+      {
+        "term": "crisps 125g",
+        "hits": 6
+      }
+    ],
+    "remaining": 3,
+    "rows": [
+      {
+        "name": "Torres Vinegar Crisps, 125g",
+        "url": "https://www.souschef.co.uk/products/torres-vinegar-crisps",
+        "before": true,
+        "after": true,
+        "seen": true
+      },
+      {
+        "name": "Torres Black Truffle Potato Crisps",
+        "url": "https://www.souschef.co.uk/products/crisps-with-black-truffle?variant=40055580229690",
+        "before": true,
+        "after": true,
+        "seen": true
+      },
+      {
+        "name": "Bret's Carbonara Crisps, 125g",
+        "url": "https://www.souschef.co.uk/products/brets-carbonara-crisps",
+        "before": true,
+        "after": true,
+        "seen": true
+      },
+      {
+        "name": "Bret's Garlic & Parsley Butter Crisps, 125g",
+        "url": "https://www.souschef.co.uk/products/brets-garlic-parsley-butter-crisps",
+        "before": false,
+        "after": true,
+        "seen": true
+      },
+      {
+        "name": "Bret's Curry Crisps, 125g",
+        "url": "https://www.souschef.co.uk/products/brets-curry-crisps",
+        "before": true,
+        "after": true,
+        "seen": true
+      },
+      {
+        "name": "Bret's Mushroom Crisps, 125g",
+        "url": "https://www.souschef.co.uk/products/brets-mushroom-crisps",
+        "before": true,
+        "after": false,
+        "seen": false
+      }
+    ]
+  },
   "second": {
     "model": "gpt-6.1-terra",
     "reviewed": "2026-12-17",

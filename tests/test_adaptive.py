@@ -4,10 +4,11 @@ import asyncio
 import json
 from html import escape
 
+import pytest
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from evaluations.blind_score import BRIEF
+from evaluations.blind_score import BRIEF, REFERENCE, dashboard, score
 from gtm_lab.plugins.ai_visibility.retail import adaptive
 from gtm_lab.plugins.ai_visibility.retail.agent import Brief, investigate
 
@@ -160,3 +161,48 @@ def test_agent_can_stop_early_and_report_partial_coverage():
     assert result["coverage"]["supported"] == ["P5"]
     assert result["coverage"]["inspection_fraction"] == 0.5
     assert result["coverage"]["market_recall"] is None
+
+
+def test_equal_budget_and_regression():
+    comparison = dashboard()["adaptive"]
+    for arm in ("previous", "current"):
+        data = comparison[arm]
+        assert (data["requests"], data["reads"], data["cards"]) == (5, 3, 54)
+        assert data["precision"] == 1 and data["recall"] == 5 / 6
+    assert [row["matches"] for row in comparison["steps"]] == [2, 3, 0]
+    assert comparison["coverage"]["inspection_fraction"] == 8 / 9
+    assert comparison["coverage"]["withheld"] == 43
+    changed = {
+        row["name"]: row["after"] for row in comparison["rows"] if row["before"] != row["after"]
+    }
+    assert changed == {
+        "Bret's Garlic & Parsley Butter Crisps, 125g": True,
+        "Bret's Mushroom Crisps, 125g": False,
+    }
+    assert comparison["swaps"] == [
+        {"term": "crisps", "hits": 5},
+        {"term": "crisps 125g", "hits": 6},
+    ]
+
+
+@pytest.mark.parametrize(
+    "change", ["coverage", "cards", "overlap", "route", "candidates", "budget"]
+)
+def test_detect_unfounded_success(change):
+    run = json.loads((REFERENCE.parent / "sous-chef/adaptive.json").read_text())
+    assert score(run)["metrics"]["admitted"]["missed"] == ["VE0029"]
+    last = run["searches"][-1]
+    if change == "coverage":
+        run["coverage"]["market_recall"] = 1
+    elif change == "cards":
+        last["ids"].append("VE0029")
+    elif change == "overlap":
+        last["overlap"] = 0
+    elif change == "route":
+        last["query"] = "route-99"
+    elif change == "candidates":
+        last["candidates"].append("VE0029")
+    else:
+        run["searches"].append(last)
+    with pytest.raises(ValueError):
+        score(run)
