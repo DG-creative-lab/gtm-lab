@@ -3,6 +3,8 @@
 import argparse
 import asyncio
 import json
+import re
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
@@ -44,9 +46,21 @@ class Batch(Value):
 
 
 class Session:
-    def __init__(self, reader=uk_scan._read_html):
-        self.base = baseline()
+    def __init__(self, reader=uk_scan._read_html, *, previous=None):
+        raw = (previous or BASE).read_bytes()
+        self.digest = sha256(raw).hexdigest()
+        self.base = json.loads(raw) if previous else baseline()
         self.brief = cr.PodBrief.model_validate(self.base["brief"])
+        if (
+            self.base["policy"] not in ("pods-v1", cr.POLICY)
+            or self.base["status"] != "complete"
+            or self.base["mode"] != "live"
+            or self.base["coverage"]
+            != cr.estimate(
+                self.brief, self.base["searches"], self.base["pages"], self.base["selected"]
+            )
+        ):
+            raise ValueError("Use a complete cross-retailer observation")
         self.reader = reader
         self.events = []
         self.pages = {}
@@ -64,7 +78,8 @@ class Session:
             self.items[f"{kind}{index}"] = offer["id"]
 
     def pending(self):
-        return [k for k in self.items if k not in self.pages and k not in self.checks]
+        used = {k for b in self.events for k in b["listings"] + b["sources"]}
+        return [k for k in self.items if k not in used]
 
     def queue(self):
         rows = []
@@ -85,8 +100,57 @@ class Session:
 
     def required(self):
         return {
-            kind: min(limit, sum(k.startswith(kind) for k in self.pending()))
+            kind: min(
+                limit,
+                (11 - len(self.pages)) if kind == "L" else (5 - len(self.checks)),
+                sum(k.startswith(kind) for k in self.pending()),
+            )
             for kind, limit in (("L", 4), ("C", 2))
+        }
+
+    def suggest(self):
+        """Rank cards using only the visible queue and evidence released in earlier batches."""
+        supply = Counter(
+            o["shop"] for o in self.base["coverage"]["offers"] if o["state"] == "Verified"
+        )
+        for h in [*self.pages, *self.checks]:
+            if not self.finding(h)["issues"]:
+                supply[self.items[h].partition(":")[0]] += 1
+
+        def rank(card):
+            name = card["name"].casefold()
+            original = bool(re.search(r"\bnespresso[®*\s-]+original\b(?! blend)", name))
+            pack = cr.counts(name) == [self.brief.pack]
+            price = card["price"]
+            cost = (
+                int(price[1:].replace(".", ""))
+                if re.fullmatch(r"£[1-9]\d{0,3}\.\d\d", price)
+                else 1000000
+            )
+            return (
+                not (original and pack),
+                "home compostable" not in name,
+                not original,
+                not pack,
+                cost,
+                card["id"],
+            )
+
+        listings = [c for c in self.queue() if c["id"].startswith("L")]
+        sources = [c for c in self.queue() if c["id"].startswith("C")]
+        needed = self.required()
+        picks = sorted(listings, key=rank)[: needed["L"]]
+        if picks:
+            probe = min(listings, key=lambda c: (supply[c["shop"]], rank(c)))
+            if not any(c["shop"] == probe["shop"] for c in picks):
+                picks[-1] = probe
+        checks = sorted(
+            sources, key=lambda c: (c["authority"] != "brand", supply[c["shop"]], c["id"])
+        )
+        return {
+            "listings": [c["id"] for c in picks],
+            "sources": [c["id"] for c in checks[: needed["C"]]],
+            "objective": "Prefer explicit machine and pack evidence, then home claims and lower cost. Include a low-coverage seller and favour brand sources.",
         }
 
     def _read(self, handle):
@@ -123,6 +187,8 @@ class Session:
             )
         ):
             raise ValueError("Select exactly the requested counts of distinct pending IDs.")
+        if not any(need.values()):
+            raise ValueError("No remaining checks")
         self.events.append(batch.model_dump())
         if saved is None:
             with ThreadPoolExecutor(max_workers=3) as pool:
@@ -147,7 +213,12 @@ class Session:
                 "required": self.required(),
                 "pending": self.pending(),
             }
-        return {"results": results, "required": self.required(), "pending": self.pending()}
+        return {
+            "results": results,
+            "required": self.required(),
+            "pending": self.pending(),
+            "suggestion": self.suggest(),
+        }
 
     def finding(self, h):
         if h in self.pages:
@@ -156,10 +227,12 @@ class Session:
         page = self.base["pages"][self.items[h]]
         check = self.checks[h]
         issues = list(page["issues"])
+        route = compatibility.ROUTES[page["gtin"]]
+        if check["source"] != route.url or check["publisher"] != route.publisher:
+            raise ValueError("Source conflict")
         if check["support"] == "confirmed":
-            route = compatibility.ROUTES[page["gtin"]]
             if (
-                check["source"] != route.url
+                check.get("claim") != route.unconditional_claim
                 or check.get("gtin") != page["gtin"]
                 or not check.get("digest")
                 or not check.get("claim")
@@ -177,7 +250,7 @@ class Session:
 
     def report(self, selected):
         pages = deepcopy(self.base["pages"])
-        accepted = list(self.base["selected"])
+        accepted = [o["id"] for o in self.base["coverage"]["offers"] if o["state"] == "Verified"]
         eligible = []
         for handle in [*self.pages, *self.checks]:
             key = self.items[handle]
@@ -212,7 +285,8 @@ async def investigate(model, session, *, now=None):
     calls = []
     instructions = SKILL.read_text()
     record = {
-        "baseline": DIGEST,
+        "baseline": session.digest,
+        "guidance": "visible-cards-v1",
         "started": started.isoformat(),
         "model": model.model_name,
         "policy": cr.POLICY,
@@ -239,6 +313,7 @@ async def investigate(model, session, *, now=None):
             s["shop"]: s["verified"] for s in session.base["coverage"]["sources"]
         },
         "queue": session.queue(),
+        "suggestion": session.suggest(),
         "required": session.required(),
     }
     try:
@@ -248,7 +323,7 @@ async def investigate(model, session, *, now=None):
             timeout=150,
         )
         record.update(selected=outcome.output.selected_ids, limitations=outcome.output.limitations)
-        if not session.pending():
+        if not any(session.required().values()):
             record["status"] = "complete"
     except Exception as exc:  # noqa: BLE001
         record["error"] = type(exc).__name__
@@ -262,14 +337,22 @@ def main():
     from gtm_lab.server import personal_key
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--from-run",
+        type=Path,
+        help="Use a recent trusted local UK pod run instead of the frozen example.",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--allow-paid", action="store_true", required=True)
     args = parser.parse_args()
     key = personal_key()
     if not key:
         parser.error("Personal connection unavailable")
+    session = Session(previous=args.from_run)
+    if not fresh(session.base, datetime.now(UTC)) or not session.pending():
+        parser.error("Supply a recent run with outstanding checks via --from-run")
     with args.output.open("x") as out:
-        run = asyncio.run(investigate(live("openai", key=key), Session()))
+        run = asyncio.run(investigate(live("openai", key=key), session))
         json.dump(run, out, ensure_ascii=False, indent=2)
         out.write("\n")
     print(
@@ -281,6 +364,8 @@ def main():
         len(run["checks"]),
         "sources",
     )
+    if run["status"] != "complete":
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

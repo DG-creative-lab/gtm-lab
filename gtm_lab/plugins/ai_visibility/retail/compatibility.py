@@ -18,6 +18,7 @@ class Route:
     kind: str
     brand: str
     term: str
+    unconditional_claim: str = ""
 
 
 ROUTES = {
@@ -27,6 +28,7 @@ ROUTES = {
         "brand",
         "Cru Kafe",
         "organic",
+        "Our aluminium pods fit all Nespresso® Original machines.",
     ),
     "05060313403009": Route(
         "CafePod",
@@ -79,7 +81,7 @@ def extract(route, html):
         ):
             raise ValueError("Unexpected variant")
         (code,) = [v["barcode"] for v in info["variants"] if v["name"] == "Organic Decaf - 10 Pods"]
-        return code, text, "Our aluminium pods fit all Nespresso® Original machines."
+        return code, text, route.unconditional_claim
     if route.brand == "CafePod":
         p = shelves.graph(doc, "Product")
         if (
@@ -162,6 +164,13 @@ def check(page, html):
         )
     ):
         return {**result, "reason": "Missing or conflicting Original evidence"}
+    if route.unconditional_claim:
+        _, _, following = text.casefold().partition(claim.casefold())
+        if re.search(
+            r"\b(?:except\w*|exclud\w*|maestria|restrictions?|limited to|does not fit)\b",
+            following[:180],
+        ):
+            return {**result, "reason": "Check possible machine restrictions"}
     result["claim"] = claim
     if route.brand == "illy":
         return {**result, "reason": "Confirm machine exceptions for this barcode"}

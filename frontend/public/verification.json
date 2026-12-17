@@ -1,0 +1,368 @@
+{
+  "orders": {
+    "live": [
+      {
+        "listings": [
+          "L1",
+          "L2",
+          "L3",
+          "L4"
+        ],
+        "sources": [
+          "C1",
+          "C2"
+        ],
+        "objective": "Test likely Waitrose matches and brand compatibility, while checking a low-cost Maxi offer; brand evidence may also establish compostability.",
+        "total": 2
+      },
+      {
+        "listings": [
+          "L5",
+          "L6",
+          "L7",
+          "L8"
+        ],
+        "sources": [
+          "C3",
+          "C4"
+        ],
+        "objective": "Check more inexpensive Maxi ten-packs for usable offers and test the remaining Waitrose compatibility sources, balancing likely matches against source uncertainty.",
+        "total": 6
+      },
+      {
+        "listings": [
+          "L9",
+          "L10",
+          "L11"
+        ],
+        "sources": [
+          "C5"
+        ],
+        "objective": "Inspect the remaining Maxi offers and test whether the separate source can establish Original compatibility for a possible additional seller.",
+        "total": 9
+      }
+    ],
+    "catalogue": [
+      {
+        "listings": [
+          "L1",
+          "L2",
+          "L3",
+          "L4"
+        ],
+        "sources": [
+          "C1",
+          "C2"
+        ],
+        "objective": "Use the original order within each queue.",
+        "total": 2
+      },
+      {
+        "listings": [
+          "L5",
+          "L6",
+          "L7",
+          "L8"
+        ],
+        "sources": [
+          "C3",
+          "C4"
+        ],
+        "objective": "Use the original order within each queue.",
+        "total": 6
+      },
+      {
+        "listings": [
+          "L9",
+          "L10",
+          "L11"
+        ],
+        "sources": [
+          "C5"
+        ],
+        "objective": "Use the original order within each queue.",
+        "total": 9
+      }
+    ],
+    "guided": [
+      {
+        "listings": [
+          "L4",
+          "L8",
+          "L5",
+          "L2"
+        ],
+        "sources": [
+          "C1",
+          "C2"
+        ],
+        "objective": "Prefer explicit machine and pack evidence, then home claims and lower cost. Include a low-coverage seller and favour brand sources.",
+        "total": 4
+      },
+      {
+        "listings": [
+          "L6",
+          "L10",
+          "L7",
+          "L1"
+        ],
+        "sources": [
+          "C3",
+          "C5"
+        ],
+        "objective": "Prefer explicit machine and pack evidence, then home claims and lower cost. Include a low-coverage seller and favour brand sources.",
+        "total": 7
+      },
+      {
+        "listings": [
+          "L9",
+          "L11",
+          "L3"
+        ],
+        "sources": [
+          "C4"
+        ],
+        "objective": "Prefer explicit machine and pack evidence, then home claims and lower cost. Include a low-coverage seller and favour brand sources.",
+        "total": 9
+      }
+    ]
+  },
+  "rows": {
+    "C1": {
+      "name": "CRU Kafe Organic Fairtrade Decaf Pods 10s",
+      "url": "https://www.waitrose.com/ecom/products/cru-kafe-organic-fairtrade-decaf-pods-10s/608961-813368-813369",
+      "shop": "waitrose",
+      "pence": 495,
+      "source": {
+        "digest": "ceb57157ef4e3581bf668bb7f3b465fd2f61a4eba352aff7d853c8404aee9d97",
+        "source": "https://www.crukafe.com/collections/all/products/decaf",
+        "publisher": "CRU Kafe",
+        "support": "confirmed",
+        "reason": "Matching barcode and Original claim",
+        "gtin": "05060399772518",
+        "claim": "Our aluminium pods fit all Nespresso® Original machines."
+      },
+      "eligible": true,
+      "selected": true,
+      "reason": "Matching barcode and Original claim"
+    },
+    "C2": {
+      "name": "Caffè Nero Decaf Original Blend 10 Capsules",
+      "url": "https://www.waitrose.com/ecom/products/caffe-nero-decaf-original-blend-10-capsules/867444-769589-769590",
+      "shop": "waitrose",
+      "pence": 450,
+      "source": {
+        "digest": "eafad01a074f7dfe267ac2b8c4c8a7e2c08dc172be44bfd276de6ec55eb07392",
+        "source": "https://www.caffenero.com/uk/shop/decaffeinated-coffee-capsules",
+        "publisher": "Caffè Nero",
+        "support": "held",
+        "reason": "Cannot bind the ten-pack to this source"
+      },
+      "eligible": false,
+      "selected": false,
+      "reason": "Cannot bind the ten-pack to this source"
+    },
+    "L1": {
+      "name": "No.1 Peru Decaf Coffee Capsules",
+      "url": "https://www.waitrose.com/ecom/products/no1-peru-decaf-coffee-capsules/985587-848521-848522",
+      "shop": "waitrose",
+      "pence": 335,
+      "source": null,
+      "eligible": false,
+      "selected": false,
+      "reason": "Missing or inconsistent pack count · Original line unconfirmed"
+    },
+    "L2": {
+      "name": "Starbucks Blonde Espresso Roast Decaf",
+      "url": "https://www.waitrose.com/ecom/products/starbucks-blonde-espresso-roast-decaf/473883-823034-823035",
+      "shop": "waitrose",
+      "pence": 300,
+      "source": null,
+      "eligible": false,
+      "selected": false,
+      "reason": "Price conflict"
+    },
+    "C3": {
+      "name": "CafePod Decaf Brunch Blend Nespresso Pods 10s",
+      "url": "https://www.waitrose.com/ecom/products/cafepod-decaf-brunch-blend-nespresso-pods-10s/502944-813346-813347",
+      "shop": "waitrose",
+      "pence": 490,
+      "source": {
+        "digest": "d6e0d6867640c75f199da55b2cdce2dc7a4075621437ba9e93dad60614803356",
+        "source": "https://www.cafepod.com/products/decaf-brunch-blend-nespresso-compatible-coffee-pods",
+        "publisher": "CafePod",
+        "support": "conditional",
+        "reason": "Confirm the shopper’s machine. Maestria is excluded.",
+        "gtin": "05060313403009",
+        "claim": "Our pods are compatible with Nespresso® Original machines"
+      },
+      "eligible": false,
+      "selected": false,
+      "reason": "Confirm the shopper’s machine. Maestria is excluded."
+    },
+    "L3": {
+      "name": "Little's Decaf Rich Hazelnut Coffee Capsules",
+      "url": "https://www.waitrose.com/ecom/products/littles-decaf-rich-hazelnut-coffee-capsules/952625-1-2",
+      "shop": "waitrose",
+      "pence": 425,
+      "source": null,
+      "eligible": false,
+      "selected": false,
+      "reason": "Missing or inconsistent pack count · Original line unconfirmed"
+    },
+    "C4": {
+      "name": "illy Decaf Espresso Capsules 10s",
+      "url": "https://www.waitrose.com/ecom/products/illy-decaf-espresso-capsules-10s/782381-793160-793161",
+      "shop": "waitrose",
+      "pence": 580,
+      "source": {
+        "digest": "49a390d3af3411d982d06562d5b1bb4e17ae87381ed5bc247c348e21661c06a4",
+        "source": "https://labottega-delcaffe.ch/en/products/illy-decaffeinato-nespresso-kompatible-kapseln-10-stk",
+        "publisher": "La Bottega del Caffè · Switzerland",
+        "support": "conditional",
+        "reason": "Check machine model and purchase date. Some Original models bought after 25 July 2016 are excluded.",
+        "gtin": "08003753168128",
+        "claim": "Nespresso® Original compatible capsules"
+      },
+      "eligible": false,
+      "selected": false,
+      "reason": "Check machine model and purchase date. Some Original models bought after 25 July 2016 are excluded."
+    },
+    "L4": {
+      "name": "10 Nespresso* Original Compatible Capsules Smooth Decaf – GIMOKA",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-smooth-decaf-gimoka-p-117656.html",
+      "shop": "maxi",
+      "pence": 140,
+      "source": null,
+      "eligible": true,
+      "selected": true,
+      "reason": "UK listing passed"
+    },
+    "L5": {
+      "name": "10 Nespresso* Original Compatible Capsules Espresso Decaffeinato – CAFE ROYAL",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-espresso-decaffeinato-cafe-royal-p-88800.html",
+      "shop": "maxi",
+      "pence": 260,
+      "source": null,
+      "eligible": true,
+      "selected": true,
+      "reason": "UK listing passed"
+    },
+    "L6": {
+      "name": "10 Nespresso* Original Compatible Capsules Espresso Barista Decaffeinated – KIMBO",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-espresso-barista-decaffeinated-kimbo-p-156891.html",
+      "shop": "maxi",
+      "pence": 260,
+      "source": null,
+      "eligible": true,
+      "selected": true,
+      "reason": "UK listing passed"
+    },
+    "L7": {
+      "name": "10 Nespresso* Original Compatible Capsules Dek Decaffeinato - COSMAI CAFFÉ",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-dek-decaffeinato-cosmai-caffe-p-9017.html",
+      "shop": "maxi",
+      "pence": 290,
+      "source": null,
+      "eligible": true,
+      "selected": true,
+      "reason": "UK listing passed"
+    },
+    "L8": {
+      "name": "10 Nespresso* Original Compatible Capsules Decaffeinato – BONINI",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-bonini-p-14719.html",
+      "shop": "maxi",
+      "pence": 155,
+      "source": null,
+      "eligible": true,
+      "selected": true,
+      "reason": "UK listing passed"
+    },
+    "L9": {
+      "name": "10 Nespresso* Original Compatible Capsules Deca – CAFFE MAURO",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-deca-caffe-mauro-p-188427.html",
+      "shop": "maxi",
+      "pence": 290,
+      "source": null,
+      "eligible": true,
+      "selected": true,
+      "reason": "UK listing passed"
+    },
+    "L10": {
+      "name": "10 Nespresso* Original Compatible Capsules Colombia Origins Decaf – NESCAFE FARMERS",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-colombia-origins-decaf-nescafe-farmers-p-122054.html",
+      "shop": "maxi",
+      "pence": 290,
+      "source": null,
+      "eligible": true,
+      "selected": true,
+      "reason": "UK listing passed"
+    },
+    "L11": {
+      "name": "10 Nespresso* Original Compatible Capsules Blue Leggerezza Decaf – MISCELA D'ORO",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-blue-leggerezza-decaf-miscela-doro-p-110491.html",
+      "shop": "maxi",
+      "pence": 390,
+      "source": null,
+      "eligible": true,
+      "selected": true,
+      "reason": "UK listing passed"
+    },
+    "C5": {
+      "name": "L'OR Ristretto Decaffeinato Espresso Coffee Capsules 1x10 Nespresso Compatible",
+      "url": "https://www.coffeesuppliesdirect.co.uk/products/lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible",
+      "shop": "direct",
+      "pence": 390,
+      "source": {
+        "digest": "faea7185b837875b510ddfbe760bd432cbcdfdce1ab96b1bd3494f475586935b",
+        "source": "https://www.vikingdirect.ie/en/l-or-espresso-decaffeinato-ristretto-coffee-nespresso-capsules-pack-of-10-p-3697480",
+        "publisher": "Viking · Ireland",
+        "support": "range",
+        "reason": "Range claim only. Confirm this variant with the brand.",
+        "gtin": "08711000397466",
+        "claim": "compatible with your Nespresso* Original machine"
+      },
+      "eligible": false,
+      "selected": false,
+      "reason": "Range claim only. Confirm this variant with the brand."
+    }
+  },
+  "before": 6,
+  "after": 15,
+  "calls": 4,
+  "date": "2026-12-17",
+  "inspected": 23,
+  "held": 8,
+  "sources": [
+    {
+      "shop": "waitrose",
+      "label": "Waitrose",
+      "url": "https://www.waitrose.com/ecom/shop/search?searchTerm=decaf+pods",
+      "error": null,
+      "seen": 14,
+      "plausible": 9,
+      "inspected": 9,
+      "verified": 2
+    },
+    {
+      "shop": "maxi",
+      "label": "MaxiCoffee UK",
+      "url": "https://www.maxicoffee.com/en-gb/nespresso-decaf-pods-c-2135/",
+      "error": null,
+      "seen": 27,
+      "plausible": 13,
+      "inspected": 13,
+      "verified": 13
+    },
+    {
+      "shop": "direct",
+      "label": "Coffee Supplies Direct",
+      "url": "https://www.coffeesuppliesdirect.co.uk/search?q=nespresso+decaf",
+      "error": null,
+      "seen": 16,
+      "plausible": 1,
+      "inspected": 1,
+      "verified": 0
+    }
+  ]
+}
