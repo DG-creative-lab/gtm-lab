@@ -1,3 +1,4 @@
+import { Interventions } from "./plugins/ai_visibility/Interventions";
 import { Candidates } from "./plugins/ai_visibility/Candidates";
 import { Validation } from "./plugins/ai_visibility/Validation";
 import { Retrieval } from "./plugins/ai_visibility/Retrieval";
@@ -54,6 +55,7 @@ import {
   ListOrdered,
   TextSearch,
   GitCompare,
+  ChartNoAxesCombined,
   ListChecks,
   ListFilter,
   ArrowLeft,
@@ -81,6 +83,7 @@ type Page =
   | "Digital coverage"
   | "Candidates"
   | "Validation"
+  | "Intervention impact"
   | "Retrieval simulation"
   | "Shopper intent"
   | "Discoverability"
@@ -400,6 +403,7 @@ function App() {
     if (page === "Product matching") params.set("products", "1");
     if (page === "Candidates") params.set("candidates", "1");
     if (page === "Validation") params.set("validation", "1");
+    if (page === "Intervention impact") params.set("impact", "1");
     if (page === "Retrieval simulation") params.set("simulation", "1");
     if (page === "Shopper intent") params.set("intent", "1");
     if (page === "Discoverability") params.set("experiment", "1");
@@ -536,6 +540,12 @@ function App() {
       let destination: Page = savedResponse ? "Capture queue" : landing;
       if (init) {
         if (params.has("evaluation")) destination = "Evaluation";
+        else if (
+          next.project.active &&
+          next.interventions &&
+          params.has("impact")
+        )
+          destination = "Intervention impact";
         else if (
           next.project.active &&
           next.candidates &&
@@ -1077,6 +1087,19 @@ function App() {
               <TextSearch /> Shopper intent
             </button>
           )}
+          {active && data.interventions && (
+            <button
+              className={
+                "row " + (page === "Intervention impact" ? "selected" : "")
+              }
+              onClick={() => {
+                go("Intervention impact");
+                void refreshWorkspace(pid);
+              }}
+            >
+              <ChartNoAxesCombined /> Intervention impact
+            </button>
+          )}
           {active && data.simulation && (
             <button
               className={
@@ -1450,6 +1473,15 @@ function App() {
                   ask={() => fresh(requests.validate_simulation)}
                 />
               )}
+              {page === "Intervention impact" &&
+                active &&
+                data.interventions && (
+                  <Interventions
+                    key={pid}
+                    data={data.interventions}
+                    ask={() => fresh(requests.simulate_interventions)}
+                  />
+                )}
               {page === "Retrieval simulation" && active && data.simulation && (
                 <Retrieval
                   key={pid}
@@ -1518,6 +1550,11 @@ function App() {
                   data={data.competition}
                   showRecord={showRecord}
                   merchant={() => go("Merchant readiness")}
+                  impact={
+                    data.interventions
+                      ? () => go("Intervention impact")
+                      : undefined
+                  }
                   ideas={showHypotheses}
                   onTab={selectHypotheses}
                   ask={(ideas) =>

@@ -131,6 +131,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  interventions: import("./plugins/ai_visibility/Interventions").Impact | null;
   candidates: import("./plugins/ai_visibility/Candidates").CandidateData | null;
   validation:
     import("./plugins/ai_visibility/Validation").ValidationData | null;

@@ -73,6 +73,8 @@ export function suggestions(campaign: Campaign) {
       "Compare the paired UCP searches with our ChatGPT answers. How did the composting preference change discovery of Grind House Decaf?",
     inspect_commerce_protocols:
       "What did Grind’s UCP catalogue return for House Decaf? Compare the default, explicit selection and lookup with the website.",
+    simulate_interventions:
+      "Which intervention should we test first for Grind House Decaf? Compare the impact on matching, visibility and wrong-blend risk. What could invalidate it?",
     simulate_storefront:
       "Simulate the storefront. Can a saved House preference override a Decaf link? What would distinguish the rules?",
     inspect_merchant_readiness:

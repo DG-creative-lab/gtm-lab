@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 24
+    assert len(data["tools"]) == 25
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 25 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 26 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -456,7 +456,7 @@ def test_public_catalogue(client):
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
     assert len(data["plugin"]["skills"]) == 26
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 24
+    assert len(data["tools"]) == 25
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -3114,3 +3114,40 @@ def test_storefront_view_rejects_stale_replay(client, tmp_path, monkeypatch):
 def test_storefront_routing_preserves_landing_copy_workflow(client, question):
     reply = events(send(client, new(client), question))
     assert [event["tool"] for event in reply if "tool" in event] == ["check_sources", "test_copy"]
+
+
+def test_intervention_tool_is_read_only(client):
+    before = client.get("/api/workspace").json()
+    study = before["interventions"]
+    assert study["origin"] == "simulation"
+    response = events(
+        send(
+            client,
+            new(client),
+            "Which intervention should we test first? Simulate the impact on Grind.",
+        )
+    )[-1]["result"]
+    assert [s["id"] for s in response["skills"]] == ["intervention_design"]
+    assert response["events"][0]["tool"] == "simulate_interventions"
+    assert response["report"]["origin"] == "simulation"
+    best = study["order"]["all"][0]
+    assert any(p["id"] == best for p in response["report"]["proposals"])
+    after = client.get("/api/workspace").json()
+    for key in (
+        "merchant",
+        "interventions",
+        "entries",
+        "competition",
+        "coverage",
+        "intent",
+        "simulation",
+    ):
+        assert before[key] == after[key]
+    pid = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    assert client.get("/api/workspace?project=" + pid).json()["interventions"] is None
+    result = events(send(client, new(client, pid), "Compare interventions", project=pid))[-1][
+        "result"
+    ]
+    assert "proposals" not in result["report"]

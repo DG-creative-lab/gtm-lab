@@ -11,7 +11,7 @@ from ..discovery import research_report, supported, verification_report
 from ..domain.study import Study
 from ..evaluators import fit
 from ..evaluators.coverage import coverage
-from ..experiments import storefront, wording
+from ..experiments import interventions, storefront, wording
 from ..feedback import reconcile
 from ..holdout import report as validation_report
 from ..identity import resolution_report
@@ -51,6 +51,9 @@ class Tools:
 
     def inspect_commerce_protocols(self):
         return protocol_report(self.study)
+
+    def simulate_interventions(self):
+        return interventions.report(self.study)
 
     def simulate_storefront(self):
         return storefront.report(self.study)
@@ -166,6 +169,7 @@ HANDLERS = {
         Tools.interpret_shopper_intent,
         Tools.compare_discoverability,
         Tools.inspect_commerce_protocols,
+        Tools.simulate_interventions,
         Tools.simulate_storefront,
         Tools.inspect_merchant_readiness,
         Tools.compare_competitors,

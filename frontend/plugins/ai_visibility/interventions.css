@@ -1,0 +1,189 @@
+.impact {
+  container-type: inline-size;
+  padding-bottom: 36px;
+}
+.impactTools,
+.impactChoice,
+.impactMetrics,
+.impactRank,
+.impactChoice button,
+.impactTools label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.impactTools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 20px 0 12px;
+}
+.impactTools label {
+  font-size: 13px;
+  color: var(--quiet);
+  flex-wrap: wrap;
+}
+.impactTools select {
+  background: var(--nav);
+  color: var(--fg);
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.impactChoice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.impactChoice button,
+.impactRank {
+  border: 1px solid var(--line);
+  padding: 12px;
+  justify-content: flex-start;
+  text-align: left;
+  font-weight: 550;
+  height: 100%;
+}
+.impactChoice button span {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.impactChoice button[aria-pressed="true"],
+.impactRank[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--em);
+}
+.impactChoice button[aria-pressed="true"] span {
+  border-color: var(--em);
+  color: var(--em);
+}
+.impactResult {
+  margin: 16px 0;
+  padding: 18px;
+  background: var(--nav);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.impact .impactResult > small,
+.impact td.moved {
+  color: var(--em);
+  font-weight: 600;
+}
+.impactMetrics {
+  align-items: start;
+  margin-top: 14px;
+}
+.impactMetrics div {
+  flex: 1;
+}
+.impactMetrics b {
+  font-size: 31px;
+  letter-spacing: -0.04em;
+}
+.impactMetrics b span {
+  font-size: 16px;
+  color: var(--quiet);
+  font-weight: 450;
+}
+.impact .impactResult p {
+  font-size: 14px;
+  margin: 14px 0 0;
+}
+.impact .ciTable td,
+.impact .ciTable th:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.impact .ciTable th:first-child {
+  width: 41%;
+}
+.impactRank {
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+}
+.impactRank span {
+  color: var(--quiet);
+  min-width: 18px;
+  text-align: center;
+}
+.impactTest {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.impactTest strong {
+  display: block;
+  margin-top: 3px;
+}
+.impactTest p:last-child {
+  margin-bottom: 2px;
+}
+.impact details {
+  margin: 22px 0;
+}
+.impact summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+@container (max-width:510px) {
+  .impactChoice button {
+    padding: 9px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .impact .ciTable th:first-child {
+    width: 35%;
+  }
+  .impact .ciTable th,
+  .impact .ciTable td {
+    font-size: 12px;
+    padding: 10px 2px;
+  }
+  .impactMetrics b {
+    font-size: 24px;
+  }
+  .impactMetrics b span {
+    font-size: 12px;
+  }
+  .impactResult {
+    padding: 12px;
+  }
+  .impactMetrics {
+    gap: 8px;
+  }
+  .impactTools label {
+    gap: 5px;
+  }
+}
+@container (max-width:352px) {
+  .impactChoice {
+    grid-template-columns: 1fr;
+  }
+  .impact .ciTable th {
+    font-size: 11px;
+  }
+}
+
+.impactTest dl {
+  background: var(--nav);
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.impactTest dl div {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 8px;
+}
+.impactTest dl div + div {
+  margin-top: 6px;
+}
+.impactTest dt {
+  color: var(--quiet);
+}
+.impactTest dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

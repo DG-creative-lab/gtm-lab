@@ -1,0 +1,184 @@
+"""Independent checks of paired outcomes, isolation, abstention and intervention order."""
+
+from copy import deepcopy
+from itertools import product
+
+import pytest
+
+from gtm_lab.bootstrap import default_plugin
+from gtm_lab.plugins.ai_visibility import intent, routing
+from gtm_lab.plugins.ai_visibility.experiments import interventions as impact
+
+
+@pytest.fixture
+def study():
+    return default_plugin().study
+
+
+@pytest.fixture
+def options(study):
+    return {o["id"]: o["counts"] for o in impact.overview(study)["options"]}
+
+
+def test_fixed_design_and_partitions(options):
+    assert len(options) == 16
+    for views in options.values():
+        all_cases = views["all"]
+        assert all_cases["total"] == views["strict"]["total"] == 1296
+        for field, n in all_cases.items():
+            assert n == views["kept"][field] + views["stripped"][field]
+            assert n == views["original"][field] + views["composting"][field]
+        for key, row in views.items():
+            assert (
+                0
+                <= row["aligned"]
+                <= row["matched"]
+                <= row["shortlist"]
+                <= row["retrieved"]
+                <= row["total"]
+            )
+            assert row["aligned"] <= row["visible"] <= row["shortlist"]
+            assert (
+                row["unsafe"]
+                == options["baseline"][key]["unsafe"] + row["new_unsafe"] - row["rescued"]
+            )
+
+
+def test_reference_ledger(options):
+    # Independent of the implementation. In the dated panel three rules shortlist Grind
+    # for the preference prompt only, at depth 10 or also 5 with the category retry.
+    for name, views in options.items():
+        changes = name.split("+")
+        rounds = 6 if "fallback" in changes else 3
+        expected = [0, 0, 0, 0]
+        for keeps, explicit, policy, prior in product(
+            [True, False], [True, False], ["forced", "saved", "url"], ["none", "regular", "decaf"]
+        ):
+            direct = keeps and "url" in changes
+            matched = explicit or "title" in changes or direct
+            if direct:
+                visible = (
+                    "priority" in changes
+                    or policy == "url"
+                    or (policy == "saved" and prior != "regular")
+                )
+            else:
+                visible = prior == "decaf" and policy != "forced"
+            for i, value in enumerate([matched, visible, direct, direct and visible and matched]):
+                expected[i] += rounds * value
+        row = views["all"]
+        assert row["shortlist"] == rounds * 36
+        assert [row[k] for k in ("matched", "visible", "exact", "aligned")] == expected
+        assert views["strict"]["retrieved"] == 0 and views["original"]["shortlist"] == 0
+
+
+def test_stages_do_not_leak(options):
+    base = options["baseline"]["all"]
+    assert base["matched"] == 54 and base["aligned"] == 0
+    assert options["priority"]["all"] == base
+    assert options["title"]["all"] == {**base, "matched": 108}
+    assert options["url"]["all"]["aligned"] == 30
+    assert options["url+priority"]["all"]["aligned"] == 54
+    assert options["url+priority"]["stripped"] == options["baseline"]["stripped"]
+    assert options["fallback"]["all"]["retrieved"] > base["retrieved"]
+    assert options["fallback"]["all"]["new_unsafe"] == 108
+
+
+def test_new_harms_block_even_if_net_harm_is_flat(study):
+    data = impact.overview(study)
+    by_id = {o["id"]: o for o in data["options"]}
+    best = data["order"]["all"][0]
+    assert best == "url+priority"
+    risky = by_id["url+priority+fallback"]["counts"]["all"]
+    assert risky["rescued"] == risky["new_unsafe"] == 54
+    assert risky["aligned"] > by_id[best]["counts"]["all"]["aligned"]
+    assert "url+priority+fallback" not in data["order"]["all"]
+    assert data["order"]["strict"] == data["order"]["stripped"] == []
+    assert data["order"]["kept"][0] == "url+priority+fallback"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("sku", "PODTRIAL-H"),
+        ("position", 0),
+        ("position", True),
+        ("position", 1),
+        ("variant_url", True),
+        ("plan", ""),
+        ("price", "5.99"),
+        ("stock", "out_of_stock"),
+        ("status", "Unresolved"),
+    ],
+)
+def test_unconfirmed_baseline_withheld(study, field, value):
+    evidence = intent.overview(study)
+    evidence["pairs"][0]["original"][field] = value
+    assert "error" in impact.overview(study, evidence)
+
+
+def test_requires_matching_storefront(study, monkeypatch):
+    def stale():
+        raise ValueError("stale matrix")
+
+    monkeypatch.setattr(impact.storefront, "verified", stale)
+    assert "error" in impact.overview(study)
+    assert "proposals" not in impact.report(study)
+
+
+def test_strict_is_a_real_gate(study):
+    evidence = intent.overview(study)
+    for pair in evidence["pairs"][:2]:
+        for arm in ("original", "composting"):
+            pair[arm]["plan"] = "Not required"
+    data = impact.overview(study, evidence)
+    assert all(o["counts"]["strict"] == o["counts"]["all"] for o in data["options"])
+    for pair in evidence["pairs"][:2]:
+        pair["composting"]["plan"] = "Required"
+    result = impact.overview(study, evidence)
+    assert not result["order"]["all"]
+
+
+def test_reference_is_not_substituted_after_incompatible_run(study):
+    import json
+
+    run = json.loads(intent.REFERENCE.read_text())
+    run["queries"]["full_original"] = "changed"
+    study.merchant["intent"] = run
+    assert "error" in impact.overview(study)
+
+
+def test_only_current_export_informs_staging(study):
+    study.merchant["feeds"]["grind"] = {"issues": [], "checked": study.merchant["checked"]}
+    before = deepcopy(study.merchant)
+    assert "already points" in impact.overview(study)["feed"]
+    assert study.merchant == before
+    study.merchant["feeds"]["grind"]["checked"] = "old"
+    assert "predates" in impact.overview(study)["feed"]
+
+
+def test_distinct_tools(study):
+    from gtm_lab.harness.ports import Question
+
+    for question, tool in [
+        ("Simulate an intervention on the storefront", "simulate_interventions"),
+        ("Compare the impact of a variant link", "simulate_interventions"),
+        ("Compare the impact of the retrieval replay on ChatGPT", "simulate_retrieval"),
+        ("How did the intervention affect the retrieval replay?", "simulate_retrieval"),
+        ("Simulate the storefront", "simulate_storefront"),
+        ("Which hypothesis should we test first?", "propose_hypotheses"),
+    ]:
+        assert routing.route(study, Question(text=question), []) == tool
+
+    steps = []
+    for expected in ("inspect_coverage", "test_copy", "plan_retest"):
+        assert routing.route(study, Question(text="How should we retest?"), steps) == expected
+        steps.append({"tool": expected})
+
+
+def test_single_removals_keep_every_other_choice_fixed(options, study):
+    for proposal in impact.overview(study)["options"]:
+        for key in proposal["changes"]:
+            other = "+".join(k for k in proposal["changes"] if k != key) or "baseline"
+            for view in impact.VIEWS:
+                assert proposal["without"][key][view] == options[other][view]["aligned"]

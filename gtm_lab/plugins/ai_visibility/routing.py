@@ -22,6 +22,14 @@ def route(study, question, observations, previous=None):
     ):
         path = ["propose_hypotheses"]
     elif re.search(
+        r"\b(?:simulat\w*|compar\w*|prioriti[sz]\w*|rank\w*)\b.*?\binterventions?\b|"
+        r"\binterventions?\b.*?\b(?:should (?:we|i) test|to test|impact simulation)\b|"
+        r"^(?!.*\bretrieval[- ](?:replay|simulation)\b).*\b(?:simulat\w*|compar\w*|estimat\w*)\b.*?\bimpact\b.*?\b(?:variant|link|retrieval|catalogue|storefront)\b|"
+        r"\bintervention impact\b|\bimpact simulation\b",
+        q,
+    ):
+        path = ["simulate_interventions"]
+    elif re.search(
         r"(?:simulat\w*|model|what if).*?(?:storefront|decaf link|blend select)|(?:storefront|blend selection|decaf link).*?(?:simulat\w*|saved (?:blend|preference)|counterfactual)",
         q,
     ):
