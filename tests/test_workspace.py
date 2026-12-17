@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 20
+    assert len(data["tools"]) == 21
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 21 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 22 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -454,9 +454,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 22
+    assert len(data["plugin"]["skills"]) == 23
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 20
+    assert len(data["tools"]) == 21
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -2556,3 +2556,207 @@ def test_retrieval_keeps_pack_and_machine_evidence_on_saved_cards(client, quote,
     replay = recorded["simulation"]["truth"]["composting"]
     assert replay["slot"] == recorded["entries"][0]["slot"]
     assert replay["cards"] == ["torrie", expected, "eden"]
+
+
+def test_validation_captures_are_separate_and_project_scoped(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import validation
+
+    wave = validation.frozen()
+    wave["sealed_at"] = "2000-01-01T00:00:00Z"
+    monkeypatch.setattr(validation, "frozen", lambda: wave)
+    before = client.get("/api/workspace").json()
+    path = "/api/projects/grind/responses/review"
+    for q in before["validation"]["questions"]:
+        row = response_fixture(before, q["id"])
+        row.update(setup="PRIVATE TEST MARKER", observed_at="2020-01-01T12:00:00Z")
+        assert client.post(path, json={**row, "prompt": "changed"}).status_code == 422
+        response = client.post(path, json=row).json()
+        assert response["entry"]["origin"] == "validation"
+        assert response["entry"]["forecast"] == wave["digest"]
+        assert client.post(path, json={**row, "setup": "repeat"}).status_code == 409
+    now = client.get("/api/workspace").json()
+    result = events(
+        send(
+            client,
+            new(client),
+            "How well did our frozen strategies predict the new ChatGPT recommendations?",
+        )
+    )[-1]["result"]
+    assert result["skills"][0]["id"] == "simulation_validation"
+    info = result["report"]["validation"]
+    assert info == now["validation"] and len(info["runs"]) == 6
+    slots = {row["task"]: row["slot"] for row in now["entries"]}
+    assert {q["id"]: q["slot"] for q in info["questions"]} == slots
+    assert len(set(slots.values())) == 4
+    assert len({q["at"] for q in info["questions"]}) == 1
+    assert "PRIVATE TEST MARKER" not in json.dumps(result["report"])
+    assert info["known"] == 4 and info["missing"] == 8
+    for key in ["coverage", "simulation", "discovery", "experiment"]:
+        assert now[key] == before[key]
+    other = client.post("/api/projects", json={"name": "Another", "template": "grind"}).json()["id"]
+    assert not client.get("/api/workspace?project=" + other).json()["validation"]["runs"]
+    other = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    assert client.get("/api/workspace?project=" + other).json()["validation"] is None
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Can you predict which recommendations would win based on price?", "compare_offers"),
+        ("How should we run a prospective test of clearer wording?", "check_sources"),
+        (
+            "Can you predict what ChatGPT will recommend based on the retrieval replay?",
+            "simulate_retrieval",
+        ),
+        (
+            (
+                "How well did our frozen strategies predict the new ChatGPT recommendations? "
+                "Where did they miss Grind?"
+            ),
+            "validate_simulation",
+        ),
+        ("Show the ChatGPT holdout results.", "validate_simulation"),
+    ],
+)
+def test_simulation_validation_routes_only_explicit_validation_work(client, question, expected):
+    reply = events(send(client, new(client), question))
+    tools = [event["tool"] for event in reply if "tool" in event]
+    assert tools[0] == expected
+    if expected == "check_sources":
+        assert tools == ["check_sources", "test_copy"]
+
+
+@pytest.mark.parametrize(
+    ("item", "eligible"),
+    [
+        ("One decaf ten-pack, under £5 before delivery, no subscription", False),
+        ("One decaf ten-pack, under £8 before delivery, no subscription", False),
+        ("One decaf ten-pack, under £6.50 before delivery, no subscription", False),
+        ("One decaf ten-pack, under £6 including delivery, no subscription", False),
+        ("Two decaf 10-pod boxes, under £6 before delivery, no subscription", False),
+        ("Two decaf ten-packs, under £6 before delivery, no subscription", False),
+        ("Two packs of 10 decaf pods, under £6 before delivery, no subscription", False),
+        ("One decaf ten-pack, under £6 before delivery, subscription only", False),
+        (
+            "One decaf ten-pack for Nespresso Vertuo, under £6 before delivery, no subscription",
+            False,
+        ),
+        ("One decaf ten-pack, under £6.00 before delivery, no subscription", True),
+        (
+            (
+                "One box of 10 decaf capsules for Nespresso Original (not Vertuo), "
+                "less than £6 excluding postage, one-off purchase"
+            ),
+            True,
+        ),
+    ],
+)
+def test_validation_wave_requires_the_frozen_shopping_constraints(client, item, eligible):
+    baseline = client.get("/api/workspace").json()
+    campaign = baseline["campaign"]
+    campaign["brief"]["item"] = item
+    created = client.post(
+        "/api/projects", json={"name": "Renamed shopping study", "campaign": campaign}
+    )
+    assert created.status_code == 200
+    project = created.json()["id"]
+    workspace = client.get("/api/workspace", params={"project": project}).json()
+    tasks = [q for q in workspace["tasks"].values() if q["track"] == "Validation"]
+    if eligible:
+        assert len(tasks) == 4
+        assert workspace["validation"]["questions"] == baseline["validation"]["questions"]
+    else:
+        assert not tasks
+        assert workspace["validation"] is None
+        reply = events(
+            send(client, new(client, project), "Show the ChatGPT holdout results.", project=project)
+        )[-1]["result"]
+        assert "validation" not in reply["report"]
+
+
+@pytest.mark.parametrize(
+    ("audience", "machine_question", "eligible"),
+    [
+        (
+            "UK shoppers who own a Nespresso Vertuo machine",
+            "I use a Nespresso Vertuo machine.",
+            False,
+        ),
+        ("UK shoppers who own a Nespresso Vertuo machine", "", False),
+        ("UK decaf coffee shoppers", "I use a Nespresso Vertuo machine.", False),
+        (
+            "UK shoppers who own a Nespresso Original machine",
+            "I use a Nespresso Original machine.",
+            True,
+        ),
+        (
+            "UK shoppers with Nespresso Original machines (not Vertuo)",
+            "I use a Nespresso Original machine.",
+            True,
+        ),
+        (
+            "UK decaf coffee shoppers",
+            "What decaf ten-pack under £6 can I buy once for my Nespresso Original?",
+            True,
+        ),
+    ],
+)
+def test_validation_wave_respects_approved_shopper_machine(
+    client, audience, machine_question, eligible
+):
+    seed = client.get("/api/workspace").json()
+    assert "Vertuo" in seed["campaign"]["brief"]["guardrail"]
+    assert any(
+        profile["label"] == "Vertuo" and profile["expected"] == "No fit"
+        for profile in seed["campaign"]["profiles"].values()
+    )
+    wave_ids = {q["id"] for q in seed["validation"]["questions"]}
+    assert len(wave_ids) == 4
+    question = (
+        machine_question
+        if machine_question.endswith("?")
+        else (
+            f"{machine_question} Where can I buy one decaf ten-pack under £6 "
+            "without a subscription in the UK?"
+        ).strip()
+    )
+    spec = {
+        "name": "Decaf search study",
+        "intake": {"text": "Measure visibility for a UK decaf ten-pack."},
+        "scope": {
+            "brand": "Grind",
+            "item": "One decaf ten-pack, under £6 before delivery, no subscription",
+            "market": "UK",
+            "goal": "Measure UK shopping visibility.",
+            "audience": audience,
+            "behaviour": "Shoppers compare decaf pods and buy one box.",
+            "platforms": ["ChatGPT Search"],
+            "question": question,
+        },
+    }
+    preview = client.post("/api/planning/preview", json=spec)
+    assert preview.status_code == 200
+    approved = client.post(
+        "/api/planning/approve",
+        json={**spec, "revision": preview.json()["revision"], "approved": True},
+    )
+    assert approved.status_code == 200
+    project = approved.json()["id"]
+    workspace = client.get("/api/workspace", params={"project": project}).json()
+    assert workspace["campaign"]["brief"]["audience"] == audience
+    assert workspace["campaign"]["brief"]["question"] == question
+    assert workspace["tasks"]["pilot-1"]["prompt"] == question
+    queued = {key for key, task in workspace["tasks"].items() if task["track"] == "Validation"}
+    reply = events(
+        send(client, new(client, project), "Show the ChatGPT holdout results.", project=project)
+    )[-1]["result"]["report"]
+    if eligible:
+        assert queued == wave_ids
+        assert workspace["validation"]["questions"] == seed["validation"]["questions"]
+        assert reply["validation"] == workspace["validation"]
+    else:
+        assert not queued
+        assert workspace["validation"] is None
+        assert "validation" not in reply

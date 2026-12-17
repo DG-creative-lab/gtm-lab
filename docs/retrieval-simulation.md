@@ -48,6 +48,6 @@ We use the [twelve captured searches](shopper-intent.md) from 17 December or the
 - At five results all five shorter pairs succeed. The full question misses the group and scores four of six.
 - At ten results all six pairs succeed. The two answers cannot distinguish those retrieval paths.
 
-## Next test
+## Prospective testing
 
-Freeze the panel, rule definitions and primary score before collecting fresh sessions. Include previously unseen paraphrases and another eligible direct home-compostable product. Vary one preference at a time and repeat across days. Report unsupported products, missed positions and agreement by question. A pilot that selected its candidates and rules after seeing the answers cannot estimate future accuracy or establish whether ChatGPT used UCP.
+The [first validation wave](simulation-validation.md) froze the panel, rule definitions and primary score before collecting four new answers. For the next wave, extend candidate discovery. Include previously unseen paraphrases and another eligible direct home-compostable product. Vary one preference at a time and repeat across days. Report unsupported products, missed positions and agreement by question. A pilot that selected its candidates and rules after seeing the answers cannot estimate future accuracy or establish whether ChatGPT used UCP.

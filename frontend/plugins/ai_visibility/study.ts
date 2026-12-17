@@ -59,6 +59,8 @@ export function suggestions(campaign: Campaign) {
       " in our reviewed answers?",
     check_sources:
       "What do our sources and brand policies say about " + brand + "?",
+    validate_simulation:
+      "How well did our frozen strategies predict the new ChatGPT recommendations? Where did they miss Grind?",
     simulate_retrieval:
       "Which retrieval strategies come closest to reproducing both ChatGPT answers? Where do they fail?",
     interpret_shopper_intent:

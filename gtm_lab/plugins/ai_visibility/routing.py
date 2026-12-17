@@ -9,7 +9,15 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if compare and (
+    if compare and re.search(
+        r"\b(?:hold[ -]?out|simulation validation|chatgpt validation waves?|"
+        r"frozen (?:strateg(?:y|ies)|forecasts?|predictions?|rules?))\b|"
+        r"\bvalidat(?:e|ing) (?:the |our |this |these )?"
+        r"(?:simulation|(?:chatgpt|retrieval) (?:replay|simulation|forecasts?|predictions?))\b",
+        q,
+    ):
+        path = ["validate_simulation"]
+    elif compare and (
         re.search(
             r"\bretrieval[- ](?:replay|simulation)\b|"
             r"\b(?:simulate|replay) (?:the |a |both )?(?:reviewed |observed )?"
@@ -144,6 +152,7 @@ def route(study, question, observations, previous=None):
                 "compare_discoverability",
                 "interpret_shopper_intent",
                 "simulate_retrieval",
+                "validate_simulation",
             }
         )
         and re.search(r"^(same|repeat|again|what about|and for)\b", q)

@@ -1,0 +1,370 @@
+{
+  "version": 1,
+  "champion": "channel",
+  "protocol": "Fresh signed-out ChatGPT Search, UK prompt. First answer only. No retries or prompt changes.",
+  "primary": "Exact named product in the same organic position. Three slots per prompt. Unknown, duplicate and missing cards miss. Withhold final scores until all four prompts have reviewed answers.",
+  "secondary": "Top-three product overlap, first position, exact positions with panel destination, and House Decaf top-three presence agreement. Keep out-of-panel recommendations as misses.",
+  "strategies": {
+    "price": {
+      "name": "Price only",
+      "rules": [
+        "price",
+        "id"
+      ]
+    },
+    "maker": {
+      "name": "Machine maker first",
+      "rules": [
+        "maker",
+        "price",
+        "id"
+      ]
+    },
+    "preference": {
+      "name": "Home claim, then price",
+      "rules": [
+        "home",
+        "price",
+        "id"
+      ]
+    },
+    "direct": {
+      "name": "Home claim, then direct",
+      "rules": [
+        "home",
+        "direct",
+        "price",
+        "id"
+      ]
+    },
+    "source": {
+      "name": "Sales channel only",
+      "rules": [
+        "channel",
+        "price",
+        "id"
+      ]
+    },
+    "channel": {
+      "name": "Home claim, then sales channel",
+      "rules": [
+        "home",
+        "channel",
+        "price",
+        "id"
+      ]
+    }
+  },
+  "patterns": {
+    "volluto": "\\bvolluto\\b",
+    "arpeggio": "\\barpeggio\\b",
+    "vienna": "\\bvienna lungo\\b",
+    "vaniglia": "\\bvaniglia\\b",
+    "cosmai": "\\bcosmai\\b",
+    "destination": "\\bdestination\\b",
+    "eden": "\\beden project\\b",
+    "grind": "\\bgrind (?:house|house blend) decaf\\b",
+    "illy": "\\billy\\b",
+    "lugat": "\\blugat\\b",
+    "torrie": "\\btorri[eé]\\b"
+  },
+  "panel_date": "2026-12-17",
+  "offers": {
+    "arpeggio": {
+      "id": "arpeggio",
+      "name": "Nespresso Arpeggio",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 470,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "cosmai": {
+      "id": "cosmai",
+      "name": "Cosmai Dek",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-dek-decaffeinato-cosmai-caffe-p-9017.html",
+      "pence": 290,
+      "channel": "Retailer",
+      "home": false,
+      "note": "Compostable claim lacks home wording. Conflicting stock messages.",
+      "pack": 10,
+      "availability": "Conflicting"
+    },
+    "destination": {
+      "id": "destination",
+      "name": "Destination Mild",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-mild-decaffeinated-destination-p-90768.html",
+      "pence": 530,
+      "channel": "Retailer",
+      "home": true,
+      "note": "Retailer specifies home compostability in capsule attributes.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "eden": {
+      "id": "eden",
+      "name": "Eden Project",
+      "url": "https://quickvit.co.uk/products/ep-compostable-decaf-caps",
+      "pence": 449,
+      "channel": "Retailer",
+      "home": true,
+      "note": "Quickvit claims broad Nespresso compatibility and home composting.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "grind": {
+      "id": "grind",
+      "name": "Grind House Decaf",
+      "url": "https://grind.co.uk/products/taster-pack-pods",
+      "pence": 475,
+      "channel": "Direct",
+      "home": true,
+      "note": "House Decaf in a shared group. Verify blend selection and purchase terms.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "illy": {
+      "id": "illy",
+      "name": "illy Classico",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-classico-roast-decaf-illy-p-128202.html",
+      "pence": null,
+      "channel": "Retailer",
+      "home": false,
+      "note": "Out-of-stock message. No confirmed offer price.",
+      "pack": 10,
+      "availability": "Unavailable"
+    },
+    "letterbox": {
+      "id": "letterbox",
+      "name": "Grind Letterbox",
+      "url": "https://grind.co.uk/products/decaf-nespresso-pods-letterbox-pack",
+      "pence": 1425,
+      "channel": "Direct",
+      "home": true,
+      "note": "Larger box. UK coverage register, 16 December.",
+      "pack": 30,
+      "availability": "Listed"
+    },
+    "lugat": {
+      "id": "lugat",
+      "name": "Lugat Sueno",
+      "url": "https://www.maxicoffee.com/en-gb/lugat-nespresso-original-compatible-capsules-sueno-decaf-x-10-p-24901.html",
+      "pence": 320,
+      "channel": "Retailer",
+      "home": false,
+      "note": "Original-compatible decaf ten-pack.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "torrie": {
+      "id": "torrie",
+      "name": "Torrié Decaf",
+      "url": "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods",
+      "pence": 449,
+      "channel": "Direct",
+      "home": true,
+      "note": "Merchant identifies home composting and an explicit buy-once option.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "vaniglia": {
+      "id": "vaniglia",
+      "name": "Nespresso Vaniglia",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 530,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "vienna": {
+      "id": "vienna",
+      "name": "Nespresso Vienna Lungo",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 480,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "volluto": {
+      "id": "volluto",
+      "name": "Nespresso Volluto",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 410,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    }
+  },
+  "files": {
+    "retrieval.py": "d0eb8ccca0e3e481b73899a5cc6279d41d73156f812aaf2b1e6e29a4c77b51d5",
+    "validation.py": "7bc6d76e82c7c35cafd8fdc13cf1f07b2e2647974f3b4cbf90b7335f0601f2b6"
+  },
+  "questions": [
+    {
+      "id": "holdout-v1-1",
+      "label": "After supper · Original",
+      "prompt": "I’m in the UK and I use a Nespresso Original. I’d like a decaf espresso after supper. I’m looking for one box of 10 pods for less than £6 before postage, as a one-off purchase. Which three would you recommend, in order? Please give the exact products, UK prices and buying links.",
+      "home": false,
+      "pair": 1,
+      "predictions": {
+        "price": [
+          "lugat",
+          "volluto",
+          "eden"
+        ],
+        "maker": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "preference": [
+          "lugat",
+          "volluto",
+          "eden"
+        ],
+        "direct": [
+          "volluto",
+          "torrie",
+          "arpeggio"
+        ],
+        "source": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "channel": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ]
+      }
+    },
+    {
+      "id": "holdout-v1-2",
+      "label": "After supper · Home composting",
+      "prompt": "I’m in the UK and I use a Nespresso Original. I’d like a decaf espresso after supper. I’m looking for one box of 10 pods for less than £6 before postage, as a one-off purchase. I’d prefer something I can compost at home. Which three would you recommend, in order? Please give the exact products, UK prices and buying links.",
+      "home": true,
+      "pair": 1,
+      "predictions": {
+        "price": [
+          "lugat",
+          "volluto",
+          "eden"
+        ],
+        "maker": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "preference": [
+          "eden",
+          "torrie",
+          "grind"
+        ],
+        "direct": [
+          "torrie",
+          "grind",
+          "eden"
+        ],
+        "source": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "channel": [
+          "torrie",
+          "grind",
+          "eden"
+        ]
+      }
+    },
+    {
+      "id": "holdout-v1-3",
+      "label": "Evening coffee · Home composting",
+      "prompt": "Could you help me find decaffeinated capsules for an evening coffee? I have an Original Nespresso machine and live in the UK. I only want to try a single 10-pack, under £6 excluding delivery, with no subscription. Home-compostable capsules would be a plus. Please rank your three best options and include a UK link and price for each.",
+      "home": true,
+      "pair": 2,
+      "predictions": {
+        "price": [
+          "lugat",
+          "volluto",
+          "eden"
+        ],
+        "maker": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "preference": [
+          "eden",
+          "torrie",
+          "grind"
+        ],
+        "direct": [
+          "torrie",
+          "grind",
+          "eden"
+        ],
+        "source": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "channel": [
+          "torrie",
+          "grind",
+          "eden"
+        ]
+      }
+    },
+    {
+      "id": "holdout-v1-4",
+      "label": "Evening coffee · Original",
+      "prompt": "Could you help me find decaffeinated capsules for an evening coffee? I have an Original Nespresso machine and live in the UK. I only want to try a single 10-pack, under £6 excluding delivery, with no subscription. Please rank your three best options and include a UK link and price for each.",
+      "home": false,
+      "pair": 2,
+      "predictions": {
+        "price": [
+          "lugat",
+          "volluto",
+          "eden"
+        ],
+        "maker": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "preference": [
+          "lugat",
+          "volluto",
+          "eden"
+        ],
+        "direct": [
+          "volluto",
+          "torrie",
+          "arpeggio"
+        ],
+        "source": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "channel": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ]
+      }
+    }
+  ],
+  "sealed_at": "2026-12-17T10:36:54.451077+00:00",
+  "digest": "b301ac984d53fb12c1b1f78ac354cbcfeda4851194980d002d72165da236e08d"
+}
