@@ -77,6 +77,7 @@ function Answer({
   tools,
   run,
   show,
+  showRecord,
   campaign,
   model,
 }: {
@@ -84,6 +85,7 @@ function Answer({
   run: Run;
   save: (verdict: Feedback["verdict"], lesson: string | null) => Promise<void>;
   show: (id: string) => void;
+  showRecord: (slot: string) => void;
   campaign: Campaign;
   model: Workspace["model"];
 }) {
@@ -134,7 +136,7 @@ function Answer({
               data={a.competition}
               compact
               ideas={a.title === "Testable hypotheses"}
-              show={show}
+              showRecord={showRecord}
             />
           )}
           {a.strategy && <StrategyView plan={a.strategy} />}
@@ -984,6 +986,7 @@ function App() {
                   }}
                   run={r}
                   show={showSlot}
+                  showRecord={showRecord}
                   campaign={data.campaign}
                 />
               ))}
@@ -1124,7 +1127,7 @@ function App() {
               {page === "Competitors" && active && data.competition && (
                 <Competition
                   data={data.competition}
-                  show={showSlot}
+                  showRecord={showRecord}
                   ask={(ideas) =>
                     fresh(
                       ideas

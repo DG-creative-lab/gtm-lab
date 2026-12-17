@@ -3,10 +3,11 @@
 import re
 from urllib.parse import urlsplit
 
-from .collection import DOTS, tasks
+from .collection import offer_destinations
 from .discovery import supported
 from .feedback import destination, reconcile
 from .identity import listings
+from .uk_scan import response_product
 
 REVIEW_DATE = "2026-12-17"
 TORRIE = "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods"
@@ -48,31 +49,33 @@ def sources():
     ]
 
 
-def comparison(study):
-    """The dated price comparison is independent of the assistant's quoted prices."""
-    direct = next(
-        (
-            i
-            for i in listings(study.board)
-            if i["url"] == TASTER and i["blend"] == "House decaf" and i["pack"] == 10
-        ),
-        None,
+def house_taster(offer):
+    return (
+        offer["blend"] == "House decaf"
+        and offer["pack"] == 10
+        and any(response_product(url)[0] == TASTER for url in offer_destinations(offer))
     )
-    reviewed = next((p for p in study.board.pages if p.url == TASTER and p.finding), None)
+
+
+def comparison(study, items):
+    """The dated price comparison is independent of the assistant's quoted prices."""
+    offers = [offer for offer in items if house_taster(offer)]
+    # An exact selector review is stronger evidence than a shared product page.
+    exact = [offer for offer in offers if offer["url"].rstrip("/") != TASTER]
+    candidates = exact or offers
+    direct = candidates[0] if len(candidates) == 1 else None
+    reviewed = bool(offers) or any(p.url == TASTER and p.finding for p in study.board.pages)
     price = 475
     basis = "Dated product page"
+    one_off = None
     if reviewed:
-        if (
-            not direct
-            or direct["conflict"]
-            or direct["availability"] != "Order option"
-            or not direct["price"]
-        ):
-            price = None
-            basis = "Recheck this project’s ten-pack evidence"
-        else:
-            price = int(direct["price"][1:].replace(".", ""))
-            basis = "Catalogue review · " + direct["checked"][:10]
+        price = None
+        basis = "Recheck this project’s ten-pack evidence"
+        if direct and not direct["conflict"] and direct["availability"] == "Order option":
+            one_off = direct["one_off"]
+            if one_off is True and direct["one_off_price"]:
+                price = int(direct["one_off_price"][1:].replace(".", ""))
+                basis = "Catalogue review · " + direct["checked"][:10]
     diff = price - 449 if price is not None else None
     delta = "Price comparison pending"
     if diff is not None:
@@ -99,13 +102,20 @@ def comparison(study):
         ),
         (
             "Offer",
-            "One box",
+            "One-off box price",
             "£4.49 · 44.9p per pod",
             f"£{price / 100:.2f} · {price / 10:.1f}p per pod"
             if price is not None
             else "Check offer",
         ),
-        ("Offer", "One-off purchase", "Explicit “Buy once” option", "Choose blend and add to cart"),
+        (
+            "Offer",
+            "One-off purchase",
+            "Explicit “Buy once” option",
+            {True: "Reviewed one-off option", False: "Subscription required"}.get(
+                one_off, "One-off option unconfirmed in this project"
+            ),
+        ),
         (
             "Offer",
             "UK delivery",
@@ -119,7 +129,13 @@ def comparison(study):
             "Multi-blend page. House shown by default at review.",
         ),
     ]
-    return {"delta": delta, "basis": basis, "rows": rows, "date": REVIEW_DATE}
+    return {
+        "delta": delta,
+        "basis": basis,
+        "rows": rows,
+        "date": REVIEW_DATE,
+        "one_off": one_off,
+    }
 
 
 def is_torrie(m):
@@ -135,23 +151,63 @@ def is_torrie(m):
     )
 
 
+REASON_FACTORS = (
+    (
+        r"t[üu]v(?: (?:marking|label|certification))?|home[ -]compostab(?:le|ility) certification",
+        "explicit home-compostability certification",
+    ),
+    (
+        (
+            r"(?:(?:clear|explicit|clearly (?:labelled|marked)) )?"
+            r"(?:(?:one[ -]off purchase|buy[ -]once)(?: (?:option|choice|control))?"
+            r"|one[ -]off option)|(?:that )?you can buy[ -]once"
+        ),
+        "a clear one-off purchase option",
+    ),
+    (r"(?:(?:low|lower|good|better) )?price|value(?: for money)?", ""),
+)
+
+
 def stated_reasons(row):
-    """Return only attributed categories. Never pass free-form answer text to the analyst."""
+    """Return categories with an explicit, affirmative link to the Torrié choice."""
     for line in row["text"].splitlines():
-        if not re.match(r"^\s*(?:1[.)]\s*)?torri[eé]\s*[-–—:]", line, re.IGNORECASE):
+        heading = re.match(r"^\s*(?:1[.)]\s*)?torri[eé]\s*[-–—:]\s*", line, re.IGNORECASE)
+        if not heading:
             continue
-        s = line.casefold()
-        if re.search(r"\b(?:not|no|never|lack\w*|without|unverified|but|grind)\b|n['’]t\b", s):
-            continue
-        if not re.search(r"\b(?:i (?:particularly )?like|i prefer|best (?:overall )?match)\b", s):
-            continue
-        reasons = []
-        if re.search(r"home[ -]compostable certification|t[üu]v", s):
-            reasons.append("explicit home-compostability certification")
-        if re.search(r"one[ -]off purchase|buy once", s):
-            reasons.append("a clear one-off purchase option")
-        if reasons:
-            return reasons
+        categories = set()
+        sentences = re.findall(r"([^.!?？]+)([.!?？]+|$)", line[heading.end() :].casefold())
+        clauses = (
+            clause
+            for sentence, ending in sentences
+            if "?" not in ending and "？" not in ending
+            for clause in sentence.split(";")
+        )
+        for clause in clauses:
+            reason = re.match(
+                r"\s*(?:i (?:particularly )?like|"
+                r"(?:best (?:overall )?match|my (?:first|top) pick|"
+                r"i (?:prefer|chose|picked) torri[eé]) (?:because(?: of)?|for))\s+(.+)",
+                clause,
+            )
+            if not reason:
+                continue
+            # Recognise complete items in a list of reasons. An aside or a
+            # qualification can mention an option without endorsing it.
+            factors = [
+                re.sub(r"^(?:the|its|a|an) ", "", item.strip())
+                for item in re.split(r",\s*(?:and\s+)?|\s+and\s+", reason[1])
+            ]
+            recognised = [
+                next(
+                    (label for pattern, label in REASON_FACTORS if re.fullmatch(pattern, item)),
+                    None,
+                )
+                for item in factors
+            ]
+            if None not in recognised:
+                categories.update(label for label in recognised if label)
+        if categories:
+            return [label for _, label in REASON_FACTORS if label in categories]
     return []
 
 
@@ -173,32 +229,37 @@ def selected(matches):
     )
 
 
-def observations(study, entries, feedback):
-    by_task = tasks(study)
+def observations(study, entries, feedback, items):
     exact_links = {TASTER}
-    exact_links.update(
-        i["variant_url"]
-        for i in listings(study.board)
-        if i["url"] == TASTER and i["blend"] == "House decaf" and i["variant_url"]
-    )
+    for offer in items:
+        if house_taster(offer):
+            exact_links.update(offer_destinations(offer))
+    excluded_links = {
+        link["url"]
+        for link in feedback["links"]
+        if link["stage"] == "Excluded" and response_product(link["url"])[0] == TASTER
+    }
+    historical_links = exact_links | excluded_links
     observations = []
     for r in sorted(entries, key=lambda x: x.get("observed_at", ""), reverse=True):
-        task = by_task.get(r.get("task"))
-        current = feedback["current"].get(r.get("slot"))
-        if (
-            not task
-            or not current
-            or task["surface"] == DOTS
-            or r["prompt"] != task["prompt"]
-            or r["surface"] != task["surface"]
-        ):
+        # Reconciliation admits only eligible planned reviews and non-personal
+        # exploratory reviews in this study, including archived generated prompts.
+        current = feedback["current"].get(r["slot"])
+        if not current:
             continue
+        if r["origin"] == "exploration":
+            label, track, fit = r["label"], r["track"], r["fit"]
+        else:
+            profile = study.data.profiles[study.plan[r["slot"]]["case"]]
+            label, track, fit = profile.label, "Planned", profile.expected
         tor = selected(m for m in r["matches"] if is_torrie(m))
-        grind = selected(
-            m
-            for m in r["matches"]
-            if destination(m) in exact_links
+        # The reviewed destination can change without altering what the answer recommended.
+        grind_excerpts = [
+            (m, url)
+            for m, now in zip(r["matches"], current, strict=True)
+            if (url := destination(m)) in historical_links
             and m["result"]["state"] not in {"Conflict", "Ambiguous"}
+            and (url in excluded_links or now["state"] not in {"Conflict", "Ambiguous"})
             and all(
                 n == "10"
                 for n in re.findall(
@@ -207,13 +268,15 @@ def observations(study, entries, feedback):
             )
             and re.search(r"\bgrind\b", m["quote"], re.IGNORECASE)
             and re.search(r"\bhouse (?:blend )?decaf\b", m["quote"], re.IGNORECASE)
-        )
+        ]
+        grind = selected(m for m, _ in grind_excerpts)
+        grind_offer = selected(m for m, url in grind_excerpts if url not in excluded_links)
         reason = (
             stated_reasons(r)
             if tor
             and tor["role"] == "Recommended"
             and tor["pick"]
-            and task["surface"] == "ChatGPT Search"
+            and r["surface"] == "ChatGPT Search"
             else []
         )
         gs = status(grind)
@@ -223,14 +286,15 @@ def observations(study, entries, feedback):
             {
                 "slot": r["slot"],
                 "task": r["task"],
-                "label": task["label"],
-                "surface": task["surface"],
-                "track": task["track"],
+                "label": label,
+                "surface": r["surface"],
+                "track": track,
                 "date": r["observed_at"][:10],
                 "torrie": status(tor),
                 "torrie_url": destination(tor) if tor else "",
                 "grind_url": destination(grind) if grind else "",
-                "fit": task["fit"],
+                "grind_offer_url": destination(grind_offer) if grind_offer else "",
+                "fit": fit,
                 "grind": gs,
                 "reasons": reason,
                 "first": bool(tor and tor["pick"]),
@@ -240,12 +304,11 @@ def observations(study, entries, feedback):
     return observations
 
 
-def hypotheses(study, entries, feedback, rows):
+def hypotheses(entries, feedback, rows, items):
     """A rule must be supported by the specific observation and current, reviewed catalogue."""
     tests = []
     seen = set()
     by_slot = {r["slot"]: r for r in entries}
-    items = listings(study.board)
     for row in rows:
         if row["fit"] != "Fits":
             continue
@@ -259,15 +322,19 @@ def hypotheses(study, entries, feedback, rows):
                 continue
             offer = now["candidates"][0]
             url = destination(m)
+            base = offer.get("base_url")
+            variant = offer["url"] if base else offer["variant_url"]
             if (
                 not url
-                or url != offer["url"]
+                or url != (base or offer["url"])
                 or urlsplit(url).query
-                or not offer["variant_url"]
+                or not variant
                 or offer["availability"] != "Order option"
             ):
                 continue
-            if len({i["blend"] for i in items if i["url"] == url}) < 2 or offer["id"] in seen:
+            if len({i["blend"] for i in items if url in offer_destinations(i)}) < 2:
+                continue
+            if offer["id"] in seen:
                 continue
             if not re.search(
                 r"\b" + offer["blend"].split()[0] + r" (?:blend )?decaf\b",
@@ -278,6 +345,7 @@ def hypotheses(study, entries, feedback, rows):
             seen.add(offer["id"])
             tests.append(
                 {
+                    "slot": row["slot"],
                     "task": row["task"],
                     "title": "Open the recommended blend directly",
                     "signal": f"{row['surface']} recommended {offer['blend']} ({offer['sku']}). The link points to a shared product page and does not specify a blend.",
@@ -286,7 +354,7 @@ def hypotheses(study, entries, feedback, rows):
                     "metric": "Share of visits showing the recommended blend before any click. Track wrong-blend basket additions separately.",
                     "stop": "Reject if the variant fails to persist or a powered comparison shows no improvement. Measure AI ranking separately.",
                     "control": url,
-                    "variant": offer["variant_url"],
+                    "variant": variant,
                     "followup": f"If preselection works, test discoverability separately. With merchant approval, change only the {offer['blend']} product URL in one feed. After confirmed ingestion, repeat fixed and held-out prompts against an unchanged comparison blend. Measure exact-variant links per eligible answer, including absences. No relative improvement weakens the hypothesis.",
                 }
             )
@@ -297,9 +365,10 @@ def intelligence(study, entries, feedback=None):
     if not supported(study.data.brief):
         return None
     feedback = feedback or reconcile(study, entries, study.board)
-    rows = observations(study, entries, feedback)
-    tests = hypotheses(study, entries, feedback, rows)
-    product = comparison(study)
+    items = listings(study.board)
+    rows = observations(study, entries, feedback, items)
+    tests = hypotheses(entries, feedback, rows, items)
+    product = comparison(study, items)
     attributed = next((r for r in rows if r["reasons"]), None)
     explanation = (
         "No explicit reason for a Torrié first pick was identified in the eligible ChatGPT answers."
@@ -313,16 +382,19 @@ def intelligence(study, entries, feedback=None):
     if (
         attributed
         and attributed["grind"].startswith("#")
+        and attributed["grind_offer_url"] == attributed["grind_url"]
         and attributed["fit"] == "Fits"
         and any("one-off" in reason for reason in attributed["reasons"])
+        and product["one_off"] is True
         and product["delta"] != "Price comparison pending"
     ):
         tests.append(
             {
+                "slot": attributed["slot"],
                 "task": attributed["task"],
                 "title": "Test how visible the purchase terms are",
                 "signal": explanation,
-                "hypothesis": "Showing the one-off purchase option beside the price may help shoppers recognise that a subscription is optional.",
+                "hypothesis": "Showing the one-off purchase option beside the price may help shoppers recognise they can buy without subscribing.",
                 "design": "Compare the current page with a version adding only a truthful buy-once label. Randomise sessions and hold certification, destination and price fixed.",
                 "metric": "Share correctly identifying the one-off purchase option without help.",
                 "stop": "Reject if recognition fails to improve or subscription confusion increases. This does not measure ChatGPT ranking.",
@@ -353,7 +425,7 @@ def intelligence(study, entries, feedback=None):
         "observations": rows,
         "destinations": {
             "torrie": sum(bool(r["torrie_url"]) for r in rows),
-            "grind": sum(bool(r["grind_url"]) for r in rows),
+            "grind": sum(bool(r["grind_offer_url"]) for r in rows),
         },
         "tests": tests,
         "explanation": explanation,

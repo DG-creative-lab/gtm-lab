@@ -16,6 +16,7 @@ type Observation = {
   grind_first: boolean;
 };
 type Test = {
+  slot?: string;
   task: string;
   title: string;
   signal: string;
@@ -59,13 +60,13 @@ function save(data: CompetitionData) {
 
 export function Competition({
   data,
-  show,
+  showRecord,
   ask,
   compact = false,
   ideas = false,
 }: {
   data: CompetitionData;
-  show: (id: string) => void;
+  showRecord: (slot: string) => void;
   ask?: (ideas: boolean) => void;
   compact?: boolean;
   ideas?: boolean;
@@ -125,7 +126,7 @@ export function Competition({
                   {observations.map((o) => (
                     <tr key={o.slot}>
                       <th>
-                        <button onClick={() => show(o.task)}>
+                        <button onClick={() => showRecord(o.slot)}>
                           {o.label} <ArrowUpRight />
                         </button>
                         <small>
@@ -253,37 +254,43 @@ export function Competition({
               recommendations to reviewed variants first.
             </p>
           )}
-          {tests.map((t, i) => (
-            <section className="ciTest" key={i}>
-              <small>Proposed test · {i + 1}</small>
-              <h4>{t.title}</h4>
-              <p>{t.signal}</p>
-              <button onClick={() => show(t.task)}>
-                View supporting answer <ArrowUpRight />
-              </button>
-              <dl>
-                {[
-                  ["Prediction", t.hypothesis],
-                  ["Design", t.design],
-                  ["Measure", t.metric],
-                  ["Decision", t.stop],
-                ].map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
+          {tests.map((t, i) => {
+            const slot =
+              t.slot ?? observations.find((o) => o.task === t.task)?.slot;
+            return (
+              <section className="ciTest" key={i}>
+                <small>Proposed test · {i + 1}</small>
+                <h4>{t.title}</h4>
+                <p>{t.signal}</p>
+                {slot && (
+                  <button onClick={() => showRecord(slot)}>
+                    View supporting answer <ArrowUpRight />
+                  </button>
+                )}
+                <dl>
+                  {[
+                    ["Prediction", t.hypothesis],
+                    ["Design", t.design],
+                    ["Measure", t.metric],
+                    ["Decision", t.stop],
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {t.followup && <p className="sub">{t.followup}</p>}
+                {t.control && t.variant && (
+                  <div className="ciLinks">
+                    <SourceLink url={t.control}>Original link</SourceLink>
+                    <ArrowRight />
+                    <SourceLink url={t.variant}>Variant link</SourceLink>
                   </div>
-                ))}
-              </dl>
-              {t.followup && <p className="sub">{t.followup}</p>}
-              {t.control && t.variant && (
-                <div className="ciLinks">
-                  <SourceLink url={t.control}>Original link</SourceLink>
-                  <ArrowRight />
-                  <SourceLink url={t.variant}>Variant link</SourceLink>
-                </div>
-              )}
-            </section>
-          ))}
+                )}
+              </section>
+            );
+          })}
         </>
       )}
       {ask && (
