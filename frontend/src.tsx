@@ -1,3 +1,4 @@
+import { Retrieval } from "./plugins/ai_visibility/Retrieval";
 import { ShopperIntent } from "./plugins/ai_visibility/ShopperIntent";
 import { Discoverability } from "./plugins/ai_visibility/Discoverability";
 import { Protocols } from "./plugins/ai_visibility/Protocols";
@@ -50,6 +51,7 @@ import {
   Network,
   ListOrdered,
   TextSearch,
+  GitCompare,
   ArrowLeft,
   Plus,
   Copy,
@@ -73,6 +75,7 @@ type Page =
   | "Evaluation"
   | "Chat"
   | "Digital coverage"
+  | "Retrieval simulation"
   | "Shopper intent"
   | "Discoverability"
   | "Commerce protocols"
@@ -156,6 +159,9 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
+          {a.simulation && (
+            <Retrieval data={a.simulation} showRecord={showRecord} />
+          )}
           {a.intent && <ShopperIntent data={a.intent} />}
           {a.experiment && (
             <Discoverability data={a.experiment} showRecord={showRecord} />
@@ -367,6 +373,7 @@ function App() {
       if (recordSlot) params.set("response", recordSlot);
     }
     if (page === "Product matching") params.set("products", "1");
+    if (page === "Retrieval simulation") params.set("simulation", "1");
     if (page === "Shopper intent") params.set("intent", "1");
     if (page === "Discoverability") params.set("experiment", "1");
     if (page === "Commerce protocols") params.set("protocols", "1");
@@ -501,6 +508,12 @@ function App() {
       let destination: Page = savedResponse ? "Capture queue" : landing;
       if (init) {
         if (params.has("evaluation")) destination = "Evaluation";
+        else if (
+          next.project.active &&
+          next.simulation &&
+          params.has("simulation")
+        )
+          destination = "Retrieval simulation";
         else if (next.project.active && next.intent && params.has("intent"))
           destination = "Shopper intent";
         else if (
@@ -1024,6 +1037,19 @@ function App() {
               <TextSearch /> Shopper intent
             </button>
           )}
+          {active && data.simulation && (
+            <button
+              className={
+                "row " + (page === "Retrieval simulation" ? "selected" : "")
+              }
+              onClick={() => {
+                go("Retrieval simulation");
+                void refreshWorkspace(pid);
+              }}
+            >
+              <GitCompare /> Retrieval simulation
+            </button>
+          )}
           {hasPlan && (
             <button
               className={
@@ -1335,6 +1361,14 @@ function App() {
                 ) : (
                   <p>Activate AI Visibility to explore sources.</p>
                 ))}
+              {page === "Retrieval simulation" && active && data.simulation && (
+                <Retrieval
+                  key={pid}
+                  data={data.simulation}
+                  showRecord={showRecord}
+                  ask={() => fresh(requests.simulate_retrieval)}
+                />
+              )}
               {page === "Shopper intent" &&
                 active &&
                 data.intent &&

@@ -55,6 +55,7 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  simulation?: import("./plugins/ai_visibility/Retrieval").Simulation;
   intent?: import("./plugins/ai_visibility/ShopperIntent").Intent;
   experiment?: import("./plugins/ai_visibility/Discoverability").Experiment;
   protocols?: import("./plugins/ai_visibility/Protocols").ProtocolData;
@@ -128,6 +129,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  simulation: import("./plugins/ai_visibility/Retrieval").Simulation | null;
   intent: import("./plugins/ai_visibility/ShopperIntent").Intent | null;
   experiment:
     import("./plugins/ai_visibility/Discoverability").Experiment | null;

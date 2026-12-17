@@ -2772,3 +2772,73 @@ dialog:has(.planner) {
     font-size: 11px;
   }
 }
+
+.rpGrid {
+  margin: 12px 0 18px;
+  font-variant-numeric: tabular-nums;
+}
+.rpGrid > * {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 2.7fr repeat(3, minmax(0, 1fr));
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+}
+.rpGrid > div {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.rpGrid > * > :first-child {
+  text-align: left;
+}
+.rpGrid button[aria-pressed="true"],
+.replay .mrControls button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--em);
+  font-weight: 600;
+}
+.replay .mrControls {
+  justify-content: flex-start;
+}
+.replay .rcTabs {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.replay .rpLink {
+  display: flex;
+  gap: 4px;
+  font-size: 12px;
+  padding: 6px 0 12px;
+  color: var(--quiet);
+}
+.replayCards .rpLine {
+  display: grid;
+  grid-template-columns: 14px 1fr 1fr;
+  gap: 8px;
+  font-size: 13px;
+  padding: 9px 0;
+}
+.replayCards > div > small {
+  margin-top: 8px;
+}
+.rpOffer {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 580px) {
+  .rpGrid > * {
+    font-size: 12px;
+    padding: 10px 2px;
+    grid-template-columns: 1.8fr 0.8fr 1fr 0.95fr;
+  }
+  .rpGrid > div {
+    font-size: 11px;
+  }
+  .replayCards {
+    grid-template-columns: 1fr;
+  }
+}
