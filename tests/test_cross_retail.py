@@ -929,3 +929,21 @@ def test_validity_uses_uk_days_and_offset_timestamps():
     assert current_offer({"validThrough": "2026-07-15T00:30:00+01:00"}, now)
     assert not current_offer({"availabilityStarts": "2026-07-15T00:31:00"}, now)
     assert not current_offer({"availabilityEnds": "2026-07-14T23:29:59Z"}, now)
+
+
+@pytest.mark.parametrize("shop,url", [(IDS[0], MAXI), (IDS[1], DIRECT)])
+@pytest.mark.parametrize("graph", [True, False])
+def test_bind_target_before_checking_product_uniqueness(shop, url, graph):
+    hit = {"name": NAME, "id": shop, "url": url, "price": "£5.99"}
+    other = product(url + "-recommended")
+    other.update({"@id": "#recommended", "sku": "456", "name": "Different brand"})
+    other["offers"]["price"] = "12.00"
+
+    def page():
+        return reader(url) + schema({"@graph": [other]} if graph else other)
+
+    row = cr.verify(BR, hit, page())
+    assert row["issues"] == [] and row["pence"] == 599
+    other["url"] = url
+    with pytest.raises(ValueError):
+        cr.verify(BR, hit, page())

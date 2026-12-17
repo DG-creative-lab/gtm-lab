@@ -192,7 +192,9 @@ def schema_page(shop, hit, html):
     issues = []
     stock_in = ("http://schema.org/InStock", "https://schema.org/InStock")
     nodes = list(objects(doc))
-    (p,) = [node for node in nodes if node.get("@type") == "Product" and "offers" in node]
+    # Recommendations may have their own Product and Offer on this page.
+    # Conflicting records for the requested listing still require review.
+    (p,) = [node for node in nodes if node.get("@type") == "Product" and node.get("url") == url]
     offer = resolve_terms(p["offers"], nodes, url)
     if shop == "maxi":
         sku = hit["id"].split(":")[1]
@@ -206,7 +208,7 @@ def schema_page(shop, hit, html):
         or p["@id"] != urlsplit(url).path + "#product"
     ):
         raise ValueError("Wrong variant")
-    if p["url"] != url or p["name"] != hit["name"] or offer["@type"] != "Offer":
+    if p["name"] != hit["name"] or offer["@type"] != "Offer":
         raise ValueError("Product mismatch")
     if offer["priceCurrency"] != "GBP" or offer["availability"] not in stock_in:
         issues.append("Check GBP price or availability")
