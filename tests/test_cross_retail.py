@@ -300,6 +300,9 @@ def test_no_preference_uplift_without_positive_home_claim(claim):
         {"description": "Does not work with Nespresso Vertuo or with Nespresso Original."},
         {"name": "Not compatible with Nespresso Original"},
         {"description": "No UK delivery."},
+        {
+            "description": "Not compatible with Nespresso Vertuo, nor does it work with Nespresso Original."
+        },
         {"description": "Not compatible with Nespresso Vertuo, Tassimo or Nespresso Original."},
         {"description": "Not compatible with Nespresso Vertuo or Nespresso Original."},
         {"shippingDetails": {"shippingDestination": {"addressCountry": "GB"}, "doesNotShip": True}},
@@ -349,6 +352,9 @@ def test_optional_subscription_and_uk_single_pack_remain_eligible():
         "UK delivery excluded from our free shipping promotion. Standard UK shipping is available.",
         "UK delivery is unavailable under our free shipping promotion. Standard UK delivery is available.",
         "Not compatible with Nespresso Vertuo, compatible with Nespresso Original.",
+        "Not compatible with Nespresso Vertuo, designed for Nespresso Original machines.",
+        "Not compatible with Vertuo, suitable for Nespresso Original.",
+        "Not compatible with Vertuo, made for use with Nespresso Original machines.",
         "Not compatible with Nespresso Vertuo but works with Nespresso Original.",
     ],
 )
