@@ -17,9 +17,13 @@ MAX_RESULTS = 40
 ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, InvalidOperation)
 
 
-def search_url(query):
+def validate_query(query):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9 ]{0,59}", query):
         raise ValueError("Use short plain product terms.")
+
+
+def search_url(query):
+    validate_query(query)
     return SITE + "/ecom/shop/search?" + urlencode({"searchTerm": query})
 
 
@@ -31,9 +35,44 @@ def parse(html):
     return doc, json.loads(doc.product_data[0])["props"]["pageProps"]
 
 
-def listings(html):
-    doc, props = parse(html)
-    products = props["response"]["products"]
+def search_payload(doc, html):
+    """Parse the two server-rendered layouts without evaluating storefront JavaScript."""
+    legacy = re.findall(
+        r"""<script\b[^>]*>\s*window\.__PRELOADED_STATE__\s*=\s*JSON\.parse\('(.*?)'\);?\s*</script>""",
+        html,
+        re.DOTALL,
+    )
+    if len(doc.product_data) + len(legacy) != 1:
+        raise ValueError("No unique search state")
+    if legacy:
+        # Undo only the extra JS string quoting. JSON decoding handles the inner escapes.
+        state = json.loads(re.sub(r"\\(['\\])", r"\1", legacy[0]))
+        grid = state["searchAndBrowse"]
+        term = grid["request"]["body"]["customerSearchRequest"]["queryParams"]["searchTerm"]
+        return (
+            state["entities"]["products"],
+            {row["searchProduct"] for row in grid["products"] if "searchProduct" in row},
+            term,
+        )
+    response = json.loads(doc.product_data[0])["props"]["pageProps"]["response"]
+    products = response["products"]
+    allowed = {
+        item["lineNumber"]
+        for group in response["content"]
+        for component in group.get("childComponents", [])
+        if component["resourceType"].endswith("/customersearchgrid")
+        for item in component["childComponents"]
+        if "lineNumber" in item
+    }
+    return products, allowed, response["criteria"]["searchTerm"]
+
+
+def listings(html, query=None):
+    doc = uk_scan.Extract()
+    doc.feed(html)
+    products, allowed, term = search_payload(doc, html)
+    if query and term.casefold().strip() != query.casefold().strip():
+        raise ValueError("Wrong search")
     found = {}
     for href in doc.links:
         url = urljoin(SITE, href)
@@ -41,17 +80,19 @@ def listings(html):
             continue
         sku = url.rsplit("/", 1)[1]
         p = products.get(sku.split("-")[0])
-        if not p or p.get("id") != sku or sku in found:
+        if sku.split("-")[0] not in allowed or not p or p.get("id") != sku or sku in found:
             continue
         found[sku] = {
             "id": sku,
             "name": p["name"][:120],
             "url": url,
-            "size": p.get("weights", {}).get("sizeDescription", "")[:30],
-            "price": p.get("pricing", {}).get("displayPrice", "")[:25],
+            "size": (p.get("weights", {}).get("sizeDescription") or p.get("size") or "")[:30],
+            "price": (p.get("pricing", {}).get("displayPrice") or p.get("displayPrice") or "")[:25],
         }
         if len(found) >= MAX_RESULTS:
             break
+    if products and not found:
+        raise ValueError("No linked results")
     return found
 
 
@@ -154,6 +195,11 @@ def snapshot(saved):
 class Session:
     """Only search results confer permission to read a product. Charge attempts before I/O."""
 
+    retailer = "Waitrose UK"
+    url_for = staticmethod(search_url)
+    extract = staticmethod(listings)
+    verify = staticmethod(detail)
+
     def __init__(self, search_reader=uk_scan._read_html, page_reader=uk_scan.fetch, *, saved=None):
         self.archive = snapshot(saved) if saved is not None else None
         self.search_reader = search_reader
@@ -164,13 +210,13 @@ class Session:
         self.inspections = []
 
     def search_products(self, query: str) -> dict:
-        """Search Waitrose UK by simple unbranded product terms. Returns listing IDs, sizes and prices."""
+        """Search the brief’s retailer by simple unbranded product terms. Returns listing IDs, sizes and prices."""
         if len(self.searches) >= MAX_SEARCHES:
             return {"error": "Search limit reached"}
         event = {"query": query[:60], "ids": []}
         self.searches.append(event)
         try:
-            url = search_url(query)
+            url = self.url_for(query)
         except ValueError:
             event["error"] = "Invalid search terms"
             return event
@@ -182,7 +228,7 @@ class Session:
         else:
             try:
                 html = self.search_reader(url)
-                results = listings(html)
+                results = self.extract(html, query)
                 digest = sha256(html.encode()).hexdigest()
             except ERRORS as exc:
                 event["error"] = failure(exc)
@@ -198,7 +244,7 @@ class Session:
     def _inspect(self, sku):
         hit = self.hits[sku]
         try:
-            return detail(hit, self.page_reader(hit["url"]))
+            return self.verify(hit, self.page_reader(hit["url"]))
         except ERRORS as exc:
             return {
                 "id": sku,

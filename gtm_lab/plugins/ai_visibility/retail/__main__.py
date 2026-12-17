@@ -8,8 +8,7 @@ from pathlib import Path
 from gtm_lab.adapters.models import live
 from gtm_lab.server import personal_key
 
-from .agent import Brief, investigate
-from .waitrose import Session
+from .agent import Brief, investigate, retailer_session
 
 
 def main():
@@ -23,10 +22,10 @@ def main():
         help="Restrict searches to one saved result. Listing reads remain live.",
     )
     args = parser.parse_args()
-    session = Session(
-        saved=json.loads(args.saved_search.read_text()) if args.saved_search else None
-    )
     brief = Brief.model_validate_json(args.brief.read_text())
+    session = retailer_session(
+        brief, json.loads(args.saved_search.read_text()) if args.saved_search else None
+    )
     key = personal_key()
     if not key:
         parser.error("Personal connection unavailable.")

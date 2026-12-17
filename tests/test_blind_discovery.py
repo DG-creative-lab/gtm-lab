@@ -35,7 +35,22 @@ def search(url):
         "pricing": {"displayPrice": "£2.25"},
     }
     return f'<a href="https://example.org/{SKU}"></a><a href="{URL}"></a>' + html(
-        {"response": {"products": {"123456": row}}}
+        {
+            "response": {
+                "products": {"123456": row},
+                "criteria": {"searchTerm": "spaghetti"},
+                "content": [
+                    {
+                        "childComponents": [
+                            {
+                                "resourceType": "structure/customersearchgrid",
+                                "childComponents": [{"lineNumber": "123456"}],
+                            }
+                        ]
+                    }
+                ],
+            }
+        }
     )
 
 
@@ -190,7 +205,7 @@ def test_saved_runs_reproduce_dashboard_and_miss():
 def test_unknowns_duplicates_and_exclusions():
     run = read("diagnostic")
     run["selected"] += run["selected"] + ["unknown", "731372-785078-785079"]
-    run["admission"] = admit(BRAND, run["selected"], run["pages"])
+    run["admission"] = admit(BRAND, run["selected"], run["pages"], policy="v1")
     result = score(run)
     m = result["metrics"]["proposed"]
     assert m["precision"] == 0.8 and m["lower_bound"] == 4 / 6
@@ -211,3 +226,54 @@ def test_reject_changed_or_inconsistent_record(field):
         run[field] = {}
     with pytest.raises(ValueError):
         score(run)
+
+
+@pytest.mark.parametrize(
+    "change,accepted",
+    [
+        ({}, True),
+        ({"storage": "Protect from moisture."}, True),
+        ({"storage": "Store in a cool dry place."}, True),
+        ({"storage": "Keep refrigerated, avoid damp places"}, False),
+        ({"storage": "Keep chilled even when dry"}, False),
+        ({"category": []}, False),
+        ({"ingredients": "Durum wheat, egg, spinach"}, False),
+        ({"description": "Not dried"}, False),
+        ({"storage": ""}, False),
+        ({"name": "Fresh egg spaghetti"}, False),
+    ],
+)
+def test_ambient_durum_requires_corroboration(change, accepted):
+    original = read("diagnostic")["pages"]["008974-4285-4286"]
+    assert (not reasons(BRAND, original | change)) == accepted
+
+
+def test_legacy_search_joins_only_grid_members_without_script_execution():
+    data = {
+        "entities": {
+            "products": {
+                "123456": {
+                    "id": SKU,
+                    "name": "Cook's Spaghetti",
+                    "size": "500g",
+                    "displayPrice": "£1.95",
+                },
+                "999": {"name": "Unrelated", "id": "999-1-2"},
+            }
+        },
+        "searchAndBrowse": {
+            "products": [{"searchProduct": "123456"}],
+            "request": {
+                "body": {"customerSearchRequest": {"queryParams": {"searchTerm": "spaghetti"}}}
+            },
+        },
+    }
+    encoded = json.dumps(data).replace("'", "\\'")
+    body = f"""<a href="{URL}"></a><a href="/ecom/products/other/999-1-2"></a><script nonce="x">window.__PRELOADED_STATE__ = JSON.parse('{encoded}');</script>"""
+    assert waitrose.listings(body, "spaghetti") == {
+        SKU: {"id": SKU, "name": "Cook's Spaghetti", "url": URL, "size": "500g", "price": "£1.95"}
+    }
+    with pytest.raises(ValueError):
+        waitrose.listings(body, "other")
+    with pytest.raises(ValueError):
+        waitrose.listings(body + body, "spaghetti")

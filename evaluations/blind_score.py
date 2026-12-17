@@ -26,8 +26,21 @@ def frozen(path, expected):
 
 
 def score(run):
-    brief = frozen(BRIEF, "2c1a946a4367c19dc189d7c5f55086026f0b5350c95be40db2c0026a9ccd112b")
-    gold = frozen(REFERENCE, "e98d7d47be280253900c457c5e383ff82b7bd04270f75fdd58b0277e1420c552")
+    second = run["brief"].get("retailer") == "Sous Chef UK"
+    if second:
+        if run.get("mode") != "live" or run.get("policy") != "v2":
+            raise ValueError("Expected live collection with updated verification")
+        brief = frozen(
+            BRIEF.with_name("blind-crisps.json"),
+            "25d7633b88beac1fac40f1285fa0ea815bf905fd021c1bcda2fcbb7f9e34f6f2",
+        )
+        gold = frozen(
+            REFERENCE.parent / "sous-chef/reference.json",
+            "19d8e2d7f735517de51e2a1b9e83bee6b340ef10b440a3c7075145cd7b1e9a58",
+        )
+    else:
+        brief = frozen(BRIEF, "2c1a946a4367c19dc189d7c5f55086026f0b5350c95be40db2c0026a9ccd112b")
+        gold = frozen(REFERENCE, "e98d7d47be280253900c457c5e383ff82b7bd04270f75fdd58b0277e1420c552")
     if run["brief"] != brief or run["status"] != "complete":
         raise ValueError("Only completed runs on the frozen brief can be scored")
     if (
@@ -61,13 +74,22 @@ def score(run):
     for sku, page in run["pages"].items():
         if sku != page["id"] or (sku in reference and page["url"] != reference[sku]["url"]):
             raise ValueError("Mismatched listing identity")
+        if (
+            second
+            and page.get("digest")
+            and sku in reference
+            and reference[sku].get("offer", page["url"]) != page.get("offer")
+        ):
+            raise ValueError("Wrong offer variant")
     inspected = {k for k, v in run["pages"].items() if v.get("digest")}
     if not inspected or any(
         not page.get("digest") and not page["issues"] for page in run["pages"].values()
     ):
         raise ValueError("Missing product evidence")
     proposed = set(run["selected"])
-    checked = admit(Brief.model_validate(brief), proposed, run["pages"])
+    checked = admit(
+        Brief.model_validate(brief), proposed, run["pages"], policy=run.get("policy", "v1")
+    )
     if checked != run["admission"]:
         raise ValueError("Stored decision differs from the evidence checks")
     admitted = {k for k, v in checked.items() if not v}

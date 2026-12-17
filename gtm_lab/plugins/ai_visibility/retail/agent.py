@@ -13,6 +13,7 @@ from pydantic_ai import Agent, Tool, UsageLimits
 from gtm_lab.contracts import Name, Text, Value
 from gtm_lab.harness.activity import activity_hook
 
+from . import souschef
 from .waitrose import Session
 
 SKILL = Path(__file__).with_name("SKILL.md")
@@ -20,7 +21,7 @@ SKILL = Path(__file__).with_name("SKILL.md")
 
 class Brief(Value):
     brand: Name
-    retailer: Literal["Waitrose UK"]
+    retailer: Literal["Waitrose UK", "Sous Chef UK"]
     product: Name
     grams: int = Field(strict=True, gt=0, le=10000)
     ceiling_pence: int = Field(strict=True, gt=0, le=100000)
@@ -32,7 +33,31 @@ class Decision(Value):
     limitations: str = Field(max_length=650)
 
 
-def reasons(brief, page):
+def dry_evidence(page, text, policy):
+    storage = page["storage"].casefold()
+    if policy == "v1":
+        return bool(re.search(r"\b(?:dry|dried|drying)\b", text + " " + storage))
+    if re.search(
+        r"\b(?:chilled|refrigerat\w*|frozen|fresh|not (?:dry|dried)|egg|spinach|squid ink|tomato|cooked|tinned)\b",
+        text + " " + storage,
+    ):
+        return False
+    if re.search(r"\b(?:dry|dried)\b", text):
+        return True
+    # Corroborate storage language with a plain semolina recipe and the merchant taxonomy.
+    plain = re.fullmatch(
+        r"(?:ingredients:\s*)?(?:organic )?durum wheat semolina(?: pasta)?\.?",
+        page["ingredients"].strip().casefold(),
+    )
+    pasta = [s.casefold() for s in page.get("category", [])][-2:] == ["pasta", "spaghetti"]
+    ambient = re.search(
+        r"\b(?:dry place|(?:avoid|away from|protect from) (?:damp(?:ness)?|moisture|humidity))\b",
+        storage,
+    )
+    return bool(plain and pasta and ambient)
+
+
+def reasons(brief, page, *, policy="v2"):
     """Cross-check the merchant facts. Qualitative scope is also assessed by the agent."""
     if not page:
         return ["No inspected listing"]
@@ -56,22 +81,43 @@ def reasons(brief, page):
                 text,
             )
             or "durum" not in text
-            or not re.search(r"\b(?:dry|dried|drying)\b", text + " " + page["storage"].casefold())
+            or not dry_evidence(page, text, policy)
         ):
             problems.append("Check plain dried durum spaghetti")
+    elif brief.product.casefold() == "potato crisps":
+        name = page["name"].casefold()
+        if (
+            not re.search(r"\b(?:crisps|potato chips)\b", name)
+            or re.search(r"\b(?:tortilla|corn|vegetable|sweet potato|multipack|mix|tin)\b", name)
+            or not re.match(r"potato(?:es)?\b", page["ingredients"], re.IGNORECASE)
+        ):
+            problems.append("Check potato crisps")
     return problems
 
 
-def admit(brief, selected, pages):
-    return {sku: reasons(brief, pages.get(sku)) for sku in dict.fromkeys(selected)}
+def admit(brief, selected, pages, *, policy="v2"):
+    if policy not in ("v1", "v2"):
+        raise ValueError("Unsupported verification version")
+    return {sku: reasons(brief, pages.get(sku), policy=policy) for sku in dict.fromkeys(selected)}
+
+
+def retailer_session(brief, saved=None):
+    if brief.retailer == "Sous Chef UK":
+        if saved is not None:
+            raise ValueError("Saved searches are Waitrose only")
+        return souschef.Session()
+    return Session(saved=saved)
 
 
 async def investigate(brief, model, session=None):
-    session = session or Session()
+    session = session or retailer_session(brief)
+    if session.retailer != brief.retailer:
+        raise ValueError("Wrong retailer")
     instructions = SKILL.read_text()
     calls = []
     start = monotonic()
     record = {
+        "policy": "v2",
         "mode": "saved-search" if session.archive else "live",
         "started": datetime.now(UTC).isoformat(),
         "brief": brief.model_dump(),
