@@ -1,0 +1,745 @@
+{
+  "browser": "145.0.7632.6",
+  "digest": "ea251d87d37617777971545d209a4588c8826735d91aa1f337df4a1fe21e65db",
+  "model": {
+    "origin": "simulation",
+    "version": "grind-storefront-v1",
+    "product": {
+      "variants": {
+        "House": {
+          "id": "40922412351545",
+          "sku": "PODTRIAL-H"
+        },
+        "House Decaf": {
+          "id": "40922412449849",
+          "sku": "PODTRIAL-D"
+        }
+      },
+      "price": "4.75",
+      "group": "6925611401273",
+      "date": "2026-12-17"
+    },
+    "cases": [
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "default",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "default",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "default",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "default",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "memory",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "memory",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "memory",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "memory",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "link",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "link",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "link",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": null,
+        "rule": "link",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "default",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "default",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "default",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "default",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "memory",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "memory",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "memory",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "memory",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "link",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "link",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "link",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House",
+        "rule": "link",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "default",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "default",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "default",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "default",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "memory",
+        "linked": true,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "memory",
+        "linked": true,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "memory",
+        "linked": false,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "memory",
+        "linked": false,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "link",
+        "linked": true,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "link",
+        "linked": true,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "link",
+        "linked": false,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "grind",
+        "saved": "House Decaf",
+        "rule": "link",
+        "linked": false,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "default",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House Decaf",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "default",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House Decaf",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "default",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "default",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "memory",
+        "linked": true,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House Decaf",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "memory",
+        "linked": true,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House Decaf",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "memory",
+        "linked": false,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "memory",
+        "linked": false,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "link",
+        "linked": true,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House Decaf",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "link",
+        "linked": true,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House Decaf",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "link",
+        "linked": false,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": null,
+        "rule": "link",
+        "linked": false,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "default",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House Decaf",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "default",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House Decaf",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "default",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "default",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "memory",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House Decaf",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "memory",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House Decaf",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "memory",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "memory",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "link",
+        "linked": true,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House Decaf",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "link",
+        "linked": true,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House Decaf",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "link",
+        "linked": false,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House",
+        "rule": "link",
+        "linked": false,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "default",
+        "linked": true,
+        "listed": true,
+        "visible": "House",
+        "buy": "House Decaf",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "default",
+        "linked": true,
+        "listed": false,
+        "visible": "House",
+        "buy": "House Decaf",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "default",
+        "linked": false,
+        "listed": true,
+        "visible": "House",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "default",
+        "linked": false,
+        "listed": false,
+        "visible": "House",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "memory",
+        "linked": true,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House Decaf",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "memory",
+        "linked": true,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House Decaf",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "memory",
+        "linked": false,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "memory",
+        "linked": false,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "link",
+        "linked": true,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House Decaf",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "link",
+        "linked": true,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House Decaf",
+        "verified": false
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "link",
+        "linked": false,
+        "listed": true,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": true
+      },
+      {
+        "arm": "variant",
+        "saved": "House Decaf",
+        "rule": "link",
+        "linked": false,
+        "listed": false,
+        "visible": "House Decaf",
+        "buy": "House",
+        "verified": false
+      }
+    ]
+  }
+}

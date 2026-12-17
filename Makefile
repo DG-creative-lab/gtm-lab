@@ -1,4 +1,4 @@
-.PHONY: setup run check check-backend check-frontend smoke build demo
+.PHONY: setup run check check-backend check-frontend smoke build demo storefront
 setup:
 	uv sync --locked --python 3.14
 	cd frontend && npm ci --ignore-scripts --no-fund --no-audit
@@ -13,6 +13,9 @@ run:
 demo:
 	.venv/bin/python -m gtm_lab --db .local/demo.sqlite serve --port 8774
 
+storefront:
+	.venv/bin/python -m evaluations.storefront
+
 check: check-backend check-frontend
 
 check-backend:
@@ -21,7 +24,7 @@ check-backend:
 	.venv/bin/pytest -q
 
 check-frontend:
-	cd frontend && ./node_modules/.bin/prettier --check index.html EvaluationHub.tsx Investigation.tsx Onboarding.tsx src.tsx campaign.ts workspace.ts plugins style.css landing.mjs landing.test.mjs
+	cd frontend && ./node_modules/.bin/prettier --check index.html EvaluationHub.tsx Investigation.tsx Onboarding.tsx src.tsx campaign.ts workspace.ts plugins style.css landing.mjs landing.test.mjs storefront.mjs
 	cd frontend && node --test landing.test.mjs
 	$(MAKE) build
 

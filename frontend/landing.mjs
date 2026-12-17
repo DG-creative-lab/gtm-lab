@@ -5,6 +5,29 @@ import { pathToFileURL } from "node:url";
 
 const shared = "https://grind.co.uk/products/taster-pack-pods";
 const selector = shared + "?variant=40922412449849";
+export async function sample(page) {
+  // Both must be visible and unique. Never match a list of available flavours.
+  const note = page.locator("main [blend-step-note-name]:visible");
+  const dot = page.locator("main button[blend-dot].is-selected:visible");
+  const known = (v) => (["House", "House Decaf"].includes(v) ? v : null);
+  const copy = await page.locator("main").innerText({ timeout: 1000 });
+  return {
+    product:
+      copy.includes("10 Pod Box") &&
+      copy.includes(
+        "10 home-compostable coffee pods in the blend of your choice",
+      ),
+    label:
+      (await note.count()) === 1
+        ? known((await note.innerText({ timeout: 500 })).trim())
+        : null,
+    button:
+      (await dot.count()) === 1
+        ? known(await dot.getAttribute("data-blend", { timeout: 500 }))
+        : null,
+  };
+}
+
 export async function run(
   plan,
   fetchResource = (route) => route.fetch({ maxRedirects: 0, timeout: 15000 }),
@@ -15,29 +38,6 @@ export async function run(
     plan.sessions.join(",") !== "AB,BA,BA,AB"
   )
     throw Error("Unexpected design");
-
-  async function sample(page) {
-    // Both must be visible and unique. Never match a list of available flavours.
-    const note = page.locator("main [blend-step-note-name]:visible");
-    const dot = page.locator("main button[blend-dot].is-selected:visible");
-    const known = (v) => (["House", "House Decaf"].includes(v) ? v : null);
-    const copy = await page.locator("main").innerText({ timeout: 1000 });
-    return {
-      product:
-        copy.includes("10 Pod Box") &&
-        copy.includes(
-          "10 home-compostable coffee pods in the blend of your choice",
-        ),
-      label:
-        (await note.count()) === 1
-          ? known((await note.innerText({ timeout: 500 })).trim())
-          : null,
-      button:
-        (await dot.count()) === 1
-          ? known(await dot.getAttribute("data-blend", { timeout: 500 }))
-          : null,
-    };
-  }
 
   async function visit(page, session, position, arm) {
     const url = plan.urls[arm];

@@ -1506,6 +1506,11 @@ function App() {
                   data={data.merchant}
                   saved={() => void refreshWorkspace(pid)}
                   ask={() => fresh(requests.inspect_merchant_readiness)}
+                  simulate={() => {
+                    setEvalView("storefront");
+                    go("Evaluation");
+                  }}
+                  discuss={() => fresh(requests.simulate_storefront)}
                 />
               )}
               {page === "Competitors" && active && data.competition && (
