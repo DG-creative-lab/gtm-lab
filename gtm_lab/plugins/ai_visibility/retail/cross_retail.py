@@ -15,6 +15,8 @@ from ..collection import SUBSCRIPTION_REQUIRED
 from ..identity import gtin_key, validate_gtin
 from . import shelves, waitrose
 from .offer_terms import (
+    DECAF,
+    DECAF_EXCLUSION,
     OTHER_EXCLUSION,
     offer_copy,
     original_compatible,
@@ -32,7 +34,6 @@ class PodBrief(Value):
     preference: Literal["Home compostable when documented"]
 
 
-DECAF = r"\b(?:decaf\w*|deca|dek)\b"
 ERRORS = (*waitrose.ERRORS, IndexError, RecursionError)
 POLICY = "pods-v2"
 
@@ -74,7 +75,7 @@ def verify(brief, hit, html):
     reasons = row["issues"]
     offer = row.pop("offer", {})
     terms = offer_copy(offer)
-    reasons.extend(restrictions(offer, body, terms, brief.pack))
+    reasons.extend(restrictions(offer, body, terms, brief.pack, row["pence"]))
     row["packs"] = counts(body)
     row["evidence"] = [
         m[0]
@@ -88,8 +89,10 @@ def verify(brief, hit, html):
         r"\b(?:not|never|no)\b[^.]{0,25}home[ -]compostable|home[ -]compostable[^.]{0,15}\b(?:false|no|unconfirmed)\b",
         body,
     )
-    if not re.search(r"\b(?:pods?|capsules?)\b", body) or re.search(
-        r"\b(?:not decaf\w*|half[ -]caf\w*|caffeinated|refillable|cleaning)\b", body
+    if (
+        DECAF_EXCLUSION.search(body)
+        or not re.search(r"\b(?:pods?|capsules?)\b", body)
+        or re.search(r"\b(?:not decaf\w*|half[ -]caf\w*|caffeinated|refillable|cleaning)\b", body)
     ):
         reasons.append("Check decaf coffee pods")
     if not screen(brief, hit) or brief.brand.casefold() in row["brand"].casefold():

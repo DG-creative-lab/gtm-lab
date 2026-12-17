@@ -17,6 +17,7 @@ from ..identity import gtin_key, validate_gtin
 from ..merchant_pages import pack_evidence
 from . import cross_retail, waitrose
 from .offer_terms import (
+    DECAF_EXCLUSION,
     OTHER_EXCLUSION,
     PURCHASE_WAIVER,
     offer_copy,
@@ -28,7 +29,6 @@ from .offer_terms import (
 
 REGION_FIELDS = {"eligibleRegion", "ineligibleRegion"}
 REGION_TYPES = {"Country", "DefinedRegion", "Place", "AdministrativeArea"}
-DECAF_EXCLUSION = re.compile(rf"\b(?:non[\s‐‑–-]+|not\s+(?:actually\s+)?){cross_retail.DECAF}")
 CAFFEINE_EXCLUSION = re.compile(r"\b(?:not\s+(?:actually\s+)?|non[\s‐‑–-]+|no\s+)caffeinated\b")
 CAFFEINATED_CLAIM = re.compile(
     r"\b(?:contains?|uses?|made (?:from|with)|(?:is|are))\s+(?:(?:regular|fully)\s+)?caffeinated\b|"
@@ -270,6 +270,7 @@ class ProductMarkup(HTMLParser):
                 and (
                     (prop, kind) == ("shippingDetails", "OfferShippingDetails")
                     or (prop, kind) == ("eligibleQuantity", "QuantitativeValue")
+                    or (prop, kind) == ("eligibleTransactionVolume", "PriceSpecification")
                     or (prop in REGION_FIELDS and kind in REGION_TYPES)
                 )
                 or parent["@type"] == "OfferShippingDetails"
@@ -290,6 +291,14 @@ class ProductMarkup(HTMLParser):
             "gtin12",
             "gtin13",
             "gtin14",
+            "eligibleTransactionVolume",
+            "minPrice",
+            "maxPrice",
+            "validFrom",
+            "validThrough",
+            "priceValidUntil",
+            "availabilityStarts",
+            "availabilityEnds",
             "eligibleQuantity",
             "minValue",
             "maxValue",
@@ -306,6 +315,7 @@ class ProductMarkup(HTMLParser):
                 "a": "href",
                 "data": "value",
                 "meter": "value",
+                "time": "datetime" if "datetime" in a else None,
             }.get(tag)
             if attribute:
                 self.property(scope, prop, a.get(attribute))
@@ -485,7 +495,7 @@ def facts(url, html, targets):
     if row["original"] and original_denied(terms):
         row["original"] = False
         issues.append("Check Original compatibility")
-    for issue in restrictions(offer, text, terms, 10, uk=uk_route(url)):
+    for issue in restrictions(offer, text, terms, 10, row["pence"], uk=uk_route(url)):
         if issue not in issues:
             issues.append(issue)
     return row

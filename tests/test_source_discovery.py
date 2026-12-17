@@ -219,6 +219,20 @@ def test_microdata_scope_and_out_of_stock():
         "Check UK market",
     ]
 
+    for term in [
+        '<time itemprop="validFrom" datetime="2099-01-01">Later</time>',
+        '<meta itemprop="priceValidUntil" content="2020-01-01">',
+        (
+            '<span itemprop="eligibleTransactionVolume" itemscope itemtype="https://schema.org/PriceSpecification">'
+            '<meta itemprop="priceCurrency" content="GBP"><data itemprop="minPrice" value="20">£20</data></span>'
+        ),
+    ]:
+        limited = html.replace("</span></div>", term + "</span></div>").replace(
+            "OutOfStock", "InStock"
+        )
+        result = pp.facts(URL, limited, TARGETS)
+        assert result["gtin"] == CODE and result["issues"]
+
     shipping = """
     <span itemprop="shippingDetails" itemscope itemtype="https://schema.org/OfferShippingDetails">
         <meta itemprop="doesNotShip" content="true">

@@ -617,13 +617,48 @@ def test_eligible_offer_with_unrelated_exclusions(text):
     ],
 )
 def test_bound_compatibility_claims_across_sellers_and_alternatives(description, eligible):
+    check_purchase({}, {"description": description}, eligible)
+
+
+@pytest.mark.parametrize(
+    "item_fields,terms,eligible",
+    [
+        ({}, {"description": "£5.99 with subscription. One-off price £7.50."}, False),
+        ({}, {"description": "Subscription price £5.99."}, False),
+        ({}, {"description": "One-off price £5.99. Subscription price £4.99."}, True),
+        ({}, {"description": "£4.99 with subscription. £5.99 buy once."}, True),
+        ({}, {"description": "Minimum order £20."}, False),
+        ({}, {"description": "£20 minimum spend, free shipping on all orders."}, False),
+        ({}, {"description": "£5.99 on a monthly subscription."}, False),
+        ({}, {"description": "Minimum order value of £5.99."}, True),
+        ({}, {"description": "Minimum spend £20 for free delivery."}, True),
+        ({}, {"eligibleTransactionVolume": {"priceCurrency": "GBP", "minPrice": 20}}, False),
+        ({}, {"eligibleTransactionVolume": {"priceCurrency": "GBP", "minPrice": "5.99"}}, True),
+        ({}, {"eligibleTransactionVolume": {"priceCurrency": "GBP", "maxPrice": 5}}, False),
+        ({}, {"priceValidUntil": "2020-01-01"}, False),
+        ({}, {"validThrough": "2020-01-01T00:00:00Z"}, False),
+        ({}, {"validFrom": "2099-01-01T00:00:00Z"}, False),
+        ({}, {"validFrom": "2020-01-01", "priceValidUntil": "2099-01-01"}, True),
+        ({}, {"priceValidUntil": "invalid"}, False),
+        ({"description": "Two sleeves of 10 capsules."}, {}, False),
+        ({}, {"description": "Two sleeves of 10 capsules."}, False),
+        ({}, {"description": "One sleeve of 10 capsules."}, True),
+        ({}, {"description": "Non-decaf capsules."}, False),
+    ],
+)
+def test_bound_purchase_terms(item_fields, terms, eligible):
+    check_purchase(item_fields, terms, eligible)
+
+
+def check_purchase(item_fields, terms, eligible):
     from gtm_lab.plugins.ai_visibility.retail import source_discovery as src
 
     def read(url):
         if url not in (MAXI, DIRECT):
             return reader(url)
         p = product(url)
-        p["offers"]["description"] = description
+        p.update(item_fields)
+        p["offers"].update(terms)
         if url == MAXI:
             return schema({"@graph": [p]}) + '<button class="add-to-cart" data-pid="123"></button>'
         return schema(p)
@@ -637,8 +672,30 @@ def test_bound_compatibility_claims_across_sellers_and_alternatives(description,
     targets = {code: {"brand": "Other"}}
     url = "https://alternative.co.uk/products/other-decaf"
     item = product(url)
-    item["offers"].update(url=url, description=description)
+    item.update(item_fields)
+    item["offers"].update(url=url, **terms)
     alt = src.inspect(url, targets, lambda _: schema(item))
     result = src.report([alt], targets)
     assert result["matched"] == [code]
     assert result["alternatives"] == ([code] if eligible else [])
+
+
+@pytest.mark.parametrize("shop,url", [(IDS[0], MAXI), (IDS[1], DIRECT)])
+def test_non_decaf_card_and_product_cannot_verify(shop, url):
+    name = NAME.replace("Decaf", "Non-Decaf")
+    hit = {"name": name, "id": shop, "url": url, "price": "£5.99"}
+    row = cr.verify(BR, hit, reader(url).replace(NAME, name))
+    assert row["gtin"] and "Check decaf coffee pods" in row["issues"]
+
+
+def test_validity_uses_uk_days_and_offset_timestamps():
+    from datetime import datetime
+
+    from gtm_lab.plugins.ai_visibility.retail.offer_terms import current_offer
+
+    now = datetime.fromisoformat("2026-07-14T23:30:00Z")
+    assert current_offer({"validFrom": "2026-07-15", "priceValidUntil": "2026-07-15"}, now)
+    assert not current_offer({"priceValidUntil": "2026-07-14"}, now)
+    assert current_offer({"validThrough": "2026-07-15T00:30:00+01:00"}, now)
+    assert not current_offer({"availabilityStarts": "2026-07-15T00:31:00"}, now)
+    assert not current_offer({"availabilityEnds": "2026-07-14T23:29:59Z"}, now)

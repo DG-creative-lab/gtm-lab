@@ -1,11 +1,16 @@
 """Shared one-box purchase conditions for retailer and alternative offers."""
 
 import re
+from datetime import UTC, datetime
 from decimal import Decimal
 from html import unescape
+from zoneinfo import ZoneInfo
 
 from ..collection import SUBSCRIPTION_REQUIRED
 from ..merchant_pages import pack_evidence
+
+DECAF = r"\b(?:decaf\w*|deca|dek)\b"
+DECAF_EXCLUSION = re.compile(rf"\b(?:non[\s‐‑–-]+|not\s+(?:actually\s+)?){DECAF}")
 
 UK_REGIONS = {
     "gb",
@@ -47,6 +52,7 @@ UK_EXCLUDED = re.compile(
 
 def pack_text(text):
     text = re.sub(r"\b(\d+)\s*(?:pcs|pk)\b", r"\1 pods", text)
+    text = re.sub(r"\bsleeves\b", "boxes", text)
     return re.sub(r"\bpacks(?=\s+of\b)", "boxes", text)
 
 
@@ -225,15 +231,114 @@ def offer_copy(offer):
     return " ".join(offer_text.split())
 
 
-def restrictions(offer, text, offer_text, pack, *, uk=True):
+MONEY = r"(?:£|gbp)\s*(\d+(?:\.\d{1,2})?)(?!\d|\.\d)"
+ONE_OFF = r"\b(?:one[ ‐‑-]off|one[ ‐‑-]time|buy (?:it )?once|single purchase)\b"
+PLAN = r"\b(?:subscriptions?|subscribers?|subscribe(?: (?:and|&) save)?)\b"
+PRICE_LINK = (
+    r"(?: (?:purchase|price|cost|is|of|for|with|on|a|an|at|only|monthly|your|our))*\s*[:=-]?\s*"
+)
+MINIMUM = r"\bmin(?:imum)?\.? (?:basket|order|spend|purchase)(?: (?:value|amount|spend))?\b"
+
+
+def amounts(label, text):
+    """Read amounts next to a label in either order, without crossing sentences."""
+    return {
+        Decimal(value) * 100
+        for pattern in (label + PRICE_LINK + MONEY, MONEY + PRICE_LINK + label)
+        for value in re.findall(pattern, text)
+    }
+
+
+def one_off_price(text, pence):
+    regular = amounts(ONE_OFF, text)
+    if regular:
+        return regular == {pence}
+    return pence not in amounts(PLAN, text)
+
+
+def basket_allowed(offer, text, pence):
+    for clause in re.split(r"[,;!?]|\.(?!\d)|\b(?:and|but)\b", text):
+        if re.search(r"\bfree[ -](?:delivery|shipping|postage)\b", clause):
+            continue
+        if any(pence is None or price > pence for price in amounts(MINIMUM, clause)):
+            return False
+    if "eligibleTransactionVolume" not in offer:
+        return True
+    volume = offer["eligibleTransactionVolume"]
+    if (
+        not isinstance(volume, dict)
+        or volume.get("_conflict")
+        or volume.get("priceCurrency", "GBP") != "GBP"
+        or pence is None
+        or not {"minPrice", "maxPrice", "price"}.intersection(volume)
+    ):
+        return False
+    try:
+        price = Decimal(pence) / 100
+        low = Decimal(str(volume.get("minPrice", 0)))
+        high = Decimal(str(volume.get("maxPrice", price)))
+        return (
+            low.is_finite()
+            and high.is_finite()
+            and 0 <= low <= price <= high
+            and Decimal(str(volume.get("price", price))) == price
+        )
+    except ArithmeticError:
+        return False
+
+
+def current_offer(offer, now):
+    # Date-only bounds include the whole UK calendar day. Timestamped
+    # bounds retain their offset, defaulting to the market's local time.
+    for field in (
+        "validFrom",
+        "availabilityStarts",
+        "validThrough",
+        "availabilityEnds",
+        "priceValidUntil",
+    ):
+        if field not in offer:
+            continue
+        raw = offer[field]
+        try:
+            bound = datetime.fromisoformat(raw)
+        except (TypeError, ValueError):
+            return False
+        uk = ZoneInfo("Europe/London")
+        if len(raw) == 10:
+            current, bound = now.astimezone(uk).date(), bound.date()
+        else:
+            current = now
+            if bound.tzinfo is None:
+                bound = bound.replace(tzinfo=uk)
+        if field in {"validFrom", "availabilityStarts"}:
+            if current < bound:
+                return False
+        elif current > bound:
+            return False
+    return True
+
+
+def restrictions(offer, text, offer_text, pack, pence, *, uk=True):
     issues = []
+    text = " ".join(unescape(re.sub(r"<[^>]*>", " ", text)).split())
+    combined = text + ". " + offer_text
+    if DECAF_EXCLUSION.search(offer_text):
+        issues.append("Check decaf coffee pods")
+    if not current_offer(offer, datetime.now(UTC)):
+        issues.append("Check offer dates")
+    if not one_off_price(combined, pence):
+        issues.append("Check one-off price")
+    if not basket_allowed(offer, combined, pence):
+        issues.append("Check basket spend")
+    _, product_bundle = pack_evidence(pack_text(text))
     offer_packs, offer_bundle = pack_evidence(pack_text(offer_text))
-    if offer_bundle or offer_packs - {pack}:
+    if product_bundle or offer_bundle or offer_packs - {pack}:
         issues.append("Check single ten-pack" if pack == 10 else "Check single pack")
     if "eligibleQuantity" in offer and not allows_one_box(offer["eligibleQuantity"]):
         issues.append("Check one-box offer quantity")
     if SUBSCRIPTION_REQUIRED.search(offer_text):
         issues.append("Subscription-only offer")
-    if not uk or not allows_uk(offer, text + ". " + offer_text):
+    if not uk or not allows_uk(offer, combined):
         issues.append("Check UK market")
     return issues
