@@ -154,9 +154,17 @@ def original_denied(text):
         rf"(?:is|are|was|were) {modifiers}(?:compatible with|suitable for|designed for)) "
         rf"(?:the )?{MACHINE}"
     )
-    relative = rf"(?:that|which|who) {modifiers}{predicate}"
-    boundary = rf"\b(?:but|however|yet|{relative})\b"
-    negative_subject = rf"\b(?:neither|nor)\b(?:(?!{boundary})[^,.!?;]){{0,100}}?\b{predicate}"
+    # A transaction can describe compatible products without denying a fit.
+    # A relative clause in a pod description cannot end the main claim.
+    transaction = (
+        r"(?:charges?|pays?|adds?|waives?|imposes?|levies) "
+        r"(?:for\b|[^,.!?;]{0,40}\b(?:fees?|delivery|shipping|postage|extra|surcharge)\b)"
+    )
+    boundary = rf"\b(?:but|however|yet|{transaction})\b"
+    negative_subject = (
+        rf"\b(?:neither|nor)\b(?:(?!{boundary})[^,.!?;]){{0,160}}?\b"
+        rf"(?<!that )(?<!which )(?<!who ){predicate}"
+    )
     coordinated = (
         r"\b(?:neither|nor) (?:(?:does|do|is|are) (?:it|they|these|the capsules) )?"
         rf"(?:{PREDICATE} |with |for )?(?:the )?{MACHINE}"

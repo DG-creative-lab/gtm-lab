@@ -394,3 +394,75 @@ def test_eligible_offer_with_unrelated_exclusions(text):
     )
     hit = {"id": IDS[1], "name": NAME, "url": DIRECT, "price": ""}
     assert not cr.verify(BR, hit, schema(p))["issues"]
+
+
+@pytest.mark.parametrize(
+    ("description", "eligible"),
+    [
+        ("Neither retailer charges delivery on pods that can work with Nespresso Original.", True),
+        (
+            "Neither retailer charges shipping on pods which have been tested to work with Nespresso Original.",
+            True,
+        ),
+        ("Neither retailer charges for pods designed to work with Nespresso Original.", True),
+        (
+            "Neither retailer charges a fee on pods which we know work with Nespresso Original.",
+            True,
+        ),
+        (
+            "Neither pod that fits the Nespresso Original capsule holder works with Nespresso Original machines.",
+            False,
+        ),
+        (
+            "Neither capsule that fits the Nespresso Original display rack is compatible with Nespresso Original machines.",
+            False,
+        ),
+        (
+            "Neither pod that works with Nespresso Original in a reusable adapter fits Nespresso Original machines on its own.",
+            False,
+        ),
+        ("Neither pod that requires an adapter works with Nespresso Original.", False),
+        ("Neither blend that ships in the trial pack works with Nespresso Original.", False),
+        ("Neither blend is at all compatible with Nespresso Original.", False),
+        ("Neither retailer adds a shipping fee to pods that work with Nespresso Original.", True),
+        (
+            "Neither seller adds a fee for capsules that are fully compatible with Nespresso Original.",
+            True,
+        ),
+        (
+            "Neither retailer charges a delivery fee on pods that work with Nespresso Original.",
+            True,
+        ),
+        ("Neither retailer charges shipping on pods compatible with Nespresso Original.", True),
+        ("Neither retailer adds a fee for pods that work reliably with Nespresso Original.", True),
+        ("Neither pod in the trial pack is suitable for Nespresso Original.", False),
+        ("Not for Vertuo — designed for Nespresso Original machines.", True),
+        ("Not compatible with Vertuo or purpose-built for Nespresso Original machines.", False),
+    ],
+)
+def test_bound_compatibility_claims_across_sellers_and_alternatives(description, eligible):
+    from gtm_lab.plugins.ai_visibility.retail import source_discovery as src
+
+    def read(url):
+        if url not in (MAXI, DIRECT):
+            return reader(url)
+        p = product(url)
+        p["offers"]["description"] = description
+        if url == MAXI:
+            return schema({"@graph": [p]}) + '<button class="add-to-cart" data-pid="123"></button>'
+        return schema(p)
+
+    s = cr.Session(BR, read)
+    s.discover_retailers(list(SEARCH))
+    s.inspect_products(IDS)
+    report = cr.estimate(BR, s.searches, s.pages, IDS)
+    assert report["verified"] == (2 if eligible else 0)
+    code = s.pages[IDS[0]]["gtin"]
+    targets = {code: {"brand": "Other"}}
+    url = "https://alternative.co.uk/products/other-decaf"
+    item = product(url)
+    item["offers"].update(url=url, description=description)
+    alt = src.inspect(url, targets, lambda _: schema(item))
+    result = src.report([alt], targets)
+    assert result["matched"] == [code]
+    assert result["alternatives"] == ([code] if eligible else [])
