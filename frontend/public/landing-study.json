@@ -1,0 +1,148 @@
+{
+  "protocol": "feec6955d06da44f24c87c57376ef6a63dc27b332f0b591810b4ecf4b388f45e",
+  "version": "grind-landing-v1",
+  "browser": "145.0.7632.6",
+  "rows": [
+    {
+      "session": 1,
+      "position": 1,
+      "arm": "grind",
+      "url": "https://grind.co.uk/products/taster-pack-pods",
+      "started": "2026-12-17T19:37:52.923000Z",
+      "status": 429,
+      "retained": "https://grind.co.uk/products/taster-pack-pods",
+      "failure": null,
+      "samples": [],
+      "evidence": null,
+      "issue": "Rate limited (429)",
+      "visible": null
+    },
+    {
+      "session": 1,
+      "position": 2,
+      "arm": "variant",
+      "url": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+      "started": "2026-12-17T19:37:53.061000Z",
+      "status": 429,
+      "retained": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+      "failure": null,
+      "samples": [],
+      "evidence": null,
+      "issue": "Rate limited (429)",
+      "visible": null
+    },
+    {
+      "session": 2,
+      "position": 1,
+      "arm": "variant",
+      "url": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+      "started": "2026-12-17T19:37:53.167000Z",
+      "status": 429,
+      "retained": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+      "failure": null,
+      "samples": [],
+      "evidence": null,
+      "issue": "Rate limited (429)",
+      "visible": null
+    },
+    {
+      "session": 2,
+      "position": 2,
+      "arm": "grind",
+      "url": "https://grind.co.uk/products/taster-pack-pods",
+      "started": "2026-12-17T19:37:53.210000Z",
+      "status": 429,
+      "retained": "https://grind.co.uk/products/taster-pack-pods",
+      "failure": null,
+      "samples": [],
+      "evidence": null,
+      "issue": "Rate limited (429)",
+      "visible": null
+    },
+    {
+      "session": 3,
+      "position": 1,
+      "arm": "variant",
+      "url": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+      "started": "2026-12-17T19:37:53.341000Z",
+      "status": 429,
+      "retained": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+      "failure": null,
+      "samples": [],
+      "evidence": null,
+      "issue": "Rate limited (429)",
+      "visible": null
+    },
+    {
+      "session": 3,
+      "position": 2,
+      "arm": "grind",
+      "url": "https://grind.co.uk/products/taster-pack-pods",
+      "started": "2026-12-17T19:37:53.389000Z",
+      "status": 429,
+      "retained": "https://grind.co.uk/products/taster-pack-pods",
+      "failure": null,
+      "samples": [],
+      "evidence": null,
+      "issue": "Rate limited (429)",
+      "visible": null
+    },
+    {
+      "session": 4,
+      "position": 1,
+      "arm": "grind",
+      "url": "https://grind.co.uk/products/taster-pack-pods",
+      "started": "2026-12-17T19:37:53.478000Z",
+      "status": 429,
+      "retained": "https://grind.co.uk/products/taster-pack-pods",
+      "failure": null,
+      "samples": [],
+      "evidence": null,
+      "issue": "Rate limited (429)",
+      "visible": null
+    },
+    {
+      "session": 4,
+      "position": 2,
+      "arm": "variant",
+      "url": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+      "started": "2026-12-17T19:37:53.528000Z",
+      "status": 429,
+      "retained": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+      "failure": null,
+      "samples": [],
+      "evidence": null,
+      "issue": "Rate limited (429)",
+      "visible": null
+    }
+  ],
+  "totals": {
+    "fresh": {
+      "grind": {
+        "correct": 0,
+        "assigned": 2,
+        "unknown": 2
+      },
+      "variant": {
+        "correct": 0,
+        "assigned": 2,
+        "unknown": 2
+      }
+    },
+    "returning": {
+      "grind": {
+        "correct": 0,
+        "assigned": 2,
+        "unknown": 2
+      },
+      "variant": {
+        "correct": 0,
+        "assigned": 2,
+        "unknown": 2
+      }
+    }
+  },
+  "decision": "inconclusive",
+  "title": "Fresh visits inconclusive",
+  "next": "Pause collection. Check access with the merchant before a new run. Keep the current destination unchanged."
+}

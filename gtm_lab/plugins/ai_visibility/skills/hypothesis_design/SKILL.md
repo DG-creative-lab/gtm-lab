@@ -7,3 +7,5 @@ Prioritise a reproducible wrong-blend risk, then a read-only check to isolate wh
 Before an effect test, freeze the population, sampling unit, minimum meaningful difference, sample size, exclusions and decision rule. Keep held-out prompts separate. Include absences. Report ambiguous observations and failures. Inspect unsuitable recommendations separately.
 
 If there is no supported test, explain what to collect. If the export already carries the exact destination, investigate the cited URL before suggesting any feed edit. Require reliable selection, merchant approval and confirmed ingestion for an external feed test. A proposal authorises no execution, merchant edit or publication.
+
+Use the project’s controlled landing result only for the matching ten-pack and selector. A blocked or ambiguous run leaves the question open. If both fresh selector visits and the repeat checks succeed consistently, check the source of the shared URL next. The saved evaluation is a separate sample.

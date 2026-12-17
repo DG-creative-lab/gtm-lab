@@ -16,8 +16,9 @@ from gtm_lab.contracts import Value
 from .. import merchant_pages as pages
 
 DRIVER = Path(__file__).resolve().parents[4] / "frontend/landing.mjs"
+ARCHIVE = "feec6955d06da44f24c87c57376ef6a63dc27b332f0b591810b4ecf4b388f45e"
 PLAN = {
-    "version": "grind-landing-v1",
+    "version": "grind-landing-v2",
     "urls": {"grind": pages.TASTER, "variant": pages.HOUSE},
     "sessions": ["AB", "BA", "BA", "AB"],
     "samples_ms": [3000, 5000],
@@ -70,7 +71,7 @@ class Visit(Value):
     started: AwareDatetime
     status: int | None
     retained: str | None
-    failure: Literal["timeout", "browser"] | None
+    failure: Literal["timeout", "browser", "access", "stopped"] | None
     samples: list[Sample] = Field(max_length=2)
     evidence: Evidence | None
 
@@ -96,6 +97,12 @@ def extract(arm, html):
 
 
 def problem(row):
+    if row.failure == "stopped":
+        return "Not attempted after access restriction"
+    if row.status == 429:
+        return "Rate limited (429)"
+    if row.failure == "access":
+        return "Access restricted"
     if row.failure or row.status != 200:
         return row.failure or "Page unavailable"
     if row.retained != row.url:
@@ -145,9 +152,9 @@ DECISIONS = {
 }
 
 
-def analyse(raw):
+def analyse(raw, *, archived=False):
     trace = Trace.model_validate(raw)
-    if trace.protocol != fingerprint():
+    if trace.protocol != (ARCHIVE if archived else fingerprint()):
         raise ValueError("Unexpected landing protocol or driver.")
     rows = []
     schedule = [
@@ -155,6 +162,7 @@ def analyse(raw):
         for i, order in enumerate(PLAN["sessions"], 1)
         for j, letter in enumerate(order, 1)
     ]
+    stopped = False
     previous_visit = None
     for visit, assignment in zip(trace.rows, schedule, strict=True):
         if (
@@ -169,6 +177,13 @@ def analyse(raw):
             or not 0 <= (visit.started - trace.rows[0].started).total_seconds() <= 210
         ):
             raise ValueError("Visits do not match the frozen assignment.")
+        if not archived:
+            if (visit.failure == "stopped") != stopped or (
+                stopped
+                and (visit.status is not None or visit.samples or visit.evidence or visit.retained)
+            ):
+                raise ValueError("Invalid stop sequence.")
+            stopped = stopped or visit.failure == "access" or visit.status in {403, 429, 503}
         reason = problem(visit)
         if visit.position == 2 and rows[-1]["issue"]:
             reason = reason or "First visit unresolved"
@@ -205,9 +220,11 @@ def analyse(raw):
     else:
         decision = "both" if fresh["grind"]["correct"] else "selector"
     title, next_step = DECISIONS[decision]
+    if any(r["status"] == 429 or r["failure"] == "access" for r in rows):
+        next_step = "Pause collection. Check access with the merchant before a new run. Keep the current destination unchanged."
     return {
         "protocol": trace.protocol,
-        "version": PLAN["version"],
+        "version": "grind-landing-v1" if archived else PLAN["version"],
         "browser": trace.browser,
         "rows": rows,
         "totals": totals,
@@ -247,6 +264,18 @@ def collect():
         ) from error
     finally:
         LOCK.release()
+
+
+def summary(result):
+    parts = []
+    for kind, arms in result["totals"].items():
+        counts = ", ".join(
+            f"{'shared' if arm == 'grind' else 'selector'} {a['correct']}/{a['assigned']} ({a['unknown']} unknown)"
+            for arm, a in arms.items()
+        )
+        parts.append(f"{kind} visits showing House Decaf · {counts}")
+    date = result["rows"][0]["started"][:10]
+    return f"{date} · {result['title']}. " + ". ".join(parts) + ". " + result["next"]
 
 
 if __name__ == "__main__":

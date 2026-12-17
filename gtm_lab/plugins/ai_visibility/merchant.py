@@ -18,6 +18,7 @@ from . import discoverability, intent, ucp
 from . import merchant_pages as pages
 from .collection import offer_destinations
 from .discovery import canonical, supported
+from .experiments import landing as experiment
 from .identity import gtin_key, listings, validate_gtin
 from .merchant_pages import HOUSE, PAGES, SKUS, TASTER, TORRIE, landing
 
@@ -37,7 +38,15 @@ class Selection(Value):
 class Action(Value):
     revision: str
     action: Literal[
-        "scan", "import", "clear", "observe", "protocol", "experiment", "intent", "review_intent"
+        "landing",
+        "scan",
+        "import",
+        "clear",
+        "observe",
+        "protocol",
+        "experiment",
+        "intent",
+        "review_intent",
     ]
     review: intent.Review | None = None
     selection: Selection | None = None
@@ -231,6 +240,11 @@ def update(state, action):
         return {**state, "intent": intent.scan()}
     if action.review:
         raise ValueError("Unexpected intent review.")
+    if action.action == "landing":
+        if action.content or action.brand or action.selection:
+            raise ValueError("Use only the two fixed Grind destinations.")
+        run = experiment.collect()
+        return {**state, "landing_result": experiment.analyse(run)}
     if action.action == "experiment":
         return {**state, "experiment": discoverability.scan()}
     if action.action == "protocol":
@@ -250,7 +264,13 @@ def update(state, action):
         latest = pages.scan()
         if all(p.get("error") for p in latest["pages"].values()):
             raise ValueError("No target offers could be verified. Previous evidence retained.")
-        return {**state, **latest, "origin": "Project scan", "browser": None}
+        return {
+            **state,
+            **latest,
+            "origin": "Project scan",
+            "browser": None,
+            "landing_result": None,
+        }
     if not action.brand:
         raise ValueError("Choose a merchant.")
     feeds = state["feeds"].copy()
@@ -367,6 +387,12 @@ def report(study):
             "answer": "Select a UK Grind decaf pod campaign for this comparison.",
         }
     lines = [data["checked"][:10] + " · " + data["summary"], data["inspection"]]
+    if result := data.get("landing_result"):
+        lines.append(experiment.summary(result))
+    else:
+        lines.append(
+            "No controlled landing run in this project. Review the eight-visit protocol under Merchant readiness before running it."
+        )
     for key, label in BRANDS.items():
         p = data["pages"][key]
         feed = data["feeds"][key]

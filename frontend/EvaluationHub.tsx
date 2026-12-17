@@ -1,3 +1,4 @@
+import { LandingStudy } from "./plugins/ai_visibility/LandingStudy";
 import { HypothesisStudy } from "./plugins/ai_visibility/HypothesisStudy";
 import { ReconciliationStudy } from "./plugins/ai_visibility/ReconciliationStudy";
 import { FeedbackStudy } from "./plugins/ai_visibility/FeedbackStudy";
@@ -149,6 +150,7 @@ export function EvaluationHub({
         {[
           ["project", "Project runs"],
           ["hypotheses", "Hypothesis design"],
+          ["landing", "Landing experiment"],
           ["reconciliation", "Reconciliation"],
           ["feedback", "Lesson test"],
           ["challenge", "Terra challenges"],
@@ -159,7 +161,9 @@ export function EvaluationHub({
           </button>
         ))}
       </div>
-      {view === "hypotheses" ? (
+      {view === "landing" ? (
+        <LandingStudy />
+      ) : view === "hypotheses" ? (
         <HypothesisStudy />
       ) : view === "reconciliation" ? (
         <ReconciliationStudy />

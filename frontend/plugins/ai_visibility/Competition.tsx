@@ -66,10 +66,12 @@ function save(data: CompetitionData) {
 }
 
 function RankedTests({
+  merchant,
   tests,
   observations,
   showRecord,
 }: {
+  merchant?: () => void;
   tests: Test[];
   observations: Observation[];
   showRecord: (slot: string) => void;
@@ -131,6 +133,13 @@ function RankedTests({
             <SourceLink url={test.variant}>Variant link</SourceLink>
           </div>
         )}
+        {merchant &&
+          test.variant ===
+            "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849" && (
+            <button onClick={merchant}>
+              Review landing experiment <ArrowRight />
+            </button>
+          )}
         <dl>
           {[
             ["Prediction", test.hypothesis],
@@ -162,6 +171,7 @@ function RankedTests({
 }
 
 export function Competition({
+  merchant,
   data,
   showRecord,
   ask,
@@ -170,6 +180,7 @@ export function Competition({
   onTab,
 }: {
   data: CompetitionData;
+  merchant?: () => void;
   showRecord: (slot: string) => void;
   ask?: (ideas: boolean) => void;
   compact?: boolean;
@@ -357,6 +368,7 @@ export function Competition({
         <>
           <h3>What to test next</h3>
           <RankedTests
+            merchant={merchant}
             tests={tests}
             observations={observations}
             showRecord={showRecord}

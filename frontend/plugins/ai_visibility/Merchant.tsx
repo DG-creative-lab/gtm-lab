@@ -1,3 +1,4 @@
+import { LandingEvidence, type LandingResult } from "./LandingStudy";
 import { useState } from "react";
 import { Download, RefreshCw, ArrowUpRight, Upload } from "lucide-react";
 import { post } from "../../workspace";
@@ -27,6 +28,7 @@ type Feed = {
   unknown?: string[];
 };
 export type MerchantData = {
+  landing_result?: LandingResult | null;
   urls: Record<Target, string>;
   pages: Record<Target, PageCheck>;
   feeds: Record<Brand, Feed>;
@@ -85,7 +87,7 @@ export function Merchant({
   const { pages, urls } = data;
   const [selection, setSelection] = useState({ grind: "", variant: "" });
   async function run(
-    action: "scan" | "import" | "clear" | "observe",
+    action: "landing" | "scan" | "import" | "clear" | "observe",
     brand?: Brand,
     file?: File,
   ) {
@@ -219,6 +221,32 @@ export function Merchant({
           >
             Save observation
           </button>
+        </details>
+      )}
+      <h3>Controlled landing experiment</h3>
+      {data.landing_result && <LandingEvidence result={data.landing_result} />}
+      {project && (
+        <details className="landingPlan">
+          <summary>Review the eight-visit protocol</summary>
+          <p>
+            Compare the shared ten-pack link with the House Decaf selector. Four
+            empty Chromium sessions open both links, alternating which goes
+            first. Count confirmed House Decaf selections per assigned visit,
+            with repeats reported separately.
+          </p>
+          <p className="sub">
+            Read-only · Up to eight public page visits plus static assets ·
+            Allow several minutes. Run only when the store permits access. A new
+            run replaces the project result. A page rescan clears it. Export to
+            keep a copy.
+          </p>
+          <div className="mrControls">
+            <button disabled={!!busy} onClick={() => run("landing")}>
+              {busy === "landing"
+                ? "Checking the two links…"
+                : "Run landing experiment"}
+            </button>
+          </div>
         </details>
       )}
       <h3>Structured product data</h3>
