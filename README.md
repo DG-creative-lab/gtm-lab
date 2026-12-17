@@ -24,7 +24,7 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | --- | --- | --- |
 | [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
 | [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Twenty-one skills, nineteen read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Twenty-two skills, twenty read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
 **Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
@@ -88,6 +88,10 @@ Open [Discoverability](http://127.0.0.1:8774/?experiment=1) and ask **“How did
 ### Inspect the shopper’s intent
 
 Open [Shopper intent](http://127.0.0.1:8774/?intent=1) and ask **“Which requirements get lost when we rewrite the shopper question?”** Compare six pairs of live catalogue results, inspect the original wording, and review the proposed task. The [method and findings](docs/shopper-intent.md) explain why first place can still leave a shopper with an unsuitable link.
+
+### Replay the two ChatGPT shortlists
+
+Open [Retrieval simulation](http://127.0.0.1:8774/?simulation=1) in the project containing both reviewed answers. Ask **“Which retrieval strategies come closest to reproducing both ChatGPT answers?”** Inspect six ranking rules, switch to retrieval depth and check how many query pairs agree at each cutoff. The [method and limitations](docs/retrieval-simulation.md) explain why several approaches can fit the same observations. Projects without both answers can explore predictions without receiving a score.
 
 ### Explore a possible intervention
 

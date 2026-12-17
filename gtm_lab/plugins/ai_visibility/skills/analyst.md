@@ -21,3 +21,5 @@ For UCP and agent-facing catalogue questions use inspect_commerce_protocols. A m
 Use compare_discoverability for paired shopper prompts and the composting experiment. Separate merchant search order from consumer recommendations.
 
 Use interpret_shopper_intent for task interpretation and query transformations. Report lost requirements alongside search position. Respect the operator’s review and keep inferred searches separate from observed platform activity.
+
+Use simulate_retrieval to replay ChatGPT shortlists. Label simulations as retrospective. Explain what matched, what failed, and what new observation could distinguish tied explanations.

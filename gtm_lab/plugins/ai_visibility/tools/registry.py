@@ -17,6 +17,7 @@ from ..intent import report as intent_report
 from ..merchant import report as merchant_report
 from ..planning import planning_report
 from ..protocols import report as protocol_report
+from ..retrieval import report as simulation_report
 
 
 class Tools:
@@ -27,6 +28,9 @@ class Tools:
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def simulate_retrieval(self):
+        return simulation_report(self.study, self.reviewed)
 
     def interpret_shopper_intent(self):
         return intent_report(self.study)
@@ -141,6 +145,7 @@ HANDLERS = {
         Tools.inspect_coverage,
         Tools.check_sources,
         Tools.compare_offers,
+        Tools.simulate_retrieval,
         Tools.interpret_shopper_intent,
         Tools.compare_discoverability,
         Tools.inspect_commerce_protocols,

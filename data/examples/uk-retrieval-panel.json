@@ -1,0 +1,137 @@
+{
+  "reviewed": "2026-12-17",
+  "offers": [
+    {
+      "id": "arpeggio",
+      "name": "Nespresso Arpeggio",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 470,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    {
+      "id": "cosmai",
+      "name": "Cosmai Dek",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-dek-decaffeinato-cosmai-caffe-p-9017.html",
+      "pence": 290,
+      "channel": "Retailer",
+      "home": false,
+      "note": "Compostable claim lacks home wording. Conflicting stock messages.",
+      "pack": 10,
+      "availability": "Conflicting"
+    },
+    {
+      "id": "destination",
+      "name": "Destination Mild",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-mild-decaffeinated-destination-p-90768.html",
+      "pence": 530,
+      "channel": "Retailer",
+      "home": true,
+      "note": "Retailer specifies home compostability in capsule attributes.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    {
+      "id": "eden",
+      "name": "Eden Project",
+      "url": "https://quickvit.co.uk/products/ep-compostable-decaf-caps",
+      "pence": 449,
+      "channel": "Retailer",
+      "home": true,
+      "note": "Quickvit claims broad Nespresso compatibility and home composting.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    {
+      "id": "grind",
+      "name": "Grind House Decaf",
+      "url": "https://grind.co.uk/products/taster-pack-pods",
+      "pence": 475,
+      "channel": "Direct",
+      "home": true,
+      "note": "House Decaf in a shared group. Verify blend selection and purchase terms.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    {
+      "id": "illy",
+      "name": "illy Classico",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-classico-roast-decaf-illy-p-128202.html",
+      "pence": null,
+      "channel": "Retailer",
+      "home": false,
+      "note": "Out-of-stock message. No confirmed offer price.",
+      "pack": 10,
+      "availability": "Unavailable"
+    },
+    {
+      "id": "letterbox",
+      "name": "Grind Letterbox",
+      "url": "https://grind.co.uk/products/decaf-nespresso-pods-letterbox-pack",
+      "pence": 1425,
+      "channel": "Direct",
+      "home": true,
+      "note": "Larger box. UK coverage register, 16 December.",
+      "pack": 30,
+      "availability": "Listed"
+    },
+    {
+      "id": "lugat",
+      "name": "Lugat Sueno",
+      "url": "https://www.maxicoffee.com/en-gb/lugat-nespresso-original-compatible-capsules-sueno-decaf-x-10-p-24901.html",
+      "pence": 320,
+      "channel": "Retailer",
+      "home": false,
+      "note": "Original-compatible decaf ten-pack.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    {
+      "id": "torrie",
+      "name": "Torrié Decaf",
+      "url": "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods",
+      "pence": 449,
+      "channel": "Direct",
+      "home": true,
+      "note": "Merchant identifies home composting and an explicit buy-once option.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    {
+      "id": "vaniglia",
+      "name": "Nespresso Vaniglia",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 530,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    {
+      "id": "vienna",
+      "name": "Nespresso Vienna Lungo",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 480,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    {
+      "id": "volluto",
+      "name": "Nespresso Volluto",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 410,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    }
+  ]
+}

@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 19
+    assert len(data["tools"]) == 20
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 20 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 21 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -454,9 +454,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 21
+    assert len(data["plugin"]["skills"]) == 22
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 19
+    assert len(data["tools"]) == 20
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -2414,3 +2414,21 @@ def test_shopper_intent_rejects_a_stale_prompt_at_the_same_merchant_revision(cli
 def test_shopper_intent_routing_preserves_other_workflows(client, question, tool):
     reply = events(send(client, new(client), question))
     assert next(event["tool"] for event in reply if "tool" in event) == tool
+
+
+def test_retrieval_uses_reviewed_project_only(client):
+    before = client.get("/api/workspace").json()
+    assert before["simulation"]["truth"] == {}
+    comparison_fixture(client)
+    question = "Which retrieval strategies come closest to reproducing both ChatGPT answers?"
+    result = events(send(client, new(client), question))[-1]["result"]
+    assert result["skills"][0]["id"] == "retrieval_simulation"
+    data = result["report"]["simulation"]
+    assert "pending" in data["summary"] and "PRIVATE TEST MARKER" not in json.dumps(data)
+    now = client.get("/api/workspace").json()
+    assert data == now["simulation"] and len(now["entries"]) == 1
+    assert before["coverage"] == now["coverage"] and before["merchant"] == now["merchant"]
+    other = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    assert client.get("/api/workspace?project=" + other).json()["simulation"] is None

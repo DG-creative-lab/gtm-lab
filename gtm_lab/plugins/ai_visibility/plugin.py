@@ -14,6 +14,7 @@ from .intent import overview as intent_overview
 from .merchant import readiness, revision
 from .planning import execution_plan
 from .protocols import overview as protocol_overview
+from .retrieval import overview as retrieval_overview
 from .routing import route
 from .tools.registry import bind
 
@@ -54,8 +55,10 @@ class Visibility:
         """Public catalogue and study data for the workspace and evidence views."""
         board = workspace_board(self.study, entries, self.study.board)
         comparison = intelligence(self.study, entries, board["feedback"])
+        evidence = intent_overview(self.study)
         return {
-            "intent": intent_overview(self.study),
+            "simulation": retrieval_overview(self.study, entries, evidence),
+            "intent": evidence,
             "experiment": experiment_overview(
                 self.study, entries, comparison["observations"] if comparison else []
             ),
