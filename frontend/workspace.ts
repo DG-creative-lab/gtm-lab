@@ -1,3 +1,4 @@
+import type { CompetitionData } from "./plugins/ai_visibility/Competition";
 import type { Campaign } from "./campaign";
 type Project = {
   id: string;
@@ -54,6 +55,7 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  competition?: CompetitionData;
   matches?: string[];
   response_task?: string;
   queries?: Record<string, string>;
@@ -122,6 +124,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  competition: CompetitionData | null;
   tasks: Record<string, import("./plugins/ai_visibility/Responses").Task>;
   discovery: import("./plugins/ai_visibility/Discovery").Board;
   strategy: Strategy | null;

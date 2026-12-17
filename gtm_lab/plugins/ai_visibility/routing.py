@@ -7,6 +7,16 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     if re.search(
+        r"hypothes[ie]s|what (?:else )?(?:can|should|could) we test|variant[- ](?:specific|link)|wrong[- ]blend|testable ideas",
+        q,
+    ):
+        path = ["propose_hypotheses"]
+    elif re.search(
+        r"\btorri[eé]\b|competitor intelligence|compare competitors|why .*(?:recommended first|first pick|win the shortlist)",
+        q,
+    ):
+        path = ["compare_competitors"]
+    elif re.search(
         r"generate (?:realistic |some |unbranded )?(?:shopper |shopping )?(?:queries|questions|prompts)|shopper queries|realistic shopper|question variants",
         q,
     ):

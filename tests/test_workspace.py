@@ -79,7 +79,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 13
+    assert len(data["tools"]) == 15
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -285,7 +285,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 14 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 16 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -347,9 +347,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 15
+    assert len(data["plugin"]["skills"]) == 17
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 13
+    assert len(data["tools"]) == 15
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -1366,6 +1366,10 @@ def test_cited_destination_verification_and_replay(client, monkeypatch):
     fresh = client.get("/api/workspace").json()
     assert fresh["entries"] == [original] and fresh["coverage"] == data["coverage"]
     assert fresh["discovery"] == updated
+    (proposal,) = fresh["competition"]["tests"]
+    assert proposal["control"] == url and proposal["variant"] == url + "?variant=100"
+    assert "EX-D" in proposal["signal"]
+    assert "held-out" in proposal["followup"]
     refs = updated["feedback"]["links"][0]["uses"]
     assert [(u["before"], u["after"], u["rank"]) for u in refs] == [
         ("Candidate", "Listing match", 2),
@@ -1459,3 +1463,81 @@ def test_response_links_outside_connector_are_manual_only(client, monkeypatch):
     ).json()
     assert result["pages"][-1]["check"] is None
     assert result["identity"] == board["identity"]
+
+
+def comparison_fixture(client, role="Recommended", picked=True, url=None, wording=None):
+    from gtm_lab.plugins.ai_visibility.competitors import TASTER, TORRIE
+
+    data = client.get("/api/workspace").json()
+    key = next(
+        k
+        for k, t in data["tasks"].items()
+        if t["surface"] == "ChatGPT Search"
+        and t["track"] == "Exploratory"
+        and t["label"] == "Composting"
+    )
+    url = url or TORRIE + "?utm_source=example"
+    line = {"role": role, "link": url, "quote": "Torrie Decaf 10 pods"}
+    if role == "Recommended":
+        line.update(rank=1, pick=picked)
+    other = {"role": "Recommended", "link": TASTER, "quote": "Grind House Decaf 10 pods", "rank": 2}
+    reason = wording or "Torrié – best match. I like the TÜV marking and the buy once option."
+    body = {
+        **response_fixture(data, key),
+        "lines": [line, other],
+        "sources": [url, TASTER],
+        "text": "\n".join([line["quote"], other["quote"], reason, "PRIVATE TEST MARKER"]),
+        "review": {"label": "unknown", "note": "Fixture only"},
+    }
+    saved = client.post("/api/projects/grind/responses/review", json=body)
+    assert saved.status_code == 200
+    return client.get("/api/workspace").json()["competition"]
+
+
+def test_competitor_evidence_and_test_generation(client):
+    comp = comparison_fixture(client)
+    (row,) = comp["observations"]
+    assert row["first"] and row["grind"] == "#2 · Recommended"
+    assert len(row["reasons"]) == 2 and "26p" in comp["delta"]
+    assert comp["destinations"] == {"grind": 1, "torrie": 1}
+    assert len(comp["tests"]) == 1 and "purchase terms" in comp["tests"][0]["title"]
+    assert "PRIVATE TEST MARKER" not in json.dumps(comp)
+    tid = new(client)
+    for text, skill in [
+        ("Why did ChatGPT prefer Torrie to Grind?", "competitor_intelligence"),
+        ("What hypotheses can we test for Grind?", "hypothesis_design"),
+    ]:
+        result = events(send(client, tid, text))[-1]["result"]
+        assert result["skills"][0]["id"] == skill
+        assert result["report"]["competition"] == comp
+    assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 0
+    other = client.post("/api/projects", json={"name": "Independent", "template": "grind"}).json()[
+        "id"
+    ]
+    scoped = client.get("/api/workspace?project=" + other).json()["competition"]
+    assert not scoped["observations"] and not scoped["tests"]
+    assert scoped["destinations"] == {"torrie": 0, "grind": 0}
+
+
+@pytest.mark.parametrize("role", ["Sponsored", "Mention", "Citation", "Excluded", "Recommended"])
+def test_competitor_rank_is_not_a_first_choice(client, role):
+    comp = comparison_fixture(client, role=role, picked=False)
+    (row,) = comp["observations"]
+    assert not row["first"] and not row["reasons"] and not comp["tests"]
+    assert row["torrie"] == ("#1 · Recommended" if role == "Recommended" else role)
+
+
+def test_competitor_needs_exact_product_link(client):
+    comp = comparison_fixture(
+        client, url="https://www.torriecoffee.co.uk.example.org/products/decaf"
+    )
+    assert comp["observations"][0]["torrie"] == "No matched excerpt"
+    assert not comp["tests"] and not comp["destinations"]["torrie"]
+
+
+def test_competitor_reasons_require_affirmative_evidence(client):
+    comp = comparison_fixture(
+        client, wording="Torrié – best match, but not for TÜV or the buy once option."
+    )
+    assert comp["observations"][0]["first"]
+    assert not comp["observations"][0]["reasons"] and not comp["tests"]

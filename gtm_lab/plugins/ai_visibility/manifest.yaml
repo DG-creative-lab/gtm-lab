@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 8
+version: 9
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -36,6 +36,12 @@ skills:
   - id: shopper_simulation
     label: Shopper simulation
     description: Wording tests across evidence levels.
+  - id: competitor_intelligence
+    label: Competitor intelligence
+    description: Compare direct offers, reviewed citations, distribution and stated choice reasons for Torrié and Grind.
+  - id: hypothesis_design
+    label: Hypothesis design
+    description: Identify supported changes and specify a control, outcome and rejection criterion.
   - id: competitive_analysis
     label: Competitive analysis
     description: Eligible competitors and price comparisons.
@@ -85,6 +91,14 @@ tools:
     label: Check product sources
     description: Check current research evidence for a listing claim.
     skill: representation_analysis
+  - id: compare_competitors
+    label: Compare competitors
+    description: Compare Grind House Decaf with Torrié Decaf, separate observed ranks from stated reasons and explain limits on inference.
+    skill: competitor_intelligence
+  - id: propose_hypotheses
+    label: Propose hypotheses
+    description: Detect generic links to named variants or purchase wording gaps using reviewed response and catalogue evidence. Return testable hypotheses.
+    skill: hypothesis_design
   - id: compare_offers
     label: Compare offers
     description: Inspect matching alternatives and competitor pricing.

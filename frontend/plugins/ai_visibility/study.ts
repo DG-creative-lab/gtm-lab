@@ -59,6 +59,10 @@ export function suggestions(campaign: Campaign) {
       " in our reviewed answers?",
     check_sources:
       "What do our sources and brand policies say about " + brand + "?",
+    compare_competitors:
+      "Compare Torrié with Grind. Why did ChatGPT choose Torrié first and what is still unknown?",
+    propose_hypotheses:
+      "Which testable hypotheses follow from the reviewed product links and purchase terms?",
     compare_offers: "Compare eligible offers for the selected shopper.",
     test_copy:
       "Would clearer wording help this shopper? Test the proposed copy.",
