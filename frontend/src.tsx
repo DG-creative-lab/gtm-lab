@@ -1,3 +1,4 @@
+import { Candidates } from "./plugins/ai_visibility/Candidates";
 import { Validation } from "./plugins/ai_visibility/Validation";
 import { Retrieval } from "./plugins/ai_visibility/Retrieval";
 import { ShopperIntent } from "./plugins/ai_visibility/ShopperIntent";
@@ -54,6 +55,7 @@ import {
   TextSearch,
   GitCompare,
   ListChecks,
+  ListFilter,
   ArrowLeft,
   Plus,
   Copy,
@@ -77,6 +79,7 @@ type Page =
   | "Evaluation"
   | "Chat"
   | "Digital coverage"
+  | "Candidates"
   | "Validation"
   | "Retrieval simulation"
   | "Shopper intent"
@@ -162,6 +165,13 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
+          {a.candidates && (
+            <Candidates
+              data={a.candidates}
+              show={show}
+              showRecord={showRecord}
+            />
+          )}
           {a.validation && (
             <Validation
               data={a.validation}
@@ -383,6 +393,7 @@ function App() {
       if (recordSlot) params.set("response", recordSlot);
     }
     if (page === "Product matching") params.set("products", "1");
+    if (page === "Candidates") params.set("candidates", "1");
     if (page === "Validation") params.set("validation", "1");
     if (page === "Retrieval simulation") params.set("simulation", "1");
     if (page === "Shopper intent") params.set("intent", "1");
@@ -519,6 +530,12 @@ function App() {
       let destination: Page = savedResponse ? "Capture queue" : landing;
       if (init) {
         if (params.has("evaluation")) destination = "Evaluation";
+        else if (
+          next.project.active &&
+          next.candidates &&
+          params.has("candidates")
+        )
+          destination = "Candidates";
         else if (
           next.project.active &&
           next.validation &&
@@ -1078,6 +1095,17 @@ function App() {
               <ListChecks /> Validation
             </button>
           )}
+          {active && data.candidates && (
+            <button
+              className={"row " + (page === "Candidates" ? "selected" : "")}
+              onClick={() => {
+                go("Candidates");
+                void refreshWorkspace(pid);
+              }}
+            >
+              <ListFilter /> Candidates
+            </button>
+          )}
           {hasPlan && (
             <button
               className={
@@ -1389,6 +1417,23 @@ function App() {
                 ) : (
                   <p>Activate AI Visibility to explore sources.</p>
                 ))}
+              {page === "Candidates" && active && data.candidates && (
+                <Candidates
+                  key={pid}
+                  data={data.candidates}
+                  entries={data.entries}
+                  show={showSlot}
+                  showRecord={showRecord}
+                  search={() => go("Digital coverage")}
+                  ask={(compare) =>
+                    fresh(
+                      compare
+                        ? requests.compare_candidate_coverage
+                        : requests.discover_candidates,
+                    )
+                  }
+                />
+              )}
               {page === "Validation" && active && data.validation && (
                 <Validation
                   key={pid}

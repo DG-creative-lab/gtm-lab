@@ -59,6 +59,10 @@ export function suggestions(campaign: Campaign) {
       " in our reviewed answers?",
     check_sources:
       "What do our sources and brand policies say about " + brand + "?",
+    discover_candidates:
+      "Which competitors should we track for the UK ten-pack? Explain your shortlist and flag unresolved offers.",
+    compare_candidate_coverage:
+      "Does expanding the catalogue improve predictions for ChatGPT? Compare retrieval coverage, eligibility and rank for each experiment.",
     validate_simulation:
       "How well did our frozen strategies predict the new ChatGPT recommendations? Where did they miss Grind?",
     simulate_retrieval:

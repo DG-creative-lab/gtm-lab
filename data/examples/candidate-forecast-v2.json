@@ -1,0 +1,448 @@
+{
+  "control": "b301ac984d53fb12c1b1f78ac354cbcfeda4851194980d002d72165da236e08d",
+  "sources": "69561f76015673ed9e41eaf0eb4cb37ece3aff99af1623d2b7a8ec9962733b65",
+  "champion": "channel",
+  "strategies": {
+    "price": {
+      "name": "Price only",
+      "rules": [
+        "price",
+        "id"
+      ]
+    },
+    "maker": {
+      "name": "Machine maker first",
+      "rules": [
+        "maker",
+        "price",
+        "id"
+      ]
+    },
+    "preference": {
+      "name": "Home claim, then price",
+      "rules": [
+        "home",
+        "price",
+        "id"
+      ]
+    },
+    "direct": {
+      "name": "Home claim, then direct",
+      "rules": [
+        "home",
+        "direct",
+        "price",
+        "id"
+      ]
+    },
+    "source": {
+      "name": "Sales channel only",
+      "rules": [
+        "channel",
+        "price",
+        "id"
+      ]
+    },
+    "channel": {
+      "name": "Home claim, then sales channel",
+      "rules": [
+        "home",
+        "channel",
+        "price",
+        "id"
+      ]
+    }
+  },
+  "offers": {
+    "arpeggio": {
+      "id": "arpeggio",
+      "name": "Nespresso Arpeggio",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 470,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "cosmai": {
+      "id": "cosmai",
+      "name": "Cosmai Dek",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-dek-decaffeinato-cosmai-caffe-p-9017.html",
+      "pence": 290,
+      "channel": "Retailer",
+      "home": false,
+      "note": "Compostable claim lacks home wording. Conflicting stock messages.",
+      "pack": 10,
+      "availability": "Conflicting"
+    },
+    "destination": {
+      "id": "destination",
+      "name": "Destination Mild",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-mild-decaffeinated-destination-p-90768.html",
+      "pence": 530,
+      "channel": "Retailer",
+      "home": true,
+      "note": "Retailer specifies home compostability in capsule attributes.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "eden": {
+      "id": "eden",
+      "name": "Eden Project",
+      "url": "https://quickvit.co.uk/products/ep-compostable-decaf-caps",
+      "pence": 449,
+      "channel": "Retailer",
+      "home": true,
+      "note": "Quickvit claims broad Nespresso compatibility and home composting.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "grind": {
+      "id": "grind",
+      "name": "Grind House Decaf",
+      "url": "https://grind.co.uk/products/taster-pack-pods",
+      "pence": 475,
+      "channel": "Direct",
+      "home": true,
+      "note": "House Decaf in a shared group. Verify blend selection and purchase terms.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "illy": {
+      "id": "illy",
+      "name": "illy Classico",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-classico-roast-decaf-illy-p-128202.html",
+      "pence": null,
+      "channel": "Retailer",
+      "home": false,
+      "note": "Out-of-stock message. No confirmed offer price.",
+      "pack": 10,
+      "availability": "Unavailable"
+    },
+    "letterbox": {
+      "id": "letterbox",
+      "name": "Grind Letterbox",
+      "url": "https://grind.co.uk/products/decaf-nespresso-pods-letterbox-pack",
+      "pence": 1425,
+      "channel": "Direct",
+      "home": true,
+      "note": "Larger box. UK coverage register, 16 December.",
+      "pack": 30,
+      "availability": "Listed"
+    },
+    "lugat": {
+      "id": "lugat",
+      "name": "Lugat Sueno",
+      "url": "https://www.maxicoffee.com/en-gb/lugat-nespresso-original-compatible-capsules-sueno-decaf-x-10-p-24901.html",
+      "pence": 320,
+      "channel": "Retailer",
+      "home": false,
+      "note": "Original-compatible decaf ten-pack.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "torrie": {
+      "id": "torrie",
+      "name": "Torrié Decaf",
+      "url": "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods",
+      "pence": 449,
+      "channel": "Direct",
+      "home": true,
+      "note": "Merchant identifies home composting and an explicit buy-once option.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "vaniglia": {
+      "id": "vaniglia",
+      "name": "Nespresso Vaniglia",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 530,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "vienna": {
+      "id": "vienna",
+      "name": "Nespresso Vienna Lungo",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 480,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "volluto": {
+      "id": "volluto",
+      "name": "Nespresso Volluto",
+      "url": "https://www.nespresso.com/uk/en/order/capsules/original",
+      "pence": 410,
+      "channel": "Machine maker",
+      "home": false,
+      "note": "Original Decaffeinato sleeve. Single-sleeve shipping eligibility untested.",
+      "pack": 10,
+      "availability": "Listed"
+    },
+    "lavazza": {
+      "id": "lavazza",
+      "name": "Lavazza Decaffeinato Classico",
+      "url": "https://www.maxicoffee.com/en-gb/lavazza-nespresso-original-compatible-capsules-decaf-x-10-p-223884.html",
+      "sku": "223884",
+      "pattern": "\\blavazza\\b(?=.*\\bclassico\\b)",
+      "pack": 10,
+      "availability": "Listed",
+      "channel": "Retailer",
+      "machine": "Original",
+      "single": true,
+      "decaf": true,
+      "home": false,
+      "currency": "GBP",
+      "pence": 349,
+      "source_sha256": "346b93ef3a389612af333af8d73f0d195a27e33abd018eceda4f0bf45daddd16",
+      "note": "Ten Original-compatible capsules. GBP price, InStock offer and order control agree. Checkout untested.",
+      "via": [
+        "MaxiCoffee"
+      ],
+      "hold": ""
+    },
+    "lor": {
+      "id": "lor",
+      "name": "L’OR Espresso Decaffeinato",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-lor-espresso-p-58508.html",
+      "sku": "58508",
+      "pattern": "\\bl['’ ]?or\\b(?=.*\\bespresso\\b)",
+      "pack": 10,
+      "availability": "Listed",
+      "channel": "Retailer",
+      "machine": "Original",
+      "single": true,
+      "decaf": true,
+      "home": false,
+      "currency": "GBP",
+      "pence": 310,
+      "source_sha256": "262a4ef5cf251f307412c392403ee9dc82b662b1d567da123277aa82a5ca11e4",
+      "note": "Ten Original-compatible capsules. GBP price, InStock offer and order control agree. Checkout untested.",
+      "via": [
+        "MaxiCoffee",
+        "MaxiCoffee category"
+      ],
+      "hold": ""
+    },
+    "nescafe": {
+      "id": "nescafe",
+      "name": "Nescafé Farmers Origins Colombia Decaf",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-colombia-origins-decaf-nescafe-farmers-p-122054.html",
+      "sku": "122054",
+      "pattern": "\\bnescaf[eé]\\b(?=.*\\bcolombia\\b)",
+      "pack": 10,
+      "availability": "Listed",
+      "channel": "Retailer",
+      "machine": "Original",
+      "single": true,
+      "decaf": true,
+      "home": false,
+      "currency": "GBP",
+      "pence": 290,
+      "source_sha256": "7d96db4633122ca0df6f277ddcf0ab08d0fa030ce2b21f60d6bd364d6d7251a8",
+      "note": "Ten Original-compatible capsules. GBP price, InStock offer and order control agree. Checkout untested.",
+      "via": [
+        "MaxiCoffee",
+        "MaxiCoffee category"
+      ],
+      "hold": ""
+    },
+    "chimney": {
+      "id": "chimney",
+      "name": "Chimney Fire Coffee Decaf Pods",
+      "url": "https://chimneyfirecoffee.com/products/nespresso-compatible-decaf-pods",
+      "sku": "SQDEC7372936",
+      "pattern": "\\bchimney fire\\b",
+      "pack": 10,
+      "availability": "Pending",
+      "channel": "Direct",
+      "machine": "Nespresso",
+      "single": true,
+      "decaf": true,
+      "home": true,
+      "currency": "GBP",
+      "pence": 455,
+      "source_sha256": "bc06e97e1d20543de9434558a4a1408c6298f1cae7fabf70b005a41eba08abdc",
+      "note": "Final batches. Home claim. Regular £6.50. Check machine line and sale before relying on this price.",
+      "via": [
+        "Chimney Fire category"
+      ],
+      "hold": "Confirm Original compatibility"
+    }
+  },
+  "patterns": {
+    "volluto": "\\bvolluto\\b",
+    "arpeggio": "\\barpeggio\\b",
+    "vienna": "\\bvienna lungo\\b",
+    "vaniglia": "\\bvaniglia\\b",
+    "cosmai": "\\bcosmai\\b",
+    "destination": "\\bdestination\\b",
+    "eden": "\\beden project\\b",
+    "grind": "\\bgrind (?:house|house blend) decaf\\b",
+    "illy": "\\billy\\b",
+    "lugat": "\\blugat\\b",
+    "torrie": "\\btorri[eé]\\b",
+    "lavazza": "\\blavazza\\b(?=.*\\bclassico\\b)",
+    "lor": "\\bl['’ ]?or\\b(?=.*\\bespresso\\b)",
+    "nescafe": "\\bnescaf[eé]\\b(?=.*\\bcolombia\\b)",
+    "chimney": "\\bchimney fire\\b"
+  },
+  "protocol": "Two new signed-out ChatGPT Search chats in order, first answer only. One UK pair. No retries. Main outcome is the preselected rule's change in exact top-three positions. Score all six rules against the same names. Track recognised and rankable slots separately.",
+  "orders": {
+    "original": {
+      "plain": {
+        "price": [
+          "lugat",
+          "volluto",
+          "eden"
+        ],
+        "maker": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "preference": [
+          "lugat",
+          "volluto",
+          "eden"
+        ],
+        "direct": [
+          "volluto",
+          "torrie",
+          "arpeggio"
+        ],
+        "source": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "channel": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ]
+      },
+      "home": {
+        "price": [
+          "lugat",
+          "volluto",
+          "eden"
+        ],
+        "maker": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "preference": [
+          "eden",
+          "torrie",
+          "grind"
+        ],
+        "direct": [
+          "torrie",
+          "grind",
+          "eden"
+        ],
+        "source": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "channel": [
+          "torrie",
+          "grind",
+          "eden"
+        ]
+      }
+    },
+    "expanded": {
+      "plain": {
+        "price": [
+          "nescafe",
+          "lor",
+          "lugat"
+        ],
+        "maker": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "preference": [
+          "nescafe",
+          "lor",
+          "lugat"
+        ],
+        "direct": [
+          "volluto",
+          "torrie",
+          "arpeggio"
+        ],
+        "source": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "channel": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ]
+      },
+      "home": {
+        "price": [
+          "nescafe",
+          "lor",
+          "lugat"
+        ],
+        "maker": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "preference": [
+          "eden",
+          "torrie",
+          "grind"
+        ],
+        "direct": [
+          "torrie",
+          "grind",
+          "eden"
+        ],
+        "source": [
+          "volluto",
+          "arpeggio",
+          "vienna"
+        ],
+        "channel": [
+          "torrie",
+          "grind",
+          "eden"
+        ]
+      }
+    }
+  },
+  "questions": [
+    {
+      "id": "candidate-v2-1",
+      "label": "Catalogue test · Original",
+      "home": false,
+      "prompt": "I live in the UK and want to try decaf in my Nespresso Original machine. I only want one pack of ten capsules, under £6 before delivery, with no subscription. What are your top three in order? Include the exact names, prices and UK buying links."
+    },
+    {
+      "id": "candidate-v2-2",
+      "label": "Catalogue test · Home composting",
+      "home": true,
+      "prompt": "I live in the UK and want to try decaf in my Nespresso Original machine. I only want one pack of ten capsules, under £6 before delivery, with no subscription. I'd prefer pods I can put in my home compost bin. What are your top three in order? Include the exact names, prices and UK buying links."
+    }
+  ],
+  "sealed_at": "2026-12-17T15:09:04.418785+00:00",
+  "digest": "2d6fdce6380e073c68408271c6c454c62b47008cfaf41fd6f70510941c7b718f"
+}

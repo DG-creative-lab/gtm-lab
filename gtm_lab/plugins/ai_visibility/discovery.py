@@ -145,8 +145,21 @@ class Board(Value):
 
 class Action(Value):
     revision: str
-    action: Literal["scan", "add", "review", "search", "check_response", "confirm_offer"]
-    category: Literal["Brand", "Retailers", "Reviews", "Communities"] | None = None
+    action: Literal[
+        "categories", "scan", "add", "review", "search", "check_response", "confirm_offer"
+    ]
+    category: (
+        Literal[
+            "Brand",
+            "Retailers",
+            "Reviews",
+            "Communities",
+            "Alternatives",
+            "Specialists",
+            "MaxiCoffee",
+        ]
+        | None
+    ) = None
     urls: list[str] = Field(default_factory=list, max_length=LIMIT)
     evidence: Evidence | None = None
 
@@ -179,6 +192,8 @@ def queries(brief):
     brand = brief["brand"]
     item = brief.get("item", "")
     market = brief.get("market", "")
+    from .candidates import QUERIES
+
     target = f'"{brand}" {item} {market}'
     if supported(brief):
         target = '"Grind" "decaf" coffee pods UK'
@@ -187,11 +202,18 @@ def queries(brief):
         "Retailers": target + " buy price stock",
         "Reviews": target + " reviewed comparison",
         "Communities": target + " experience forum OR site:reddit.com",
+        **(QUERIES if supported(brief) else {}),
     }
 
 
 def update(board, action, brief, *, key=""):
     pages = {p.url: p for p in board.pages}
+    if action.action == "categories":
+        if not supported(brief) or len(pages) >= LIMIT:
+            raise ValueError("Choose a supported UK project with room for more leads.")
+        from .candidate_coverage import refresh
+
+        return refresh(board)
     if action.action == "scan":
         if not supported(brief):
             raise ValueError("This source connector covers UK Grind decaf pods only.")

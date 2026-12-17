@@ -57,8 +57,13 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def fetch(url, *, merchant=False):
-    if merchant:
+def fetch(url, *, merchant=False, category=False):
+    if category:
+        from .candidates import INDEXES as categories
+
+        if url not in categories.values():
+            raise ValueError("Outside candidate category scope")
+    elif merchant:
         from .merchant_pages import PAGES
 
         if url not in PAGES.values():

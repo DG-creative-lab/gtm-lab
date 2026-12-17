@@ -183,9 +183,11 @@ def tasks(study):
                 "guidance": GUIDANCE[surface],
             }
     if validation_eligible(study, surfaces):
+        from . import candidates
         from .validation import experiments
 
         result.update(experiments())
+        result.update(candidates.experiments())
     return result
 
 
@@ -536,11 +538,16 @@ def record(study, data):
             "revision": study.revision,
         }
     if task["track"] == "Validation":
-        from . import validation
+        from . import candidates, validation
 
-        validation.check_time(data.observed_at)
+        if data.task in candidates.experiments():
+            wave = candidates.frozen()
+            candidates.check_time(wave, data.observed_at)
+        else:
+            wave = validation.frozen()
+            validation.check_time(data.observed_at)
         validation.cards(lines)
-        row.update(origin="validation", forecast=validation.frozen()["digest"])
+        row.update(origin="validation", forecast=wave["digest"])
     return {
         **row,
         "task": data.task,

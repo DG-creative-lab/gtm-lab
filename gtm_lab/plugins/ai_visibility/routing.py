@@ -9,7 +9,28 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if compare and re.search(
+    if compare and (
+        re.search(r"\b(?:retrieval|candidate|panel) coverage\b", q)
+        or (
+            re.search(
+                r"\b(?:expand(?:ing|ed)?|larger|widen(?:ing|ed)?|wider|grow(?:ing)?)\b"
+                r".{0,35}\b(?:catalog(?:ue)?|panel)\b",
+                q,
+            )
+            and re.search(r"\b(?:predict\w*|forecasts?|coverage|ranking)\b", q)
+        )
+    ):
+        path = ["discover_candidates", "compare_candidate_coverage"]
+    elif compare and re.search(
+        r"\b(?:candidate discovery|discover candidates|competitor discovery)\b|"
+        r"\b(?:discover|find|identify|shortlist) (?:more |missing |potential )?"
+        r"(?:new )?(?:competitors?|candidate offers|alternative brands|merchant listings)\b|"
+        r"\b(?:which|what) competitors should (?:we|i) (?:track|include|shortlist)\b|"
+        r"\b(?:which|what) (?:new |unreviewed )?merchant listings (?:need|require) (?:verification|review)\b",
+        q,
+    ):
+        path = ["discover_candidates"]
+    elif compare and re.search(
         r"\b(?:hold[ -]?out|simulation validation|chatgpt validation waves?|"
         r"frozen (?:strateg(?:y|ies)|forecasts?|predictions?|rules?))\b|"
         r"\bvalidat(?:e|ing) (?:the |our |this |these )?"
@@ -153,6 +174,8 @@ def route(study, question, observations, previous=None):
                 "interpret_shopper_intent",
                 "simulate_retrieval",
                 "validate_simulation",
+                "discover_candidates",
+                "compare_candidate_coverage",
             }
         )
         and re.search(r"^(same|repeat|again|what about|and for)\b", q)

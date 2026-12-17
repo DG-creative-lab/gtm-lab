@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 
+from .candidate_coverage import overview as candidates_overview
 from .catalogue import INSTRUCTIONS, MANIFEST, SKILLS
 from .collection import tasks
 from .competitors import intelligence
@@ -58,6 +59,7 @@ class Visibility:
         comparison = intelligence(self.study, entries, board["feedback"])
         evidence = intent_overview(self.study)
         return {
+            "candidates": candidates_overview(self.study, entries),
             "validation": validation_overview(self.study, entries),
             "simulation": retrieval_overview(self.study, entries, evidence),
             "intent": evidence,
