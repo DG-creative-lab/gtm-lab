@@ -1,8 +1,26 @@
 id: ai_visibility
-version: 3
+version: 8
 name: AI Visibility Scan
-description: Check product fit, compare offers and plan a retest.
+description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
+  - id: shopper_queries
+    label: Shopper query design
+    description: Derive realistic unbranded UK buying tasks and matched controls from the approved intent.
+  - id: response_attribution
+    label: Response attribution
+    description: Separate actual reviewed endorsements, exclusions, placements and catalogue matches.
+  - id: product_identity
+    label: Product identity
+    description: Resolve named blends and packs across sellers with reviewed barcode evidence.
+  - id: source_discovery
+    label: Source discovery
+    description: Find potential distribution and discussion sources for the confirmed product and market.
+  - id: source_verification
+    label: Source verification
+    description: Match blends, packs, merchants, availability signals and public discussion to dated evidence.
+  - id: campaign_planning
+    label: Campaign planning
+    description: Scope a visibility study, map digital coverage and design platform-specific tests before recommending interventions.
   - id: campaign_brief
     label: Campaign brief
     description: Objective, product and missing brief details.
@@ -31,6 +49,30 @@ skills:
     label: Presentation
     description: Executive summaries and analyst reports.
 tools:
+  - id: generate_queries
+    label: Generate shopper queries
+    description: Produce comparable discovery questions for UK decaf pod shoppers without naming the brand or a retailer.
+    skill: shopper_queries
+  - id: inspect_responses
+    label: Inspect responses
+    description: Find new product links and compare captured and current catalogue matches in reviewed responses. Preserve organic rank and role.
+    skill: response_attribution
+  - id: resolve_products
+    label: Compare product identities
+    description: Determine whether two reviewed UK decaf pod listings are the same retail item using blend, pack count and GTIN. Return the decision and remaining gaps.
+    skill: product_identity
+  - id: discover_sources
+    label: Discover sources
+    description: Build market-specific search queries and inspect the project’s saved discovery inventory. A new web scan requires the operator.
+    skill: source_discovery
+  - id: verify_coverage
+    label: Verify digital coverage
+    description: Report dated product availability, seller evidence, editorial coverage and community discussion. Distinguish blends, pack sizes and unverified leads.
+    skill: source_verification
+  - id: plan_campaign
+    label: Plan campaign
+    description: Generate a campaign execution plan, identify missing scope and prioritise research across the selected platforms.
+    skill: campaign_planning
   - id: read_brief
     label: Read project brief
     description: Read the campaign objective and audience.

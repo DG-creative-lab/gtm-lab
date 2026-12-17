@@ -11,7 +11,7 @@ GTM Lab is a local modular monolith. One installed plugin, AI Visibility, runs i
 | Campaign | [campaigns](../gtm_lab/campaigns) | Validated brief, buyers, evidence plan, wording annotations, offer inputs and persisted snapshot loading |
 | Knowledge base | [knowledge_base](../gtm_lab/knowledge_base) | Reference documents, source claims and evidence excerpts from the selected campaign |
 | AI Visibility | [plugins/ai_visibility](../gtm_lab/plugins/ai_visibility) | Study, review, analysis, experiments, scoring and reporting guidance |
-| Integrations | [adapters](../gtm_lab/adapters) | SQLite, model providers and SerpApi file parsing |
+| Integrations | [adapters](../gtm_lab/adapters) | SQLite, model providers and SerpApi exports and operator-initiated [Google samples](response-collection.md) |
 | User interface | [frontend](../frontend) | React workspace, plugin controls, chat and onboarding |
 
 [Bootstrap](../gtm_lab/bootstrap.py) binds the selected snapshot to the installed plugin. [HTTP](../gtm_lab/server.py) and the [CLI](../gtm_lab/__main__.py) provide entry points. The server serves the Vite build from frontend/dist. The only browser source tree is frontend.
@@ -19,26 +19,42 @@ GTM Lab is a local modular monolith. One installed plugin, AI Visibility, runs i
 ## Inside AI Visibility
 
 - [manifest.yaml](../gtm_lab/plugins/ai_visibility/manifest.yaml) declares the plugin version, ordered skill list, tool descriptions and display labels. [Catalogue validation](../gtm_lab/plugins/ai_visibility/catalogue.py) checks tool IDs against the installed Python functions and validates the installed files at startup. The Plugins screen receives public metadata.
-- [skills](../gtm_lab/plugins/ai_visibility/skills) contains shared instructions and nine short procedures. The model initially sees the directory and common rules. The harness adds selected procedures during the turn. Offline turns use [routing rules](../gtm_lab/plugins/ai_visibility/routing.py).
-- [tools](../gtm_lab/plugins/ai_visibility/tools) binds seven read-only operations to the selected shopper and evidence. Only the host can write a reviewed capture or run a separate paid trial.
+- [skills](../gtm_lab/plugins/ai_visibility/skills) contains shared instructions and fifteen short procedures. The model initially sees the directory and common rules. The harness adds selected procedures during the turn. Offline turns use [routing rules](../gtm_lab/plugins/ai_visibility/routing.py).
+- [tools](../gtm_lab/plugins/ai_visibility/tools) binds thirteen read-only operations to the selected shopper and evidence. Only the host can write a reviewed capture or run a separate paid trial.
 - [domain](../gtm_lab/plugins/ai_visibility/domain) validates captures, matches observation slots and prepares the evidence shown to a shopper.
 - [experiments](../gtm_lab/plugins/ai_visibility/experiments) owns annotated wording comparisons, retest proposals and isolated shopper trials. [Evaluators](../gtm_lab/plugins/ai_visibility/evaluators) calculate fit, eligibility and reviewed coverage.
 - [Visualisations](../frontend/plugins/ai_visibility/visualisations) render the structured results in React. The [review queue](../frontend/plugins/ai_visibility/ReviewQueue.tsx) records human judgements.
 - [Fixtures](../gtm_lab/plugins/ai_visibility/fixtures) contains synthetic test input. [Example campaigns](../data/examples) are separate onboarding data. Real project data stays in the local database.
+
+## Clarification and approval
+
+The [planner](../gtm_lab/plugins/ai_visibility/planning.py) separates requests for information from permission to save. The [UI](../frontend/plugins/ai_visibility/Planner.tsx) groups editable questions and multiple choices. The design draws on Pi’s [questionnaire](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/examples/extensions/questionnaire.ts), Hermes’ [clarify tool](https://github.com/NousResearch/hermes-agent/blob/main/tools/clarify_tool.py) and Pydantic AI’s [deferred tools](https://pydantic.dev/docs/ai/tools-toolsets/deferred-tools/).
+
+Guided setup uses local Pydantic schemas and ordinary HTTP requests. Clarify and preview have no writes. Approval checks a digest of the project name, campaign snapshot and generated plan, then saves through the existing project service. This detects a stale preview. It provides no authentication or permission to collect data. The plan view is derived from the snapshot using the installed planner version. Existing advanced imports still create projects directly.
+
+The read-only `plan_campaign` tool loads the planning skill and prioritises checks using reviewed evidence. If a later live investigation needs to pause mid-turn, Pydantic AI can defer a question or tool approval, persist the scoped message history and resume with results matched to the original call IDs. The current setup has no suspended model run.
+
+## Discovery evidence
+
+The [digital coverage module](digital-coverage.md) stores a separate append-only series of source registers for each project and campaign revision. Host actions check the submitted register digest and commit with a second comparison under the SQLite write lock. Each agent run reads a single snapshot. The register digest participates in the plugin version so previous evidence is excluded from automatic recall after a change. Capture identity stays tied to the campaign revision. Runs keep their original evidence.
+
+## Product identity
+
+The [resolver](../gtm_lab/plugins/ai_visibility/identity.py) derives a separate row for each reviewed seller page and blend, with a shared trade item key only when the reviewed identifier and pack evidence allow one. The read-only comparison endpoint resolves listing IDs against the active project and checks the register revision. The agent calls the same comparison code. Source reviews retain distinct offer terms and invalidate stale results. Earlier UK research records receive the added variant evidence on load. Human reviews and historical snapshots are preserved.
 
 ## Progressive skill discovery
 
 The [shared harness](../gtm_lab/harness/skills.py) uses [Pydantic AI on-demand capabilities](https://pydantic.dev/docs/ai/capabilities/on-demand/). A plugin supplies a tuple of indexed skills and can link an evidence handler to a skill ID. A plugin without skills passes an empty tuple. The plugin owns domain-specific routing.
 
 1. On startup the app validates and fingerprints each installed procedure. The index holds its declaration, location and digest. Client files and campaign inputs cannot register skills.
-2. The first model request carries the common analyst instructions, skill IDs and short descriptions, plus the seven read-only tools and the framework loader. The model can request a listed procedure with **load_capability** before choosing an evidence tool.
+2. The first model request carries the common analyst instructions, skill IDs and short descriptions, plus the thirteen read-only tools and the framework loader. The model can request a listed procedure with **load_capability** before choosing an evidence tool.
 3. For a straightforward comparison, the model calls the offer tool directly. The harness attaches competitive analysis to the next request with the result. That automatic load adds no request. A later request for presentation guidance can help frame a decision memo.
 4. The harness reads each selected procedure once per turn and verifies its digest. A changed file interrupts the run until restart. An explicit load counts against the same four-call budget as evidence tools. It never grants extra operations or counts as an observation.
 5. Activity shows the recorded trigger for each skill. The procedure text stays out of the activity record and subsequent turns start with a fresh selection. Prior answers are still subject to the existing memory rules.
 
 Offline mode picks tools by the plugin's deterministic rules and exercises the same linked loads. Its answers come from tool results. The two skills without a linked tool, audience research and presentation, are available to the live model on request. The isolated shopper trial receives neither the catalogue nor analyst guidance.
 
-The seven tools already execute inside the process. A separate command package would add another interface to maintain. Revisit one if other applications need independent access to these operations. Deferred skill text can reduce irrelevant context, while the catalogue and explicit requests add overhead. Measure actual provider usage before claiming cost savings.
+The thirteen tools already execute inside the process. A separate command package would add another interface to maintain. Revisit one if other applications need independent access to these operations. Deferred skill text can reduce irrelevant context, while the catalogue and explicit requests add overhead. Measure actual provider usage before claiming cost savings.
 
 ## Follow a question
 

@@ -6,8 +6,35 @@ import re
 def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
-    if previous and re.search(r"^(same|repeat|again|what about|and for)\b", q):
+    if re.search(
+        r"generate (?:realistic |some |unbranded )?(?:shopper |shopping )?(?:queries|questions|prompts)|shopper queries|realistic shopper|question variants",
+        q,
+    ):
+        path = ["generate_queries"]
+    elif re.search(
+        r"(?:inspect|match|review|analyse|analyze) (?:our |the |collected |reviewed )*(?:ai |platform |shopper )?(?:responses|answers)|response matches|matched recommendations|re-?(?:match|evaluate) .*?(?:catalogue|matches|responses|recommendations)|new (?:product |catalogue )?(?:links|destinations)",
+        q,
+    ):
+        path = ["inspect_responses"]
+    elif re.search(
+        r"same (?:retail |exact )?(?:product|pack|pods?|item|blend|sku)|barcodes?|gtins?|product (?:matching|identity|entities)|compare (?:the )?(?:products|blends|packs|waitrose|ocado|peeko)|entity resolution|house (?:decaf )?(?:and|vs|versus) dark|pack sizes?|(?:waitrose|ocado|peeko).*?(?:same|identical|match|versus| vs )|compare.*?(?:house|dark) decaf",
+        q,
+    ):
+        path = ["resolve_products"]
+    elif previous and re.search(r"^(same|repeat|again|what about|and for)\b", q):
         path = [previous["last_tool"]]
+    elif re.search(r"discover sources|search queries|find sources|research queries", q):
+        path = ["discover_sources"]
+    elif re.search(
+        r"digital (?:coverage|footprint)|stockists?|in stock|availability|available|discussed|discussions?|where (?:can|do|is|are).*(?:buy|sold|sell|find|shop)|retailers?|where to buy|verify coverage",
+        q,
+    ):
+        path = ["discover_sources", "verify_coverage"]
+    elif re.search(
+        r"campaign plan|plan (?:a |the |our )?(?:campaign|study|visibility)|execution plan|improve (?:ai )?visibility",
+        q,
+    ):
+        path = ["plan_campaign"]
     elif re.search(r"retest|measure the change|next steps?", q):
         path = ["inspect_coverage", "test_copy", "plan_retest"]
     elif re.search(r"next|collect|capture|prompt", q):

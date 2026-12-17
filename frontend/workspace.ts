@@ -17,6 +17,11 @@ type Row = {
 };
 type Slot = { case: string; prompt: string; surface: string; repeat: number };
 type Entry = {
+  surface?: string;
+  task?: string;
+  reason?: string;
+  catalogue?: string;
+  matches?: import("./plugins/ai_visibility/Responses").Match[];
   slot: string;
   origin: string;
   prompt: string;
@@ -38,7 +43,21 @@ export type Count = {
   planned: number;
   labels: Record<string, number>;
 };
+export type Strategy = {
+  goal: string;
+  steps: [string, string][];
+  inventory: [string, string][];
+  tracks: { name: string; method: string; hypothesis: string }[];
+  missing: string[];
+  slots: number;
+  question: string;
+  outcome: string;
+};
 export type Report = {
+  matches?: string[];
+  response_task?: string;
+  queries?: Record<string, string>;
+  strategy?: Strategy;
   title: string;
   answer: string;
   rows?: Row[];
@@ -103,6 +122,9 @@ export type Run = {
   };
 };
 export type Workspace = {
+  tasks: Record<string, import("./plugins/ai_visibility/Responses").Task>;
+  discovery: import("./plugins/ai_visibility/Discovery").Board;
+  strategy: Strategy | null;
   checks: {
     total: number;
     checked: number;

@@ -3,19 +3,47 @@
 from gtm_lab.harness.ports import Capability
 from gtm_lab.knowledge_base import references
 
+from ..collection import query_report, response_report
+from ..discovery import research_report, supported, verification_report
 from ..domain.study import Study
 from ..evaluators import fit
 from ..evaluators.coverage import coverage
 from ..experiments import wording
+from ..feedback import reconcile
+from ..identity import resolution_report
+from ..planning import planning_report
 
 
 class Tools:
     def __init__(self, study: Study, question, reviewed):
         self.study = study
+        self.question = question
         self.reviewed = reviewed
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def generate_queries(self):
+        return query_report(self.study)
+
+    def inspect_responses(self):
+        return response_report(
+            self.study, self.reviewed, reconcile(self.study, self.reviewed, self.study.board)
+        )
+
+    def plan_campaign(self):
+        return planning_report(self.study, self.stats)
+
+    def discover_sources(self):
+        return research_report(self.study.board, self.study.data.brief)
+
+    def verify_coverage(self):
+        return verification_report(self.study.board, self.study.data.brief)
+
+    def resolve_products(self):
+        return resolution_report(
+            self.study.board, self.question.text, supported(self.study.data.brief)
+        )
 
     def read_brief(self):
         return {
@@ -80,6 +108,12 @@ class Tools:
 HANDLERS = {
     method.__name__: method
     for method in (
+        Tools.generate_queries,
+        Tools.inspect_responses,
+        Tools.plan_campaign,
+        Tools.discover_sources,
+        Tools.verify_coverage,
+        Tools.resolve_products,
         Tools.read_brief,
         Tools.inspect_coverage,
         Tools.check_sources,

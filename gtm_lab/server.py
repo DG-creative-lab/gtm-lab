@@ -12,13 +12,23 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from gtm_lab.adapters.google_answers import sample
 from gtm_lab.adapters.models import MODEL_ID, MODEL_LABEL, ROUTER_ID, live
 from gtm_lab.adapters.sqlite import Conflict
 from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
+from gtm_lab.plugins.ai_visibility import collection, feedback
+from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
+from gtm_lab.plugins.ai_visibility.identity import Pair, listings, selected_pair
+from gtm_lab.plugins.ai_visibility.planning import (
+    Approval,
+    Intake,
+    Proposal,
+    clarify,
+)
 from gtm_lab.workspace.projects import (
     NewChat,
     NewProject,
@@ -26,6 +36,7 @@ from gtm_lab.workspace.projects import (
     create_project,
     project_context,
 )
+from gtm_lab.workspace.settings import DATA
 
 
 class AnswerReview(Value):
@@ -98,12 +109,75 @@ def create_app(harness, *, personal=False):
             "model": {"name": MODEL_LABEL, "openai": MODEL_ID, "openrouter": ROUTER_ID},
         }
 
+    @app.get("/api/planning/example")
+    def example():
+        return {"text": (DATA / "examples" / "grind-discovery.md").read_text(encoding="utf-8")}
+
+    @app.post("/api/planning/clarify")
+    def questions(intake: Intake):
+        return clarify(intake)
+
+    @app.post("/api/planning/preview")
+    def preview(proposal: Proposal):
+        return proposal.preview()
+
+    @app.post("/api/planning/approve")
+    def approve(proposal: Approval):
+        if proposal.revision != proposal.preview()["revision"]:
+            raise Conflict("The plan changed. Review the updated proposal before saving.")
+        return project_new(NewProject(name=proposal.name, campaign=proposal.campaign()))
+
     @app.post("/api/projects")
     def project_new(spec: NewProject):
         try:
             return {"id": create_project(store, spec)}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/projects/{project}/discovery/compare")
+    def compare_products(project: str, selection: Pair):
+        spec, plugin = setup(scope(project))
+        study = plugin.study
+        if not spec["active"] or not supported(study.data.brief):
+            raise Conflict("Select an active UK Grind decaf pod campaign.")
+        if selection.revision != study.board.stamp:
+            raise Conflict("The evidence changed. Reload before comparing.")
+        try:
+            return selected_pair(listings(study.board), selection)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/projects/{project}/discovery")
+    def discover(project: str, action: Action, request: Request):
+        view = scope(project)
+        spec, plugin = setup(view)
+        if not spec["active"]:
+            raise Conflict("Activate AI Visibility first.")
+        study = plugin.study
+        if action.revision != study.board.stamp:
+            raise Conflict("Source evidence changed. Reload before saving.")
+        try:
+            entries = view.captures()
+            if action.action in ("check_response", "confirm_offer"):
+                board = feedback.from_response(study, entries, action)
+            else:
+                board = update(
+                    study.board,
+                    action,
+                    study.data.brief,
+                    key=request.headers.get("x-serpapi-key", ""),
+                )
+        except ValueError as exc:
+            raise HTTPException(
+                422,
+                "Check the source details and the 50-page project limit."
+                if hasattr(exc, "errors")
+                else str(exc),
+            ) from exc
+        view.save_discovery(
+            study.revision, study.stored_stamp, board.stamp, board.model_dump_json()
+        )
+        return feedback.workspace_board(study, entries, board)
 
     @app.post("/api/projects/{project}/chats")
     def chat_new(project: str, spec: NewChat):
@@ -185,6 +259,52 @@ def create_app(harness, *, personal=False):
         return view.review_answer(
             str(operation), review.verdict, review.lesson, review.expected_seq
         )
+
+    @app.post("/api/projects/{project}/responses/{action}")
+    def response_collection(
+        project: str,
+        action: Literal["analyse", "review", "google", "missing"],
+        request: Request,
+        body: dict,
+    ):
+        view = scope(project)
+        spec, plugin = setup(view)
+        study = plugin.study
+        if not spec["active"]:
+            raise Conflict("Activate AI Visibility first.")
+        contract = {
+            "analyse": collection.Preview,
+            "review": collection.Submission,
+            "google": collection.GoogleRequest,
+            "missing": collection.Miss,
+        }
+        try:
+            data = contract[action].model_validate(body)
+            task = collection.tasks(study).get(data.task)
+            if not task or task["prompt"] != data.prompt:
+                raise ValueError("Select the exact question from this project.")
+            if action == "analyse":
+                return {"matches": collection.analyse(study, data), "revision": study.board.stamp}
+            if action == "google":
+                if bool(data.raw) == data.live:
+                    raise ValueError("Choose a file or explicitly start a live search.")
+                row = sample(
+                    study,
+                    data.task,
+                    task,
+                    data.raw,
+                    request.headers.get("x-serpapi-key", "") if data.live else "",
+                )
+            elif action == "missing":
+                row = collection.missed(study, data.task, task, data)
+            else:
+                row = collection.record(study, data)
+                inserted = view.add(row, catalogue_guard=(study.revision, study.stored_stamp))
+                return {"inserted": inserted, "entry": row}
+            return {"inserted": view.add(row), "entry": row}
+        except ValueError as exc:
+            message = exc.errors()[0]["msg"] if hasattr(exc, "errors") else str(exc)
+            raise HTTPException(422, message) from exc
 
     @app.post("/api/review")
     def record(capture: Capture, project: str = store.default_project):

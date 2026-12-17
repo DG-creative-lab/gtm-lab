@@ -1,0 +1,155 @@
+[
+  {
+    "url": "https://grind.co.uk/products/decaf-nespresso-pods-letterbox-pack",
+    "label": "Grind · Letterbox",
+    "origin": "UK research",
+    "finding": {
+      "kind": "Brand",
+      "match": "Named blend",
+      "pack": 30,
+      "availability": "Order option",
+      "price": "£14.25",
+      "one_off": true,
+      "one_off_price": "£14.25",
+      "note": "House and Dark decaf options. The displayed one-off price is for the 30-pod box. Check the selected blend before comparing.",
+      "checked": "2026-12-16",
+      "variants": [
+        {
+          "blend": "House decaf",
+          "sku": "PODLB-00DDD"
+        },
+        {
+          "blend": "Dark decaf",
+          "sku": "PODLB-00EEE"
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://grind.co.uk/products/decaf-nespresso-pods-bulk",
+    "label": "Grind · Bulk",
+    "origin": "UK research",
+    "finding": {
+      "kind": "Brand",
+      "match": "Named blend",
+      "pack": 100,
+      "availability": "Order option",
+      "price": "£43.95",
+      "note": "The site offers House and Dark decaf in bulk. A 100-pod order is a different buying commitment.",
+      "checked": "2026-12-16",
+      "variants": [
+        {
+          "blend": "House decaf",
+          "sku": "POD100-D"
+        },
+        {
+          "blend": "Dark decaf",
+          "sku": "POD100-E"
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.waitrose.com/ecom/products/grind-compostable-house-blend-decaf-coffee-pods/660251-803352-803353",
+    "label": "Waitrose",
+    "origin": "UK research",
+    "finding": {
+      "kind": "Retailer",
+      "match": "Named blend",
+      "pack": 10,
+      "availability": "Order option",
+      "price": "£4.85",
+      "one_off": true,
+      "one_off_price": "£4.85",
+      "note": "House Blend Decaf, 52 g. The description identifies ten home-compostable pods. The page displayed a trolley control. The Waitrose product record lists this barcode for item 660251-803352-803353.",
+      "checked": "2026-12-16",
+      "variants": [
+        {
+          "blend": "House decaf",
+          "gtin": "5060574950212"
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.ocado.com/products/grind-pod-refills-decaf-blend/591679011",
+    "label": "Ocado",
+    "origin": "UK research",
+    "finding": {
+      "kind": "Retailer",
+      "match": "Product family",
+      "pack": 10,
+      "availability": "Order option",
+      "price": "£5.50",
+      "note": "Ten decaf pods, intensity 8. The description compares the coffee with House Blend. The title does not confirm the blend, and the barcode remains unverified.",
+      "checked": "2026-12-16",
+      "variants": [
+        {
+          "blend": "Unknown"
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://peeko.co.uk/products/10-pack-grind-coffee-pods-decaf",
+    "label": "Peeko",
+    "origin": "UK research",
+    "finding": {
+      "kind": "Retailer",
+      "match": "Named blend",
+      "pack": 10,
+      "availability": "Sold out",
+      "price": "£2.99",
+      "note": "House Decaf, ten pods. A sold-out notice appeared beside the price. Recheck before including it in a buying journey. The Shopify product record lists this barcode on the default variant.",
+      "checked": "2026-12-16",
+      "variants": [
+        {
+          "blend": "House decaf",
+          "gtin": "5060574950212"
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.trolley.co.uk/product/grind-pod-refills-decaf-blend/KYE927",
+    "label": "Trolley",
+    "origin": "UK research",
+    "finding": {
+      "kind": "Comparison",
+      "match": "Named blend",
+      "pack": 10,
+      "availability": "Unknown",
+      "price": "",
+      "note": "Price comparison points to Waitrose. Treat this as a second reference to the same retailer.",
+      "checked": "2026-12-16"
+    }
+  },
+  {
+    "url": "https://www.balancejournal.co/food-drink/best-decaf-coffee-pods",
+    "label": "Balance Journal",
+    "origin": "UK research",
+    "finding": {
+      "kind": "Editorial",
+      "match": "Named blend",
+      "pack": null,
+      "availability": "Unknown",
+      "price": "",
+      "note": "A UK pod comparison discusses Grind House Decaf and links to a retailer. Check commercial relationships before weighting its recommendation.",
+      "checked": "2026-12-16"
+    }
+  },
+  {
+    "url": "https://www.reddit.com/r/ADHDUK/comments/1r5ihcx/decaf_or_lowcaf_coffee_recommendations/",
+    "label": "Reddit · UK discussion",
+    "origin": "UK research",
+    "finding": {
+      "kind": "Community",
+      "match": "Product family",
+      "pack": null,
+      "availability": "Unknown",
+      "price": "",
+      "note": "A participant mentions using Grind decaf pods. Blend and pack are unspecified. A single anecdote says little about wider sentiment.",
+      "checked": "2026-12-16"
+    }
+  }
+]

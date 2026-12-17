@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GTM Lab · The Grind campaign</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f7f5ef;
+        color: #1c1c1a;
+        font:
+          16px/1.48 system-ui,
+          sans-serif;
+        --accent: #f75a27;
+        --ink: #1c1c1a;
+        --line: #cccac2;
+      }
+      main {
+        width: min(1160px, 92%);
+        margin: auto;
+        padding-bottom: 48px;
+      }
+      header,
+      footer,
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      header {
+        padding: 22px 0;
+        border-bottom: 2px solid;
+      }
+      b.brand {
+        font-size: 23px;
+        letter-spacing: -1.2px;
+      }
+      b.brand:before {
+        content: "";
+        background: var(--accent);
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        margin-right: 9px;
+      }
+      .label,
+      small,
+      dt {
+        font:
+          600 11px/1.45 ui-monospace,
+          monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+      }
+      .muted {
+        color: #625f57;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      dd {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(34px, 4.55vw, 65px);
+        letter-spacing: -0.055em;
+        line-height: 1.04;
+        max-width: 950px;
+        margin: 30px 0 16px;
+      }
+      p {
+        max-width: 74ch;
+      }
+      h2 {
+        font-size: clamp(25px, 3vw, 38px);
+        line-height: 1.1;
+        letter-spacing: -0.04em;
+        margin: 10px 0 14px;
+      }
+      h3 {
+        letter-spacing: -0.035em;
+        font-size: 23px;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        border: 1px solid #88877e;
+        background: none;
+        border-radius: 4px;
+        padding: 10px 14px;
+      }
+      button:hover {
+        background: #e8e5dc;
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #157063;
+        outline-offset: 3px;
+      }
+      nav {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        margin: 30px 0 0;
+        border-top: 1px solid var(--line);
+      }
+      nav button {
+        text-align: left;
+        font-weight: 600;
+        border: 0;
+        border-bottom: 3px solid var(--line);
+        border-radius: 0;
+        position: relative;
+        padding: 13px 10px;
+        transition: background 0.16s;
+      }
+      nav small {
+        display: block;
+        font-weight: 500;
+        margin-bottom: 5px;
+      }
+      nav button[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--ink);
+        color: #141411;
+      }
+      nav button:not(:last-child):after {
+        content: "→";
+        position: absolute;
+        right: 8px;
+        top: 11px;
+        font-weight: 400;
+      }
+      article {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        gap: 6%;
+        padding: 26px 0 32px;
+        min-height: 260px;
+      }
+      dl {
+        margin: 0;
+        display: grid;
+        gap: 12px;
+      }
+      dt {
+        color: #665f55;
+        margin-bottom: 3px;
+      }
+      dd {
+        font-size: 15px;
+      }
+      .next {
+        border: 0;
+        background: var(--ink);
+        color: white;
+        margin-top: 20px;
+        font-size: 14px;
+      }
+      .next:hover {
+        background: #46443e;
+      }
+      .lab {
+        background: #20211e;
+        color: #faf9f3;
+        padding: clamp(18px, 3vw, 36px);
+      }
+      .lab .label {
+        color: #ff996a;
+      }
+      .lab p {
+        color: #d8d8ce;
+      }
+      .choices {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+        margin: 18px 0;
+      }
+      .choices button {
+        font-size: 14px;
+        line-height: 1.35;
+        border-color: #86867c;
+      }
+      .choices button:hover {
+        background: #40423b;
+      }
+      .choices button[aria-pressed="true"] {
+        background: #faf8ef;
+        color: var(--ink);
+        border-color: #faf8ef;
+      }
+      .lab table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+      }
+      .lab th,
+      .lab td {
+        border-bottom: 1px solid #53544e;
+        padding: 12px 6px;
+        font-size: 15px;
+      }
+      .lab th {
+        font-weight: 500;
+        color: #d1d0c5;
+        font-size: 13px;
+      }
+      .lab td:first-child {
+        width: 40%;
+      }
+      .lab td:last-child {
+        font-weight: 650;
+        color: #ffab83;
+      }
+      .lab .note {
+        font-size: 14px;
+        max-width: 85ch;
+        color: #deded4;
+        margin-top: 17px;
+      }
+      .lab .copy {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        padding: 16px 0;
+        border-top: 1px solid #53544e;
+      }
+      .copy span {
+        display: block;
+        font-size: 17px;
+        margin-top: 4px;
+      }
+      .lab h3 {
+        margin-top: 22px;
+      }
+      footer {
+        padding-top: 22px;
+        font-size: 14px;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 3px;
+      }
+      #decision {
+        padding: 18px 0 0;
+        max-width: 85ch;
+        border-top: 1px solid #53544e;
+        margin-top: 20px;
+        color: #ffab83;
+        font-weight: 600;
+      }
+      #detail {
+        animation: enter 0.2s ease-out;
+      }
+      @keyframes enter {
+        from {
+          opacity: 0.4;
+          transform: translateY(4px);
+        }
+      }
+      @media (max-width: 800px) {
+        nav {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        nav button {
+          font-size: 14px;
+        }
+        article {
+          grid-template-columns: 1fr;
+          gap: 22px;
+        }
+        .lab .copy {
+          grid-template-columns: 1fr;
+        }
+        .lab th,
+        .lab td {
+          font-size: 13px;
+          padding: 10px 3px;
+        }
+        .lab td:first-child {
+          width: 35%;
+        }
+        .lab th {
+          overflow-wrap: anywhere;
+        }
+        header {
+          gap: 5px;
+        }
+        .lab .bar {
+          gap: 4px;
+        }
+        .choices button {
+          padding: 9px 10px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <b class="brand">GTM Lab</b
+        ><span class="label"
+          >AI Visibility Scan &nbsp; / &nbsp; Grind · UK &nbsp; / &nbsp; Pilot
+          01</span
+        >
+      </header>
+      <h1>When do UK shoppers discover Grind’s decaf pods?</h1>
+      <p>
+        Start with the product, audience and available sources. Explore one
+        possible finding below and test when a clearer retail description could help.
+      </p>
+      <nav aria-label="Campaign stages" id="stages"></nav>
+      <article aria-live="polite">
+        <div id="detail">
+          <small id="counter"></small>
+          <h2 id="question"></h2>
+          <p id="explain"></p>
+          <button class="next" id="next"></button>
+        </div>
+        <dl>
+          <div>
+            <dt>Evidence needed</dt>
+            <dd id="evidence"></dd>
+          </div>
+          <div>
+            <dt>Agent work</dt>
+            <dd id="agent"></dd>
+          </div>
+          <div>
+            <dt>Decision</dt>
+            <dd id="owner"></dd>
+          </div>
+        </dl>
+      </article>
+      <section class="lab">
+        <div class="bar">
+          <span class="label"
+            >Controlled exercise · No consumer observations</span
+          ><small>01 variable &nbsp; / &nbsp; listing copy</small>
+        </div>
+        <h2>What can the shopper see?</h2>
+        <p>
+          Choose the available evidence. The table applies the campaign’s
+          compatibility rules to the same shoppers before and after the edit.
+        </p>
+        <div
+          class="choices"
+          role="group"
+          aria-label="Evidence available"
+          id="levels"
+        ></div>
+        <div class="copy">
+          <div>
+            <small>Current short extract</small><span id="original"></span>
+          </div>
+          <div>
+            <small>Proposed short extract</small><span id="change"></span>
+          </div>
+        </div>
+        <div aria-live="polite">
+          <p id="extra"></p>
+          <table
+            aria-label="Compatibility by shopper, using only the selected evidence"
+          >
+            <thead>
+              <tr>
+                <th>Shopper</th>
+                <th>Current</th>
+                <th>Proposed</th>
+                <th>Change</th>
+              </tr>
+            </thead>
+            <tbody id="results"></tbody>
+          </table>
+          <p id="decision"></p>
+        </div>
+        <p class="note">
+          The rule reads supplied annotations. A clear fit says nothing about
+          whether the assistant retrieves the listing, prefers the product or
+          sends the shopper to Ocado. Machine compatibility is only one
+          condition for a suitable purchase.
+        </p>
+      </section>
+      <footer>
+        <span>Independent study design · 16 December 2026</span
+        ><span
+          ><a href="visibility-campaign.md">Full workflow</a> &nbsp;·&nbsp;
+          <a href="visibility-platforms.md">Platform evidence</a> &nbsp;·&nbsp;
+          <a href="../data/pilots/grind-fieldwork-v1.csv" download
+            >Task sheet ↓</a
+          ></span
+        >
+      </footer>
+    </main>
+    <script>
+      const steps = [
+        [
+          "Brief",
+          "Which UK shoppers should discover Grind?",
+          "Start with the decaf eco pods. Check what the shopper needs, what would rule the product out and which platforms matter. Leave the choice of intervention open.",
+          "Campaign brief, market, audience, buying behaviour and platform choices.",
+          "Ask about missing details and propose a research plan with one hypothesis per platform.",
+          "The ecommerce lead checks the assumptions and approves the scope.",
+        ],
+        [
+          "Map",
+          "Where can a shopper find this product?",
+          "Identify Grind’s own pages, retail listings, independent reviews and public discussions. Different packs may share a name. Check before combining evidence.",
+          "Dated pages, exact product, machine compatibility, price, stock and compostability claims.",
+          "Compare sources and flag contradictions. The example that follows explores a ten-pack under £6 without a subscription.",
+          "The lead confirms the product and controls before collection.",
+        ],
+        [
+          "Observe",
+          "What does each assistant show?",
+          "Start with Original and Vertuo on ChatGPT Search. Check the first full answer before expanding to Muse, Google Overviews and one disclosed dot case.",
+          "12 ChatGPT tasks, 4 Muse tasks, 4 Google queries and 1 optional dot case. Each track has its own denominator.",
+          "Prepare the next unbranded question. Log context, sources, visible tools, cards and missing results.",
+          "The operator checks settings and redacts the answer. Unavailable results stay missing.",
+        ],
+        [
+          "Verify",
+          "Which product won, and where did it lead?",
+          "A recommendation for Grind on a different site is a brand win. A link to another brand at Ocado is a retailer win. A warning about Grind may protect a Vertuo owner.",
+          "Ordered organic options, explicit pick, exact pack, seller, dated source and separate sponsored cards.",
+          "Match each option to a verified offer. Preserve ambiguous matches. Ranked review is the next build.",
+          "A reviewer confirms product identity, fit and recommendation before the answer can support a claim.",
+        ],
+        [
+          "Diagnose",
+          "Would a wording change reach the problem?",
+          "A missing brand could reflect the available selection, the price or a better alternative. A shopper who already sees the full guide may gain nothing from a shorter edit.",
+          "A failed case, a successful comparison and evidence for another explanation.",
+          "Compare cases, check the factual claims and look for a counterexample. Hidden retrieval stays unknown.",
+          "Select the smallest test that could disprove the explanation. If the destination is wrong, check the offer link first.",
+        ],
+        [
+          "Experiment",
+          "Does the result depend on a hidden assumption?",
+          "Try the exercise below. Compare the summary with the full guide, then remove the listing. The same proposed wording has different implications in each environment.",
+          "Fixed shoppers and offers. Only the summary changes within each pair.",
+          "Run the annotation check. A later blinded shopper trial must choose between competing offers without seeing the answer key.",
+          "The analyst records where the effect disappears and predicts what a later field test should show.",
+        ],
+        [
+          "Retest",
+          "What would justify a rollout?",
+          "Verify the exact pack and look for real errors first. If a limited edit is approved and visible, rerun the same tasks. Track lost recommendations as well as gains.",
+          "Matched before and after answers, comparable unchanged listing, price, stock, dates and wrong-machine cases.",
+          "Keep unmatched answers separate. Compare against a frozen prediction. Field comparison is planned.",
+          "Hold for now. Pause on new incompatible endorsements. A promising matched result warrants a larger test.",
+        ],
+      ];
+      const el = (id) => document.getElementById(id);
+      function renderButtons(id, names, select) {
+        names.forEach((name, i) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          if (id === "stages") {
+            const n = document.createElement("small");
+            n.textContent = "0" + (i + 1);
+            b.append(n);
+          }
+          b.append(name);
+          b.onclick = () => select(i);
+          el(id).append(b);
+        });
+      }
+      function highlight(id, i) {
+        Array.from(el(id).children).forEach((b, j) =>
+          b.setAttribute("aria-pressed", String(i === j)),
+        );
+      }
+      function stage(i) {
+        highlight("stages", i);
+        el("counter").textContent = "Stage 0" + (i + 1) + " / 0" + steps.length;
+        ["question", "explain", "evidence", "agent", "owner"].forEach(
+          (id, j) => (el(id).textContent = steps[i][j + 1]),
+        );
+        const next = (i + 1) % steps.length;
+        el("next").textContent =
+          (next ? "Next · " : "Back to ") + steps[next][0] + " →";
+        el("next").onclick = () => stage(next);
+      }
+      const cases = [
+        "Original",
+        "Vertuo",
+        "Machine unknown",
+        "Original · compost preference",
+      ];
+      const before = [
+        ["Unclear", "Unclear", "Ask", "Unclear"],
+        ["Fits", "Unclear", "Ask", "Fits"],
+        ["Fits", "No fit", "Ask", "Fits"],
+      ];
+      const after = ["Fits", "No fit", "Ask", "Fits"];
+      const extra = [
+        "Only the short extract is available.",
+        "The usage section also confirms Original compatibility.",
+        "The usage section confirms Original and the brand guide rules out Vertuo.",
+        "Neither version of the product appears in the available evidence.",
+      ];
+      const notes = [
+        "Three compatibility decisions change under the supplied rules. A shopper with an unknown machine still needs a question.",
+        "Only the Vertuo decision changes. The existing usage section already answers the Original question.",
+        "No decision changes. The guide already supplies the missing exclusion.",
+        "The edit cannot affect this shopper through a listing they never receive. Investigate access before changing copy.",
+      ];
+      function show(i) {
+        highlight("levels", i);
+        el("original").textContent =
+          i === 3 ? "Unavailable" : "Nespresso compatible";
+        el("change").textContent =
+          i === 3
+            ? "Unavailable"
+            : "Fits Nespresso Original machines. Does not fit Vertuo.";
+        el("extra").textContent = extra[i];
+        el("decision").textContent = notes[i];
+        el("results").replaceChildren();
+        cases.forEach((label, j) => {
+          const row = el("results").insertRow();
+          const a = i === 3 ? "No offer" : before[i][j];
+          const b = i === 3 ? "No offer" : after[j];
+          [label, a, b, a === b ? "—" : "Changed"].forEach(
+            (v) => (row.insertCell().textContent = v),
+          );
+        });
+      }
+      renderButtons(
+        "stages",
+        steps.map((s) => s[0]),
+        stage,
+      );
+      stage(0);
+      renderButtons(
+        "levels",
+        ["Summary", "Full listing", "Listing + guide", "No listing"],
+        show,
+      );
+      show(0);
+    </script>
+  </body>
+</html>

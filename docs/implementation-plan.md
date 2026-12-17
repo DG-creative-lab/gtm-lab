@@ -8,6 +8,10 @@ The shared package is `gtm_lab`. The [campaign loader](../gtm_lab/campaigns/snap
 
 Both live routes target GPT-6.1 Terra. OpenAI completed a live tool test. OpenRouter has mock transport coverage. A future model comparison should measure cost per successful task, latency and grounded answer quality using the same brief and questions.
 
+## Start with product discovery
+
+Open the [UK decaf brief](../data/examples/grind-discovery.md) in guided project setup. The lead approves the audience, platforms and execution plan. Map distribution and review sources before deciding whether to investigate a retailer listing. The [campaign workflow](visibility-campaign.md) explains the decision. The original wording demo below remains a separate worked example.
+
 ## Chat workspace update
 
 Start from a new conversation. The sidebar scopes chats and AI Visibility activation to one project. Chat titles are searchable. Each conversation has its own URL and history. Use the composer to change model or shopper context. The browser profile is local. Full authentication is still a hosting decision.
@@ -18,7 +22,7 @@ The original four-step plan below now includes personal OpenAI chat and a separa
 
 Should Grind ask its retail partner to put machine compatibility in the short description of its decaf ten-pack? The ecommerce lead needs a decision, a reason, an owner and a retest. The analyst needs the exact question, source, conditions, contradictions and missing evidence behind it. Both work on one brief. The role selector changes detail only.
 
-**The first demonstration** starts with an Original buyer. Compare “Nespresso compatible” with “Fits Nespresso Original machines. Does not fit Vertuo.” Switch the shopper to Vertuo and repeat. The rule becomes decisive with the proposed summary. The effect disappears once the guide is supplied. With an unknown machine the appropriate action is to ask. That makes the useful next investigation concrete. Which information did actual answers cite, and did they get the fit right?
+**The wording demonstration** starts with an Original buyer. Compare “Nespresso compatible” with “Fits Nespresso Original machines. Does not fit Vertuo.” Switch the shopper to Vertuo and repeat. The rule becomes decisive with the proposed summary. The effect disappears once the guide is supplied. With an unknown machine the appropriate action is to ask. That makes the useful next investigation concrete. Which information did actual answers cite, and did they get the fit right?
 
 The short text is an excerpt. The edit is hypothetical. Source visibility does not reveal what an assistant retrieved internally. Verify the exact retail SKU against the manufacturer before asking for a change. No checkout, paid placements, publishing or contact with the retailer is in scope.
 
@@ -46,11 +50,11 @@ One Python process serves a React build from localhost. The plugin applies share
 |---|---|---|
 | [Composition root](../gtm_lab/__main__.py) and [HTTP](../gtm_lab/server.py) | Assemble one trusted plugin. Loopback UI offers workspace, ask and capture review. Personal model use requires the personal launch flag. The independent demo supports request-scoped keys | Introduce authenticated workspace membership before shared access |
 | [Ports](../gtm_lab/harness/ports.py) and [harness](../gtm_lab/harness/loop.py) | Plugin supplies instructions and tool closures. Pydantic AI runs the loop. The host renders the last executed tool result and stores the trace | Add typed tool result variants, a runner interface, per-request receipts and approved cost ceilings |
-| [Visibility plugin](../gtm_lab/plugins/ai_visibility/plugin.py) and [skills](../gtm_lab/plugins/ai_visibility/skills) | Nine on-demand skills, seven read-only analyst tools and a deterministic offline policy | Add ranked offer review, a brief editor and a decision report |
+| [Visibility plugin](../gtm_lab/plugins/ai_visibility/plugin.py) and [skills](../gtm_lab/plugins/ai_visibility/skills) | Fifteen on-demand skills, thirteen read-only analyst tools and a deterministic offline policy | Add review amendments, a brief editor and a decision report |
 | [Study rules](../gtm_lab/plugins/ai_visibility/domain/study.py) and [campaign data](../gtm_lab/campaigns/brief.py) | Shared evaluation of operator annotations, offers, buyer profiles and evidence plans | Add review history for individual claims |
 | [Model routes](../gtm_lab/adapters/models.py) and [trial](../gtm_lab/plugins/ai_visibility/experiments/trial.py) | Offline, OpenAI or OpenRouter. Optional private model pair receives fresh context per arm | Account for cost and resolved model, then compare repeated structured decisions |
 | [SQLite](../gtm_lab/adapters/sqlite.py) and [Google import](../gtm_lab/adapters/serp.py) | Single-owner database, immutable capture slots, operation replay and separate provider records | Versioned runs, superseding reviews, pagination and export |
-| [UI](../frontend/src.tsx) | Conversation, evidence, capture queue and knowledge. Commercial and analyst perspectives share one evidence set | Add drill-down charts once verified offers exist |
+| [UI](../frontend/src.tsx) | Conversation, evidence, [response collection](response-collection.md) and knowledge. Commercial and analyst perspectives share one evidence set | Add drill-down charts once verified offers exist |
 
 Reuse Scout’s separation of decisions from effects, the YouTube agent’s reviewed evidence and activity display, and the GTM platform’s composition root and brief revisions. The code has no runtime dependency on those repositories. [Earlier design notes](design-background.md) explain the framework trade-offs and include an archived study exercise.
 

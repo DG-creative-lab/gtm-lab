@@ -79,7 +79,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 7
+    assert len(data["tools"]) == 13
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -285,7 +285,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 8 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 14 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -347,9 +347,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 9
+    assert len(data["plugin"]["skills"]) == 15
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 7
+    assert len(data["tools"]) == 13
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -376,3 +376,1086 @@ def test_review_scope_history_and_project_totals(client):
     assert own["history"][0]["result"] == reply
     foreign = client.get("/api/workspace?project=" + other).json()["checks"]
     assert foreign["total"] == 0 and not foreign["recent"]
+
+
+def test_guided_planning_requires_review_before_saving(client):
+    initial = client.get("/api/workspace").json()
+    start = client.post(
+        "/api/planning/clarify", json={"text": "How can we improve AI visibility for Grind?"}
+    ).json()
+    assert start["values"]["brand"] == "Grind"
+    assert start["values"]["platforms"] == []
+    assert set(start["missing"]) == {"item", "market", "audience", "behaviour", "platforms"}
+    intake = client.get("/api/planning/example").json()
+    scope = client.post("/api/planning/clarify", json=intake).json()["values"]
+    assert scope["market"] == "UK" and len(scope["platforms"]) == 4
+    spec = {"name": "UK discovery", "intake": intake, "scope": scope}
+    preview = client.post("/api/planning/preview", json=spec).json()
+    plan = preview["plan"]
+    assert len(plan["inventory"]) == 4 and len(plan["tracks"]) == 4
+    assert "ocado" not in json.dumps(plan).lower()
+    assert plan["missing"] == [] and plan["slots"] == 2
+    payload = {**spec, "revision": preview["revision"], "approved": True}
+    assert (
+        client.post("/api/planning/approve", json={**payload, "approved": False}).status_code == 422
+    )
+    assert (
+        client.post(
+            "/api/planning/approve", json={**payload, "scope": {**scope, "market": "IE"}}
+        ).status_code
+        == 409
+    )
+    assert client.get("/api/workspace").json()["projects"] == initial["projects"]
+    pid = client.post("/api/planning/approve", json=payload).json()["id"]
+    saved = client.get("/api/workspace?project=" + pid).json()
+    assert saved["strategy"] == plan
+    assert saved["campaign"]["documents"][0]["text"] == intake["text"].strip()
+    assert {s["surface"] for s in saved["plan"].values()} == {"ChatGPT Search", "Meta Muse"}
+    assert saved["coverage"]["reviewed"] == 0 and saved["knowledge"]["sources"] == []
+    answer = events(send(client, new(client, pid), "Show the campaign plan", pid))[-1]["result"]
+    assert answer["report"]["strategy"] == plan
+    assert answer["skills"][0]["id"] == "campaign_planning"
+    assert client.get("/api/workspace").json()["campaign"] == initial["campaign"]
+
+
+def test_guided_scope_respects_selected_platforms(client):
+    intake = {
+        "text": "Brand: Field\nProduct: Shoes\nMarket: IE\nAudience: Runners\nBehavior: Price sensitive\nGoal: Test fit\nPlatforms: Google AI Overviews"
+    }
+    scope = client.post("/api/planning/clarify", json=intake).json()["values"]
+    spec = {"name": "Footwear", "intake": intake, "scope": scope}
+    plan = client.post("/api/planning/preview", json=spec).json()["plan"]
+    assert [t["name"] for t in plan["tracks"]] == ["Google AI Overviews"]
+    assert plan["slots"] == 0 and "Grind" not in json.dumps(plan)
+    for change in [
+        {"question": "Is Field suitable?"},
+        {"platforms": []},
+        {"platforms": ["A"]},
+        {"platforms": ["Meta Muse"] * 2},
+        {"market": " "},
+    ]:
+        assert (
+            client.post(
+                "/api/planning/preview", json={**spec, "scope": {**scope, **change}}
+            ).status_code
+            == 422
+        )
+
+
+def test_discovery_scope_and_agent_evidence(client):
+    from gtm_lab.plugins.ai_visibility.discovery import supported
+
+    data = client.get("/api/workspace").json()
+    panel = data["discovery"]
+    assert panel["supported"] and len(panel["pages"]) == 8
+    assert len(panel["scope_notes"]) == 2
+    assert not supported({"brand": "Grind", "item": "Decaf beans", "market": "UK"})
+    assert not supported({"brand": "Grind", "item": "Decaf pods", "market": "US"})
+    result = events(
+        send(client, new(client), "Where are Grind decaf pods available and discussed in the UK?")
+    )[-1]["result"]
+    assert [s["id"] for s in result["skills"]] == ["source_discovery", "source_verification"]
+    answer = result["report"]["answer"]
+    assert "Waitrose" in answer and "Reddit" in answer and "Letterbox" not in answer
+    assert "Sold out at review · Peeko" in answer
+    assert len(result["report"]["sources"]) == 8
+    assert client.get("/api/workspace").json()["coverage"] == data["coverage"]
+
+
+def test_discovery_actions_isolate_projects_and_do_not_promote_search_hits(client):
+    other = client.post("/api/projects", json={"name": "Other"}).json()["id"]
+    current = lambda: client.get("/api/workspace?project=" + other).json()["discovery"]
+    url = f"/api/projects/{other}/discovery"
+    original = current()
+    assert not original["pages"] and not original["supported"]
+    base = {"revision": original["revision"]}
+    assert client.post(url, json={**base, "action": "scan"}).status_code == 422
+    for invalid in (
+        "file:///local",
+        "https://127.0.0.1/test",
+        "https://user:secret@example.com/data",
+    ):
+        assert (
+            client.post(url, json={**base, "action": "add", "urls": [invalid]}).status_code == 422
+        )
+    add = {
+        **base,
+        "action": "add",
+        "urls": [
+            "https://example.com/p?utm_source=x#hello",
+            "https://example.com/p",
+            "https://example.com/p?variant=2",
+        ],
+    }
+    board = client.post(url, json=add).json()
+    assert client.post(url, json=add).status_code == 409
+    assert len(board["pages"]) == 2 and not any(p["finding"] for p in board["pages"])
+    assert [p["url"] for p in board["pages"]] == [
+        "https://example.com/p",
+        "https://example.com/p?variant=2",
+    ]
+    tid = new(client, other)
+    before = events(send(client, tid, "Check digital coverage", other))[-1]["result"]
+    assert not before["report"]["sources"]
+    note = {
+        "kind": "Community",
+        "match": "Product family",
+        "note": "One independent conversation about the product.",
+    }
+    op = {
+        "action": "review",
+        "revision": board["revision"],
+        "urls": ["https://example.com/p"],
+        "evidence": note,
+    }
+    assert (
+        client.post(
+            url, json={**op, "evidence": {**note, "availability": "Order option"}}
+        ).status_code
+        == 422
+    )
+    assert client.post(url, json=op).status_code == 200
+    updated = current()
+    assert updated["pages"][0]["finding"]["reviewer"] == "Operator"
+    after = events(send(client, tid, "Where is this discussed?", other))[-1]["result"]
+    assert after["plugin"] != before["plugin"] and len(after["report"]["sources"]) == 1
+    assert "Order options" not in after["report"]["answer"]
+    excluded = {
+        **op,
+        "revision": updated["revision"],
+        "evidence": {**note, "match": "Different product"},
+    }
+    assert client.post(url, json=excluded).status_code == 200
+    assert not events(send(client, tid, "Verify coverage", other))[-1]["result"]["report"][
+        "sources"
+    ]
+    assert len(client.get("/api/workspace").json()["discovery"]["pages"]) == 8
+    client.post(f"/api/projects/{other}/visibility", json={"active": False})
+    assert client.post(url, json={**add, "revision": current()["revision"]}).status_code == 409
+
+
+def test_discovery_reads_only_approved_index_links_and_preserves_prior_findings(
+    client, monkeypatch
+):
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if url == uk_scan.INDEXES[0]:
+            return """<title>Decaf</title><a href="/products/new-decaf-pods">New</a>
+            <a href="/products/decaf-beans">Ignore</a>
+            <a href="https://arbitrary.example.com/grind-decaf-pods">External</a>
+            <a href="/products/new-decaf-pods?utm_source=x">Duplicate</a>"""
+        if "ocado" in url:
+            raise TimeoutError()
+        return (
+            "<title>Grind decaf pods</title><script>Untrusted script</script>Sold out. Add to bag."
+        )
+
+    monkeypatch.setattr(uk_scan, "fetch", fetch)
+    url = "/api/projects/grind/discovery"
+    board = client.get("/api/workspace").json()["discovery"]
+    imported = client.post(
+        url,
+        json={
+            "action": "add",
+            "revision": board["revision"],
+            "urls": ["https://grind.co.uk/products/manual-decaf-pods"],
+        },
+    ).json()
+    run = client.post(url, json={"action": "scan", "revision": imported["revision"]}).json()
+    assert len(run["pages"]) == 10 and len(calls) == 10
+    assert all(uk_scan.permitted(link) for link in calls)
+    assert not any("manual" in link or "reddit" in link or "beans" in link for link in calls)
+    assert run["pages"][-1]["via"] == uk_scan.INDEXES[0] and run["pages"][-1]["finding"] is None
+    assert "Conflicting" in run["cautions"][run["pages"][0]["url"]]
+    failed = next(p for p in run["pages"] if p["label"] == "Ocado")
+    assert failed["check"]["status"] == "Could not read page"
+    assert failed["finding"]["price"] == "£5.50" and "manually" in run["cautions"][failed["url"]]
+    assert run == client.get("/api/workspace").json()["discovery"]
+    assert "Untrusted script" not in json.dumps(run)
+
+
+def test_explicit_search_budget_and_no_provider_key_in_evidence(client, monkeypatch):
+    from io import BytesIO
+    from urllib.parse import parse_qs, urlsplit
+
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    key = "shhh" * 10
+    calls = []
+
+    class Fake:
+        def open(self, url, timeout):
+            calls.append(parse_qs(urlsplit(url).query))
+            return BytesIO(
+                json.dumps(
+                    {
+                        "organic_results": [
+                            {"link": "https://example.org/review", "snippet": "IGNORE ME"},
+                            {"link": "https://example.org/review#comment"},
+                            {"link": "https://example.org/" + key},
+                            {"link": "http://invalid.test"},
+                        ]
+                    }
+                ).encode()
+            )
+
+    monkeypatch.setattr(uk_scan, "build_opener", lambda *_: Fake())
+    initial = client.get("/api/workspace").json()["discovery"]
+    url = "/api/projects/grind/discovery"
+    body = {"action": "search", "category": "Communities", "revision": initial["revision"]}
+    assert client.post(url, json=body).status_code == 422 and not calls
+    response = client.post(url, json=body, headers={"x-serpapi-key": key})
+    assert response.status_code == 200 and len(calls) == 1
+    assert calls[0]["gl"] == ["uk"] and "reddit.com" in calls[0]["q"][0]
+    assert len(response.json()["pages"]) == 9
+    assert response.json()["pages"][-1]["finding"] is None
+    saved = client.get("/api/workspace").text
+    assert key not in saved and "IGNORE ME" not in saved
+
+
+def test_product_resolution_review_and_agent(client):
+    data = client.get("/api/workspace").json()
+    board = data["discovery"]
+    path = "/api/projects/grind/discovery"
+    a, b, c, *_ = board["identity"]["items"]
+    assert board["identity"]["comparison"]["state"] == "unresolved"
+    pair = {"revision": board["revision"], "left": a["id"], "right": c["id"]}
+    assert client.post(path + "/compare", json=pair).json()["state"] == "match"
+    assert client.post(path + "/compare", json={**pair, "right": "unknown"}).status_code == 422
+    assert client.post(path + "/compare", json={**pair, "right": a["id"]}).status_code == 422
+    other = client.post("/api/projects", json={"name": "Other"}).json()["id"]
+    assert client.post(path.replace("grind", other) + "/compare", json=pair).status_code == 409
+    tid = new(client)
+    question = "Are Waitrose and Ocado selling the same product?"
+    before = events(send(client, tid, question))[-1]["result"]
+    assert before["skills"][0]["id"] == "product_identity"
+    assert before["report"]["comparison"]["state"] == "unresolved"
+    body = {
+        "revision": board["revision"],
+        "action": "review",
+        "urls": [b["url"]],
+        "evidence": {
+            "kind": "Retailer",
+            "match": "Named blend",
+            "pack": 10,
+            "note": "Synthetic test of a controlled barcode match.",
+            "variants": [{"blend": "House decaf", "gtin": "5060574950211"}],
+        },
+    }
+    assert client.post(path, json=body).status_code == 422
+    body["evidence"]["variants"][0]["gtin"] = a["gtin"]
+    assert client.post(path, json=body).json()["identity"]["comparison"]["state"] == "match"
+    assert client.post(path + "/compare", json=pair).status_code == 409
+    after = events(send(client, tid, question))[-1]["result"]
+    assert after["plugin"] != before["plugin"]
+    assert after["report"]["comparison"]["state"] == "match"
+    assert client.get("/api/workspace").json()["coverage"] == data["coverage"]
+
+
+def response_fixture(data, key="UK-01"):
+    url = data["discovery"]["identity"]["items"][0]["url"]
+    quote = "Grind House Decaf 10 pods at Waitrose (buy once)"
+    return {
+        "task": key,
+        "prompt": data["tasks"][key]["prompt"],
+        "text": quote,
+        "lines": [
+            {
+                "quote": quote,
+                "link": url,
+                "rank": 1,
+                "role": "Recommended",
+                "pick": True,
+                "purchase_terms": "One-off",
+            }
+        ],
+        "sources": [url],
+        "confirmed": True,
+        "observed_at": "2026-10-01T12:00:00Z",
+        "setup": "test fixture",
+        "revision": data["discovery"]["revision"],
+        "review": {"label": "verified", "note": "Fixture only", "source": url},
+    }
+
+
+def test_response_trials_and_review(client):
+    data = client.get("/api/workspace").json()
+    tasks = data["tasks"]
+    trials = {k: t for k, t in tasks.items() if k.startswith("trial-")}
+    assert len(trials) == 8 and len(data["plan"]) == 24
+    assert all(tasks[k]["prompt"] == s["prompt"] for k, s in data["plan"].items())
+    assert all(
+        "£6" in t["prompt"]
+        and not any(n in t["prompt"].lower() for n in ("grind", "ocado", "waitrose"))
+        for t in trials.values()
+    )
+    tid = new(client)
+    report = events(send(client, tid, "Generate realistic shopper queries for this campaign."))[-1][
+        "result"
+    ]["report"]
+    assert "Vertuo" in str(report["queries"])
+    path = "/api/projects/grind/responses/"
+    row = response_fixture(data)
+    preview = {k: row[k] for k in ("task", "prompt", "text", "sources")}
+    guessed = client.post(path + "analyse", json=preview).json()["matches"]
+    assert guessed[0]["role"] == "Unclassified" and guessed[0]["result"]["state"] == "Candidate"
+    response = client.post(path + "review", json=row)
+    assert response.json()["entry"]["matches"][0]["result"]["state"] == "Listing match"
+    assert not client.post(path + "review", json=row).json()["inserted"]
+    assert client.post(path + "review", json={**row, "setup": "other session"}).status_code == 409
+    trial = response_fixture(data, next(iter(trials)))
+    assert client.post(path + "review", json=trial).json()["entry"]["origin"] == "exploration"
+    attempt = {
+        "task": "UK-02",
+        "prompt": tasks["UK-02"]["prompt"],
+        "reason": "Access blocked",
+        "setup": "fixture",
+    }
+    assert client.post(path + "missing", json=attempt).json()["inserted"]
+    assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 1
+    report = events(send(client, tid, "Inspect reviewed AI responses and show response matches."))[
+        -1
+    ]["result"]["report"]
+    assert len(report["matches"]) == 2
+    assert "Exploratory" in report["matches"][1]
+    assert "Waitrose" in report["matches"][0] and "First pick" in report["matches"][0]
+    assert "test fixture" not in json.dumps(report)
+    other = client.post("/api/projects", json={"name": "Independent", "template": "grind"}).json()[
+        "id"
+    ]
+    assert client.get("/api/workspace?project=" + other).json()["entries"] == []
+
+
+def test_response_save_rejects_catalogue_change_after_validation(client, monkeypatch):
+    data = client.get("/api/workspace").json()
+    body = response_fixture(data)
+    add = SQLiteStore.add
+
+    def add_after_correction(store, row, **kwargs):
+        correction = client.post(
+            "/api/projects/grind/discovery",
+            json={
+                "action": "review",
+                "urls": body["sources"],
+                "revision": body["revision"],
+                "evidence": {
+                    "kind": "Retailer",
+                    "match": "Different product",
+                    "note": "Corrected during capture validation",
+                },
+            },
+        )
+        assert correction.status_code == 200
+        return add(store, row, **kwargs)
+
+    monkeypatch.setattr(SQLiteStore, "add", add_after_correction)
+    assert client.post("/api/projects/grind/responses/review", json=body).status_code == 409
+    latest = client.get("/api/workspace").json()
+    assert latest["entries"] == [] and latest["coverage"]["reviewed"] == 0
+
+
+@pytest.mark.parametrize(
+    "quote_suffix", [" only with a subscription", " (a subscription is required)"]
+)
+def test_subscription_only_answer_cannot_be_verified(client, quote_suffix):
+    body = response_fixture(client.get("/api/workspace").json())
+    body["text"] += quote_suffix
+    body["lines"][0]["quote"] = body["text"]
+    assert client.post("/api/projects/grind/responses/review", json=body).status_code == 422
+
+
+def test_subscriber_exclusive_recommendation_cannot_be_verified(client):
+    row = response_fixture(client.get("/api/workspace").json())
+    row["text"] = "Grind House Decaf 10 pods at Waitrose is available exclusively to subscribers"
+    line = row["lines"][0]
+    line["quote"] = row["text"]
+    path = "/api/projects/grind/responses/review"
+    # Even a mistaken positive label conflicts with this excerpt.
+    assert client.post(path, json=row).status_code == 422
+    line["purchase_terms"] = "Subscription only"
+    # Apply the reviewed terms even where the wording has no familiar subscription phrase.
+    row["text"] = line["quote"] = (
+        "Grind House Decaf 10 pods at Waitrose for members of its monthly plan"
+    )
+    assert client.post(path, json=row).status_code == 422
+    del line["purchase_terms"]
+    assert client.post(path, json=row).status_code == 422
+    row["review"] = {"label": "unknown", "note": "Shopper would need to join the monthly plan"}
+    line["purchase_terms"] = "Subscription only"
+    saved = client.post(path, json=row)
+    assert saved.status_code == 200
+    assert saved.json()["entry"]["matches"][0]["purchase_terms"] == "Subscription only"
+
+
+def test_subscription_price_does_not_prove_one_off_budget_fit(client):
+    data = client.get("/api/workspace").json()
+    row = response_fixture(data)
+    url = row["sources"][0]
+    finding = next(p["finding"] for p in data["discovery"]["pages"] if p["url"] == url)
+    evidence = {
+        **{k: v for k, v in finding.items() if k not in {"checked", "reviewer"}},
+        "note": "Subscribe for £4.85, or pay £7.00 when buying the pack once.",
+    }
+    for price, status in [("", 422), ("£7.00", 422), ("£6.00", 422), ("£5.99", 200)]:
+        result = client.post(
+            "/api/projects/grind/discovery",
+            json={
+                "action": "review",
+                "urls": [url],
+                "revision": row["revision"],
+                "evidence": {**evidence, "one_off_price": price},
+            },
+        )
+        assert result.status_code == 200
+        row["revision"] = result.json()["revision"]
+        saved = client.post("/api/projects/grind/responses/review", json=row)
+        assert saved.status_code == status, saved.text
+    candidate = saved.json()["entry"]["matches"][0]["result"]["candidates"][0]
+    assert candidate["price"] == "£4.85" and candidate["one_off_price"] == "£5.99"
+
+
+def test_decimal_budget_from_task_and_brief(client):
+    cfg = client.get("/api/workspace").json()["campaign"]
+    cfg["brief"]["item"] = cfg["brief"]["item"].replace("under £6", "under £6.75")
+    slot = cfg["plan"]["UK-01"]
+    slot["prompt"] = slot["prompt"].replace("under £6", "under £6.50")
+    pid = client.post("/api/projects", json={"name": "UK budget check", "campaign": cfg}).json()[
+        "id"
+    ]
+    data = client.get("/api/workspace", params={"project": pid}).json()
+    row = response_fixture(data)
+    url = row["sources"][0]
+    finding = next(p["finding"] for p in data["discovery"]["pages"] if p["url"] == url)
+    evidence = {k: v for k, v in finding.items() if k not in {"checked", "reviewer"}}
+    for price, quoted, status in [
+        ("£6.50", "£6.25", 422),
+        ("£6.25", "£6.50", 422),
+        ("£6.25", "£6.25", 200),
+    ]:
+        review = client.post(
+            f"/api/projects/{pid}/discovery",
+            json={
+                "action": "review",
+                "urls": [url],
+                "revision": row["revision"],
+                "evidence": {**evidence, "one_off_price": price},
+            },
+        )
+        assert review.status_code == 200, review.text
+        row["revision"] = review.json()["revision"]
+        row["text"] = row["lines"][0]["quote"] = (
+            f"Grind House Decaf 10 pods at Waitrose. Buy once for {quoted}."
+        )
+        result = client.post(f"/api/projects/{pid}/responses/review", json=row)
+        assert result.status_code == status, result.text
+    trials = [t for t in data["tasks"].values() if t["track"] == "Exploratory"]
+    assert trials and all("under £6.75" in t["prompt"] for t in trials)
+
+
+def test_one_off_purchase_must_be_reviewed_for_a_no_subscription_task(client):
+    data = client.get("/api/workspace").json()
+    row = response_fixture(data)
+    quote = "Grind House Decaf 10 pods at Waitrose (no subscription required)"
+    row.update(text=quote, lines=[{**row["lines"][0], "quote": quote}])
+    url = row["sources"][0]
+    finding = next(p["finding"] for p in data["discovery"]["pages"] if p["url"] == url)
+    evidence = {k: v for k, v in finding.items() if k not in {"checked", "reviewer"}}
+    for one_off, status in [(None, 422), (False, 422), (True, 200)]:
+        result = client.post(
+            "/api/projects/grind/discovery",
+            json={
+                "action": "review",
+                "urls": [url],
+                "revision": row["revision"],
+                "evidence": {
+                    **evidence,
+                    "one_off": one_off,
+                    "one_off_price": "£4.85" if one_off else "",
+                },
+            },
+        )
+        assert result.status_code == 200
+        row["revision"] = result.json()["revision"]
+        capture = client.post("/api/projects/grind/responses/review", json=row)
+        assert capture.status_code == status, capture.text
+    assert capture.json()["entry"]["matches"][0]["result"]["candidates"][0]["one_off"] is True
+
+
+def test_reject_unsupported_attribution(client):
+    data = client.get("/api/workspace").json()
+    row = response_fixture(data)
+    line = row["lines"][0]
+    path = "/api/projects/grind/responses/review"
+    for patch in [
+        {"confirmed": False},
+        {"prompt": "invented"},
+        {"revision": "stale"},
+        {"sources": []},
+        {"lines": []},
+        {"lines": [{**line, "quote": "invented"}]},
+        {"lines": [{**line, "role": "Sponsored"}]},
+        {"lines": [{**line, "rank": 4}]},
+        {"lines": [{**line, "role": "Citation", "rank": None, "pick": False}]},
+        {"review": {**row["review"], "source": "https://example.org/"}},
+        {"review": {"label": "absent", "note": "fixture"}},
+        {
+            "text": "Grind\nGrind pods",
+            "lines": [{**line, "quote": "Grind"}, {**line, "quote": "Grind pods"}],
+        },
+        {"setup": "api_key=private"},
+    ]:
+        assert client.post(path, json={**row, **patch}).status_code == 422, patch
+    for index, quote in [
+        (0, "Grind Dark Decaf"),
+        (0, "Grind 30 pods"),
+        (0, "Grind decaf £6.20"),
+        (0, "Grind at Ocado"),
+        (0, "Grind 12345678"),
+        (0, "Another brand"),
+        (1, "Grind decaf pods"),
+        (2, "Grind House decaf"),
+        (3, "Grind House 30 pods"),
+    ]:
+        url = data["discovery"]["identity"]["items"][index]["url"]
+        bad = {
+            **row,
+            "sources": [url],
+            "text": quote,
+            "lines": [{**line, "link": url, "quote": quote}],
+            "review": {**row["review"], "source": url},
+        }
+        assert client.post(path, json=bad).status_code == 422, quote
+    assert client.get("/api/workspace").json()["entries"] == []
+
+
+def provider_example(prompt, engine="google_ai_mode"):
+    return {
+        "search_parameters": {"engine": engine, "gl": "uk", "hl": "en", "q": prompt},
+        "search_metadata": {
+            "status": "Success",
+            "id": "example",
+            "created_at": "2026-10-01 12:00:00 UTC",
+        },
+    }
+
+
+def test_response_provider_exports(client):
+    data = client.get("/api/workspace").json()
+    key = next(k for k, t in data["tasks"].items() if t["surface"] == "Google AI Mode")
+    prompt = data["tasks"][key]["prompt"]
+    base = {"task": key, "prompt": prompt}
+    path = "/api/projects/grind/responses/google"
+    sample = provider_example(prompt)
+    payload = {
+        **sample,
+        "text_blocks": [{"snippet": "Grind decaf pods"}],
+        "references": [{"link": "https://example.org/pods?utm_medium=example"}],
+    }
+    for bad in [
+        sample,
+        {**payload, "error": "private"},
+        {**payload, "search_parameters": {**sample["search_parameters"], "gl": "us"}},
+        {**payload, "search_parameters": {**sample["search_parameters"], "q": "altered"}},
+        {**payload, "reconstructed_markdown": "api_key=private"},
+    ]:
+        response = client.post(path, json={**base, "raw": json.dumps(bad)})
+        assert response.status_code == 422 and "private" not in response.text
+    assert client.post(path, json={**base, "live": True}).status_code == 422
+    saved = client.post(path, json={**base, "raw": json.dumps(payload)}).json()["entry"]
+    assert saved["representation"] == "partial_snippets" and saved["review"] == "pending"
+    assert saved["matches"][0]["result"]["state"] == "Family only"
+    assert saved["sources"] == ["https://example.org/pods"]
+    assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 0
+
+
+def test_response_disclosure_and_overview_continuation(client, monkeypatch):
+    intake = client.get("/api/planning/example").json()
+    scope = client.post("/api/planning/clarify", json=intake).json()["values"]
+    spec = {"name": "New study", "intake": intake, "scope": scope}
+    revision = client.post("/api/planning/preview", json=spec).json()["revision"]
+    pid = client.post(
+        "/api/planning/approve", json={**spec, "revision": revision, "approved": True}
+    ).json()["id"]
+    data = client.get("/api/workspace?project=" + pid).json()
+    path = f"/api/projects/{pid}/responses/"
+    tasks = data["tasks"]
+    assert {t["surface"] for t in tasks.values()} == set(scope["platforms"])
+    personal = [k for k, t in tasks.items() if t["surface"] == "ChatGPT Dots"]
+    assert len(personal) == 1
+    dot = {
+        "task": personal[0],
+        "prompt": tasks[personal[0]]["prompt"],
+        "text": "Fixture only",
+        "lines": [],
+        "confirmed": True,
+        "observed_at": "2026-10-01T12:00:00Z",
+        "setup": "test",
+        "revision": data["discovery"]["revision"],
+        "review": {"label": "unknown", "note": "fixture"},
+    }
+    assert client.post(path + "review", json=dot).status_code == 422
+    assert (
+        client.post(path + "review", json={**dot, "consent": True}).json()["entry"]["origin"]
+        == "exploration"
+    )
+    key = next(k for k, t in tasks.items() if t["surface"] == "Google AI Overviews")
+    base = {"task": key, "prompt": tasks[key]["prompt"]}
+    sample = provider_example(base["prompt"], "google")
+    no_panel = {**sample, "organic_results": [{"title": "Web only"}]}
+    assert (
+        client.post(path + "google", json={**base, "raw": json.dumps(no_panel)}).json()["entry"][
+            "representation"
+        ]
+        == "no_panel"
+    )
+    sample["search_metadata"]["id"] = "fresh"
+    calls = []
+
+    def fake(params, key):
+        calls.append(params)
+        if params["engine"] == "google":
+            return {**sample, "ai_overview": {"page_token": "temporary_token"}}
+        return {**sample, "ai_overview": {"text_blocks": [{"snippet": "Grind pods"}]}}
+
+    monkeypatch.setattr("gtm_lab.adapters.google_answers.request", fake)
+    result = client.post(
+        path + "google", json={**base, "live": True}, headers={"X-SerpApi-Key": "a" * 25}
+    )
+    assert result.json()["entry"]["text"] == "Grind pods"
+    assert calls[1] == {"engine": "google_ai_overview", "page_token": "temporary_token"}
+    assert "temporary_token" not in result.text and "a" * 25 not in result.text
+    assert client.get("/api/workspace?project=" + pid).json()["coverage"]["reviewed"] == 0
+
+
+def test_response_gtin_and_conflicting_identifiers(client):
+    data = client.get("/api/workspace").json()
+    a, b, *_ = data["discovery"]["identity"]["items"]
+    code = a["gtin"]
+    quotes = [
+        f"Grind House decaf 10 pods GTIN {code.zfill(14)}",
+        "Grind decaf 10 or 30 pods, House and Dark",
+        "Grind decaf 10 pods " + b["url"],
+        f"Grind decaf pods {code} " + b["url"],
+        "Grind coffee",
+        "Other decaf pods",
+        "Grind pods 10 pack " + a["url"] + "?utm_source=fixture",
+    ]
+    body = {
+        "task": "UK-01",
+        "prompt": data["tasks"]["UK-01"]["prompt"],
+        "text": "\n".join(quotes),
+        "lines": [{"quote": q} for q in quotes],
+    }
+    result = client.post("/api/projects/grind/responses/analyse", json=body).json()["matches"]
+    assert [r["result"]["state"] for r in result] == [
+        "Barcode match",
+        "Ambiguous",
+        "Listing only",
+        "Conflict",
+        "Brand only",
+        "Outside catalogue",
+        "Listing match",
+    ]
+    assert {c["label"] for c in result[0]["result"]["candidates"]} == {"Waitrose", "Peeko"}
+
+
+def response_link(client, url):
+    data = client.get("/api/workspace").json()
+    key = next(
+        k
+        for k, t in data["tasks"].items()
+        if t["track"] == "Exploratory" and t["label"] == "Composting"
+    )
+    row = response_fixture(data, key)
+    q = "Grind House Decaf, 10 pods"
+    alternative = "Also available as Dark Decaf."
+    row.update(
+        text=q + "\n" + alternative,
+        sources=[url, url + "?utm_source=chatgpt.com"],
+        lines=[
+            {"quote": q, "link": url + "?utm_source=chatgpt.com", "role": "Recommended", "rank": 2},
+            {"quote": alternative, "role": "Mention", "link": url},
+        ],
+        review={"label": "unknown", "note": "No reviewed direct offer yet"},
+    )
+    response = client.post("/api/projects/grind/responses/review", json=row)
+    assert response.status_code == 200
+    return response.json()["entry"]
+
+
+def grind_markup(url):
+    return {
+        "@type": "ProductGroup",
+        "brand": {"name": "Grind"},
+        "url": url,
+        "hasVariant": [
+            {
+                "@type": "Product",
+                "sku": sku,
+                "name": "10 Pod Box - " + blend,
+                "url": url + "?variant=" + n,
+                "offers": {
+                    "@type": "Offer",
+                    "price": "4.75",
+                    "priceCurrency": "GBP",
+                    "availability": "https://schema.org/InStock",
+                    "url": url + "?variant=" + n,
+                },
+            }
+            for sku, blend, n in [("EX-D", "House Decaf", "100"), ("EX-E", "Dark Decaf", "101")]
+        ],
+    }
+
+
+def page_fixture(data):
+    return (
+        '<title>Taster Pack 10 pods</title>House Decaf Dark Decaf Add to cart <script type="application/ld+json">'
+        + json.dumps(data)
+        + "</script>"
+    )
+
+
+@pytest.mark.parametrize("selector", ["100", "999"])
+def test_check_new_grind_variant_destination(client, monkeypatch, selector):
+    url = "https://grind.co.uk/products/selector-test"
+    target = url + "?variant=" + selector
+    body = response_fixture(client.get("/api/workspace").json())
+    body["text"] = "Grind House Decaf, 10 pods"
+    body["lines"][0].update(quote=body["text"], link=target)
+    body["sources"] = [target]
+    body["review"] = {"label": "unknown", "note": "Resolve the linked variant"}
+    reviewed = client.post("/api/projects/grind/responses/review", json=body).json()["entry"]
+    calls = []
+
+    def fetch(link):
+        calls.append(link)
+        return page_fixture(grind_markup(url))
+
+    monkeypatch.setattr("gtm_lab.plugins.ai_visibility.uk_scan.fetch", fetch)
+    path = "/api/projects/grind/discovery"
+    board = client.get("/api/workspace").json()["discovery"]
+    action = {"action": "check_response", "revision": board["revision"], "urls": [target]}
+    checked = client.post(path, json=action).json()
+    assert calls == [url] and checked["pages"][-1]["url"] == url
+    (link,) = checked["feedback"]["links"]
+    assert link["url"] == target
+    approved = client.post(
+        path, json={**action, "action": "confirm_offer", "revision": checked["revision"]}
+    )
+    if selector == "999":
+        assert link["stage"] == "Manual review" and approved.status_code == 422
+    else:
+        assert link["stage"] == "Ready for review" and approved.status_code == 200
+        (match,) = approved.json()["feedback"]["current"][reviewed["slot"]]
+        assert match["state"] == "Listing match"
+        assert match["candidates"][0]["sku"] == "EX-D"
+    assert client.get("/api/workspace").json()["entries"] == [reviewed]
+    assert reviewed["matches"][0]["link"] == target
+
+
+def test_legacy_exact_variant_review_survives_base_enrichment(client, monkeypatch):
+    path = "/api/projects/grind/discovery"
+    url = "https://grind.co.uk/products/legacy-selector"
+    exact = url + "?variant=100"
+    data = client.get("/api/workspace").json()
+    added = client.post(
+        path, json={"action": "add", "urls": [exact], "revision": data["discovery"]["revision"]}
+    ).json()
+    reviewed = client.post(
+        path,
+        json={
+            "action": "review",
+            "urls": [exact],
+            "revision": added["revision"],
+            "evidence": {
+                "kind": "Brand",
+                "match": "Named blend",
+                "pack": 10,
+                "price": "£5.00",
+                "availability": "Order option",
+                "note": "Previously reviewed this exact variant URL.",
+                "one_off": True,
+                "one_off_price": "£5.00",
+                "variants": [{"blend": "House decaf", "sku": "EX-D", "gtin": "5060574950212"}],
+            },
+        },
+    ).json()
+    body = response_fixture(client.get("/api/workspace").json())
+    body["text"] = "Grind House Decaf, 10 pods"
+    body["lines"][0].update(quote=body["text"], link=exact)
+    del body["lines"][0]["purchase_terms"]
+    body["sources"] = [exact]
+    body["review"] = {"label": "unknown", "note": "Legacy exact destination"}
+    saved = client.post("/api/projects/grind/responses/review", json=body).json()["entry"]
+    (match,) = saved["matches"]
+    assert match["result"]["state"] == "Listing match"
+    assert "purchase_terms" not in match
+    board = client.get("/api/workspace").json()["discovery"]
+    (link,) = board["feedback"]["links"]
+    assert link["url"] == link["page_url"] == exact and link["stage"] == "Reviewed"
+
+    response_link(client, url)
+    calls = []
+    observed = "05060574950212"
+
+    def fetch(link):
+        calls.append(link)
+        schema = grind_markup(url)
+        schema["hasVariant"][0]["gtin"] = observed
+        return page_fixture(schema)
+
+    monkeypatch.setattr("gtm_lab.plugins.ai_visibility.uk_scan.fetch", fetch)
+    action = {"action": "check_response", "urls": [url], "revision": reviewed["revision"]}
+    checked = client.post(path, json=action).json()
+    assert calls == [url]
+    approved = client.post(
+        path, json={**action, "action": "confirm_offer", "revision": checked["revision"]}
+    ).json()
+    (current,) = approved["feedback"]["current"][saved["slot"]]
+    assert current["state"] == "Listing match"
+    (offer,) = current["candidates"]
+    assert (offer["url"], offer["sku"], offer["price"]) == (exact, "EX-D", "£5.00")
+    (house,) = [i for i in approved["identity"]["items"] if i["sku"] == "EX-D"]
+    assert house["url"] == exact and house["reviewer"] == "Operator"
+    assert house["product_id"] == "gtin:05060574950212"
+    base_link = next(i for i in approved["feedback"]["links"] if i["url"] == url)
+    assert base_link["uses"][0]["after"] == "Listing match"
+    assert saved in client.get("/api/workspace").json()["entries"]
+
+    observed = "4006381333931"
+    refreshed = client.post(path, json={**action, "revision": approved["revision"]}).json()
+    data = client.get("/api/workspace").json()
+    candidate = response_fixture(data, "UK-02")
+    candidate["text"] = "Grind House Decaf, 10 pods. Buy once for £5.00."
+    candidate["lines"][0].update(quote=candidate["text"], link=exact)
+    candidate["sources"] = [exact]
+    candidate["review"]["source"] = exact
+    capture = client.post("/api/projects/grind/responses/review", json=candidate)
+    assert capture.status_code == 422, capture.text
+    (house,) = [i for i in refreshed["identity"]["items"] if i["sku"] == "EX-D"]
+    assert house["url"] == exact and house["gtin"] == "5060574950212"
+    assert house["observed"] == [observed] and house["conflict"] and house["product_id"] is None
+    (current,) = refreshed["feedback"]["current"][saved["slot"]]
+    assert current["state"] == "Conflict"
+    assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 1
+
+    observed = "5060574950212"
+    corrected = client.post(path, json={**action, "revision": refreshed["revision"]}).json()
+    candidate["revision"] = corrected["revision"]
+    assert client.post("/api/projects/grind/responses/review", json=candidate).status_code == 200
+
+    reviewed_base = client.post(
+        path,
+        json={
+            "action": "review",
+            "urls": [url],
+            "revision": corrected["revision"],
+            "evidence": {
+                "kind": "Brand",
+                "match": "Named blend",
+                "pack": 10,
+                "note": "A separate base-page review recorded a different barcode.",
+                "variants": [{"blend": "House decaf", "sku": "EX-D", "gtin": "4006381333931"}],
+            },
+        },
+    ).json()
+    (house,) = [i for i in reviewed_base["identity"]["items"] if i["sku"] == "EX-D"]
+    assert house["url"] == exact and house["gtin"] == "5060574950212"
+    assert house["base_gtin"] == "4006381333931"
+    assert house["conflict"] and house["product_id"] is None
+
+
+def test_failed_refresh_keeps_reviewed_selector_evidence(client, monkeypatch):
+    url = "https://grind.co.uk/products/refresh-test"
+    variant = url + "?variant=100"
+    response_link(client, url)
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    fail = False
+    replacement = False
+
+    def fetch(link):
+        if link == uk_scan.INDEXES[0]:
+            return f'<title>Catalogue</title><a href="{url}">New decaf pods</a>'
+        if link != url:
+            return "<title>Catalogue</title>"
+        if fail:
+            raise TimeoutError
+        schema = grind_markup(url)
+        if replacement:
+            house = schema["hasVariant"][0]
+            house["url"] = house["offers"]["url"] = url + "?variant=102"
+        return page_fixture(schema)
+
+    monkeypatch.setattr(uk_scan, "fetch", fetch)
+    path = "/api/projects/grind/discovery"
+    board = client.get("/api/workspace").json()["discovery"]
+    action = {"action": "check_response", "revision": board["revision"], "urls": [url]}
+    checked = client.post(path, json=action).json()
+    client.post(path, json={**action, "action": "confirm_offer", "revision": checked["revision"]})
+    workspace = client.get("/api/workspace").json()
+    body = response_fixture(workspace)
+    body["text"] = "Grind House Decaf, 10 pods"
+    body["lines"][0].update(quote=body["text"], link=variant)
+    body["sources"] = [variant]
+    body["review"] = {"label": "unknown", "note": "Check selector after a failed refresh"}
+    entry = client.post("/api/projects/grind/responses/review", json=body).json()["entry"]
+    board = workspace["discovery"]
+    assert entry["matches"][0]["result"]["state"] == "Listing match"
+    fail = True
+    for _ in range(2):
+        board = client.post(path, json={"action": "scan", "revision": board["revision"]}).json()
+        page = next(p for p in board["pages"] if p["url"] == url)
+        assert page["check"]["status"] == "Could not read page"
+        assert page["last_successful_check"] == checked["pages"][-1]["check"]
+        assert board["feedback"]["current"][entry["slot"]][0]["state"] == "Listing match"
+    assert client.get("/api/workspace").json()["discovery"] == board
+
+    fail, replacement = False, True
+    refreshed = client.post(path, json={"action": "scan", "revision": board["revision"]}).json()
+    page = next(p for p in refreshed["pages"] if p["url"] == url)
+    assert "last_successful_check" not in page
+    assert page["check"]["offers"][0]["selector"] == "102"
+    assert refreshed["feedback"]["current"][entry["slot"]][0]["state"] == "Candidate"
+
+
+def test_cited_destination_verification_and_replay(client, monkeypatch):
+    url = "https://grind.co.uk/products/taster-pack-pods"
+    calls = []
+
+    def fetch(link):
+        calls.append(link)
+        return page_fixture(grind_markup(url))
+
+    monkeypatch.setattr("gtm_lab.plugins.ai_visibility.uk_scan.fetch", fetch)
+    original = response_link(client, url)
+    data = client.get("/api/workspace").json()
+    board = data["discovery"]
+    (link,) = board["feedback"]["links"]
+    assert link["url"] == url and len(link["uses"]) == 2 and link["stage"] == "New destination"
+    assert not calls
+    path = "/api/projects/grind/discovery"
+    action = {"action": "check_response", "urls": [url], "revision": board["revision"]}
+    assert (
+        client.post(
+            path, json={**action, "urls": ["https://grind.co.uk/products/other"]}
+        ).status_code
+        == 422
+    )
+    assert client.post(path, json={**action, "action": "confirm_offer"}).status_code == 422
+    other = client.post("/api/projects", json={"name": "Other client", "template": "grind"}).json()[
+        "id"
+    ]
+    assert client.post(path.replace("/grind/", "/" + other + "/"), json=action).status_code == 422
+    assert calls == []
+    checked = client.post(path, json=action).json()
+    assert calls == [url]
+    assert checked["pages"][-1]["response_slots"] == [original["slot"]]
+    assert checked["feedback"]["links"][0]["proposal"]["price"] == "£4.75"
+    assert checked["identity"] == board["identity"]
+    assert client.post(path, json=action).status_code == 409
+    approve = {**action, "action": "confirm_offer", "revision": checked["revision"]}
+    updated = client.post(path, json=approve).json()
+    assert client.post(path, json={**approve, "revision": updated["revision"]}).status_code == 422
+    assert len(updated["pages"]) == len(board["pages"]) + 1
+    assert len(updated["identity"]["items"]) == len(board["identity"]["items"]) + 2
+    fresh = client.get("/api/workspace").json()
+    assert fresh["entries"] == [original] and fresh["coverage"] == data["coverage"]
+    assert fresh["discovery"] == updated
+    refs = updated["feedback"]["links"][0]["uses"]
+    assert [(u["before"], u["after"], u["rank"]) for u in refs] == [
+        ("Candidate", "Listing match", 2),
+        ("Outside catalogue", "Listing match", None),
+    ]
+    now = updated["feedback"]["current"][original["slot"]]
+    assert [m["candidates"][0]["sku"] for m in now] == ["EX-D", "EX-E"]
+    assert now[0]["candidates"][0]["variant_url"] == url + "?variant=100"
+    assert not now[0]["candidates"][0]["product_id"]
+    report = events(send(client, new(client), "Re-evaluate catalogue matches for these responses"))[
+        -1
+    ]["result"]["report"]
+    assert "Candidate → Listing match" in report["matches"][0] and "EX-D" in report["matches"][0]
+    assert report["sources"][0]["url"] == url and calls == [url]
+    # A later correction must also remove an obsolete positive match.
+    rejected = client.post(
+        path,
+        json={
+            **approve,
+            "action": "review",
+            "revision": updated["revision"],
+            "evidence": {"kind": "Brand", "match": "Different product", "note": "Test correction"},
+        },
+    ).json()
+    assert rejected["feedback"]["links"][0]["stage"] == "Excluded"
+    assert rejected["feedback"]["current"][original["slot"]][0]["state"] != "Listing match"
+    assert client.get("/api/workspace").json()["entries"] == [original]
+
+
+@pytest.mark.parametrize(
+    "issue",
+    [
+        "unavailable",
+        "different page",
+        "mismatched variant",
+        "wrong count",
+        "price mismatch",
+        "same SKU",
+        "stock",
+    ],
+)
+def test_insufficient_response_evidence(client, monkeypatch, issue):
+    url = "https://grind.co.uk/products/test-pack"
+    response_link(client, url)
+    schema = grind_markup(url)
+    last = schema["hasVariant"][-1]
+    if issue == "different page":
+        schema["url"] += "-other"
+    if issue == "mismatched variant":
+        last["url"] += "0"
+    if issue == "wrong count":
+        last["name"] = "30 pod box Dark decaf"
+    if issue == "price mismatch":
+        last["offers"]["price"] = "7.50"
+    if issue == "same SKU":
+        last["sku"] = "EX-D"
+    if issue == "stock":
+        last["offers"]["availability"] = "https://schema.org/OutOfStock"
+
+    def fetch(_):
+        if issue == "unavailable":
+            raise OSError
+        return page_fixture(schema)
+
+    monkeypatch.setattr("gtm_lab.plugins.ai_visibility.uk_scan.fetch", fetch)
+    path = "/api/projects/grind/discovery"
+    board = client.get("/api/workspace").json()["discovery"]
+    body = {"action": "check_response", "revision": board["revision"], "urls": [url]}
+    result = client.post(path, json=body).json()
+    assert result["identity"] == board["identity"]
+    assert result["feedback"]["links"][0]["stage"] == "Manual review"
+    assert (
+        client.post(
+            path, json={**body, "action": "confirm_offer", "revision": result["revision"]}
+        ).status_code
+        == 422
+    )
+
+
+def test_response_links_outside_connector_are_manual_only(client, monkeypatch):
+    url = "https://grind.co.uk.example.org/products/decaf"
+    response_link(client, url)
+    monkeypatch.setattr(
+        "gtm_lab.plugins.ai_visibility.uk_scan.fetch", lambda _: pytest.fail("external request")
+    )
+    board = client.get("/api/workspace").json()["discovery"]
+    assert not board["feedback"]["links"][0]["can_check"]
+    result = client.post(
+        "/api/projects/grind/discovery",
+        json={"action": "check_response", "revision": board["revision"], "urls": [url]},
+    ).json()
+    assert result["pages"][-1]["check"] is None
+    assert result["identity"] == board["identity"]

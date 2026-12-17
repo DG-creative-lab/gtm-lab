@@ -13,6 +13,7 @@ from gtm_lab.bootstrap import default_plugin
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
 from gtm_lab.plugins.ai_visibility import catalogue
+from gtm_lab.plugins.ai_visibility.planning import planning_report
 from gtm_lab.workspace.settings import SEED
 
 ROOT = Path(catalogue.__file__).parent
@@ -21,6 +22,12 @@ ROOT = Path(catalogue.__file__).parent
 def test_installed_analyst():
     plugin = default_plugin()
     expected = {
+        "discover_sources",
+        "verify_coverage",
+        "generate_queries",
+        "inspect_responses",
+        "resolve_products",
+        "plan_campaign",
         "read_brief",
         "inspect_coverage",
         "check_sources",
@@ -36,6 +43,12 @@ def test_installed_analyst():
     ]
     skills = {s.id for s in plugin.manifest.skills}
     assert skills == {
+        "source_discovery",
+        "source_verification",
+        "shopper_queries",
+        "response_attribution",
+        "product_identity",
+        "campaign_planning",
         "campaign_brief",
         "audience_research",
         "product_discovery",
@@ -116,3 +129,46 @@ def test_skill_revision_cannot_replay_or_reuse_stale_context(tmp_path, monkeypat
     assert "context" not in follow
     assert follow["events"][0]["tool"] == "read_brief"
     assert len(store.history()) == 2
+
+
+def test_campaign_plan_prioritises_harm_before_exposure():
+    study = default_plugin().study
+    rows = [
+        {"surface": "Search", "shopper": "Owner", "labels": {"absent": 2}},
+        {"surface": "Assistant", "shopper": "Other machine", "labels": {"incompatible": 1}},
+    ]
+    report = planning_report(study, {"rows": rows, "reviewed": 3})
+    assert "incompatible recommendation on Assistant" in report["answer"]
+    assert report["strategy"]["missing"]
+
+
+def test_structured_decaf_offers_exclude_caffeinated_variants_and_aggregators(monkeypatch):
+    import json
+
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    offer = {
+        "@type": "Offer",
+        "priceCurrency": "GBP",
+        "price": "14.25",
+        "availability": "https://schema.org/InStock",
+    }
+    item = {"@type": "Product", "name": "30 pods House Decaf", "sku": "DEC-30", "offers": offer}
+    data = {
+        "@type": "ProductGroup",
+        "hasVariant": [
+            item,
+            {**item, "name": "30 pods Original", "sku": "OTHER"},
+            {**item, "name": "Dark decaf beans"},
+            {**item, "offers": {**offer, "priceCurrency": "USD"}},
+        ],
+    }
+    html = (
+        '<title>Coffee</title><script type="application/ld+json">' + json.dumps(data) + "</script>"
+    )
+    monkeypatch.setattr(uk_scan, "fetch", lambda url: html)
+    check, _ = uk_scan.inspect("https://grind.co.uk/products/decaf-pods")
+    assert [x.describe() for x in check.offers] == ["House decaf · DEC-30 · £14.25 · In stock"]
+    assert not uk_scan.inspect("https://www.trolley.co.uk/product/decaf-pods/XXX")[0].offers
+    assert not uk_scan.permitted("https://grind.co.uk.example.org/products/decaf-pods")
+    assert not uk_scan.permitted("https://grind.co.uk/products/decaf-pods?forward=example")

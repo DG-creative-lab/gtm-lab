@@ -41,6 +41,17 @@ export function shopperFor(text: string, previous: string, campaign: Campaign) {
 export function suggestions(campaign: Campaign) {
   const brand = campaign.brief.brand;
   const requests: Record<string, string> = {
+    generate_queries: "Generate realistic shopper queries for this campaign.",
+    inspect_responses:
+      "Inspect reviewed AI responses and show response matches.",
+    resolve_products:
+      "Do these two sellers offer the same product? Compare the first two retail listings.",
+    discover_sources: "Prepare search queries for this product and market.",
+    verify_coverage:
+      "Where is " +
+      brand +
+      " available and discussed? Verify digital coverage and show the source evidence.",
+    plan_campaign: "Walk me through the campaign plan and what to check first.",
     read_brief: "Walk me through this project brief.",
     inspect_coverage:
       "How often do assistants recommend " +
@@ -85,10 +96,18 @@ export function suggestions(campaign: Campaign) {
         }
       : {
           icon: FlaskConical,
-          text: "Plan a visibility test",
-          ask: requests.plan_retest,
+          text: "Show the campaign plan",
+          ask: requests.plan_campaign,
         },
   ];
+  if (campaign.brief.platforms && !campaign.offers.length)
+    starters.unshift(starters.pop()!);
+  if (campaign.brief.platforms)
+    starters[1] = {
+      icon: ScanEye,
+      text: "Where is " + brand + " sold and discussed?",
+      ask: requests.verify_coverage,
+    };
   return { requests, starters };
 }
 export function price(amount: number, code: string) {
