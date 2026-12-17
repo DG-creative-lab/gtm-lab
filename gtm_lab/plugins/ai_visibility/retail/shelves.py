@@ -4,9 +4,10 @@ import json
 import re
 from hashlib import sha256
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import candidates, uk_scan
+from ..discovery import canonical
 from . import waitrose
 
 DIRECT = "https://www.coffeesuppliesdirect.co.uk"
@@ -185,6 +186,26 @@ def waitrose_page(hit, html):
     }
 
 
+def listing_product(node, url):
+    if node.get("@type") != "Product":
+        return False
+    raw = node.get("url") or node.get("@id")
+    if not isinstance(raw, str) or not raw.strip():
+        return False
+    try:
+        resolved = urljoin(url, raw)
+        # Only discard known tracking parameters. A selector may denote
+        # a different variant even when the page path is identical.
+        if any(
+            not key.startswith("utm_") and key not in {"gclid", "fbclid"}
+            for key, _ in parse_qsl(urlsplit(resolved).query, keep_blank_values=True)
+        ):
+            return False
+        return canonical(resolved).rstrip("/") == url.rstrip("/")
+    except ValueError:
+        return False
+
+
 def schema_page(shop, hit, html):
     doc = uk_scan.Extract()
     doc.feed(html)
@@ -194,7 +215,7 @@ def schema_page(shop, hit, html):
     nodes = list(objects(doc))
     # Recommendations may have their own Product and Offer on this page.
     # Conflicting records for the requested listing still require review.
-    (p,) = [node for node in nodes if node.get("@type") == "Product" and node.get("url") == url]
+    (p,) = [node for node in nodes if listing_product(node, url)]
     offer = resolve_terms(p["offers"], nodes, url)
     if shop == "maxi":
         sku = hit["id"].split(":")[1]

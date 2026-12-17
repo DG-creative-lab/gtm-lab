@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from urllib.parse import urlsplit
 
 import pytest
 from pydantic_ai.messages import ModelResponse, ToolCallPart
@@ -944,6 +945,21 @@ def test_bind_target_before_checking_product_uniqueness(shop, url, graph):
 
     row = cr.verify(BR, hit, page())
     assert row["issues"] == [] and row["pence"] == 599
-    other["url"] = url
+    path = urlsplit(url).path
+    for alias in (url, path, path.split("/")[-1], path + "#product", path + "?utm_source=related"):
+        other["url"] = alias
+        with pytest.raises(ValueError):
+            cr.verify(BR, hit, page())
+    other.pop("url")
+    other["@id"] = path + "#product"
     with pytest.raises(ValueError):
         cr.verify(BR, hit, page())
+
+
+@pytest.mark.parametrize("shop,url", [(IDS[0], MAXI), (IDS[1], DIRECT)])
+def test_relative_product_url_retains_seller_offer_binding(shop, url):
+    p = product(url)
+    p["url"] = urlsplit(url).path
+    hit = {"name": NAME, "id": shop, "url": url, "price": "£5.99"}
+    html = schema(p) + '<button class="add-to-cart" data-pid="123"></button>'
+    assert cr.verify(BR, hit, html)["issues"] == []
