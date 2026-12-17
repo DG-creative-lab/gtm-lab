@@ -10,7 +10,12 @@ def route(study, question, observations, previous=None):
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
     if compare and re.search(
-        r"merchant (?:readiness|feeds?|cent(?:er|re))|product (?:representation|data|feeds?|markup|schema)|structured (?:product )?data|json[- ]?ld|variant urls?|visible (?:blend|selection)|blend selector|merchant exports?|canonical|buy links?|\bucp\b|feed (?:audit|export|comparison|checks?)",
+        r"\b(?:ucp|mcp|get_product|lookup_catalog|search_catalog)\b|commerce protocols?|agent[- ]facing catalog|catalog(?:ue)? (?:protocol|lookup|search)|what (?:can|do) (?:ai )?agents (?:see|retrieve)|product data .*available to (?:the )?agents",
+        q,
+    ):
+        path = ["inspect_commerce_protocols"]
+    elif compare and re.search(
+        r"merchant (?:readiness|feeds?|cent(?:er|re))|product (?:representation|data|feeds?|markup|schema)|structured (?:product )?data|json[- ]?ld|variant urls?|visible (?:blend|selection)|blend selector|merchant exports?|canonical|buy links?|feed (?:audit|export|comparison|checks?)",
         q,
     ):
         path = ["inspect_merchant_readiness"]
@@ -49,7 +54,12 @@ def route(study, question, observations, previous=None):
         and (
             compare
             or previous["last_tool"]
-            not in {"compare_competitors", "propose_hypotheses", "inspect_merchant_readiness"}
+            not in {
+                "compare_competitors",
+                "propose_hypotheses",
+                "inspect_merchant_readiness",
+                "inspect_commerce_protocols",
+            }
         )
         and re.search(r"^(same|repeat|again|what about|and for)\b", q)
     ):

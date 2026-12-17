@@ -14,6 +14,7 @@ from ..feedback import reconcile
 from ..identity import resolution_report
 from ..merchant import report as merchant_report
 from ..planning import planning_report
+from ..protocols import report as protocol_report
 
 
 class Tools:
@@ -24,6 +25,9 @@ class Tools:
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def inspect_commerce_protocols(self):
+        return protocol_report(self.study)
 
     def inspect_merchant_readiness(self):
         return merchant_report(self.study)
@@ -129,6 +133,7 @@ HANDLERS = {
         Tools.inspect_coverage,
         Tools.check_sources,
         Tools.compare_offers,
+        Tools.inspect_commerce_protocols,
         Tools.inspect_merchant_readiness,
         Tools.compare_competitors,
         Tools.propose_hypotheses,
