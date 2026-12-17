@@ -1,0 +1,263 @@
+{
+  "parent": "8df116c5d9e3839a2d012c19c46843007b3bb1c1fbd235a3b18e439a61080a7c",
+  "skill": "f99b755e3de6d06d3428cd3b778f67647d0859eb35a534d2183aa128ff84aa02",
+  "started": "2026-12-17T18:28:25.783563+00:00",
+  "model": "gpt-6.1-terra",
+  "mode": "search-bridge",
+  "rounds": [
+    {
+      "task": "Find alternative UK retailers for exact products from the supplied set. Prefer UK product pages with GBP prices and barcodes.",
+      "planner": "carried",
+      "query": "illy classico decaf nespresso capsules 10 uk £",
+      "leads": [
+        "https://www.mocafino.co.uk/coffee-capsules-illy-for-nespresso/",
+        "https://chefsforfoodies.com/collections/illy-coffee/products/nespresso-compatible-capsules-decaffeinato-roast-coffee-10-capsules"
+      ],
+      "chosen": [
+        "https://www.mocafino.co.uk/coffee-capsules-illy-for-nespresso/",
+        "https://chefsforfoodies.com/collections/illy-coffee/products/nespresso-compatible-capsules-decaffeinato-roast-coffee-10-capsules"
+      ]
+    },
+    {
+      "task": "Find official manufacturers' product pages for the same products. Include a home compostable candidate if possible.",
+      "planner": "model",
+      "query": "Cafes Novell Decaffeinato organic 10 Nespresso Original compatible capsules home compostable manufacturer",
+      "leads": [
+        "https://cafesnovell.com/en/producto/no-waste-decaffeinato-10/",
+        "https://cafesnovell.com/en/capsulas-residuo-cero/",
+        "https://cafesnovell.com/producto/capsulas-decaffeinato-residuo-10/",
+        "https://cafesnovell.com/en/producto/no-waste-decaffeinato-50/",
+        "https://cafesnovell.com/en/categoria-producto/coffee/no-waste-nespresso/",
+        "https://cafesnovell.com/producto/capsulas-decaffeinato-residuo-50/",
+        "https://cafesnovell.com/categoria-producto/novell-go/capsulas-novell-go/",
+        "https://www.biolaboratorium.com/en/products/entkoffeinierter-kaffee-in-kapseln-bio-10-x-53-g-cafes-novell",
+        "https://de.wikipedia.org/wiki/Nespresso",
+        "https://www.idealhome.co.uk/all-rooms/coffee/best-nespresso-machine",
+        "https://www.techradar.com/best/best-nespresso-machine",
+        "https://it.wikipedia.org/wiki/Nespresso"
+      ],
+      "chosen": [
+        "https://cafesnovell.com/en/producto/no-waste-decaffeinato-10/",
+        "https://www.biolaboratorium.com/en/products/entkoffeinierter-kaffee-in-kapseln-bio-10-x-53-g-cafes-novell",
+        "https://de.wikipedia.org/wiki/Nespresso",
+        "https://www.idealhome.co.uk/all-rooms/coffee/best-nespresso-machine"
+      ]
+    },
+    {
+      "task": "Fill the remaining UK seller gap. Try different products or merchants using previous outcomes. Include other suitable UK decaf ten-packs if exact ones are scarce.",
+      "planner": "model",
+      "query": "8002200141820 Kimbo decaffeinato Nespresso Original compatible 10 capsules UK buy single pack price",
+      "leads": [
+        "https://kimboathome.co.uk/products/kimbo-decaffeinated-aluminium-nespresso-compatible-capsules-10x55g",
+        "https://www.mocafino.co.uk/kimbo-espresso-barista-decaf-decaffeinated-capsules-for-nespresso-10-pcs/",
+        "https://www.cibimarket.co.uk/collections/coffees-teas-syrups/products/lavazza-coffee-capsules-nespresso-decaffeinated-dek-espresso-barista-x10-58-gr-10-in-a-box",
+        "https://www.kimbo.co.uk/pages/capsules",
+        "https://italiasolutions.co.uk/products/kimbo-nespresso-capsules-decaf-10pk",
+        "https://www.thekitchenglobal.com/en/product/kimbo-10-nespresso-compatible-capsules-decaf/",
+        "https://kimboathome.co.uk/products/kimbo-decaffeinated-aluminium-nespresso-compatible-capsules-55g",
+        "https://ibercoffee.com/en/569-kimbo-nespresso-compatible-capsules",
+        "https://en.wikipedia.org/wiki/Nespresso",
+        "https://www.idealhome.co.uk/all-rooms/coffee/best-nespresso-machine",
+        "https://www.homesandgardens.com/shopping/best-nespresso-machines-year-barista-tested-single-serve-coffee-makers",
+        "https://www.techradar.com/home/coffee-machines/i-tried-nespressos-christmassy-new-sweet-almond-and-hibiscus-coffee-and-it-was-like-sipping-a-marzipan-infused-latte",
+        "https://www.livingetc.com/advice/can-you-refill-coffee-capsules"
+      ],
+      "chosen": [
+        "https://kimboathome.co.uk/products/kimbo-decaffeinated-aluminium-nespresso-compatible-capsules-10x55g",
+        "https://www.cibimarket.co.uk/collections/coffees-teas-syrups/products/lavazza-coffee-capsules-nespresso-decaffeinated-dek-espresso-barista-x10-58-gr-10-in-a-box",
+        "https://italiasolutions.co.uk/products/kimbo-nespresso-capsules-decaf-10pk",
+        "https://www.kimbo.co.uk/pages/capsules"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "url": "https://www.mocafino.co.uk/coffee-capsules-illy-for-nespresso/",
+      "digest": "7de2e77d45cfc8d29d2fc5f51d94f1d332fe77039acf262d41fe56477061b9a9",
+      "heading": "Coffee capsules Illy for Nespresso® ⇒ 5 variants ✔️ | Mocafino.com Coffee capsules Illy for Nespresso®",
+      "gtin": "",
+      "name": "",
+      "brand": "",
+      "packs": [],
+      "original": false,
+      "pence": null,
+      "issues": [
+        "No unique product bound to this URL"
+      ],
+      "mentions": [
+        "Decaf",
+        "Original",
+        "GBP"
+      ]
+    },
+    {
+      "url": "https://chefsforfoodies.com/collections/illy-coffee/products/nespresso-compatible-capsules-decaffeinato-roast-coffee-10-capsules",
+      "digest": "4e92b69297608f8ee874af7321ae68792fce7575e46f3298a31b690a27889edc",
+      "heading": "illy Decaf Nespresso-Compatible Capsules | 10 Pack – Chefs For Foodies illy Decaf Nespresso-Compatible Capsules | 10 Pack illy Decaf Nespres",
+      "gtin": "",
+      "name": "",
+      "brand": "",
+      "packs": [],
+      "original": false,
+      "pence": null,
+      "issues": [
+        "No unique product bound to this URL"
+      ],
+      "mentions": [
+        "Decaf",
+        "GBP"
+      ]
+    },
+    {
+      "url": "https://cafesnovell.com/en/producto/no-waste-decaffeinato-10/",
+      "issues": [
+        "Unexpected page or inconsistent data"
+      ]
+    },
+    {
+      "url": "https://www.biolaboratorium.com/en/products/entkoffeinierter-kaffee-in-kapseln-bio-10-x-53-g-cafes-novell",
+      "digest": "b87173396c7a6b8beeac747594270f9058ac282a2f5fd3dc0ba240b8a16f17d6",
+      "heading": "Decaffeinated coffee in capsules BIO 10 x 53 g CAFES NOVELL Decaffeinated coffee in capsules BIO 10 x 53 g CAFES NOVELL",
+      "gtin": "",
+      "name": "Decaffeinated coffee in capsules BIO 10 x 53 g CAFES NOVELL",
+      "brand": "CAFES NOVELL",
+      "packs": [
+        530
+      ],
+      "original": false,
+      "pence": null,
+      "issues": [
+        "No matching catalogue barcode",
+        "Check single ten-pack",
+        "Check Original compatibility",
+        "No single offer bound to this page"
+      ],
+      "mentions": [
+        "Decaf"
+      ]
+    },
+    {
+      "url": "https://de.wikipedia.org/wiki/Nespresso",
+      "digest": "89ea76b565f623f9600153c6e2dfae2bf5274cec699cd7b9b682249af9593b4b",
+      "heading": "Nespresso – Wikipedia Nespresso",
+      "gtin": "",
+      "name": "",
+      "brand": "",
+      "packs": [],
+      "original": false,
+      "pence": null,
+      "issues": [
+        "No unique product bound to this URL"
+      ],
+      "mentions": [
+        "Decaf",
+        "Original"
+      ]
+    },
+    {
+      "url": "https://www.idealhome.co.uk/all-rooms/coffee/best-nespresso-machine",
+      "digest": "56c256042f2c147aadba5a19f10175fe7c19b63430b1fd46be235d19d3d571e5",
+      "heading": "The four best Nespresso machines to buy | Ideal Home These are the 4 best Nespresso machines for making excellent coffee at the touch of a b",
+      "gtin": "",
+      "name": "",
+      "brand": "",
+      "packs": [],
+      "original": false,
+      "pence": null,
+      "issues": [
+        "No unique product bound to this URL"
+      ],
+      "mentions": [
+        "Original",
+        "GBP"
+      ]
+    },
+    {
+      "url": "https://kimboathome.co.uk/products/kimbo-decaffeinated-aluminium-nespresso-compatible-capsules-10x55g",
+      "digest": "d4c5ce61c8e175121a238d3c44b0b9bf24f681fd24094eed290f13db345ca05a",
+      "heading": "Kimbo Decaffeinated Aluminium Nespresso ®* Compatible Capsules 10x55g – Kimbo at Home Kimbo Decaffeinated Aluminium Nespresso ®* Compatible ",
+      "gtin": "",
+      "name": "Kimbo Decaffeinated Aluminium Nespresso ®* Compatible Capsules 10x55g",
+      "brand": "Kimbo at home",
+      "packs": [
+        100
+      ],
+      "original": false,
+      "pence": null,
+      "issues": [
+        "No matching catalogue barcode",
+        "Check single ten-pack",
+        "Check Original compatibility",
+        "No single offer bound to this page"
+      ],
+      "mentions": [
+        "Decaf",
+        "GBP"
+      ]
+    },
+    {
+      "url": "https://www.cibimarket.co.uk/collections/coffees-teas-syrups/products/lavazza-coffee-capsules-nespresso-decaffeinated-dek-espresso-barista-x10-58-gr-10-in-a-box",
+      "digest": "dc6e1f1cc53bb2711c31cfff21e649168a6fa6a7693221730f8053ce26a9eccf",
+      "heading": "KIMBO COFFEE CAPSULES NESPRESSO DECAFFEINATED DEK ESPRESSO BARISTA X10 – Cibimarket.co.uk - The best E-commerce of Italian Food in UK KIMBO ",
+      "gtin": "",
+      "name": "",
+      "brand": "",
+      "packs": [],
+      "original": false,
+      "pence": null,
+      "issues": [
+        "No unique product bound to this URL"
+      ],
+      "mentions": [
+        "Decaf",
+        "GBP"
+      ]
+    },
+    {
+      "url": "https://italiasolutions.co.uk/products/kimbo-nespresso-capsules-decaf-10pk",
+      "digest": "da1c5c10d37006f376e5ffc5ef5addc958f1bf634f6933f89295dbefaa7683e2",
+      "heading": "Kimbo Nespresso Compatible Aluminium Capsules Decaf 10pk | Italia Solutions UK Kimbo Nespresso Compatible Aluminium Capsules Decaf 10pk Kimb",
+      "gtin": "",
+      "name": "",
+      "brand": "",
+      "packs": [],
+      "original": false,
+      "pence": null,
+      "issues": [
+        "No unique product bound to this URL"
+      ],
+      "mentions": [
+        "Decaf",
+        "Original",
+        "GBP"
+      ]
+    },
+    {
+      "url": "https://www.kimbo.co.uk/pages/capsules",
+      "digest": "ea6df71d9d457f3b90d45e05167c06585f01853cd3ccbf156b5ba19a2699e292",
+      "heading": "Capsules – Kimbo UK Ltd",
+      "gtin": "",
+      "name": "",
+      "brand": "",
+      "packs": [],
+      "original": false,
+      "pence": null,
+      "issues": [
+        "No unique product bound to this URL"
+      ],
+      "mentions": [
+        "Decaf"
+      ]
+    }
+  ],
+  "status": "complete",
+  "report": {
+    "attempted": 10,
+    "read": 9,
+    "hosts": 9,
+    "matched": [],
+    "alternatives": [],
+    "dependent": 13
+  },
+  "finished": "2026-12-17T18:29:22.939520+00:00"
+}

@@ -2,11 +2,14 @@
 
 import argparse
 import json
+import re
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from hashlib import sha256
 from http.client import HTTPException
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from gtm_lab.adapters.models import MODEL_ID
 
@@ -43,60 +46,48 @@ def catalogue():
     return base["brief"], targets
 
 
-def metadata(response):
-    """Never parse URL-like strings in the analyst's prose as retrieved sources."""
-    searches = []
-    citations = []
-    results = []
-    for item in response.get("output", []):
-        if item["type"] == "web_search_call":
-            action = item.get("action") or {}
-            queries = action.get("queries") or [action.get("query")]
-            searches.append(
-                {
-                    "action": action.get("type"),
-                    "queries": [q[:180] for q in queries if isinstance(q, str)][:6],
-                }
-            )
-            if item.get("status") == "completed":
-                results.extend(
-                    s.get("url") for s in action.get("sources", []) if s.get("type") == "url"
-                )
-        elif item["type"] == "message":
-            for content in item.get("content", []):
-                citations.extend(
-                    a.get("url")
-                    for a in content.get("annotations", [])
-                    if a.get("type") == "url_citation"
-                )
-    return searches, citations, results
-
-
-def candidates(citations, results):
+def candidates(results):
+    """Only the trusted search adapter supplies links, never model output."""
     found = {}
-    for label, raws in (("citation", citations), ("search result", results)):
-        for raw in raws:
-            try:
-                url = public.product_link(raw)
-            except (ValueError, TypeError):
-                continue
-            if any(
-                public.host(url) == name or public.host(url).endswith("." + name)
-                for name in EXCLUDED
-            ):
-                continue
-            found.setdefault(url, label)
-    return [{"url": u, "via": kind} for u, kind in list(found.items())[:36]]
+    for raw in results[:60]:
+        try:
+            url = public.product_link(raw)
+        except (ValueError, TypeError):
+            continue
+        name = public.host(url)
+        path = urlsplit(url).path.lower()
+        if any(name == site or name.endswith("." + site) for site in EXCLUDED):
+            continue
+        if re.search(
+            r"/(?:comments|features|blog|explore|reviews|s|home-living|news|tag)/|\.(?:pdf|jpg|png)$",
+            path,
+        ):
+            continue
+        if not re.search(r"deca|dek\b|/products?/|/p/|capsul|nespresso", path):
+            continue
+        found.setdefault(url, None)
+    return list(found)[:36]
 
 
-def choose(leads, prior):
-    """Spend up to four reads per round. Prefer untouched hosts and cited pages."""
+def priority(url, manufacturer, targets):
+    path = urlsplit(url).path.lower()
+    brand = public.brand_hint(url, targets)
+    return (
+        bool(brand) if manufacturer else public.uk_route(url),
+        bool(re.search(r"decaf|deca-|dek\b", path)),
+        bool(re.search(r"(?<!\d)10(?!\d)", path)),
+        "/products/" in path,
+    )
+
+
+def choose(leads, prior, task, targets):
+    """Spend up to four reads per round. Prefer untouched hosts and product-specific paths."""
     used = {row["url"] for row in prior}
     sites = {public.host(u) for u in used}
     picks = []
+    ranked = sorted(leads, key=lambda u: priority(u, task == PASSES[1], targets), reverse=True)
     for fresh in (True, False):
-        for lead in leads:
-            url = lead["url"]
+        for url in ranked:
             name = public.host(url)
             if len(picks) == 4:
                 return picks
@@ -108,6 +99,36 @@ def choose(leads, prior):
             sites.add(name)
             picks.append(url)
     return picks
+
+
+def product_priority(url, manufacturer, targets):
+    """Second policy. Prioritise exact decaf lines before diversifying domains."""
+    path = urlsplit(url).path.lower()
+    role, decaf, ten, product = priority(url, manufacturer, targets)
+    specific = bool(ten and decaf and not re.search(r"\d+x\d+|bundle|multipack", path))
+    return specific, decaf, role, product
+
+
+def reserve(rounds, pages, targets):
+    """Two diagnostic checks from unused leads. No new searches or automatic reads."""
+    used = {p["url"] for p in pages}
+    picks = []
+    for event in rounds[1:]:
+        manufacturer = event["task"] == PASSES[1]
+        ranked = sorted(
+            event["leads"],
+            key=lambda url: product_priority(url, manufacturer, targets),
+            reverse=True,
+        )
+        for url in ranked:
+            if url in used or not product_priority(url, manufacturer, targets)[0]:
+                continue
+            if sum(public.host(p) == public.host(url) for p in used) >= 2:
+                continue
+            used.add(url)
+            picks.append(url)
+            break
+    return picks[: min(2, max(0, 12 - len(pages)))]
 
 
 def inspect(url, targets, reader):
@@ -132,22 +153,34 @@ def report(pages, targets):
     }
 
 
-def live_search(client, skill, payload):
-    return client.responses.create(
+def plan(client, skill, payload):
+    # No hosted tools. The operator's search adapter performs exactly one lookup per round.
+    answer = client.responses.create(
         model=MODEL_ID,
         store=False,
         instructions=skill,
         input=json.dumps(payload, ensure_ascii=False),
-        tools=[{"type": "web_search", "user_location": {"type": "approximate", "country": "GB"}}],
-        include=["web_search_call.action.sources"],
-        max_tool_calls=2,
-        tool_choice="required",
         reasoning={"effort": "low"},
-        max_output_tokens=1500,
-    ).model_dump(exclude_none=True)
+        max_output_tokens=400,
+    )
+    return answer.output_text.strip()
 
 
-def investigate(search, reader=public.fetch):
+def lookup(query):
+    """JSON Lines bridge to a trusted search host, one result URL per line, null ends the batch."""
+    print(json.dumps({"query": query}), flush=True)
+    urls = []
+    for _ in range(61):
+        url = json.loads(sys.stdin.readline(4096))
+        if url is None:
+            return urls
+        if not isinstance(url, str):
+            raise TypeError("Expected URL from search adapter")
+        urls.append(url)
+    raise ValueError("Too many results")
+
+
+def investigate(planner, search, reader=public.fetch, *, first_query=None):
     brief, targets = catalogue()
     skill = SKILL.read_text()
     pages = []
@@ -157,6 +190,7 @@ def investigate(search, reader=public.fetch):
         "skill": sha256(skill.encode()).hexdigest(),
         "started": datetime.now(UTC).isoformat(),
         "model": MODEL_ID,
+        "mode": "search-bridge",
         "rounds": rounds,
         "pages": pages,
         "status": "incomplete",
@@ -175,27 +209,23 @@ def investigate(search, reader=public.fetch):
                 for p in pages
             ],
         }
-        event = {"task": task, "searches": [], "leads": [], "chosen": []}
+        carry = not rounds and first_query is not None
+        event = {
+            "task": task,
+            "planner": "carried" if carry else "model",
+            "query": None,
+            "leads": [],
+            "chosen": [],
+        }
         rounds.append(event)
         try:
-            response = search(skill, payload)
-            searches, cited, results = metadata(response)
-            usage = response.get("usage") or {}
-            event.update(
-                searches=searches,
-                input=usage.get("input_tokens"),
-                output=usage.get("output_tokens"),
-            )
-            if len(searches) > 2:
-                raise ValueError("Unexpected provider tool count")
-            if not searches or not any(
-                i.get("type") == "web_search_call" and i.get("status") == "completed"
-                for i in response["output"]
-            ):
-                event["error"] = "No completed web search"
-                continue
-            event["leads"] = candidates(cited, results)
-            urls = choose(event["leads"], pages)
+            query = first_query if carry else planner(skill, payload)
+            if not re.fullmatch(r"""[a-zA-Z0-9'".*£®é&:() -]{4,180}""", query) or "://" in query:
+                raise ValueError("Expected one plain search query")
+            event["query"] = query
+            results = search(query)
+            event["leads"] = candidates(results)
+            urls = choose(event["leads"], pages, task, targets)
             event["chosen"] = urls
             with ThreadPoolExecutor(max_workers=3) as pool:
                 pages.extend(pool.map(lambda url: inspect(url, targets, reader), urls))
@@ -216,6 +246,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allow-paid", required=True, action="store_true")
+    parser.add_argument("--first-query", help="Reuse a previously generated query in round one")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     key = personal_key()
@@ -227,10 +258,14 @@ def main():
             api_key=key, base_url="https://api.openai.com/v1", timeout=75, max_retries=0
         ) as client,
     ):
-        run = investigate(lambda skill, payload: live_search(client, skill, payload))
+        run = investigate(
+            lambda skill, payload: plan(client, skill, payload),
+            lookup,
+            first_query=args.first_query,
+        )
         json.dump(run, out, ensure_ascii=False, indent=2)
         out.write("\n")
-    print(run["status"], run["report"], [r.get("error") for r in run["rounds"]])
+    print(run["status"], run["report"], [r.get("error") for r in run["rounds"]], file=sys.stderr)
     if run["status"] != "complete":
         raise SystemExit(1)
 

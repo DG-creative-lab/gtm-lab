@@ -1,0 +1,56 @@
+{
+  "parent": "8df116c5d9e3839a2d012c19c46843007b3bb1c1fbd235a3b18e439a61080a7c",
+  "skill": "fc9bf79608da99b18410d6151bdf0be057a9e915cac54fa572b6385772e51d76",
+  "started": "2026-12-17T18:24:41.416970+00:00",
+  "model": "gpt-6.1-terra",
+  "rounds": [
+    {
+      "task": "Find alternative UK retailers for exact products from the supplied set. Prefer UK product pages with GBP prices and barcodes.",
+      "searches": [
+        {
+          "action": "search",
+          "queries": [
+            "\"8711000360538\" decaffeinato 10 pods price UK",
+            "\"8003753168142\" illy decaf 10 capsules UK",
+            "\"8003012001739\" gimoka decaf 10 capsules UK",
+            "\"8002200141820\" kimbo decaffeinated 10 capsules UK"
+          ]
+        },
+        {
+          "action": "search",
+          "queries": [
+            "\"decaf\" \"compostable\" \"10\" pods nespresso site:co.uk £",
+            "illy classico decaf nespresso capsules 10 uk £",
+            "kimbo decaf 10 nespresso capsules site:co.uk",
+            "nescafe farmers origins colombia decaf 10 capsules nespresso uk"
+          ]
+        },
+        {
+          "action": "search",
+          "queries": [
+            "\"illy decaffeinato\" \"10\" \"£\" site:co.uk nespresso coffee",
+            "\"decaf\" \"10\" \"home compostable\" nespresso pods £",
+            "\"cafe royal\" \"espresso decaffeinato\" \"10\" nespresso uk",
+            "\"L'OR\" \"decaffeinato\" \"10\" nespresso pods uk price"
+          ]
+        }
+      ],
+      "leads": [],
+      "chosen": [],
+      "input": 22204,
+      "output": 588,
+      "error": "ValueError"
+    }
+  ],
+  "pages": [],
+  "status": "incomplete",
+  "report": {
+    "attempted": 0,
+    "read": 0,
+    "hosts": 0,
+    "matched": [],
+    "alternatives": [],
+    "dependent": 13
+  },
+  "finished": "2026-12-17T18:25:05.709947+00:00"
+}

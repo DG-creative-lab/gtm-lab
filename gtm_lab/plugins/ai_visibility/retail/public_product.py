@@ -60,6 +60,8 @@ def public_address(name):
             or getattr(ip, "ipv4_mapped", None)
         ):
             raise ValueError("Non-public address")
+    if not answers:
+        raise ValueError("Empty DNS answer")
     return next((a[4][0] for a in answers if a[0] == socket.AF_INET), answers[0][4][0])
 
 
@@ -111,11 +113,12 @@ def objects(doc):
         for node in data if isinstance(data, list) else [data]:
             if isinstance(node, dict):
                 yield node
-                yield from (n for n in node.get("@graph", []) if isinstance(n, dict))
+                if isinstance(node.get("@graph"), list):
+                    yield from (n for n in node["@graph"] if isinstance(n, dict))
 
 
 def same_url(raw, url):
-    if not raw:
+    if not isinstance(raw, str) or not raw.strip():
         return False
     try:
         return canonical(urljoin(url, raw)).rstrip("/") == url.rstrip("/")
@@ -136,6 +139,22 @@ def match_terms(text):
     return re.sub(r"[^a-z0-9]", "", text.casefold())
 
 
+def uk_route(url):
+    return host(url).endswith(".uk") or bool(re.search(r"/(?:uk|en-gb|gb)/", urlsplit(url).path))
+
+
+def brand_hint(url, targets):
+    """A routing hint only. A domain name cannot prove ownership."""
+    site = host(url).split(".")
+    label = site[-3] if len(site) > 2 and site[-2:] == ["co", "uk"] else site[-2]
+    for item in targets.values():
+        brand = match_terms(item["brand"])
+        token = re.sub(r"^(?:cafes?|caffe)|(?:espresso|caffe|farmersorigins)$", "", brand)
+        if match_terms(label) in {brand, token, token + "coffee", brand + "uk", token + "uk"}:
+            return item["brand"]
+    return ""
+
+
 def facts(url, html, targets):
     doc = uk_scan.Extract()
     doc.feed(html)
@@ -150,6 +169,18 @@ def facts(url, html, targets):
         "pence": None,
         "issues": [],
     }
+    # Keep unbound text indications separate from product-level facts.
+    visible = " ".join(" ".join(doc.text).lower().split())
+    row["mentions"] = [
+        label
+        for label, pattern in (
+            ("Decaf", cross_retail.DECAF),
+            ("Original", r"nespresso[®*™\s-]+original"),
+            ("Home composting", r"home[- ]compost"),
+            ("GBP", r"£\s?\d"),
+        )
+        if re.search(pattern, visible)
+    ]
     issues = row["issues"]
     products = [o for o in objects(doc) if o.get("@type") == "Product"]
     bound = [o for o in products if same_url(o.get("url") or o.get("@id"), url)]
@@ -214,8 +245,6 @@ def facts(url, html, targets):
         issues.append("No GBP price under £6")
     if offer.get("availability") not in ("http://schema.org/InStock", "https://schema.org/InStock"):
         issues.append("Stock unconfirmed")
-    if not (
-        host(url).endswith((".co.uk", ".uk")) or re.search(r"/(?:uk|en-gb|gb)/", urlsplit(url).path)
-    ):
+    if not uk_route(url):
         issues.append("Check UK market")
     return row
