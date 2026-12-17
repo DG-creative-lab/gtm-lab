@@ -13,6 +13,7 @@ from gtm_lab.contracts import Name, Text, Value
 from .discovery import canonical, supported
 from .domain.observation import Capture, Review
 from .identity import gtin_key, listings, validate_gtin
+from .merchant_pages import pack_evidence
 from .planning import PLATFORMS
 
 DOTS = "ChatGPT Dots"
@@ -61,6 +62,58 @@ def budget_limit(*texts):
     return min(
         (Decimal(value.replace(",", "")) for text in texts for value in UNDER_GBP.findall(text)),
         default=None,
+    )
+
+
+def validation_eligible(study, surfaces):
+    from .retrieval import ORIGINAL_FIT_CONFLICT, VERTUO_EXCLUSION
+
+    if (
+        not study.merchant
+        or "ChatGPT Search" not in surfaces
+        or study.data.currency not in (None, "GBP")
+        or study.data.price_limit_minor not in (None, 600)
+    ):
+        return False
+    brief = study.data.brief
+    item = re.sub(r"\bless than\b", "under", " ".join(brief["item"].casefold().split()))
+    before_delivery = re.search(
+        UNDER_GBP.pattern + r"[\s,]+(?:before|excluding)\s+(?:delivery|postage|shipping)\b",
+        item,
+    )
+    if (
+        not before_delivery
+        or Decimal(before_delivery[1].replace(",", "")) != 6
+        or budget_limit(item) != 6
+        or re.search(r"\bincluding\s+(?:delivery|postage|shipping)\b", item)
+        or not ONE_OFF.search(item)
+        or SUBSCRIPTION_REQUIRED.search(item)
+    ):
+        return False
+    pack = re.sub(r"\bdecaf(?:feinated)?[ -]+", "", item)
+    pack = re.sub(r"\bbox of (?=(?:ten|10)\b)", "pack of ", pack)
+    pack = re.sub(r"(?<=\bpack of )ten\b|\bten(?=[ -]+(?:packs?|pods?|capsules?)\b)", "10", pack)
+    pack = re.sub(r"\b10[- ]packs\b", "10-pod boxes", pack)
+    pack = re.sub(r"\bpacks(?=\s+of\b)", "boxes", pack)
+    sizes, multipack = pack_evidence(pack)
+    # Use the approved shopper's requirements. Guardrails and control profiles
+    # can mention incompatible machines without making them the target.
+    machine_requirements = (
+        item,
+        *(brief.get(field, "").casefold() for field in ("machine", "audience", "question")),
+    )
+    return (
+        sizes == {10}
+        and not multipack
+        and all(
+            not re.search(r"\bvertuo\b", VERTUO_EXCLUSION.sub("", requirement))
+            # A trailing question mark can simply end a request for Original pods.
+            and all(
+                conflict.group().endswith("?")
+                for conflict in ORIGINAL_FIT_CONFLICT.finditer(requirement)
+            )
+            for requirement in machine_requirements
+        )
     )
 
 
@@ -129,7 +182,7 @@ def tasks(study):
                 "repeat": 1,
                 "guidance": GUIDANCE[surface],
             }
-    if study.merchant and "ChatGPT Search" in surfaces and budget and ten and buying:
+    if validation_eligible(study, surfaces):
         from .validation import experiments
 
         result.update(experiments())

@@ -10,7 +10,10 @@ def route(study, question, observations, previous=None):
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
     if compare and re.search(
-        r"hold[ -]?out|simulation validation|validat.*(?:simulation|retrieval|prediction)|predict.*(?:chatgpt|recommend|accur)|frozen (?:strateg|forecast|predict|rule)|prospective (?:test|validation)",
+        r"\b(?:hold[ -]?out|simulation validation|chatgpt validation waves?|"
+        r"frozen (?:strateg(?:y|ies)|forecasts?|predictions?|rules?))\b|"
+        r"\bvalidat(?:e|ing) (?:the |our |this |these )?"
+        r"(?:simulation|(?:chatgpt|retrieval) (?:replay|simulation|forecasts?|predictions?))\b",
         q,
     ):
         path = ["validate_simulation"]
@@ -149,6 +152,7 @@ def route(study, question, observations, previous=None):
                 "compare_discoverability",
                 "interpret_shopper_intent",
                 "simulate_retrieval",
+                "validate_simulation",
             }
         )
         and re.search(r"^(same|repeat|again|what about|and for)\b", q)

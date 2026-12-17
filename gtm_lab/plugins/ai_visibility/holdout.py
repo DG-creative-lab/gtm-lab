@@ -27,7 +27,7 @@ def reviewed(study, entries, wave, q):
         actual = validation.classify(row["matches"], wave)
     except (ValueError, TypeError, KeyError):
         return None
-    return {"at": row["observed_at"], "actual": actual}
+    return {"slot": row["slot"], "at": row["observed_at"], "actual": actual}
 
 
 def compare(key, strategy, questions):
@@ -107,7 +107,7 @@ def report(study, entries):
     if not data:
         return {
             "title": title,
-            "answer": "Validation requires the UK Grind ten-pod trial campaign with ChatGPT Search.",
+            "answer": "This validation wave requires a UK Grind decaf ten-pack for an Original machine, under £6 before delivery, bought once, with ChatGPT Search.",
         }
     answer = data["summary"]
     if data["runs"]:

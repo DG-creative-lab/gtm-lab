@@ -162,7 +162,13 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
-          {a.validation && <Validation data={a.validation} show={show} />}
+          {a.validation && (
+            <Validation
+              data={a.validation}
+              show={show}
+              showRecord={showRecord}
+            />
+          )}
           {a.simulation && (
             <Retrieval data={a.simulation} showRecord={showRecord} />
           )}
@@ -1389,6 +1395,7 @@ function App() {
                   data={data.validation}
                   entries={data.entries}
                   show={showSlot}
+                  showRecord={showRecord}
                   ask={() => fresh(requests.validate_simulation)}
                 />
               )}

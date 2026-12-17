@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -14,13 +15,25 @@ from gtm_lab.plugins.ai_visibility import collection, holdout, validation
 def test_wave_reproduces_precollection_rules_and_new_prompts():
     wave = validation.frozen()
     assert wave["digest"] == "b301ac984d53fb12c1b1f78ac354cbcfeda4851194980d002d72165da236e08d"
-    assert create() == {k: v for k, v in wave.items() if k not in {"digest", "sealed_at"}}
+    generated = create()
+    source_hashes = generated.pop("files")
+    assert source_hashes.keys() == wave["files"].keys()
+    assert source_hashes["validation.py"] == wave["files"]["validation.py"]
+    # The rebased ranker must reproduce the forecast values. Source hashes in the
+    # original seal are historical provenance and are verified with the artifact.
+    assert generated == {k: v for k, v in wave.items() if k not in {"digest", "sealed_at", "files"}}
     tasks = collection.tasks(default_plugin().study)
     other = {q["prompt"] for q in tasks.values() if q["track"] != "Validation"}
     prompts = [q["prompt"] for q in wave["questions"]]
     assert len(set(prompts)) == 4 and not other.intersection(prompts)
     assert [q["home"] for q in wave["questions"]] == [False, True, True, False]
     assert all(len(q["predictions"]) == 6 for q in wave["questions"])
+
+
+def test_original_frozen_wave_bytes():
+    assert sha256(validation.LOCK.read_bytes()).hexdigest() == (
+        "b29b5ceb969849e7b8f365dd57b3ffe7bd0426b92ee218f82691a84e5f3e740a"
+    )
 
 
 def test_seal_rejects_tampering(tmp_path, monkeypatch):

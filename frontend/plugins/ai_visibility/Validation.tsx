@@ -7,6 +7,7 @@ type Question = {
   label: string;
   prompt: string;
   at?: string;
+  slot?: string;
   predictions?: Record<string, string[]>;
   actual?: { id: string | null; link: boolean }[];
 };
@@ -51,11 +52,13 @@ function download(data: ValidationData) {
 export function Validation({
   data,
   show,
+  showRecord,
   ask,
   entries = [],
 }: {
   data: ValidationData;
   show: (id: string) => void;
+  showRecord: (slot: string) => void;
   ask?: () => void;
   entries?: Workspace["entries"];
 }) {
@@ -145,17 +148,18 @@ export function Validation({
       )}
       <div className="ciColumns replayCards">
         {data.questions.map((q) => {
-          const record = entries.find(
-            (e) =>
-              e.task === q.id &&
-              e.origin === "validation" &&
-              e.observed_at === q.at,
-          );
+          const slot = q.slot ?? (q.at ? "field:" + q.id : undefined);
+          const record = slot
+            ? entries.find((e) => e.slot === slot)
+            : undefined;
           const order = q.predictions?.[rule];
           return (
             <div key={q.id}>
               <strong>{q.label}</strong>
-              <button className="rpLink" onClick={() => show(q.id)}>
+              <button
+                className="rpLink"
+                onClick={() => (slot ? showRecord(slot) : show(q.id))}
+              >
                 {q.at
                   ? "View answer · " +
                     new Date(q.at).toISOString().slice(11, 19) +
