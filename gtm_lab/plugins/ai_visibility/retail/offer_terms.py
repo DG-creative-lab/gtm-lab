@@ -122,7 +122,7 @@ PREDICATE = (
     r"(?:compatible with|works? with|supports?|fits?|[a-z]+ for|"
     r"(?:for )?use (?:with|in)|designed to (?:fit|work with))\b"
 )
-NEW_CLAIM = rf"(?:\b(?:but|however|yet)\b|(?:,\s*|\band\s+)(?!or\b|nor\b){PREDICATE})"
+NEW_CLAIM = rf"(?:\b(?:but|however|yet)\b|(?:[,):–—\](-]\s*|\band\s+)(?!or\b|nor\b){PREDICATE})"
 OTHER_EXCLUSION = re.compile(
     rf"\b(?:not|incompatible|unsupported|except|excluding|excludes|does not|doesn['’]t)"
     rf"(?: (?:compatible|suitable|work|fit|support|use))?(?: (?:with|on|for|in))? {OTHER_MACHINE}\b"
@@ -136,7 +136,13 @@ OTHER_EXCLUSION = re.compile(
 def original_denied(text):
     text = OTHER_EXCLUSION.sub(" ", text)
     denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
-    # Neither/nor may govern price or delivery rather than the machine.
+    # A shared subject can place "neither" well before "works with".
+    # Only extend its scope through a machine-specific predicate.
+    negative_subject = (
+        r"\b(?:neither|nor)\b(?:(?!\b(?:but|however|yet)\b)[^,.!?;]){0,80}?\b"
+        r"(?:works? (?:with|in)|compatible with|supports?|fits?|suitable for|designed for) "
+        rf"(?:the )?{MACHINE}"
+    )
     coordinated = (
         r"\b(?:neither|nor) (?:(?:does|do|is|are) (?:it|they|these|the capsules) )?"
         rf"(?:{PREDICATE} |with |for )?(?:the )?{MACHINE}"
@@ -147,7 +153,7 @@ def original_denied(text):
     )
     return bool(
         re.search(
-            rf"{coordinated}|{denial}[^.!?]{{0,40}}{MACHINE}|{MACHINE}[^.!?]{{0,36}}{after}|vertuo|dolce gusto|a modo mio",
+            rf"{negative_subject}|{coordinated}|{denial}[^.!?]{{0,40}}{MACHINE}|{MACHINE}[^.!?]{{0,36}}{after}|vertuo|dolce gusto|a modo mio",
             text,
         )
     )

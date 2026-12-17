@@ -300,6 +300,7 @@ def test_no_preference_uplift_without_positive_home_claim(claim):
         {"description": "Does not work with Nespresso Vertuo or with Nespresso Original."},
         {"name": "Not compatible with Nespresso Original"},
         {"description": "No UK delivery."},
+        {"description": "Neither this blend nor the dark roast works with Nespresso Original."},
         {
             "description": "These capsules are not compatible with Vertuo or suitable for Nespresso Original machines."
         },
@@ -351,6 +352,8 @@ def test_optional_subscription_and_uk_single_pack_remain_eligible():
         "Compatible with Nespresso Original. Not compatible with Nespresso Vertuo.",
         "Nespresso Original compatible, not Vertuo.",
         "No UK delivery fees on this item.",
+        "Not for Vertuo — designed for Nespresso Original machines.",
+        "(Not for Vertuo) Designed for Nespresso Original machines.",
         "Neither a subscription nor a minimum order is required for Nespresso Original capsules.",
         "No UK shipping charges.",
         "UK delivery excluded from our free shipping promotion. Standard UK shipping is available.",
