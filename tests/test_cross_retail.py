@@ -963,3 +963,41 @@ def test_relative_product_url_retains_seller_offer_binding(shop, url):
     hit = {"name": NAME, "id": shop, "url": url, "price": "£5.99"}
     html = schema(p) + '<button class="add-to-cart" data-pid="123"></button>'
     assert cr.verify(BR, hit, html)["issues"] == []
+
+
+@pytest.mark.parametrize("shop,url", [(IDS[0], MAXI), (IDS[1], DIRECT)])
+@pytest.mark.parametrize("linked", [True, False])
+def test_recommendation_fragment_uses_offer_url(shop, url, linked):
+    hit = {"name": NAME, "id": shop, "url": url, "price": "£5.99"}
+    other = product(url + "-recommended")
+    other.pop("url")
+    other.update({"@id": "#recommendation", "sku": "456"})
+    offer = other["offers"]
+    nodes = [other]
+    if linked:
+        offer["@id"] = "#other-offer"
+        other["offers"] = {"@id": "#other-offer"}
+        nodes.append(offer)
+
+    def page():
+        return reader(url) + schema({"@graph": nodes})
+
+    assert not cr.verify(BR, hit, page())["issues"]
+    offer["url"] = product(url)["offers"]["url"]
+    with pytest.raises(ValueError):
+        cr.verify(BR, hit, page())
+
+
+@pytest.mark.parametrize(
+    "alias", ["?variant=34", DIRECT + "?variant=34", "/products/123/?variant=34&utm_source=related"]
+)
+def test_selected_variant_participates_in_uniqueness(alias):
+    hit = {"name": NAME, "id": IDS[1], "url": DIRECT, "price": "£5.99"}
+    other = product(DIRECT)
+    other["url"] = alias
+    other["offers"]["price"] = "7.50"
+    with pytest.raises(ValueError):
+        cr.verify(BR, hit, reader(DIRECT) + schema(other))
+    other["url"] = alias.replace("34", "55")
+    other["offers"]["url"] = DIRECT + "?variant=55"
+    assert not cr.verify(BR, hit, reader(DIRECT) + schema(other))["issues"]

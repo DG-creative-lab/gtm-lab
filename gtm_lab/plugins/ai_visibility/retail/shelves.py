@@ -58,12 +58,7 @@ def objects(doc):
                     yield from (n for n in node["@graph"] if isinstance(n, dict))
 
 
-def resolve_terms(offer, nodes, url):
-    """Join only purchase terms defined on this page. Never retrieve an @id."""
-    if isinstance(offer, list) and len(offer) == 1:
-        offer = offer[0]
-    if not isinstance(offer, dict):
-        return {}
+def reference_index(nodes, url):
     by_id = {}
     for node in nodes:
         identifier = node.get("@id")
@@ -73,6 +68,15 @@ def resolve_terms(offer, nodes, url):
             except ValueError:
                 continue
             by_id.setdefault(key, []).append(node)
+    return by_id
+
+
+def resolve_terms(offer, by_id, url):
+    """Join only purchase terms defined on this page. Never retrieve an @id."""
+    if isinstance(offer, list) and len(offer) == 1:
+        offer = offer[0]
+    if not isinstance(offer, dict):
+        return {}
 
     fields = {
         "priceSpecification",
@@ -186,24 +190,48 @@ def waitrose_page(hit, html):
     }
 
 
-def listing_product(node, url):
-    if node.get("@type") != "Product":
-        return False
-    raw = node.get("url") or node.get("@id")
+def listing_key(raw, url):
     if not isinstance(raw, str) or not raw.strip():
-        return False
+        return None
     try:
         resolved = urljoin(url, raw)
-        # Only discard known tracking parameters. A selector may denote
-        # a different variant even when the page path is identical.
         if any(
-            not key.startswith("utm_") and key not in {"gclid", "fbclid"}
+            not key.startswith("utm_")
+            and key not in {"gclid", "fbclid", "variant", "sku", "id", "product_id"}
             for key, _ in parse_qsl(urlsplit(resolved).query, keep_blank_values=True)
         ):
-            return False
-        return canonical(resolved).rstrip("/") == url.rstrip("/")
+            return None
+        base, _, selectors = canonical(resolved).partition("?")
+        return base.rstrip("/"), selectors
     except ValueError:
-        return False
+        return None
+
+
+def bound_listing(nodes, url):
+    # Require an explicit base listing before trusting a seller's selected
+    # variant. Other products may have their own offers on the same page.
+    products = [node for node in nodes if node.get("@type") == "Product"]
+    base = listing_key(url, url)
+    (product,) = [node for node in products if listing_key(node.get("url"), url) == base]
+    index = reference_index(nodes, url)
+    offer = resolve_terms(product["offers"], index, url)
+    target = {base, listing_key(offer.get("url"), url)}
+    for other in products:
+        if other is product:
+            continue
+        raw = other.get("url") or other.get("@id")
+        # A fragment can merely name a node. In that case check the
+        # recommendation's own inline or linked offers for a listing URL.
+        candidates = [raw]
+        if not other.get("url") and (not raw or isinstance(raw, str) and "#" in raw):
+            if not raw or raw.startswith("#") or not raw.endswith("#product"):
+                candidates = []
+            offers = other.get("offers", [])
+            for ref in offers if isinstance(offers, list) else [offers]:
+                candidates.append(resolve_terms(ref, index, url).get("url"))
+        if any(listing_key(value, url) in target for value in candidates):
+            raise ValueError("Conflicting product records")
+    return product, offer
 
 
 def schema_page(shop, hit, html):
@@ -212,11 +240,7 @@ def schema_page(shop, hit, html):
     url = hit["url"]
     issues = []
     stock_in = ("http://schema.org/InStock", "https://schema.org/InStock")
-    nodes = list(objects(doc))
-    # Recommendations may have their own Product and Offer on this page.
-    # Conflicting records for the requested listing still require review.
-    (p,) = [node for node in nodes if listing_product(node, url)]
-    offer = resolve_terms(p["offers"], nodes, url)
+    p, offer = bound_listing(list(objects(doc)), url)
     if shop == "maxi":
         sku = hit["id"].split(":")[1]
         if p["sku"] != sku or offer["url"] != url:

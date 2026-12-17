@@ -464,7 +464,7 @@ def facts(url, html, targets):
         issues.append("Check single ten-pack")
     if not original:
         issues.append("Check Original compatibility")
-    offer = shelves.resolve_terms(p.get("offers"), nodes, url)
+    offer = shelves.resolve_terms(p.get("offers"), shelves.reference_index(nodes, url), url)
     if (
         not isinstance(offer, dict)
         or offer.get("@type") != "Offer"
