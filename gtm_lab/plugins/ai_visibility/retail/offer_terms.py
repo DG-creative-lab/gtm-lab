@@ -150,28 +150,35 @@ def negative_subject(text):
         rf"(?:is|are|was|were) {modifiers}(?:compatible with|suitable for|designed for)) "
         rf"(?:the )?{MACHINE}"
     )
-    # Only a commercial action can move the negative scope away from the
-    # machine claim. "Discount pack" and "pack discount" are both noun phrases.
-    transaction = re.compile(
+    # Locate the subject of the first action. A sale can modify a pod
+    # ("pod the shop sells") or govern the whole statement ("shop sells
+    # pods"). Only the latter leaves the fit of those pods unchallenged.
+    sale = re.compile(
         r"\b(?:charges?|pays?|adds?|waives?|imposes?|levies|sells?|applies|apply|"
         r"covers?|includes?|offers?|provides?)\b"
     )
-    # Preserve coordinated objects ("on pods, nor on capsules that work").
-    # A relative description following the sale is distinct from a relative
-    # description of a pod that precedes the sale ("pod that we charge for").
     for clause in re.split(r"[.!?;]|,(?!\s*(?:nor|or)\b)|\b(?:but|however|yet)\b", text):
         negative = re.search(r"\b(?:neither|nor)\b", clause)
         if not negative:
             continue
-        subject = clause[negative.end() :]
-        for match in re.finditer(rf"\b{predicate}", subject):
-            before = subject[: match.start()]
-            action = transaction.search(before)
-            if action and re.search(
-                r"\b(?:that|which|who|designed to|made to|intended to|built to|tested to)\b",
-                before[action.end() :],
-            ):
-                continue
+        subject = clause[negative.end() :].strip()
+        claim = re.search(rf"\b{predicate}", subject)
+        if not claim:
+            continue
+        action = sale.search(subject, 1, claim.start())
+        if not action:
+            return True
+        # Take the head of the noun phrase, including compounds such as
+        # "discount pack" and "capsule discount". Ignore relative clauses.
+        prefix = subject[: action.start()].removeprefix("of the ").strip()
+        head = re.split(
+            r"\s+(?:that|which|who|the|a|an|for|in|from|with|on|by|at|to|of)\b", prefix, maxsplit=1
+        )[0]
+        if not re.search(
+            r"\b(?:retailers?|sellers?|merchants?|shops?|stores?|suppliers?|vendors?|brands?|"
+            r"discounts?|promotions?|vouchers?|offers?|coupons?|deals?|codes?|schemes?)$",
+            head,
+        ):
             return True
     return False
 

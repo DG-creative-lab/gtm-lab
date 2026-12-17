@@ -446,6 +446,36 @@ def test_eligible_offer_with_unrelated_exclusions(text):
             True,
         ),
         ("Neither retailer offers free shipping on pods that work with Nespresso Original.", True),
+        (
+            "Neither pod the retailer sells to shoppers who own an adapter works with Nespresso Original.",
+            False,
+        ),
+        (
+            "Neither capsule the retailer charges extra for in regions that require an adapter fits Nespresso Original.",
+            False,
+        ),
+        (
+            "Neither capsule the shop sells as a product designed to reduce waste works with Nespresso Original.",
+            False,
+        ),
+        (
+            "Neither capsule the shop sells as a compostable product works with Nespresso Original.",
+            False,
+        ),
+        ("Neither shop offers free delivery on pods proven to work with Nespresso Original.", True),
+        (
+            "Neither seller charges extra for capsules certified to work with Nespresso Original.",
+            True,
+        ),
+        (
+            "Neither retailer offers free delivery for pods tested in a lab to work with Nespresso Original.",
+            True,
+        ),
+        ("Neither seller charges extra for capsules tested to work with Nespresso Original.", True),
+        (
+            "Neither seller charges extra for capsules that are certified to work with Nespresso Original.",
+            True,
+        ),
         ("Neither retailer charges delivery on pods that can work with Nespresso Original.", True),
         (
             "Neither retailer charges shipping on pods which have been tested to work with Nespresso Original.",
