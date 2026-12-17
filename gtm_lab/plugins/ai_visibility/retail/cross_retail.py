@@ -50,7 +50,7 @@ def counts(text):
     for pattern in [
         r"\b(\d+)\s+(?:(?:single dose|coffee|nespresso)\s+)?(?:capsules?|pods?|nespresso)\b",
         r"\bx\s*(\d+)\b",
-        r"\b(\d+)s\b",
+        r"\b(\d{1,3})s\b",
         r"\b(?:box|pack|sleeve) of (\d+)\b",
         r"^(\d+) (?:espresso|coffee|decaf|original)\b",
     ]:

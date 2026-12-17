@@ -620,6 +620,13 @@ def test_bound_compatibility_claims_across_sellers_and_alternatives(description,
     check_purchase({}, {"description": description}, eligible)
 
 
+PAID_TIER = {"@type": "MemberProgramTier", "name": "Paid subscription"}
+
+
+def unit_price(**changes):
+    return {"@type": "UnitPriceSpecification", "price": "5.99", "priceCurrency": "GBP", **changes}
+
+
 @pytest.mark.parametrize(
     "item_fields,terms,eligible",
     [
@@ -633,43 +640,14 @@ def test_bound_compatibility_claims_across_sellers_and_alternatives(description,
         ({}, {"description": "No minimum order of £20."}, True),
         ({}, {"description": "Free delivery with a £20 minimum spend."}, True),
         ({}, {"description": "£20 minimum spend required for free shipping."}, True),
-        (
-            {},
-            {
-                "priceSpecification": {
-                    "@type": "UnitPriceSpecification",
-                    "price": "5.99",
-                    "priceCurrency": "GBP",
-                    "validThrough": "2020-01-01",
-                }
-            },
-            False,
-        ),
+        ({}, {"priceSpecification": unit_price(validThrough="2020-01-01")}, False),
+        ({}, {"priceSpecification": [unit_price(validFrom="2099-01-01")]}, False),
         (
             {},
             {
                 "priceSpecification": [
-                    {
-                        "@type": "UnitPriceSpecification",
-                        "price": "5.99",
-                        "priceCurrency": "GBP",
-                        "validFrom": "2099-01-01",
-                    }
-                ]
-            },
-            False,
-        ),
-        (
-            {},
-            {
-                "priceSpecification": [
-                    {
-                        "@type": "UnitPriceSpecification",
-                        "price": "7.99",
-                        "priceCurrency": "GBP",
-                        "validThrough": "2020-01-01",
-                    },
-                    {"@type": "UnitPriceSpecification", "price": "5.99", "priceCurrency": "GBP"},
+                    unit_price(price="7.99", validThrough="2020-01-01"),
+                    unit_price(),
                 ]
             },
             True,
@@ -698,18 +676,72 @@ def test_bound_compatibility_claims_across_sellers_and_alternatives(description,
             {},
             {
                 "priceSpecification": [
-                    {"@type": "UnitPriceSpecification", "price": "5.99", "priceCurrency": "GBP"},
-                    {
-                        "@type": "UnitPriceSpecification",
-                        "price": "5.99",
-                        "priceCurrency": "GBP",
-                        "priceType": "https://schema.org/StrikethroughPrice",
-                        "validThrough": "2020-01-01",
-                    },
+                    unit_price(),
+                    unit_price(
+                        priceType="https://schema.org/StrikethroughPrice", validThrough="2020-01-01"
+                    ),
                 ]
             },
             True,
         ),
+        (
+            {},
+            {
+                "priceSpecification": [
+                    unit_price(validForMemberTier=PAID_TIER),
+                    unit_price(price=7.5),
+                ]
+            },
+            False,
+        ),
+        (
+            {},
+            {"priceSpecification": [unit_price(validForMemberTier=PAID_TIER), unit_price()]},
+            True,
+        ),
+        (
+            {},
+            {
+                "priceSpecification": [
+                    unit_price(validForMemberTier=PAID_TIER, validThrough="2020-01-01"),
+                    unit_price(),
+                ]
+            },
+            True,
+        ),
+        (
+            {},
+            {
+                "priceSpecification": [
+                    unit_price(validForMemberTier=PAID_TIER),
+                    unit_price(validThrough="2020-01-01"),
+                ]
+            },
+            False,
+        ),
+        ({}, {"validForMemberTier": {"@id": "#club"}}, False),
+        (
+            {},
+            {
+                "priceSpecification": [
+                    unit_price(),
+                    unit_price(
+                        priceType={"@id": "https://schema.org/StrikethroughPrice"},
+                        validThrough="2020-01-01",
+                    ),
+                ]
+            },
+            True,
+        ),
+        ({}, {"description": "Our family has roasted coffee since the 1990s."}, True),
+        (
+            {},
+            {
+                "description": "Our family has roasted coffee since the 1990s. One sleeve of 10 capsules."
+            },
+            True,
+        ),
+        ({"description": "Our family has roasted coffee since the 1990s."}, {}, True),
         ({}, {"description": "£5.99 with subscription. One-off price £7.50."}, False),
         ({}, {"description": "Subscription price £5.99."}, False),
         ({}, {"description": "One-off price £5.99. Subscription price £4.99."}, True),

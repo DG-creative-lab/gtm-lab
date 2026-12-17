@@ -274,6 +274,8 @@ class ProductMarkup(HTMLParser):
                     or (prop, kind) == ("eligibleTransactionVolume", "PriceSpecification")
                     or (prop in REGION_FIELDS and kind in REGION_TYPES)
                 )
+                or parent["@type"] in {"Offer", "PriceSpecification", "UnitPriceSpecification"}
+                and prop == "validForMemberTier"
                 or parent["@type"] == "OfferShippingDetails"
                 and prop == "shippingDestination"
                 and kind in REGION_TYPES
@@ -287,6 +289,7 @@ class ProductMarkup(HTMLParser):
             "price",
             "priceCurrency",
             "priceType",
+            "validForMemberTier",
             "availability",
             "gtin",
             "gtin8",

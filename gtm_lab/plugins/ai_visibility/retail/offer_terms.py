@@ -71,7 +71,7 @@ UK_EXCLUDED = re.compile(
 
 def pack_text(text):
     # Normalise a retailer's "10s" unit before parsing multipliers.
-    text = re.sub(r"(?<!\d)(\d{1,5})['’]?s(?=\b|x\s*\d)", r"\1 pods ", text)
+    text = re.sub(r"(?<!\d)(\d{1,3})['’]?s(?=\b|x\s*\d)", r"\1 pods ", text)
     text = re.sub(r"\b(\d+)\s*(?:pcs|pk)\b", r"\1 pods", text)
     text = re.sub(
         r"\b(?:twin|double|triple|multi)[ -]?(?:packs?|sleeves?|boxes?)\b", "two boxes", text
@@ -357,22 +357,25 @@ def current_offer(offer, now):
     return True
 
 
-def price_current(offer, pence, now):
-    if not current_offer(offer, now):
+def comparison_price(spec):
+    kind = spec.get("priceType")
+    if isinstance(kind, dict):
+        kind = kind.get("@id")
+    return str(kind).rsplit("/", 1)[-1] in {"StrikethroughPrice", "ListPrice", "MSRP", "SRP"}
+
+
+def available_price(offer, pence, now):
+    if "validForMemberTier" in offer or not current_offer(offer, now):
         return False
+    # No specification is required for a standalone Offer price. Where
+    # specifications describe that same price, at least one must allow a
+    # current, public purchase. Ignore unrelated currencies and comparisons.
+    matched = False
+    available = False
     for spec in entries(offer.get("priceSpecification", [])):
         if not isinstance(spec, dict) or spec.get("_conflict"):
             return False
-        # A different list price or a different currency cannot expire
-        # the bound GBP price.
-        if str(spec.get("priceType", "")).rsplit("/", 1)[-1] in {
-            "StrikethroughPrice",
-            "ListPrice",
-            "MSRP",
-            "SRP",
-        }:
-            continue
-        if spec.get("priceCurrency", "GBP") != "GBP":
+        if comparison_price(spec) or spec.get("priceCurrency", "GBP") != "GBP":
             continue
         if "price" in spec:
             try:
@@ -383,9 +386,16 @@ def price_current(offer, pence, now):
                     continue
             except ArithmeticError:
                 return False
-        if not current_offer(spec, now):
-            return False
-    return True
+        else:
+            # Terms without an amount can restrict the offer, but cannot
+            # establish a second, unrestricted price.
+            if "validForMemberTier" in spec or not current_offer(spec, now):
+                return False
+            continue
+        matched = True
+        if "validForMemberTier" not in spec and current_offer(spec, now):
+            available = True
+    return not matched or available
 
 
 def restrictions(offer, text, offer_text, pack, pence, *, uk=True):
@@ -394,8 +404,8 @@ def restrictions(offer, text, offer_text, pack, pence, *, uk=True):
     combined = text + ". " + offer_text
     if decaf_conflict(str(offer.get("name", "")).casefold(), offer_text):
         issues.append("Check decaf coffee pods")
-    if not price_current(offer, pence, datetime.now(UTC)):
-        issues.append("Check offer dates")
+    if not available_price(offer, pence, datetime.now(UTC)):
+        issues.append("Check current non-member price")
     if not one_off_price(combined, pence):
         issues.append("Check one-off price")
     if not basket_allowed(offer, combined, pence):
