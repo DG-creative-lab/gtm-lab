@@ -2,6 +2,7 @@
 
 import json
 import re
+from base64 import b64decode
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -16,6 +17,14 @@ TASTER = "https://grind.co.uk/products/taster-pack-pods"
 HOUSE = TASTER + "?variant=40922412449849"
 PAGES = {"grind": TASTER, "variant": HOUSE, "torrie": TORRIE}
 SKUS = {"grind": "PODTRIAL-D", "torrie": "WKB-250767"}
+PACK_CHECK_VERSION = 1
+PACK_UNIT = r"(?:(?:home[ -])?compostable[ -]+)?(?:pods?|capsules?|packs?)"
+MULTIPACK = re.compile(
+    rf"\b(\d{{1,5}})\s*(?:[x×]|-?(?:boxes?|packs?)\s+of)\s*(\d{{1,5}})[\s-]*{PACK_UNIT}\b"
+    rf"|\b(\d{{1,5}})[\s-]*{PACK_UNIT}\s*[x×]\s*(\d{{1,5}})\b",
+    re.IGNORECASE,
+)
+FLIGHT_PUSH = re.compile(r"\s*self\.__next_f\.push\((\[.*\])\);?\s*", re.DOTALL)
 STATES = {
     "InStock": "in_stock",
     "OutOfStock": "out_of_stock",
@@ -48,12 +57,7 @@ class Document(uk_scan.Extract):
         super().handle_endtag(tag)
 
     def handle_data(self, data):
-        if (
-            self.in_script
-            and len(self.product_segments) < 40
-            and len(data) < 500_000
-            and data.lstrip().startswith("self.__next_f.push(")
-        ):
+        if self.in_script and data.lstrip().startswith("self.__next_f.push("):
             self.product_segments.append(data)
         super().handle_data(data)
 
@@ -80,49 +84,68 @@ def brand_of(node):
     return str(brand).casefold().replace("é", "e")
 
 
-def pack_sizes(text):
-    numbers = re.findall(
-        r"\b(\d{1,5})[ -]*(?:(?:home[ -])?compostable[ -]+)?(?:pods?|capsules?|packs?)\b"
-        r"|\bpack of (\d{1,5})\b",
-        text,
-        re.IGNORECASE,
+def pack_evidence(text):
+    bundles = MULTIPACK.findall(text)
+    counts = {int(size_first or size_last) for _, size_last, size_first, _ in bundles}
+    counts.update(
+        int(before or after)
+        for before, after in re.findall(
+            rf"\b(\d{{1,5}})[\s-]*{PACK_UNIT}\b|\bpack of (\d{{1,5}})\b",
+            MULTIPACK.sub("", text),
+            re.IGNORECASE,
+        )
     )
-    return {int(a or b) for a, b in numbers}
+    return counts, any(int(first or last) != 1 for first, _, _, last in bundles)
 
 
-def torrie_pack_sizes(doc, item):
-    counts = pack_sizes(str(item["name"])) | pack_sizes(str(item.get("description", "")))
-    # The storefront also publishes a product record in its Next.js payload.
-    # Decode data only and require the same URL slug, SKU and name.
-    slug = urlsplit(TORRIE).path.rsplit("/", 1)[-1]
-    for script in doc.product_segments:
-        segment = re.fullmatch(r"\s*self\.__next_f\.push\((\[.*\])\);?\s*", script, re.DOTALL)
+def flight_data(scripts):
+    chunks = []
+    for script in scripts:
+        segment = FLIGHT_PUSH.fullmatch(script)
         if not segment:
             continue
         try:
             event = json.loads(segment[1])
+            if len(event) != 2 or not isinstance(event[1], str):
+                continue
+            if event[0] == 1:
+                chunks.append(event[1].encode("utf-8"))
+            elif event[0] == 3:
+                chunks.append(b64decode(event[1], validate=True))
         except (ValueError, RecursionError):
             continue
-        if len(event) != 2 or event[0] != 1 or not isinstance(event[1], str):
+    # Flight rows can span any number of inline chunks, including at UTF-8 byte boundaries.
+    return b"".join(chunks).decode("utf-8", errors="replace")
+
+
+def torrie_is_single_box(doc, item):
+    counts = set()
+    for field in ("name", "description"):
+        sizes, multipack = pack_evidence(str(item.get(field, "")))
+        if multipack:
+            return False
+        counts.update(sizes)
+
+    # Accept storefront data only for the selected product's slug, SKU and name.
+    slug = urlsplit(TORRIE).path.rsplit("/", 1)[-1]
+    for line in flight_data(doc.product_segments).split("\n"):
+        key, _, raw = line.partition(":")
+        if not re.fullmatch(r"[0-9a-f]+", key) or not raw.startswith("{"):
             continue
-        for line in event[1].splitlines()[:100]:
-            key, _, raw = line.partition(":")
-            if not re.fullmatch(r"[0-9a-f]+", key) or not raw.startswith("{"):
-                continue
-            try:
-                product = json.loads(raw)
-            except (ValueError, RecursionError):
-                continue
-            size = product.get("pack_size")
-            if (
-                product.get("slug") == slug
-                and product.get("linnworks_sku") == item["sku"]
-                and product.get("name") == item["name"]
-                and product.get("pack_unit") in ("pods", "capsules")
-                and isinstance(size, int)
-            ):
-                counts.add(size)
-    return counts
+        try:
+            product = json.loads(raw)
+        except (ValueError, RecursionError):
+            continue
+        size = product.get("pack_size")
+        if (
+            product.get("slug") == slug
+            and product.get("linnworks_sku") == item["sku"]
+            and product.get("name") == item["name"]
+            and product.get("pack_unit") in ("pods", "capsules")
+            and isinstance(size, int)
+        ):
+            counts.add(size)
+    return counts == {10}
 
 
 def identify(doc, brand):
@@ -167,7 +190,7 @@ def identify(doc, brand):
         or not re.search(r"\bdecaf(?:feinated)?\b", name)
         or "pods" not in name
         or "vertuo" in name
-        or torrie_pack_sizes(doc, item) != {10}
+        or not torrie_is_single_box(doc, item)
     ):
         return None
     return node, products, item, offer
@@ -219,6 +242,8 @@ def buy_target(doc, products):
 
 
 def inspect(key, html):
+    if len(html) > uk_scan.SIZE:
+        return {"error": "Response exceeds page budget"}
     doc = Document()
     doc.feed(html)
     doc.close()
@@ -278,7 +303,11 @@ def fetch_page(key):
 def scan():
     with ThreadPoolExecutor(max_workers=3) as pool:
         results = dict(zip(PAGES, pool.map(fetch_page, PAGES), strict=True))
-    return {"checked": datetime.now(UTC).isoformat(), "pages": results}
+    return {
+        "checked": datetime.now(UTC).isoformat(),
+        "pages": results,
+        "pack_check": PACK_CHECK_VERSION,
+    }
 
 
 def landing(state):

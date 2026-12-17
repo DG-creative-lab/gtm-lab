@@ -112,6 +112,19 @@ def feed_row(content, brand):
     return selected[0]
 
 
+def auditable_page(state, key):
+    page = state["pages"].get(key)
+    if (
+        key == "torrie"
+        and page
+        and not page.get("error")
+        and state.get("origin") == "Project scan"
+        and state.get("pack_check") != pages.PACK_CHECK_VERSION
+    ):
+        return {"error": "Recheck the Torrié page to verify the single-box offer"}
+    return page
+
+
 def compare_feed(content, brand, state):
     line, row, link = feed_row(content, brand)
     target = HOUSE if brand == "grind" else TORRIE
@@ -119,7 +132,7 @@ def compare_feed(content, brand, state):
     # A recognized SKU still cannot authorize an arbitrary URL or another merchant's page.
     if page_key not in ({"grind", "variant"} if brand == "grind" else {"torrie"}):
         page_key = None
-    page = state["pages"].get(page_key)
+    page = auditable_page(state, page_key)
     title = row["title"].casefold()
     sku = row.get("sku", "")
     issues = []
@@ -147,8 +160,10 @@ def compare_feed(content, brand, state):
         r"\b" + (r"house (?:blend )?" if brand == "grind" else "") + r"decaf(?:feinated)?\b", title
     ):
         issues.append("Title does not identify the decaf blend")
-    counts = pages.pack_sizes(title)
-    if not counts:
+    counts, multipack = pages.pack_evidence(title)
+    if multipack or row.get("multipack", "") not in {"", "1"}:
+        issues.append("Multipack differs from the single box")
+    elif not counts:
         unknown.append("Check ten-pack size")
     elif counts != {10}:
         issues.append("Pack size differs")
@@ -192,6 +207,7 @@ def compare_feed(content, brand, state):
     return {
         "line": line,
         "page": page_key if page else None,
+        "pack_check": pages.PACK_CHECK_VERSION,
         "issues": issues,
         "unknown": unknown,
         "at": datetime.now(UTC).isoformat(),
@@ -249,7 +265,7 @@ def readiness(study):
     if not supported(study.data.brief):
         return None
     state = study.merchant
-    checks = state["pages"]
+    checks = {**state["pages"], "torrie": auditable_page(state, "torrie")}
     warnings = []
     for key, label in (("grind", "Grind"), ("variant", "Grind variant"), ("torrie", "Torrié")):
         p = checks[key]
@@ -294,6 +310,8 @@ def readiness(study):
                 "status": "Destination check changed. Reimport the export.",
                 "at": feed["at"],
             }
+        elif feed.get("pack_check") != pages.PACK_CHECK_VERSION:
+            feeds[brand] = {"status": "Pack check changed. Reimport the export.", "at": feed["at"]}
         else:
             feeds[brand] = {
                 **feed,
@@ -307,6 +325,7 @@ def readiness(study):
             }
     return {
         **state,
+        "pages": checks,
         "feeds": feeds,
         "urls": PAGES,
         "revision": revision(state),

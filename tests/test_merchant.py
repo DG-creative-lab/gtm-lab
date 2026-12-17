@@ -1,6 +1,7 @@
 """Synthetic merchant data only. Never call a merchant or a provider in tests."""
 
 import json
+from base64 import b64encode
 
 import pytest
 
@@ -91,7 +92,7 @@ def torrie_item():
     }
 
 
-def torrie_payload(item, **extra):
+def torrie_payload(item, *, split=False, binary=False, **extra):
     product = {
         "slug": TORRIE.rsplit("/", 1)[-1],
         "linnworks_sku": item["sku"],
@@ -100,8 +101,24 @@ def torrie_payload(item, **extra):
         "pack_unit": "pods",
         **extra,
     }
-    event = json.dumps([1, "1e:" + json.dumps(product) + "\n"])
-    return f"<script>self.__next_f.push({event})</script>"
+    record = "1e:" + json.dumps(product, ensure_ascii=False) + "\n"
+    if binary:
+        data = record.encode()
+        boundary = data.index("é".encode()) + 1
+        return flight_chunk(3, b64encode(data[:boundary]).decode()) + flight_chunk(
+            3, b64encode(data[boundary:]).decode()
+        )
+    if split:
+        return (
+            flight_chunk(1, record[:2])
+            + flight_chunk(1, record[2:51])
+            + flight_chunk(1, record[51:])
+        )
+    return flight_chunk(1, record)
+
+
+def flight_chunk(kind, data):
+    return f"<script>self.__next_f.push({json.dumps([kind, data])})</script>"
 
 
 def test_standalone_torrie_product():
@@ -128,6 +145,88 @@ def test_related_product_cannot_supply_torrie_pack_evidence(name):
 def test_torrie_can_use_pack_evidence_on_its_own_product():
     item = {**torrie_item(), "description": "A box containing 10 home compostable capsules."}
     assert pages.inspect("torrie", html(item))["price"] == "4.49"
+
+
+@pytest.mark.parametrize("binary", [False, True])
+def test_torrie_pack_records_can_span_flight_chunks(binary):
+    item = {**torrie_item(), "name": "Torrié Decaf Pods"}
+    assert (
+        pages.inspect("torrie", html(item) + torrie_payload(item, split=True, binary=binary))[
+            "price"
+        ]
+        == "4.49"
+    )
+
+    item["description"] = "10 pods"
+    conflict = torrie_payload(item, split=True, binary=binary, pack_size=20)
+    assert "error" in pages.inspect("torrie", html(item) + conflict)
+
+
+@pytest.mark.parametrize(
+    "quantity", ["2 × 10 pods", "2x10 pods", "2 boxes of 10 pods", "10 pods x 2"]
+)
+def test_torrie_rejects_a_multipack_even_with_single_box_storefront_data(quantity):
+    item = {**torrie_item(), "name": f"Decaf Pods — {quantity}"}
+    assert "error" in pages.inspect("torrie", html(item) + torrie_payload(item))
+
+
+@pytest.mark.parametrize(
+    ("quantity", "multipack"), [("2 × 10 pods", ""), ("10 pods", "2"), ("1 × 10 pods", "")]
+)
+def test_feed_compares_a_single_box(quantity, multipack):
+    content = (
+        "id,title,link,price,availability,gtin,item_group_id,multipack\n"
+        f"PODTRIAL-D,Grind House Decaf {quantity},{HOUSE},4.75 GBP,in_stock,4006381333931,g,{multipack}"
+    )
+    study = default_plugin().study
+    study.merchant["pages"]["variant"]["gtin"] = "4006381333931"
+    result = merchant.compare_feed(content, "grind", study.merchant)
+    study.merchant["feeds"]["grind"] = result
+    if quantity.startswith("1 "):
+        assert not result["issues"]
+        assert merchant.readiness(study)["feeds"]["grind"]["status"] == "Checked fields agree"
+    else:
+        assert "Multipack differs from the single box" in result["issues"]
+        assert merchant.readiness(study)["feeds"]["grind"]["status"] == "Differences found"
+
+
+def test_torrie_checks_conflicts_after_many_small_flight_chunks():
+    item = {**torrie_item(), "description": "10 pods"}
+    prefix = flight_chunk(1, '2:{"unrelated":true}\n' * 3) * 41
+    conflict = torrie_payload(item, split=True, pack_size=20)
+    assert "error" in pages.inspect("torrie", html(item) + prefix + conflict)
+
+
+def test_older_torrie_scan_requires_a_refresh_before_feed_comparison(monkeypatch):
+    study = default_plugin().study
+    state = study.merchant
+    state["origin"] = "Project scan"
+    content = (
+        "id,title,link,price,availability\n"
+        f"WKB-250767,Torrié Decaf 10 pods,{TORRIE},4.49 GBP,in_stock"
+    )
+    assert "Recheck" in merchant.readiness(study)["pages"]["torrie"]["error"]
+    assert (
+        "Feed destination page unavailable"
+        in merchant.compare_feed(content, "torrie", state)["unknown"]
+    )
+
+    monkeypatch.setattr(pages, "fetch_page", state["pages"].__getitem__)
+    study.merchant = merchant.update(state, merchant.Action(revision="a", action="scan"))
+    assert merchant.readiness(study)["pages"]["torrie"]["price"] == "4.49"
+    assert merchant.compare_feed(content, "torrie", study.merchant)["page"] == "torrie"
+
+
+def test_feed_imports_without_pack_check_need_reimport():
+    study = default_plugin().study
+    study.merchant["feeds"]["grind"] = {
+        "issues": [],
+        "unknown": [],
+        "page": "variant",
+        "checked": study.merchant["checked"],
+        "at": "2026-12-17T08:00:00Z",
+    }
+    assert "Reimport" in merchant.readiness(study)["feeds"]["grind"]["status"]
 
 
 def test_only_three_fixed_urls_and_no_following_links(monkeypatch):
