@@ -9,6 +9,7 @@ from .domain.study import Study
 from .evaluators.answers import LESSONS, assess_output
 from .evaluators.coverage import coverage
 from .feedback import workspace_board
+from .merchant import readiness, revision
 from .planning import execution_plan
 from .routing import route
 from .tools.registry import bind
@@ -25,7 +26,11 @@ class Visibility:
         self.study = study
         fingerprint = sha256(
             (
-                study.revision + study.board.stamp + self.instructions + MANIFEST.model_dump_json()
+                study.revision
+                + study.board.stamp
+                + revision(study.merchant)
+                + self.instructions
+                + MANIFEST.model_dump_json()
             ).encode()
         )
         self.version = f"{MANIFEST.id}.v{MANIFEST.version}/{fingerprint.hexdigest()}"
@@ -48,6 +53,7 @@ class Visibility:
         return {
             "tasks": tasks(self.study),
             "discovery": board,
+            "merchant": readiness(self.study),
             "competition": intelligence(self.study, entries, board["feedback"]),
             "campaign": self.study.data.model_dump(mode="json"),
             "plugin": self.manifest.model_dump(exclude={"tools"}),

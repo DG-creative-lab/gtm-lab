@@ -59,6 +59,8 @@ export function suggestions(campaign: Campaign) {
       " in our reviewed answers?",
     check_sources:
       "What do our sources and brand policies say about " + brand + "?",
+    inspect_merchant_readiness:
+      "Compare Grind and Torrié merchant readiness. Inspect structured product data, variant URLs and merchant feeds.",
     compare_competitors:
       "Compare Torrié with Grind. Why did ChatGPT choose Torrié first and what is still unknown?",
     propose_hypotheses:

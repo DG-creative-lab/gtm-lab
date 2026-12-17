@@ -19,7 +19,7 @@ from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility import collection, feedback
+from gtm_lab.plugins.ai_visibility import collection, feedback, merchant
 from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
 from gtm_lab.plugins.ai_visibility.identity import Pair, listings, selected_pair
@@ -133,6 +133,23 @@ def create_app(harness, *, personal=False):
             return {"id": create_project(store, spec)}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/projects/{project}/merchant")
+    def audit(project: str, action: merchant.Action):
+        view = scope(project)
+        spec, plugin = setup(view)
+        study = plugin.study
+        if not spec["active"] or not study.merchant:
+            raise Conflict("Select an active UK Grind decaf pod campaign.")
+        if action.revision != merchant.revision(study.merchant):
+            raise Conflict("Merchant evidence changed. Reload before saving.")
+        try:
+            state = merchant.update(study.merchant, action)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        view.save_merchant(study.revision, action.revision, merchant.revision(state), state)
+        study.merchant = state
+        return merchant.readiness(study)
 
     @app.post("/api/projects/{project}/discovery/compare")
     def compare_products(project: str, selection: Pair):

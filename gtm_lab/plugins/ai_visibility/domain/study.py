@@ -3,11 +3,13 @@
 from gtm_lab.campaigns.brief import Campaign
 
 from ..discovery import Board, initial, supported
+from ..merchant import initial as merchant_reference
 from .observation import Capture
 
 
 class Study:
-    def __init__(self, campaign: Campaign, prior_revision=None, *, discovery=None):
+    def __init__(self, campaign: Campaign, prior_revision=None, *, discovery=None, merchant=None):
+        self.merchant = (merchant or merchant_reference()) if supported(campaign.brief) else None
         self.board = Board.model_validate_json(discovery) if discovery else initial(campaign.brief)
         self.stored_stamp = self.board.stamp if discovery else None
         if discovery and supported(campaign.brief):

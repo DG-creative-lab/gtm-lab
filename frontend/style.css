@@ -2582,3 +2582,57 @@ dialog:has(.planner) {
     gap: 6px;
   }
 }
+
+.merchant .mrControls,
+.merchant .mrControls label:not([for]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.merchant .mrControls {
+  margin: 12px 0;
+}
+.merchant .mrControls button,
+.merchant .mrControls label:not([for]) {
+  font-size: 13px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+}
+.merchant .mrControls label:not([for]) {
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+}
+.merchant .mrControls label:focus-within {
+  outline: 2px solid var(--em);
+}
+.merchant .mrControls input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.merchant details {
+  margin: 12px 0 18px;
+}
+.merchant summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.merchant .mrAlert {
+  color: var(--em);
+}
+.merchant .ciPage > div {
+  text-align: right;
+}
+.merchant ul {
+  padding-left: 18px;
+}
+.merchant li::marker {
+  color: var(--em);
+}

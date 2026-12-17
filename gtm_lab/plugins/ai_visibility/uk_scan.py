@@ -57,8 +57,13 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def fetch(url):
-    if not permitted(url):
+def fetch(url, *, merchant=False):
+    if merchant:
+        from .merchant_pages import PAGES
+
+        if url not in PAGES.values():
+            raise ValueError("Outside merchant scope")
+    elif not permitted(url):
         raise ValueError("Outside connector scope")
     start = time.monotonic()
     req = Request(

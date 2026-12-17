@@ -18,5 +18,10 @@ def default_plugin():
 def load_plugin(view):
     campaign, previous = load_snapshot(view)
     return Visibility(
-        Study(campaign, previous, discovery=view.discovery_snapshot(campaign.revision))
+        Study(
+            campaign,
+            previous,
+            discovery=view.discovery_snapshot(campaign.revision),
+            merchant=view.merchant_snapshot(campaign.revision),
+        )
     )
