@@ -28,10 +28,11 @@ class Study:
                 elif (
                     f
                     and f.reviewer == "Research"
-                    and f.one_off is None
+                    and not f.one_off_price
                     and (seed := seeds.get(page.url))
-                    and seed.one_off is not None
-                    and f == seed.model_copy(update={"one_off": None})
+                    and seed.one_off_price
+                    and f.one_off in (None, True)
+                    and f == seed.model_copy(update={"one_off": f.one_off, "one_off_price": ""})
                 ):
                     page = page.model_copy(update={"finding": seed})
                 pages.append(page)

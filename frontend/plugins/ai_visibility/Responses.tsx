@@ -23,6 +23,7 @@ type Candidate = {
   availability: string;
   price?: string;
   one_off?: boolean;
+  one_off_price?: string;
   product_id: string | null;
 };
 export type Match = {
@@ -31,6 +32,7 @@ export type Match = {
   rank: number | null;
   pick: boolean;
   link: string;
+  purchase_terms?: "One-off" | "Subscription only" | "Unclear" | null;
   result?: { state: string; reason: string; candidates: Candidate[] };
 };
 type RecordRow = Workspace["entries"][number];
@@ -48,9 +50,13 @@ function EvidenceLine({ m }: { m: Match }) {
           <a href={r.url} target="_blank" rel="noreferrer">
             {r.label} ↗
           </a>{" "}
-          · {r.blend} · {r.pack || "?"} pods {r.price && " · " + r.price} ·{" "}
-          {r.availability}
-          {r.one_off === true && " · One-off purchase"}
+          · {r.blend} · {r.pack || "?"} pods{" "}
+          {r.price && r.price !== r.one_off_price && " · Displayed " + r.price}{" "}
+          · {r.availability}
+          {r.one_off === true &&
+            (r.one_off_price
+              ? " · One-off " + r.one_off_price
+              : " · One-off price unreviewed")}
           {r.one_off === false && " · Subscription required"}
           {r.sku && " · " + r.sku}{" "}
           {r.variant_url && (
@@ -119,6 +125,7 @@ function Saved({
             {m.role}
             {m.rank && " · #" + m.rank}
             {m.pick && " · First pick"}
+            {m.purchase_terms && " · " + m.purchase_terms}
           </strong>
           <p>{m.quote}</p>
           {m.link && <p>{m.link}</p>}
@@ -696,8 +703,9 @@ function Capture({
                       shopper’s machine and any price, pack or subscription
                       constraints. Use the matched offer URL below. Catalogue
                       prices and order options reflect the last review. If the
-                      shopper asks to buy without subscribing, the source review
-                      must confirm a one-off purchase option.
+                      shopper asks to buy without subscribing, check that the
+                      recommendation offers a one-off purchase and that the
+                      source review records its one-off price.
                     </p>
                     <p className="sub">
                       Check each excerpt against the answer. Add missed
@@ -737,6 +745,7 @@ function Capture({
                                   role: e.target.value,
                                   rank: null,
                                   pick: false,
+                                  purchase_terms: null,
                                 })
                               }
                             >
@@ -782,6 +791,29 @@ function Capture({
                                   })
                                 }
                               />
+                            </label>
+                            <label>
+                              Purchase terms in the excerpt
+                              <select
+                                value={m.purchase_terms ?? ""}
+                                onChange={(e) =>
+                                  update(i, {
+                                    purchase_terms: (e.target.value ||
+                                      null) as Match["purchase_terms"],
+                                  })
+                                }
+                              >
+                                <option value="">Choose terms</option>
+                                <option value="One-off">
+                                  One-off purchase offered
+                                </option>
+                                <option value="Subscription only">
+                                  Subscription only
+                                </option>
+                                <option value="Unclear">
+                                  Unstated or unclear
+                                </option>
+                              </select>
                             </label>
                             <label className="rcConfirm">
                               <input

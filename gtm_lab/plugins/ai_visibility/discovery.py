@@ -46,6 +46,9 @@ class Evidence(Value):
     note: str = Field(min_length=8, max_length=480)
     variants: list[Variant] = Field(default_factory=list, max_length=2, exclude_if=lambda v: not v)
     one_off: StrictBool | None = Field(default=None, exclude_if=lambda v: v is None)
+    one_off_price: str = Field(
+        default="", pattern=r"^(?:£\d{1,5}\.\d{2})?$", exclude_if=lambda v: not v
+    )
 
     @model_validator(mode="after")
     def direct_only(self):
@@ -64,6 +67,8 @@ class Evidence(Value):
             self.availability != "Unknown" or self.price or self.one_off is not None
         ):
             raise ValueError("Only a matching seller page can support an offer.")
+        if self.one_off_price and self.one_off is not True:
+            raise ValueError("Record a one-off price only if a one-off purchase is available.")
         return self
 
 

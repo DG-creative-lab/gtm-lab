@@ -658,12 +658,21 @@ def test_product_resolution_review_and_agent(client):
 
 def response_fixture(data, key="UK-01"):
     url = data["discovery"]["identity"]["items"][0]["url"]
-    quote = "Grind House Decaf 10 pods at Waitrose"
+    quote = "Grind House Decaf 10 pods at Waitrose (buy once)"
     return {
         "task": key,
         "prompt": data["tasks"][key]["prompt"],
         "text": quote,
-        "lines": [{"quote": quote, "link": url, "rank": 1, "role": "Recommended", "pick": True}],
+        "lines": [
+            {
+                "quote": quote,
+                "link": url,
+                "rank": 1,
+                "role": "Recommended",
+                "pick": True,
+                "purchase_terms": "One-off",
+            }
+        ],
         "sources": [url],
         "confirmed": True,
         "observed_at": "2026-10-01T12:00:00Z",
@@ -759,10 +768,60 @@ def test_subscription_only_answer_cannot_be_verified(client, quote_suffix):
     assert client.post("/api/projects/grind/responses/review", json=body).status_code == 422
 
 
+def test_subscriber_exclusive_recommendation_cannot_be_verified(client):
+    row = response_fixture(client.get("/api/workspace").json())
+    row["text"] = "Grind House Decaf 10 pods at Waitrose is available exclusively to subscribers"
+    line = row["lines"][0]
+    line["quote"] = row["text"]
+    path = "/api/projects/grind/responses/review"
+    # Even a mistaken positive label conflicts with this excerpt.
+    assert client.post(path, json=row).status_code == 422
+    line["purchase_terms"] = "Subscription only"
+    # Apply the reviewed terms even where the wording has no familiar subscription phrase.
+    row["text"] = line["quote"] = (
+        "Grind House Decaf 10 pods at Waitrose for members of its monthly plan"
+    )
+    assert client.post(path, json=row).status_code == 422
+    del line["purchase_terms"]
+    assert client.post(path, json=row).status_code == 422
+    row["review"] = {"label": "unknown", "note": "Shopper would need to join the monthly plan"}
+    line["purchase_terms"] = "Subscription only"
+    saved = client.post(path, json=row)
+    assert saved.status_code == 200
+    assert saved.json()["entry"]["matches"][0]["purchase_terms"] == "Subscription only"
+
+
+def test_subscription_price_does_not_prove_one_off_budget_fit(client):
+    data = client.get("/api/workspace").json()
+    row = response_fixture(data)
+    url = row["sources"][0]
+    finding = next(p["finding"] for p in data["discovery"]["pages"] if p["url"] == url)
+    evidence = {
+        **{k: v for k, v in finding.items() if k not in {"checked", "reviewer"}},
+        "note": "Subscribe for £4.85, or pay £7.00 when buying the pack once.",
+    }
+    for price, status in [("", 422), ("£7.00", 422), ("£6.00", 422), ("£5.99", 200)]:
+        result = client.post(
+            "/api/projects/grind/discovery",
+            json={
+                "action": "review",
+                "urls": [url],
+                "revision": row["revision"],
+                "evidence": {**evidence, "one_off_price": price},
+            },
+        )
+        assert result.status_code == 200
+        row["revision"] = result.json()["revision"]
+        saved = client.post("/api/projects/grind/responses/review", json=row)
+        assert saved.status_code == status, saved.text
+    candidate = saved.json()["entry"]["matches"][0]["result"]["candidates"][0]
+    assert candidate["price"] == "£4.85" and candidate["one_off_price"] == "£5.99"
+
+
 def test_one_off_purchase_must_be_reviewed_for_a_no_subscription_task(client):
     data = client.get("/api/workspace").json()
     row = response_fixture(data)
-    quote = row["text"] + " (no subscription required)"
+    quote = "Grind House Decaf 10 pods at Waitrose (no subscription required)"
     row.update(text=quote, lines=[{**row["lines"][0], "quote": quote}])
     url = row["sources"][0]
     finding = next(p["finding"] for p in data["discovery"]["pages"] if p["url"] == url)
@@ -774,7 +833,11 @@ def test_one_off_purchase_must_be_reviewed_for_a_no_subscription_task(client):
                 "action": "review",
                 "urls": [url],
                 "revision": row["revision"],
-                "evidence": {**evidence, "one_off": one_off},
+                "evidence": {
+                    **evidence,
+                    "one_off": one_off,
+                    "one_off_price": "£4.85" if one_off else "",
+                },
             },
         )
         assert result.status_code == 200
@@ -1054,6 +1117,70 @@ def test_check_new_grind_variant_destination(client, monkeypatch, selector):
         assert match["candidates"][0]["sku"] == "EX-D"
     assert client.get("/api/workspace").json()["entries"] == [reviewed]
     assert reviewed["matches"][0]["link"] == target
+
+
+def test_legacy_exact_variant_review_survives_base_enrichment(client, monkeypatch):
+    path = "/api/projects/grind/discovery"
+    url = "https://grind.co.uk/products/legacy-selector"
+    exact = url + "?variant=100"
+    data = client.get("/api/workspace").json()
+    added = client.post(
+        path, json={"action": "add", "urls": [exact], "revision": data["discovery"]["revision"]}
+    ).json()
+    reviewed = client.post(
+        path,
+        json={
+            "action": "review",
+            "urls": [exact],
+            "revision": added["revision"],
+            "evidence": {
+                "kind": "Brand",
+                "match": "Named blend",
+                "pack": 10,
+                "price": "£5.00",
+                "availability": "Order option",
+                "note": "Previously reviewed this exact variant URL.",
+                "variants": [{"blend": "House decaf", "sku": "EX-D"}],
+            },
+        },
+    ).json()
+    body = response_fixture(client.get("/api/workspace").json())
+    body["text"] = "Grind House Decaf, 10 pods"
+    body["lines"][0].update(quote=body["text"], link=exact)
+    del body["lines"][0]["purchase_terms"]
+    body["sources"] = [exact]
+    body["review"] = {"label": "unknown", "note": "Legacy exact destination"}
+    saved = client.post("/api/projects/grind/responses/review", json=body).json()["entry"]
+    (match,) = saved["matches"]
+    assert match["result"]["state"] == "Listing match"
+    assert "purchase_terms" not in match
+    board = client.get("/api/workspace").json()["discovery"]
+    (link,) = board["feedback"]["links"]
+    assert link["url"] == link["page_url"] == exact and link["stage"] == "Reviewed"
+
+    response_link(client, url)
+    calls = []
+
+    def fetch(link):
+        calls.append(link)
+        return page_fixture(grind_markup(url))
+
+    monkeypatch.setattr("gtm_lab.plugins.ai_visibility.uk_scan.fetch", fetch)
+    action = {"action": "check_response", "urls": [url], "revision": reviewed["revision"]}
+    checked = client.post(path, json=action).json()
+    assert calls == [url]
+    approved = client.post(
+        path, json={**action, "action": "confirm_offer", "revision": checked["revision"]}
+    ).json()
+    (current,) = approved["feedback"]["current"][saved["slot"]]
+    assert current["state"] == "Listing match"
+    (offer,) = current["candidates"]
+    assert (offer["url"], offer["sku"], offer["price"]) == (exact, "EX-D", "£5.00")
+    (house,) = [i for i in approved["identity"]["items"] if i["sku"] == "EX-D"]
+    assert house["url"] == exact and house["reviewer"] == "Operator"
+    base_link = next(i for i in approved["feedback"]["links"] if i["url"] == url)
+    assert base_link["uses"][0]["after"] == "Listing match"
+    assert saved in client.get("/api/workspace").json()["entries"]
 
 
 def test_failed_refresh_keeps_reviewed_selector_evidence(client, monkeypatch):

@@ -45,6 +45,7 @@ ONE_OFF = re.compile(
 SUBSCRIPTION_REQUIRED = re.compile(
     r"\b(?:subscription[- ]only|only (?:with|on|via|through|by) (?:an? |the )?subscription|"
     r"only available (?:as|on|with) (?:an? |the )?subscription|"
+    r"(?:only|exclusively) (?:available )?(?:to|for) subscribers|"
     r"(?<!no )subscription (?:is )?required|"
     r"(?<!not )(?<!never )(?<!n't )requires? (?:an? )?subscription|must subscribe)\b",
     re.IGNORECASE,
@@ -126,18 +127,29 @@ class Line(Value):
     rank: int | None = Field(default=None, ge=1, le=30, strict=True)
     pick: StrictBool = False
     link: str = Field(default="", max_length=1500)
+    purchase_terms: Literal["One-off", "Subscription only", "Unclear"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
     @model_validator(mode="after")
     def validate_line(self):
         if self.link:
             canonical(self.link)
-        if self.role != "Recommended" and (self.rank is not None or self.pick):
-            raise ValueError("Only organic recommendations can be ranked or selected.")
+        if self.role != "Recommended" and (
+            self.rank is not None or self.pick or self.purchase_terms
+        ):
+            raise ValueError(
+                "Only organic recommendations can have a rank, first pick or purchase terms."
+            )
         return self
 
 
 def links(text):
     return [m.rstrip(".,;:!?") for m in re.findall(r'https://[^\s<>"\])]+', text)][:40]
+
+
+def offer_destinations(offer):
+    return {url.rstrip("/") for k in ("url", "variant_url", "base_url") if (url := offer.get(k))}
 
 
 def match(line, items):
@@ -150,7 +162,7 @@ def match(line, items):
             clean.add(canonical(url).rstrip("/"))
         except ValueError:
             continue
-    direct = [r for r in items if r["url"].rstrip("/") in clean or r.get("variant_url") in clean]
+    direct = [r for r in items if clean & offer_destinations(r)]
     text = re.sub(r"https?://\S+", "", text)
     gtins = set()
     invalid_code = False
@@ -189,6 +201,7 @@ def match(line, items):
                 {
                     k: r[k]
                     for k in (
+                        "base_url",
                         "id",
                         "label",
                         "blend",
@@ -200,8 +213,11 @@ def match(line, items):
                         "availability",
                         "price",
                         "one_off",
+                        "one_off_price",
                     )
-                    if k != "one_off" or r[k] is not None
+                    if k in r
+                    and (k != "one_off" or r[k] is not None)
+                    and (k != "one_off_price" or r[k])
                 }
                 for r in rows[:6]
             ],
@@ -373,21 +389,23 @@ def eligible(line, brief, task, source):
     if re.search(r"\b(?:out of stock|sold out|unavailable)\b", text):
         return False
     one_off_required = ONE_OFF.search(item) or ONE_OFF.search(task["prompt"])
-    if one_off_required and SUBSCRIPTION_REQUIRED.search(text):
+    if one_off_required and (
+        line.get("purchase_terms") != "One-off" or SUBSCRIPTION_REQUIRED.search(text)
+    ):
         return False
-    if "under £6" in item and any(float(n) >= 6 for n in re.findall(r"£\s*(\d+(?:\.\d+)?)", text)):
+    under_six = "under £6" in item or "under £6" in task["prompt"].casefold()
+    if under_six and any(float(n) >= 6 for n in re.findall(r"£\s*(\d+(?:\.\d+)?)", text)):
         return False
+    source_url = canonical(str(source)).rstrip("/")
     for offer in line["result"]["candidates"]:
-        if canonical(str(source)).rstrip("/") not in {
-            offer["url"].rstrip("/"),
-            offer["variant_url"],
-        }:
+        if source_url not in offer_destinations(offer):
             continue
         if offer["availability"] != "Order option" or (ten and offer["pack"] != 10):
             continue
         if one_off_required and offer.get("one_off") is not True:
             continue
-        if "under £6" in item and (not offer["price"] or float(offer["price"][1:]) >= 6):
+        price = offer.get("one_off_price") if one_off_required else offer["price"]
+        if under_six and (not price or float(price[1:]) >= 6):
             continue
         return True
     return False
@@ -421,7 +439,7 @@ def record(study, data):
             for r in lines
         ):
             raise ValueError(
-                "This finding needs supporting product evidence in the answer. For verification, use a top-three matched product, its reviewed offer URL and a pack, price and purchase terms that fit the task."
+                "This finding needs supporting product evidence in the answer. For verification, use a top-three matched product, its reviewed offer URL and a pack, price and purchase terms that fit the task. For a one-off purchase, confirm the recommendation supports it and use the reviewed one-off price for budget checks."
             )
     if (
         label == "verified"

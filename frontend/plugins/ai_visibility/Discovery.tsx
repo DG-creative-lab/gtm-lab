@@ -26,6 +26,7 @@ export type Finding = {
   checked?: string;
   reviewer?: string;
   one_off?: boolean | null;
+  one_off_price?: string;
   variants?: Variant[];
 };
 type Check = {
@@ -100,6 +101,7 @@ export function Discovery({
   const [error, setError] = useState("");
   const [kind, setKind] = useState("");
   const [match, setMatch] = useState("");
+  const [oneOff, setOneOff] = useState("");
   const pages = board.pages;
   const count = (key: string) => pages.filter((p) => group(p) === key).length;
   const issues = Object.keys(board.cautions).length;
@@ -177,6 +179,7 @@ export function Discovery({
           const f = pages.find((p) => p.url === url)?.finding;
           setKind(f?.kind || "Retailer");
           setMatch(f?.match || "Product family");
+          setOneOff(f?.one_off == null ? "" : f.one_off ? "yes" : "no");
           setPanel(url);
           setFilter("All");
           setStatus("");
@@ -474,9 +477,12 @@ export function Discovery({
                       )
                       .join(" / ") || f.match,
                     f.pack && f.pack + " pods",
-                    f.price,
+                    f.price && f.price !== f.one_off_price && f.price,
                     f.availability !== "Unknown" && f.availability,
-                    f.one_off === true && "One-off purchase",
+                    f.one_off === true &&
+                      (f.one_off_price
+                        ? "One-off " + f.one_off_price
+                        : "One-off purchase"),
                     f.one_off === false && "Subscription required",
                   ]
                     .filter(Boolean)
@@ -559,6 +565,7 @@ export function Discovery({
                   toggle(p.url);
                   setKind(f?.kind || "Retailer");
                   setMatch(f?.match || "Product family");
+                  setOneOff(f?.one_off == null ? "" : f.one_off ? "yes" : "no");
                 }}
               >
                 {panel === p.url ? "Close" : "Review"}
@@ -585,6 +592,7 @@ export function Discovery({
                             ? false
                             : null,
                       price: fields.get("price") || "",
+                      one_off_price: fields.get("one_off_price") || "",
                       note: fields.get("note"),
                     },
                   });
@@ -652,9 +660,8 @@ export function Discovery({
                         One-off purchase for these variants
                         <select
                           name="one_off"
-                          defaultValue={
-                            f?.one_off == null ? "" : f.one_off ? "yes" : "no"
-                          }
+                          value={oneOff}
+                          onChange={(e) => setOneOff(e.target.value)}
                         >
                           <option value="">Unknown</option>
                           <option value="yes">Available</option>
@@ -662,7 +669,17 @@ export function Discovery({
                         </select>
                       </label>
                       <label>
-                        Displayed price
+                        One-off price before delivery
+                        <input
+                          name="one_off_price"
+                          disabled={oneOff !== "yes"}
+                          placeholder="£4.85"
+                          pattern="£[0-9]{1,5}\.[0-9]{2}"
+                          defaultValue={f?.one_off_price}
+                        />
+                      </label>
+                      <label>
+                        Displayed price (any purchase type)
                         <input
                           name="price"
                           placeholder="£4.85"

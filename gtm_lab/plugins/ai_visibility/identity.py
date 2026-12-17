@@ -94,11 +94,13 @@ def listings(board):
                     "price": f.price,
                     "availability": f.availability,
                     "one_off": f.one_off,
+                    "one_off_price": f.one_off_price,
                     "note": f.note,
                     "reviewer": f.reviewer,
                     "checked": f.checked,
                 }
             )
+    rows = deduplicate_variant_pages(board, rows)
     # Do not let a generic listing bridge two contradictory reviewed variants.
     groups = {}
     for row in rows:
@@ -114,6 +116,35 @@ def listings(board):
             if not ambiguous and row["pack"]:
                 row["product_id"] = "gtin:" + key
     return sorted(rows, key=lambda r: r["kind"] != "Retailer")
+
+
+def deduplicate_variant_pages(board, rows):
+    """An exact URL review governs that destination, including exclusions."""
+    reviewed_urls = {page.url for page in board.pages if page.finding}
+    by_url = {}
+    for row in rows:
+        by_url.setdefault(row["url"], []).append(row)
+
+    duplicates = set()
+    for row in rows:
+        url = row["variant_url"]
+        if url not in reviewed_urls:
+            continue
+        row["variant_url"] = ""
+        for exact in by_url.get(url, []):
+            if (
+                row["kind"] == exact["kind"] == "Brand"
+                and all(row[k] == exact[k] for k in ("sku", "blend", "pack"))
+                and not (
+                    row["gtin"]
+                    and exact["gtin"]
+                    and gtin_key(row["gtin"]) != gtin_key(exact["gtin"])
+                )
+            ):
+                exact["base_url"] = row["url"]
+                duplicates.add(row["id"])
+                break
+    return [row for row in rows if row["id"] not in duplicates]
 
 
 def compare(a, b):

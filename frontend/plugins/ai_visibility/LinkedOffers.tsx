@@ -110,7 +110,9 @@ export function LinkedOffers({
                 {finding && finding.one_off != null && (
                   <p>
                     {finding.one_off
-                      ? "One-off purchase available"
+                      ? finding.one_off_price
+                        ? "One-off " + finding.one_off_price
+                        : "One-off price unreviewed"
                       : "Subscription required"}
                   </p>
                 )}

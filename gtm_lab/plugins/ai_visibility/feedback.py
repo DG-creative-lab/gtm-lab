@@ -91,7 +91,7 @@ def reconcile(study, entries, board):
             continue
         current = []
         for index, m in enumerate(row["matches"]):
-            line = Line.model_validate({k: m[k] for k in Line.model_fields})
+            line = Line.model_validate({k: m[k] for k in Line.model_fields if k in m})
             now = match(line, inventory)
             current.append(now)
             url = destination(m)
@@ -120,6 +120,8 @@ def reconcile(study, entries, board):
         result["current"][row["slot"]] = current
     for url, uses in grouped.items():
         page_url, selector = uk_scan.response_product(url)
+        if (exact := pages.get(url)) and exact.finding:
+            page_url, selector = url, ""
         p = pages.get(page_url)
         draft = proposal(p, selector)
         stage = (

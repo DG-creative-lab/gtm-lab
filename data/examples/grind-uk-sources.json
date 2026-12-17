@@ -10,6 +10,7 @@
       "availability": "Order option",
       "price": "£14.25",
       "one_off": true,
+      "one_off_price": "£14.25",
       "note": "House and Dark decaf options. The displayed one-off price is for the 30-pod box. Check the selected blend before comparing.",
       "checked": "2026-12-16",
       "variants": [
@@ -59,6 +60,7 @@
       "availability": "Order option",
       "price": "£4.85",
       "one_off": true,
+      "one_off_price": "£4.85",
       "note": "House Blend Decaf, 52 g. The description identifies ten home-compostable pods. The page displayed a trolley control. The Waitrose product record lists this barcode for item 660251-803352-803353.",
       "checked": "2026-12-16",
       "variants": [
