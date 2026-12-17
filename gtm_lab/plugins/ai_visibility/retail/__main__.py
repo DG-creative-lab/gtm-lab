@@ -8,7 +8,7 @@ from pathlib import Path
 from gtm_lab.adapters.models import live
 from gtm_lab.server import personal_key
 
-from . import adaptive, selection
+from . import adaptive, cross_retail, selection
 from .agent import Brief, investigate, retailer_session
 
 
@@ -33,7 +33,18 @@ def main():
         action="store_true",
         help="Use live Sous Chef navigation and report sample coverage.",
     )
+    strategies.add_argument(
+        "--cross-retail",
+        action="store_true",
+        help="Search UK retailers for competing Original decaf pods.",
+    )
     args = parser.parse_args()
+    if args.cross_retail:
+        if args.saved_search:
+            parser.error("Cross-retailer discovery requires live sources")
+        brief = cross_retail.PodBrief.model_validate_json(args.brief.read_text())
+        run(brief, cross_retail.Session(brief), args, parser)
+        return
     brief = Brief.model_validate_json(args.brief.read_text())
     if (args.adaptive or args.select) and (args.saved_search or brief.retailer != "Sous Chef UK"):
         parser.error("Adaptive discovery requires live Sous Chef UK")
@@ -45,6 +56,10 @@ def main():
             brief, json.loads(args.saved_search.read_text()) if args.saved_search else None
         )
     )
+    run(brief, session, args, parser)
+
+
+def run(brief, session, args, parser):
     key = personal_key()
     if not key:
         parser.error("Personal connection unavailable.")

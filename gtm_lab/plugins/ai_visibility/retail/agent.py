@@ -13,7 +13,7 @@ from pydantic_ai import Agent, Tool, UsageLimits
 from gtm_lab.contracts import Name, Text, Value
 from gtm_lab.harness.activity import activity_hook
 
-from . import adaptive, selection, souschef
+from . import adaptive, cross_retail, selection, souschef
 from .waitrose import Session
 
 SKILL = Path(__file__).with_name("SKILL.md")
@@ -116,6 +116,22 @@ def retailer_session(brief, saved=None):
 
 
 async def investigate(brief, model, session=None):
+    if isinstance(brief, cross_retail.PodBrief):
+        session = session or cross_retail.Session(brief)
+        if not isinstance(session, cross_retail.Session) or session.brief != brief:
+            raise ValueError("Different discovery brief")
+        record = await run_analyst(
+            brief,
+            model,
+            session,
+            SKILL.with_name("CROSS_RETAIL.md"),
+            session.discover_retailers,
+            "pods-v1",
+        )
+        record["coverage"] = cross_retail.estimate(
+            brief, session.searches, session.pages, record["selected"]
+        )
+        return record
     session = session or retailer_session(brief)
     if session.retailer != brief.retailer:
         raise ValueError("Wrong retailer")
@@ -124,10 +140,34 @@ async def investigate(brief, model, session=None):
         raise ValueError("Different discovery brief")
     selector = isinstance(session, selection.Session)
     skill = SKILL.with_name("ADAPTIVE.md") if adaptive_run else SKILL
-    instructions = (SKILL.with_name("SELECTION.md") if selector else skill).read_text()
+    if selector:
+        skill = SKILL.with_name("SELECTION.md")
+    policy = "v3" if brief.product.casefold() == "salt" else "v2"
+    record = await run_analyst(
+        brief,
+        model,
+        session,
+        skill,
+        session.retrieve_next if selector else session.search_products,
+        policy,
+    )
+    if adaptive_run:
+        record["strategy"] = "adaptive"
+        record["coverage"] = adaptive.estimate(
+            session.searches,
+            session.pages,
+            admit(brief, session.pages, session.pages, policy=policy),
+        )
+    if selector:
+        record["strategy"] = "selector-v1"
+        record["coverage"]["withheld"] = selection.sample(session.searches)
+    return record
+
+
+async def run_analyst(brief, model, session, skill, discover, policy):
+    instructions = skill.read_text()
     calls = []
     start = monotonic()
-    policy = "v3" if brief.product.casefold() == "salt" else "v2"
     record = {
         "policy": policy,
         "mode": "saved-search" if session.archive else "live",
@@ -149,7 +189,7 @@ async def investigate(brief, model, session=None):
         output_type=Decision,
         retries=0,
         tools=[
-            Tool(session.retrieve_next if selector else session.search_products, sequential=True),
+            Tool(discover, sequential=True),
             Tool(session.inspect_products, sequential=True),
         ],
         capabilities=[activity_hook(calls, lambda event: None)],
@@ -165,22 +205,14 @@ async def investigate(brief, model, session=None):
         record.update(
             selected=choice.selected_ids,
             limitations=choice.limitations,
-            admission=admit(brief, choice.selected_ids, session.pages, policy=policy),
+            admission=cross_retail.admission(session.pages, choice.selected_ids)
+            if policy == "pods-v1"
+            else admit(brief, choice.selected_ids, session.pages, policy=policy),
         )
         if session.searches and any(p.get("digest") for p in session.pages.values()):
             record["status"] = "complete"
     except Exception as exc:  # noqa: BLE001 - Never publish raw model messages or provider exceptions.
         record["error"] = type(exc).__name__
-    if adaptive_run:
-        record["strategy"] = "adaptive"
-        record["coverage"] = adaptive.estimate(
-            session.searches,
-            session.pages,
-            admit(brief, session.pages, session.pages, policy=policy),
-        )
-    if selector:
-        record["strategy"] = "selector-v1"
-        record["coverage"]["withheld"] = selection.sample(session.searches)
     record["finished"] = datetime.now(UTC).isoformat()
     record["seconds"] = round(monotonic() - start, 2)
     return record
