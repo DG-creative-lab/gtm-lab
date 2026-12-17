@@ -535,3 +535,20 @@ def test_uk_delivery_costs_and_other_machine_exclusions_do_not_disqualify(scope,
     row = src.inspect(URL, TARGETS, lambda _: page(p))
     assert not row["issues"] and row["original"]
     assert src.report([row], TARGETS)["alternatives"] == [CODE]
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_recommended_product_cannot_conflict_with_the_bound_offer(linked):
+    other = product()
+    other["url"] = URL + "-related"
+    offer = other["offers"]
+    offer.update(url=other["url"], price="7.50")
+    items = [product(), other]
+    if linked:
+        offer["@id"] = "#related"
+        other["offers"] = {"@id": "#related"}
+        items.append(offer)
+    assert not pp.facts(URL, page(*items), TARGETS)["issues"]
+    offer["url"] = URL
+    result = pp.facts(URL, page(*items), TARGETS)
+    assert result["gtin"] == CODE and result["issues"]

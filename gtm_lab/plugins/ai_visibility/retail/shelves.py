@@ -217,27 +217,32 @@ def product_key(node, url):
     return listing_key(raw, url)
 
 
+def competing_listing(products, product, offer, index, url):
+    # Both product and purchase URLs identify a listing. Check them
+    # independently, including when another product links the selected offer.
+    target = {listing_key(url, url), listing_key(offer.get("url"), url)} - {None}
+    for other in products:
+        if other is product:
+            continue
+        if product_key(other, url) in target:
+            return True
+        offers = other.get("offers", [])
+        for ref in offers if isinstance(offers, list) else [offers]:
+            other_url = resolve_terms(ref, index, url).get("url")
+            if listing_key(other_url, url) in target:
+                return True
+    return False
+
+
 def bound_listing(nodes, url):
     # Bind the base listing before trusting a seller's selected variant.
     index = reference_index(nodes, url)
-    products = [(node, product_key(node, url)) for node in nodes if node.get("@type") == "Product"]
+    products = [node for node in nodes if node.get("@type") == "Product"]
     base = listing_key(url, url)
-    (product,) = [node for node, key in products if key == base]
+    (product,) = [node for node in products if product_key(node, url) == base]
     offer = resolve_terms(product["offers"], index, url)
-    target = {base, listing_key(offer.get("url"), url)} - {None}
-    for other, key in products:
-        if other is product:
-            continue
-        if key in target:
-            raise ValueError("Conflicting product records")
-        if key is None and not other.get("url"):
-            # Check whether a recommendation without a listing URL has
-            # its own inline or linked offer for the selected product.
-            offers = other.get("offers", [])
-            for ref in offers if isinstance(offers, list) else [offers]:
-                other_url = resolve_terms(ref, index, url).get("url")
-                if listing_key(other_url, url) in target:
-                    raise ValueError("Conflicting product records")
+    if competing_listing(products, product, offer, index, url):
+        raise ValueError("Conflicting product records")
     return product, offer
 
 

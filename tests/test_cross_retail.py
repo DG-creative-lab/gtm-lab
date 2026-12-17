@@ -967,10 +967,12 @@ def test_relative_product_url_retains_seller_offer_binding(shop, url):
 
 @pytest.mark.parametrize("shop,url", [(IDS[0], MAXI), (IDS[1], DIRECT)])
 @pytest.mark.parametrize("linked", [True, False])
-def test_recommendation_fragment_uses_offer_url(shop, url, linked):
+@pytest.mark.parametrize("has_url", [False, True])
+def test_recommendation_uses_offer_url(shop, url, linked, has_url):
     hit = {"name": NAME, "id": shop, "url": url, "price": "£5.99"}
     other = product(url + "-recommended")
-    other.pop("url")
+    if not has_url:
+        other.pop("url")
     other.update({"@id": "#recommendation", "sku": "456"})
     offer = other["offers"]
     nodes = [other]
@@ -983,6 +985,7 @@ def test_recommendation_fragment_uses_offer_url(shop, url, linked):
         return reader(url) + schema({"@graph": nodes})
 
     assert not cr.verify(BR, hit, page())["issues"]
+    offer["price"] = "7.50"
     offer["url"] = product(url)["offers"]["url"]
     with pytest.raises(ValueError):
         cr.verify(BR, hit, page())

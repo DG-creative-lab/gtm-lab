@@ -464,7 +464,8 @@ def facts(url, html, targets):
         issues.append("Check single ten-pack")
     if not original:
         issues.append("Check Original compatibility")
-    offer = shelves.resolve_terms(p.get("offers"), shelves.reference_index(nodes, url), url)
+    index = shelves.reference_index(nodes, url)
+    offer = shelves.resolve_terms(p.get("offers"), index, url)
     if (
         not isinstance(offer, dict)
         or offer.get("@type") != "Offer"
@@ -472,6 +473,8 @@ def facts(url, html, targets):
     ):
         issues.append("No single offer bound to this page")
         return row
+    if shelves.competing_listing(products, p, offer, index, url):
+        issues.append("Conflicting product records")
     if offer.get("priceCurrency") == "GBP":
         try:
             row["pence"] = waitrose.pence(offer.get("price"))
