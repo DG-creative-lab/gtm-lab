@@ -211,3 +211,22 @@ def test_adaptive_evidence_must_follow_inspections(change):
         run["status"] = "incomplete"
     with pytest.raises(ValueError):
         audit.validate(run)
+
+
+@pytest.mark.parametrize(
+    "change", ["duplicate", "empty", "search_digest", "page_digest", "malformed_batch"]
+)
+def test_malformed_audit_records_are_rejected(change):
+    run = partial_run()
+    if change == "duplicate":
+        run["inspections"][0].append("P5")
+    elif change == "empty":
+        run["inspections"].append([])
+    elif change == "search_digest":
+        run["searches"][0]["digest"] = "not-a-sha256"
+    elif change == "page_digest":
+        run["pages"]["P5"]["digest"] = "not-a-sha256"
+    else:
+        run["inspections"] = [{"P5": True}]
+    with pytest.raises(ValueError):
+        audit.validate(run)

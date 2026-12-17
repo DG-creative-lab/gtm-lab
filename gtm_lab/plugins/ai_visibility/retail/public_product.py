@@ -16,7 +16,7 @@ from ..discovery import canonical
 from ..identity import gtin_key, validate_gtin
 from ..merchant_pages import pack_evidence
 from . import cross_retail, waitrose
-from .offer_terms import pack_text, restrictions
+from .offer_terms import offer_copy, original_compatible, original_denied, pack_text, restrictions
 
 REGION_FIELDS = {"eligibleRegion", "ineligibleRegion"}
 REGION_TYPES = {"Country", "DefinedRegion", "Place", "AdministrativeArea"}
@@ -345,7 +345,7 @@ def facts(url, html, targets):
     if count_text != text:
         issues.append("Check weight and quantity")
     machine_text = DECAF_EXCLUSION.sub(" ", CAFFEINE_EXCLUSION.sub(" ", text))
-    original = cross_retail.original_compatible(machine_text) and not re.search(
+    original = original_compatible(machine_text) and not re.search(
         r"\b(?:not|incompatible|excluding|except\w*|vertuo|maestria|restrictions?)\b", machine_text
     )
     row.update(name=name, brand=brand, gtin=gtin, packs=packs, original=original)
@@ -404,7 +404,11 @@ def facts(url, html, targets):
         "https://schema.org/InStock",
     ):
         issues.append("Stock unconfirmed")
-    for issue in restrictions(offer, text, 10, uk=uk_route(url)):
+    terms = offer_copy(offer)
+    if row["original"] and original_denied(terms):
+        row["original"] = False
+        issues.append("Check Original compatibility")
+    for issue in restrictions(offer, text, terms, 10, uk=uk_route(url)):
         if issue not in issues:
             issues.append(issue)
     return row

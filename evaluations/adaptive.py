@@ -1,9 +1,15 @@
 """Validate the decisions, budgets and reported coverage of an adaptive discovery run."""
 
+import re
+
 from gtm_lab.plugins.ai_visibility.retail import selection
 from gtm_lab.plugins.ai_visibility.retail.adaptive import CARD_LIMIT, estimate
 from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit
 from gtm_lab.plugins.ai_visibility.retail.waitrose import MAX_PAGES, MAX_SEARCHES
+
+
+def valid_digest(value):
+    return isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value) is not None
 
 
 def validate(run):
@@ -90,17 +96,28 @@ def validate(run):
             or event["overlap"] != len(ids & seen)
             or event["new_candidates"] != len(pool - seen)
             or event["withheld"] < 0
-            or not event.get("digest")
+            or not valid_digest(event.get("digest"))
         ):
             raise ValueError("Inconsistent page counts")
         offered = event["routes"]
         seen.update(ids)
     pages = run["pages"]
-    inspected = {sku for batch in run["inspections"] for sku in batch}
+    inspected = set()
+    for batch in run["inspections"]:
+        if (
+            not isinstance(batch, list)
+            or not 1 <= len(batch) <= MAX_PAGES
+            or not all(isinstance(sku, str) for sku in batch)
+            or len(set(batch)) != len(batch)
+        ):
+            raise ValueError("Invalid inspection batch")
+        inspected.update(batch)
     if inspected != pages.keys() or not inspected <= seen:
         raise ValueError("Inspection records do not match the returned listings")
     if not any(page.get("digest") for page in pages.values()) or any(
-        sku != page["id"] or (not page.get("digest") and not page["issues"])
+        sku != page.get("id")
+        or ("digest" in page and not valid_digest(page["digest"]))
+        or ("digest" not in page and not page.get("issues"))
         for sku, page in pages.items()
     ):
         raise ValueError("Missing or mismatched product evidence")

@@ -81,6 +81,11 @@ def test_ambiguous_or_different_offer(scope, key, value):
         ("offer", "eligibleRegion", {"@type": "Country", "name": "Ireland"}, "Check UK market"),
         ("offer", "ineligibleRegion", ["GB"], "Check UK market"),
         ("offer", "description", "Ships to Ireland only", "Check UK market"),
+        ("offer", "description", "Does not ship to the UK.", "Check UK market"),
+        ("offer", "description", "We don’t deliver to Great Britain.", "Check UK market"),
+        ("offer", "description", "UK shipping is unavailable.", "Check UK market"),
+        ("offer", "description", "No delivery to the United Kingdom.", "Check UK market"),
+        ("offer", "description", "Delivery to the UK is not available.", "Check UK market"),
     ],
 )
 def test_conflicting_offer_remains_matched_but_cannot_rescue_the_product(scope, key, value, issue):
@@ -365,9 +370,10 @@ def test_identity_replay_stays_in_review():
         "Nespresso Original isn't compatible.",
     ],
 )
-def test_original_denials_keep_the_barcode_but_block_the_alternative(denial):
+@pytest.mark.parametrize("scope", ["product", "offer"])
+def test_original_denials_keep_the_barcode_but_block_the_alternative(denial, scope):
     p = product()
-    p["description"] = denial
+    (p if scope == "product" else p["offers"])["description"] = denial
     row = src.inspect(URL, TARGETS, lambda _: page(p))
     assert not row["original"] and "Check Original compatibility" in row["issues"]
     report = src.report([row], TARGETS)

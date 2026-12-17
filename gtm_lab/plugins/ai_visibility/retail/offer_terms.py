@@ -26,6 +26,20 @@ LIMITED_DESTINATIONS = re.compile(
 )
 
 
+UK = r"(?:the )?(?:u\.?k\.?|gb|gbr|united kingdom|great britain|england|scotland|wales|northern ireland)\b"
+DELIVERY = r"(?:ship(?:s|ped|ping)?|deliver(?:s|y|ed|ing)?|dispatch(?:es|ed)?)"
+BLOCKED = (
+    r"(?:unavailable|excluded|prohibited|not (?:available|offered|possible|supported|allowed))"
+)
+UK_EXCLUDED = re.compile(
+    rf"\b(?:no|not|never|cannot|(?:do|does|ca|wo)n['’]t) (?:currently )?{DELIVERY} (?:to|in|within) {UK}"
+    rf"|\bno {UK} {DELIVERY}\b"
+    rf"|\b(?:{UK} {DELIVERY}|{DELIVERY} (?:to|in|within) {UK}) (?:is )?{BLOCKED}\b"
+    rf"|\b{DELIVERY} (?:is )?{BLOCKED} (?:to|in|within) {UK}"
+    rf"|\b(?:excluding|except|excludes) {UK}|\b{UK} (?:is )?excluded\b"
+)
+
+
 def pack_text(text):
     text = re.sub(r"\b(\d+)\s*(?:pcs|pk)\b", r"\1 pods", text)
     return re.sub(r"\bpacks(?=\s+of\b)", "boxes", text)
@@ -64,6 +78,8 @@ def regions(value):
 
 
 def allows_uk(offer, text):
+    if UK_EXCLUDED.search(text):
+        return False
     recognised = UK_REGIONS | ALL_REGIONS
     if "eligibleRegion" in offer and not regions(offer["eligibleRegion"]) & recognised:
         return False
@@ -75,13 +91,37 @@ def allows_uk(offer, text):
     )
 
 
-def restrictions(offer, text, pack, *, uk=True):
-    issues = []
+MACHINE = r"\bnespresso[®*™\s-]+original(?:line)?\b"
+
+
+def original_denied(text):
+    denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
+    after = (
+        r"\b(?:incompatible|unsupported|excluded|"
+        r"(?:not|(?:does|do|is|are|wo|ca)n['’]t) (?:supported|compatible|work|fit|suitable))\b"
+    )
+    return bool(
+        re.search(
+            rf"{denial}[^.!?]{{0,40}}{MACHINE}|{MACHINE}[^.!?]{{0,36}}{after}|vertuo|dolce gusto|a modo mio",
+            text,
+        )
+    )
+
+
+def original_compatible(text):
+    return bool(re.search(MACHINE + r"(?! blend)", text)) and not original_denied(text)
+
+
+def offer_copy(offer):
     offer_text = " ".join(
         unescape(re.sub(r"<[^>]*>", " ", str(offer.get(key) or "")[:2000])).casefold()
         for key in ("name", "description")
     )
-    offer_text = " ".join(offer_text.split())
+    return " ".join(offer_text.split())
+
+
+def restrictions(offer, text, offer_text, pack, *, uk=True):
+    issues = []
     offer_packs, offer_bundle = pack_evidence(pack_text(offer_text))
     if offer_bundle or offer_packs - {pack}:
         issues.append("Check single ten-pack" if pack == 10 else "Check single pack")

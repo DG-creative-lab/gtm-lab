@@ -294,6 +294,10 @@ def test_no_preference_uplift_without_positive_home_claim(claim):
         {"name": "Monthly subscription only"},
         {"description": "Two boxes of 10 pods"},
         {"name": "20 capsules"},
+        {"description": "Nespresso Original is unsupported."},
+        {"description": "Does not ship to the UK."},
+        {"name": "Not compatible with Nespresso Original"},
+        {"description": "No UK delivery."},
     ],
 )
 def test_restricted_offers_do_not_count_as_verified(shop, restriction):

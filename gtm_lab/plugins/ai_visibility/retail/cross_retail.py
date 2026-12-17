@@ -14,7 +14,7 @@ from .. import uk_scan
 from ..collection import SUBSCRIPTION_REQUIRED
 from ..identity import gtin_key, validate_gtin
 from . import shelves, waitrose
-from .offer_terms import restrictions
+from .offer_terms import offer_copy, original_compatible, original_denied, restrictions
 
 
 class PodBrief(Value):
@@ -62,24 +62,13 @@ def screen(brief, hit):
     )
 
 
-def original_compatible(text):
-    machine = r"\bnespresso[®*™\s-]+original(?:line)?\b"
-    denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
-    after = (
-        r"\b(?:incompatible|unsupported|excluded|"
-        r"(?:not|(?:does|do|is|are|wo|ca)n['’]t) (?:supported|compatible|work|fit|suitable))\b"
-    )
-    return bool(re.search(machine + r"(?! blend)", text)) and not re.search(
-        rf"{denial}[^.!?]{{0,40}}{machine}|{machine}[^.!?]{{0,36}}{after}|vertuo|dolce gusto|a modo mio",
-        text,
-    )
-
-
 def verify(brief, hit, html):
     row = shelves.inspect(hit, html)
     body = " ".join((row["name"] + " " + row.pop("text")).split()).casefold()
     reasons = row["issues"]
-    reasons.extend(restrictions(row.pop("offer", {}), body, brief.pack))
+    offer = row.pop("offer", {})
+    terms = offer_copy(offer)
+    reasons.extend(restrictions(offer, body, terms, brief.pack))
     row["packs"] = counts(body)
     row["evidence"] = [
         m[0]
@@ -88,7 +77,7 @@ def verify(brief, hit, html):
             body,
         )
     ][:5]
-    row["original"] = original_compatible(body)
+    row["original"] = original_compatible(body) and not original_denied(terms)
     row["home"] = bool(re.search(r"\bhome[ -]compostable\b", body)) and not re.search(
         r"\b(?:not|never|no)\b[^.]{0,25}home[ -]compostable|home[ -]compostable[^.]{0,15}\b(?:false|no|unconfirmed)\b",
         body,
@@ -103,7 +92,9 @@ def verify(brief, hit, html):
         reasons.append("Missing or inconsistent pack count")
     if row["pence"] >= brief.under_pence:
         reasons.append("At or above price ceiling")
-    if not row["original"]:
+    if original_denied(body) or original_denied(terms):
+        reasons.append("Original compatibility contradicted")
+    elif not row["original"]:
         reasons.append("Original line unconfirmed")
     if SUBSCRIPTION_REQUIRED.search(body) or re.search(r"multipack|bundle|variety pack", body):
         reasons.append("Check one-off pack")
