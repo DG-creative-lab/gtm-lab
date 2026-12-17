@@ -5,6 +5,7 @@ from gtm_lab.knowledge_base import references
 
 from ..collection import query_report, response_report
 from ..competitors import report
+from ..discoverability import report as experiment_report
 from ..discovery import research_report, supported, verification_report
 from ..domain.study import Study
 from ..evaluators import fit
@@ -25,6 +26,9 @@ class Tools:
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def compare_discoverability(self):
+        return experiment_report(self.study, self.reviewed)
 
     def inspect_commerce_protocols(self):
         return protocol_report(self.study)
@@ -133,6 +137,7 @@ HANDLERS = {
         Tools.inspect_coverage,
         Tools.check_sources,
         Tools.compare_offers,
+        Tools.compare_discoverability,
         Tools.inspect_commerce_protocols,
         Tools.inspect_merchant_readiness,
         Tools.compare_competitors,

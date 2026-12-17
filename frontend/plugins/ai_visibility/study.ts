@@ -59,6 +59,8 @@ export function suggestions(campaign: Campaign) {
       " in our reviewed answers?",
     check_sources:
       "What do our sources and brand policies say about " + brand + "?",
+    compare_discoverability:
+      "Compare the paired UCP searches with our ChatGPT answers. How did the composting preference change discovery of Grind House Decaf?",
     inspect_commerce_protocols:
       "What did Grind’s UCP catalogue return for House Decaf? Compare the default, explicit selection and lookup with the website.",
     inspect_merchant_readiness:

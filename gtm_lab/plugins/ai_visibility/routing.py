@@ -9,7 +9,48 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if compare and re.search(
+    if compare and (
+        re.search(
+            r"\b(?:catalog(?:ue)? (?:discoverability|experiment)|compare discoverability|"
+            r"discoverability experiment|compost(?:ability|ing) experiment)\b",
+            q,
+        )
+        or (
+            re.search(r"\bcompost(?:ability|ing) preference\b", q)
+            and (
+                (
+                    re.search(r"\bcompar(?:e|ing|ison)\b", q)
+                    and re.search(r"\bucp\b", q)
+                    and re.search(r"\bchatgpt\b", q)
+                )
+                or (
+                    re.search(r"\b(?:ucp|catalog(?:ue)?)\b", q)
+                    and re.search(r"\b(?:change[ds]?|effect|impact)\b", q)
+                    and re.search(r"\b(?:discovery|discoverability|rank(?:ing)?s?|positions?)\b", q)
+                )
+            )
+        )
+        or (
+            re.search(
+                r"\b(?:ucp|catalog(?:ue)? (?:search(?:es)?|quer(?:y|ies)|prompts?)|"
+                r"grind(?:['’]s)? catalog(?:ue)?)\b",
+                q,
+            )
+            and (
+                re.search(
+                    r"\bpaired (?:grind )?(?:ucp |catalog(?:ue)? )?"
+                    r"(?:search(?:es)?|quer(?:y|ies)|prompts?)\b",
+                    q,
+                )
+                or (
+                    re.search(r"\bsame (?:shopper )?(?:prompts|queries)\b", q)
+                    and re.search(r"\b(?:compar(?:e|ing|ison)|experiment|test(?:ing)?)\b", q)
+                )
+            )
+        )
+    ):
+        path = ["compare_discoverability"]
+    elif compare and re.search(
         r"\b(?:ucp|mcp|get_product|lookup_catalog|search_catalog)\b|commerce protocols?|agent[- ]facing catalog|catalog(?:ue)? (?:protocol|lookup|search)|what (?:can|do) (?:ai )?agents (?:see|retrieve)|product data .*available to (?:the )?agents",
         q,
     ):
@@ -59,6 +100,7 @@ def route(study, question, observations, previous=None):
                 "propose_hypotheses",
                 "inspect_merchant_readiness",
                 "inspect_commerce_protocols",
+                "compare_discoverability",
             }
         )
         and re.search(r"^(same|repeat|again|what about|and for)\b", q)

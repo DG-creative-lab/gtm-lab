@@ -1,3 +1,4 @@
+import { Discoverability } from "./plugins/ai_visibility/Discoverability";
 import { Protocols } from "./plugins/ai_visibility/Protocols";
 import { Merchant } from "./plugins/ai_visibility/Merchant";
 import { Competition } from "./plugins/ai_visibility/Competition";
@@ -46,6 +47,7 @@ import {
   Scale,
   Store,
   Network,
+  ListOrdered,
   ArrowLeft,
   Plus,
   Copy,
@@ -69,6 +71,7 @@ type Page =
   | "Evaluation"
   | "Chat"
   | "Digital coverage"
+  | "Discoverability"
   | "Commerce protocols"
   | "Merchant readiness"
   | "Competitors"
@@ -150,6 +153,9 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
+          {a.experiment && (
+            <Discoverability data={a.experiment} showRecord={showRecord} />
+          )}
           {a.protocols && <Protocols data={a.protocols} />}
           {a.merchant && <Merchant data={a.merchant} />}
           {a.competition && (
@@ -357,6 +363,7 @@ function App() {
       if (recordSlot) params.set("response", recordSlot);
     }
     if (page === "Product matching") params.set("products", "1");
+    if (page === "Discoverability") params.set("experiment", "1");
     if (page === "Commerce protocols") params.set("protocols", "1");
     if (page === "Merchant readiness") params.set("merchant", "1");
     if (page === "Competitors") params.set("competitors", "1");
@@ -489,6 +496,12 @@ function App() {
       let destination: Page = savedResponse ? "Capture queue" : landing;
       if (init) {
         if (params.has("evaluation")) destination = "Evaluation";
+        else if (
+          next.project.active &&
+          next.experiment &&
+          params.has("experiment")
+        )
+          destination = "Discoverability";
         else if (
           next.project.active &&
           next.protocols &&
@@ -980,6 +993,19 @@ function App() {
               <Network /> Commerce protocols
             </button>
           )}
+          {active && data.experiment && (
+            <button
+              className={
+                "row " + (page === "Discoverability" ? "selected" : "")
+              }
+              onClick={() => {
+                go("Discoverability");
+                void refreshWorkspace(pid);
+              }}
+            >
+              <ListOrdered /> Discoverability
+            </button>
+          )}
           {hasPlan && (
             <button
               className={
@@ -1291,6 +1317,20 @@ function App() {
                 ) : (
                   <p>Activate AI Visibility to explore sources.</p>
                 ))}
+              {page === "Discoverability" &&
+                active &&
+                data.experiment &&
+                data.merchant && (
+                  <Discoverability
+                    key={pid}
+                    project={pid}
+                    data={data.experiment}
+                    revision={data.merchant.revision}
+                    refresh={refreshCurrentWorkspace}
+                    showRecord={showRecord}
+                    ask={() => fresh(requests.compare_discoverability)}
+                  />
+                )}
               {page === "Commerce protocols" &&
                 active &&
                 data.protocols &&

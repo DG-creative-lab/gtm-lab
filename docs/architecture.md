@@ -19,8 +19,8 @@ GTM Lab is a local modular monolith. One installed plugin, AI Visibility, runs i
 ## Inside AI Visibility
 
 - [manifest.yaml](../gtm_lab/plugins/ai_visibility/manifest.yaml) declares the plugin version, ordered skill list, tool descriptions and display labels. [Catalogue validation](../gtm_lab/plugins/ai_visibility/catalogue.py) checks tool IDs against the installed Python functions and validates the installed files at startup. The Plugins screen receives public metadata.
-- [skills](../gtm_lab/plugins/ai_visibility/skills) contains shared instructions and nineteen short procedures. The model initially sees the directory and common rules. The harness adds selected procedures during the turn. Offline turns use [routing rules](../gtm_lab/plugins/ai_visibility/routing.py).
-- [tools](../gtm_lab/plugins/ai_visibility/tools) binds seventeen read-only operations to the selected shopper and evidence. Only the host can write a reviewed capture or run a separate paid trial.
+- [skills](../gtm_lab/plugins/ai_visibility/skills) contains shared instructions and twenty short procedures. The model initially sees the directory and common rules. The harness adds selected procedures during the turn. Offline turns use [routing rules](../gtm_lab/plugins/ai_visibility/routing.py).
+- [tools](../gtm_lab/plugins/ai_visibility/tools) binds eighteen read-only operations to the selected shopper and evidence. Only the host can write a reviewed capture or run a separate paid trial.
 - [domain](../gtm_lab/plugins/ai_visibility/domain) validates captures, matches observation slots and prepares the evidence shown to a shopper.
 - [experiments](../gtm_lab/plugins/ai_visibility/experiments) owns annotated wording comparisons, retest proposals and isolated shopper trials. [Evaluators](../gtm_lab/plugins/ai_visibility/evaluators) calculate fit, eligibility and reviewed coverage.
 - [Visualisations](../frontend/plugins/ai_visibility/visualisations) render the structured results in React. The [review queue](../frontend/plugins/ai_visibility/ReviewQueue.tsx) records human judgements.
@@ -47,14 +47,14 @@ The [resolver](../gtm_lab/plugins/ai_visibility/identity.py) derives a separate 
 The [shared harness](../gtm_lab/harness/skills.py) uses [Pydantic AI on-demand capabilities](https://pydantic.dev/docs/ai/capabilities/on-demand/). A plugin supplies a tuple of indexed skills and can link an evidence handler to a skill ID. A plugin without skills passes an empty tuple. The plugin owns domain-specific routing.
 
 1. On startup the app validates and fingerprints each installed procedure. The index holds its declaration, location and digest. Client files and campaign inputs cannot register skills.
-2. The first model request carries the common analyst instructions, skill IDs and short descriptions, plus the seventeen read-only tools and the framework loader. The model can request a listed procedure with **load_capability** before choosing an evidence tool.
+2. The first model request carries the common analyst instructions, skill IDs and short descriptions, plus the eighteen read-only tools and the framework loader. The model can request a listed procedure with **load_capability** before choosing an evidence tool.
 3. For a straightforward comparison, the model calls the offer tool directly. The harness attaches competitive analysis to the next request with the result. That automatic load adds no request. A later request for presentation guidance can help frame a decision memo.
 4. The harness reads each selected procedure once per turn and verifies its digest. A changed file interrupts the run until restart. An explicit load counts against the same four-call budget as evidence tools. It never grants extra operations or counts as an observation.
 5. Activity shows the recorded trigger for each skill. The procedure text stays out of the activity record and subsequent turns start with a fresh selection. Prior answers are still subject to the existing memory rules.
 
 Offline mode picks tools by the plugin's deterministic rules and exercises the same linked loads. Its answers come from tool results. The two skills without a linked tool, audience research and presentation, are available to the live model on request. The isolated shopper trial receives neither the catalogue nor analyst guidance.
 
-The seventeen tools already execute inside the process. A separate command package would add another interface to maintain. Revisit one if other applications need independent access to these operations. Deferred skill text can reduce irrelevant context, while the catalogue and explicit requests add overhead. Measure actual provider usage before claiming cost savings.
+The eighteen tools already execute inside the process. A separate command package would add another interface to maintain. Revisit one if other applications need independent access to these operations. Deferred skill text can reduce irrelevant context, while the catalogue and explicit requests add overhead. Measure actual provider usage before claiming cost savings.
 
 ## Follow a question
 
@@ -84,4 +84,8 @@ The [merchant comparison](merchant-readiness.md) joins a separate project and ca
 
 ### Commerce protocols
 
-The [UCP connector](../gtm_lab/plugins/ai_visibility/ucp.py) accepts four fixed catalogue questions for one UK product group. The operator triggers discovery and retrieval. The [protocol comparison](../gtm_lab/plugins/ai_visibility/protocols.py) combines independently dated answers and website evidence at read time. Each successful refresh replaces the protocol section of the matching project's merchant snapshot and changes its revision. Feed comparisons, storefront observations, and consumer metrics retain their own evidence. The agent receives filtered results and has no MCP execution capability. [Test design and interpretation](commerce-protocols.md)
+The [UCP connector](../gtm_lab/plugins/ai_visibility/ucp.py) accepts four fixed catalogue probes and two fixed shopper questions for one UK product group. The operator triggers discovery and retrieval. The [protocol comparison](../gtm_lab/plugins/ai_visibility/protocols.py) combines independently dated answers and website evidence at read time. Each successful refresh replaces the protocol section of the matching project's merchant snapshot and changes its revision. Feed comparisons, storefront observations, and consumer metrics retain their own evidence. The agent receives filtered results and has no MCP execution capability. [Test design and interpretation](commerce-protocols.md)
+
+### Catalogue discoverability
+
+The [paired experiment](../gtm_lab/plugins/ai_visibility/discoverability.py) runs four sequential searches on operator request. It stores one complete result under the project's merchant revision. The read-only tool joins it to reviewed exploratory ChatGPT answers by exact question at read time. The workspace and the analyst share the [same comparison](catalogue-discoverability.md). Opening an experiment or asking the analyst about it requires no live merchant access.

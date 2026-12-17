@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from gtm_lab.plugins.ai_visibility import merchant, protocols, ucp
+from gtm_lab.plugins.ai_visibility import discoverability, merchant, protocols, ucp
 
 
 def profile():
@@ -245,3 +245,111 @@ def test_protocol_errors_are_not_offer_evidence(issue):
             meta[issue] = "unexpected"
     with pytest.raises(ValueError):
         ucp.extract("selected", data)
+
+
+def test_paired_questions_change_only_one_sentence():
+    requests = []
+    for key in ("original", "composting"):
+        req = ucp.request_for(key)
+        assert req.full_url == ucp.ENDPOINT
+        body = json.loads(req.data)
+        assert body["params"]["name"] == "search_catalog"
+        catalog = body["params"]["arguments"]["catalog"]
+        assert catalog["context"] == {"address_country": "GB"}
+        assert catalog["query"] == ucp.SEARCHES[key]
+        requests.append(body)
+    b = requests[1]["params"]["arguments"]["catalog"]
+    b["query"] = b["query"].replace(" I prefer pods I can compost at home.", "")
+    assert requests[0] == requests[1]
+    reference = json.loads(discoverability.REFERENCE.read_text())
+    assert reference["queries"] == ucp.SEARCHES
+    assert [r["arm"] for r in reference["trials"]] == list(discoverability.ORDER)
+
+
+def page(*items):
+    return response(products=list(items), pagination={"has_next_page": True})
+
+
+def test_experiment_counterbalances_and_filters(monkeypatch):
+    calls = []
+    other = {"id": "gid://shopify/Product/42", "title": "PRIVATE"}
+
+    def fetch(key):
+        calls.append(key)
+        if key in ("profile", "list"):
+            return mock_fetch(key)
+        return page(target(), other) if key == "original" else page(other, target())
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    run = discoverability.scan()
+    assert "PRIVATE" not in json.dumps(run)
+    assert calls == ["profile", "list", "original", "composting", "composting", "original"]
+    a, b, c, d = run["trials"]
+    first, second = discoverability.compare(a, b), discoverability.compare(d, c)
+    for pair in (first, second):
+        assert pair["change"] == 1 and pair["passed"] == ["42"] and pair["overlap"] == 2
+        assert pair["original"]["price"] == "4.75"
+    assert "1 place lower" in discoverability.finding([first, second])
+    assert "varied" in discoverability.finding([first, discoverability.compare(c, d)])
+
+
+def test_experiment_keeps_observed_rank_when_pagination_is_omitted(monkeypatch):
+    other = {"id": "gid://shopify/Product/42"}
+
+    def fetch(key):
+        if key in ("profile", "list"):
+            return mock_fetch(key)
+        products = [target(), other] if key == "original" else [other, target()]
+        return response(products=products)
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    trials = discoverability.scan()["trials"]
+    assert [trial["arm"] for trial in trials] == list(discoverability.ORDER)
+    assert [trial["position"] for trial in trials] == [1, 2, 2, 1]
+    assert all(trial["sku"] == "PODTRIAL-D" and trial["more"] is None for trial in trials)
+    assert (
+        discoverability.measure(
+            "original", "now", response(products=[target()], pagination={"has_next_page": False})
+        )["more"]
+        is False
+    )
+
+
+def test_missing_group_and_missing_variant_are_distinct():
+    a, b, c = [
+        discoverability.measure("original", "now", x)
+        for x in (page(), page(target(False)), page(target()))
+    ]
+    assert a["position"] is None and a["more"] and a["sku"] is None
+    assert b["position"] == 1 and b["sku"] is None
+    assert c["position"] == 1 and c["sku"] == "PODTRIAL-D"
+    missing = discoverability.compare(a, c)
+    assert missing["change"] is None and not missing["passed"]
+    same = discoverability.compare(b, c)
+    assert same["change"] == 0 and "missing" in discoverability.finding([missing, same])
+
+
+@pytest.mark.parametrize(
+    "fault", ["duplicate", "identity", "pagination", "pagination_object", "timeout", "id"]
+)
+def test_experiment_rejects_partial_pairs(monkeypatch, fault):
+    def fetch(key):
+        if key in ("profile", "list"):
+            return mock_fetch(key)
+        if key == "original":
+            return page(target())
+        if fault == "timeout":
+            raise TimeoutError
+        bad = target()
+        bad["variants"][0]["sku"] = "wrong"
+        return {
+            "duplicate": page(target(), target()),
+            "identity": page(bad),
+            "pagination": response(products=[target()], pagination={"has_next_page": "true"}),
+            "pagination_object": response(products=[target()], pagination=None),
+            "id": page({"id": "invalid"}),
+        }[fault]
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    with pytest.raises(ValueError, match="retained"):
+        discoverability.scan()
