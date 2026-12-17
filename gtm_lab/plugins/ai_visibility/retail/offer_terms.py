@@ -12,7 +12,11 @@ from ..merchant_pages import pack_evidence
 DECAF = r"\b(?:decaf\w*|deca|dek)\b"
 DECAF_EXCLUSION = re.compile(rf"\b(?:non[\s‐‑–-]+|not\s+(?:actually\s+)?){DECAF}")
 
-CAFFEINE_EXCLUSION = re.compile(r"\b(?:not\s+(?:actually\s+)?|non[\s‐‑–-]+|no\s+)caffeinated\b")
+CAFFEINE_EXCLUSION = re.compile(
+    r"\b(?:non[\s‐‑–-]+|(?:no|not|never|without|doesn['’]t|don['’]t|isn['’]t|aren['’]t) "
+    r"(?:actually )?(?:(?:contain|use|made (?:from|with)|include|using|containing) )?"
+    r"(?:any )?(?:(?:regular|fully) )?)caffeinated\b"
+)
 CAFFEINATED_CLAIM = re.compile(
     r"\b(?:contains?|uses?|made (?:from|with)|(?:is|are))\s+(?:(?:regular|fully)\s+)?caffeinated\b|"
     r"(?:^|[.;]\s*)(?:(?:regular|fully)\s+)?caffeinated(?:\s+coffee)?(?:\s+(?:capsules?|pods?))?(?=\s*(?:[.;]|$))"
@@ -66,6 +70,8 @@ UK_EXCLUDED = re.compile(
 
 
 def pack_text(text):
+    # Normalise a retailer's "10s" unit before parsing multipliers.
+    text = re.sub(r"(?<!\d)(\d{1,5})['’]?s(?=\b|x\s*\d)", r"\1 pods ", text)
     text = re.sub(r"\b(\d+)\s*(?:pcs|pk)\b", r"\1 pods", text)
     text = re.sub(
         r"\b(?:twin|double|triple|multi)[ -]?(?:packs?|sleeves?|boxes?)\b", "two boxes", text
@@ -255,7 +261,8 @@ PLAN = r"\b(?:subscriptions?|subscribers?|subscribe(?: (?:and|&) save)?|(?:month
 PRICE_LINK = (
     r"(?: (?:purchase|price|cost|is|of|for|with|on|a|an|at|only|monthly|your|our|per))*\s*[:=-]?\s*"
 )
-MINIMUM = r"\bmin(?:imum)?\.? (?:basket|order|spend|purchase)(?: (?:value|amount|spend))?\b"
+BASKET = r"(?:basket|order|spend|purchase|cart)(?: (?:value|amount|spend|sub-?total|total|size))?"
+MINIMUM = rf"\b(?:min(?:imum)?\.? {BASKET}|{BASKET} min(?:imum)?)\b"
 
 
 def amounts(label, text):
@@ -358,6 +365,13 @@ def price_current(offer, pence, now):
             return False
         # A different list price or a different currency cannot expire
         # the bound GBP price.
+        if str(spec.get("priceType", "")).rsplit("/", 1)[-1] in {
+            "StrikethroughPrice",
+            "ListPrice",
+            "MSRP",
+            "SRP",
+        }:
+            continue
         if spec.get("priceCurrency", "GBP") != "GBP":
             continue
         if "price" in spec:

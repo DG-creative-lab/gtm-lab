@@ -286,6 +286,7 @@ class ProductMarkup(HTMLParser):
             "description",
             "price",
             "priceCurrency",
+            "priceType",
             "availability",
             "gtin",
             "gtin8",
