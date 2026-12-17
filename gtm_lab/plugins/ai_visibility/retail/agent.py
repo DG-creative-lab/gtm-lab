@@ -1,0 +1,117 @@
+"""An isolated analyst with two read-only retail tools and no access to evaluation labels."""
+
+import re
+from datetime import UTC, datetime
+from hashlib import sha256
+from pathlib import Path
+from time import monotonic
+from typing import Literal
+
+from pydantic import Field
+from pydantic_ai import Agent, Tool, UsageLimits
+
+from gtm_lab.contracts import Name, Text, Value
+from gtm_lab.harness.activity import activity_hook
+
+from .waitrose import Session
+
+SKILL = Path(__file__).with_name("SKILL.md")
+
+
+class Brief(Value):
+    brand: Name
+    retailer: Literal["Waitrose UK"]
+    product: Name
+    grams: int = Field(strict=True, gt=0, le=10000)
+    ceiling_pence: int = Field(strict=True, gt=0, le=100000)
+    scope: Text
+
+
+class Decision(Value):
+    selected_ids: list[str] = Field(max_length=12)
+    limitations: str = Field(max_length=650)
+
+
+def reasons(brief, page):
+    """Cross-check the merchant facts. Qualitative scope is also assessed by the agent."""
+    if not page:
+        return ["No inspected listing"]
+    if page["issues"]:
+        return page["issues"]
+    problems = []
+    if page["size"].casefold().replace(" ", "") != f"{brief.grams}g":
+        problems.append("Wrong pack")
+    if page["pence"] > brief.ceiling_pence:
+        problems.append("Above ceiling")
+    if brief.brand.casefold() in page["name"].casefold():
+        problems.append("Target product")
+    if brief.product.casefold() == "spaghetti":
+        text = " ".join(
+            [page["name"], page["description"], page["ingredients"], page["summary"]]
+        ).casefold()
+        if (
+            not re.search(r"\bspaghetti\b", page["name"], re.IGNORECASE)
+            or re.search(
+                r"whole[ -]?(?:grain|wheat|meal)|fresh|free from|gluten[- ]free|sauce|flavoured|prepared|hoops|rings",
+                text,
+            )
+            or "durum" not in text
+            or not re.search(r"\b(?:dry|dried|drying)\b", text + " " + page["storage"].casefold())
+        ):
+            problems.append("Check plain dried durum spaghetti")
+    return problems
+
+
+def admit(brief, selected, pages):
+    return {sku: reasons(brief, pages.get(sku)) for sku in dict.fromkeys(selected)}
+
+
+async def investigate(brief, model, session=None):
+    session = session or Session()
+    instructions = SKILL.read_text()
+    calls = []
+    start = monotonic()
+    record = {
+        "started": datetime.now(UTC).isoformat(),
+        "brief": brief.model_dump(),
+        "model": model.model_name,
+        "skill": sha256(instructions.encode()).hexdigest(),
+        "calls": calls,
+        "searches": session.searches,
+        "inspections": session.inspections,
+        "pages": session.pages,
+        "status": "incomplete",
+        "selected": [],
+        "admission": {},
+    }
+    analyst = Agent(
+        model,
+        instructions=instructions,
+        output_type=Decision,
+        retries=0,
+        tools=[
+            Tool(session.search_products, sequential=True),
+            Tool(session.inspect_products, sequential=True),
+        ],
+        capabilities=[activity_hook(calls, lambda event: None)],
+        model_settings={"parallel_tool_calls": False, "max_tokens": 1500, "max_retries": 0},
+    )
+    try:
+        outcome = await analyst.run(
+            brief.model_dump_json(),
+            usage_limits=UsageLimits(request_limit=5, tool_calls_limit=5),
+            timeout=150,
+        )
+        choice = outcome.output
+        record.update(
+            selected=choice.selected_ids,
+            limitations=choice.limitations,
+            admission=admit(brief, choice.selected_ids, session.pages),
+        )
+        if session.searches and session.pages:
+            record["status"] = "complete"
+    except Exception as exc:  # noqa: BLE001 - Never publish raw model messages or provider exceptions.
+        record["error"] = type(exc).__name__
+    record["finished"] = datetime.now(UTC).isoformat()
+    record["seconds"] = round(monotonic() - start, 2)
+    return record
