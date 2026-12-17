@@ -298,6 +298,7 @@ def test_no_preference_uplift_without_positive_home_claim(claim):
         {"description": "Does not ship to the UK."},
         {"name": "Not compatible with Nespresso Original"},
         {"description": "No UK delivery."},
+        {"description": "Not compatible with Nespresso Vertuo or Nespresso Original."},
         {"shippingDetails": {"shippingDestination": {"addressCountry": "GB"}, "doesNotShip": True}},
     ],
 )
@@ -342,6 +343,7 @@ def test_optional_subscription_and_uk_single_pack_remain_eligible():
         "Nespresso Original compatible, not Vertuo.",
         "No UK delivery fees on this item.",
         "No UK shipping charges.",
+        "UK delivery excluded from our free shipping promotion. Standard UK shipping is available.",
     ],
 )
 def test_eligible_offer_with_unrelated_exclusions(text):

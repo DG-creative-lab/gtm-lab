@@ -31,12 +31,15 @@ DELIVERY = r"(?:ship(?:s|ped|ping)?|deliver(?:s|y|ed|ing)?|dispatch(?:es|ed)?)"
 BLOCKED = (
     r"(?:unavailable|excluded|prohibited|not (?:available|offered|possible|supported|allowed))"
 )
+# A limit on a promotion or a fee says nothing about whether the item ships.
+PROMOTION = r"(?:free (?:shipping|delivery|postage)|promotions?|discounts?|offers?|deals?)"
+PROMOTION_SCOPE = rf"(?! (?:from|for|under|in) (?:(?:our|this|the|a) )?{PROMOTION}\b)"
 UK_EXCLUDED = re.compile(
     rf"\b(?:no|not|never|cannot|(?:do|does|ca|wo)n['’]t) (?:currently )?{DELIVERY} (?:to|in|within) {UK}"
     rf"|\bno {UK} {DELIVERY}\b(?! (?:fees?|costs?|charges?|surcharges?|restrictions?|limits?)\b)"
-    rf"|\b(?:{UK} {DELIVERY}|{DELIVERY} (?:to|in|within) {UK}) (?:is )?{BLOCKED}\b"
+    rf"|\b(?:{UK} {DELIVERY}|{DELIVERY} (?:to|in|within) {UK}) (?:is )?{BLOCKED}\b{PROMOTION_SCOPE}"
     rf"|\b{DELIVERY} (?:is )?{BLOCKED} (?:to|in|within) {UK}"
-    rf"|\b(?:excluding|except|excludes) {UK}|\b{UK} (?:is )?excluded\b"
+    rf"|\b(?:excluding|except|excludes) {UK}|\b{UK} (?:is )?excluded\b{PROMOTION_SCOPE}"
 )
 
 
@@ -114,6 +117,7 @@ OTHER_MACHINE = r"(?:(?:nespresso[®*™\s-]+)?vertuo\w*|dolce gusto|a modo mio)
 OTHER_EXCLUSION = re.compile(
     rf"\b(?:not|incompatible|unsupported|except|excluding|excludes|does not|doesn['’]t)"
     rf"(?: (?:compatible|suitable|work|fit|support|use))?(?: (?:with|on|for|in))? {OTHER_MACHINE}\b"
+    rf"(?!(?: machines?)?\s*(?:,\s*)?(?:and|or|nor|&|/)\s*(?:nespresso[®*™\s-]+)?original(?:line)?\b)"
     rf"|\b{OTHER_MACHINE}(?: machines)?(?: is| are)? (?:excluded|unsupported|incompatible|not (?:compatible|supported))\b"
 )
 

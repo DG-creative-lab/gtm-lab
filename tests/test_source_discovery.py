@@ -228,7 +228,15 @@ def test_microdata_scope_and_out_of_stock():
     blocked = html.replace("</span></div>", shipping + "</span></div>").replace(
         "OutOfStock", "InStock"
     )
-    assert "Check UK market" in pp.facts(URL, blocked, TARGETS)["issues"]
+    for tag, expected in [
+        ('<meta itemprop="doesNotShip" content="true">', True),
+        ('<span itemprop="doesNotShip">true</span>', True),
+        ('<data itemprop="doesNotShip" value="true">Not available</data>', True),
+        ('<span itemprop="doesNotShip"><b>false</b></span>', False),
+        ('<data itemprop="doesNotShip" value="false">Available</data>', False),
+    ]:
+        sample = blocked.replace('<meta itemprop="doesNotShip" content="true">', tag)
+        assert ("Check UK market" in pp.facts(URL, sample, TARGETS)["issues"]) == expected
 
 
 def test_known_and_unsafe_links_never_reach_reader():
@@ -395,6 +403,8 @@ def test_identity_replay_stays_in_review():
     "denial",
     [
         "Nespresso Original is unsupported.",
+        "Not compatible with Nespresso Vertuo or Nespresso Original.",
+        "Not compatible with Nespresso Vertuo and Original machines.",
         "Nespresso OriginalLine machines are excluded.",
         "Doesn't work with Nespresso Original.",
         "Unsupported on Nespresso Original machines.",
@@ -419,6 +429,7 @@ def test_original_denials_keep_the_barcode_but_block_the_alternative(denial, sco
         "Nespresso Original, not Vertuo.",
         "No UK delivery fees on this item.",
         "No UK shipping charges on this item.",
+        "UK delivery excluded from our free shipping promotion. Standard UK shipping is available.",
     ],
 )
 def test_uk_delivery_costs_and_other_machine_exclusions_do_not_disqualify(scope, text):

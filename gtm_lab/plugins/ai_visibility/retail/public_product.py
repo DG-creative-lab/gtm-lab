@@ -181,7 +181,7 @@ def brand_hint(url, targets):
 
 
 class ProductMarkup(HTMLParser):
-    """Read explicit Schema.org meta/link properties within a single Product scope."""
+    """Read scoped Schema.org properties from markup attributes and element text."""
 
     VOID = frozenset(
         [
@@ -206,6 +206,7 @@ class ProductMarkup(HTMLParser):
         super().__init__()
         self.stack = []
         self.products = []
+        self.captures = []
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -240,35 +241,39 @@ class ProductMarkup(HTMLParser):
             ):
                 scope = {"@type": kind}
                 self.property(parent, prop, scope)
-        elif (
-            scope
-            and prop
-            in {
-                "url",
-                "name",
-                "description",
-                "price",
-                "priceCurrency",
-                "availability",
-                "gtin",
-                "gtin8",
-                "gtin12",
-                "gtin13",
-                "gtin14",
-                "eligibleQuantity",
-                "minValue",
-                "maxValue",
-                "value",
-                "doesNotShip",
-                "shippingDestination",
-                "addressCountry",
-                "identifier",
-                *REGION_FIELDS,
-            }
-            and tag in {"meta", "link"}
-        ):
-            value = a.get("content" if tag == "meta" else "href")
-            self.property(scope, prop, value)
+        elif scope and prop in {
+            "url",
+            "name",
+            "description",
+            "price",
+            "priceCurrency",
+            "availability",
+            "gtin",
+            "gtin8",
+            "gtin12",
+            "gtin13",
+            "gtin14",
+            "eligibleQuantity",
+            "minValue",
+            "maxValue",
+            "value",
+            "doesNotShip",
+            "shippingDestination",
+            "addressCountry",
+            "identifier",
+            *REGION_FIELDS,
+        }:
+            attribute = {
+                "meta": "content",
+                "link": "href",
+                "a": "href",
+                "data": "value",
+                "meter": "value",
+            }.get(tag)
+            if attribute:
+                self.property(scope, prop, a.get(attribute))
+            elif tag not in self.VOID:
+                self.captures.append((len(self.stack), scope, prop, []))
         if len(self.stack) > 256:
             raise ValueError("Nested markup limit")
         if tag not in self.VOID:
@@ -287,9 +292,18 @@ class ProductMarkup(HTMLParser):
         else:
             scope[prop] = value
 
+    def handle_data(self, data):
+        if self.captures and self.stack:
+            _, scope, _, chunks = self.captures[-1]
+            if self.stack[-1][1] is scope:
+                chunks.append(data)
+
     def handle_endtag(self, tag):
         if self.stack and self.stack[-1][0] == tag:
             self.stack.pop()
+            if self.captures and self.captures[-1][0] == len(self.stack):
+                _, scope, prop, chunks = self.captures.pop()
+                self.property(scope, prop, "".join(chunks).strip())
 
 
 def facts(url, html, targets):
