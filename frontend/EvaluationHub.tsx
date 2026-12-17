@@ -1,3 +1,4 @@
+import { RetrievalStudy } from "./plugins/ai_visibility/RetrievalStudy";
 import { BlindStudy } from "./plugins/ai_visibility/BlindStudy";
 import { FeedbackStudy } from "./plugins/ai_visibility/FeedbackStudy";
 import { useState } from "react";
@@ -147,6 +148,7 @@ export function EvaluationHub({
       <div className="evalViews hubViews" role="group" aria-label="Evaluations">
         {[
           ["project", "Project runs"],
+          ["strategy", "Retrieval strategy"],
           ["blind", "Blind discovery"],
           ["feedback", "Lesson test"],
           ["challenge", "Terra challenges"],
@@ -157,7 +159,9 @@ export function EvaluationHub({
           </button>
         ))}
       </div>
-      {view === "blind" ? (
+      {view === "strategy" ? (
+        <RetrievalStudy />
+      ) : view === "blind" ? (
         <BlindStudy />
       ) : view === "feedback" ? (
         <FeedbackStudy />

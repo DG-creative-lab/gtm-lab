@@ -1,0 +1,180 @@
+{
+  "live": {
+    "product": "salt",
+    "eligible": 5,
+    "reference": "https://www.souschef.co.uk/collections/salt",
+    "selected": "refine",
+    "steps": [
+      {
+        "action": "search",
+        "reason": "Start with the product in the brief",
+        "added": 18,
+        "overlap": 0,
+        "gains": 3
+      },
+      {
+        "action": "category",
+        "reason": "Try a relevant shelf before repeating a keyword search",
+        "added": 5,
+        "overlap": 13,
+        "gains": 0
+      },
+      {
+        "action": "refine",
+        "reason": "Use the pack constraint to reduce overlap or noise",
+        "added": 6,
+        "overlap": 12,
+        "gains": 2
+      }
+    ],
+    "comparison": [
+      {
+        "action": "continue",
+        "distinct": 38,
+        "hits": 4,
+        "misses": [
+          "Marnoto Fleur De Sel with Oregano, 125g"
+        ]
+      },
+      {
+        "action": "refine",
+        "distinct": 29,
+        "hits": 5,
+        "misses": []
+      }
+    ],
+    "original": 5,
+    "observed": true
+  },
+  "replay": {
+    "product": "potato crisps",
+    "eligible": 6,
+    "reference": "https://www.souschef.co.uk/collections/crisps-tortilla-chips",
+    "selected": "continue",
+    "steps": [
+      {
+        "action": "search",
+        "reason": "Start with the product in the brief",
+        "added": 18,
+        "overlap": 0,
+        "gains": 2
+      },
+      {
+        "action": "category",
+        "reason": "Try a relevant shelf before repeating a keyword search",
+        "added": 10,
+        "overlap": 8,
+        "gains": 3
+      },
+      {
+        "action": "continue",
+        "reason": "A productive page still has cards outside the last batch",
+        "added": 14,
+        "overlap": 4,
+        "gains": 1
+      }
+    ],
+    "comparison": [
+      {
+        "action": "continue",
+        "distinct": 42,
+        "hits": 6,
+        "misses": []
+      },
+      {
+        "action": "page",
+        "distinct": 41,
+        "hits": 5,
+        "misses": [
+          "Bret's Mushroom Crisps, 125g"
+        ]
+      },
+      {
+        "action": "refine",
+        "distinct": 34,
+        "hits": 6,
+        "misses": []
+      }
+    ],
+    "original": 5,
+    "observed": false
+  },
+  "rows": [
+    {
+      "id": "EN0002",
+      "name": "Smoked Maldon Sea Salt - 125g",
+      "url": "https://www.souschef.co.uk/products/smoked-maldon-sea-salt?variant=39751910522938",
+      "pence": 380,
+      "step": 1,
+      "accepted": true
+    },
+    {
+      "id": "NT0107",
+      "name": "Belamandil Fleur De Sel, 125g",
+      "url": "https://www.souschef.co.uk/products/belamandil-fleur-de-sel",
+      "pence": 499,
+      "step": 1,
+      "accepted": true
+    },
+    {
+      "id": "NT0106",
+      "name": "Marnoto Fleur De Sel with Garlic, 125g",
+      "url": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel-with-garlic",
+      "pence": 499,
+      "step": 3,
+      "accepted": true
+    },
+    {
+      "id": "NT0104",
+      "name": "Marnoto Fleur De Sel with Piri-Piri, 125g",
+      "url": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel-with-piri-piri",
+      "pence": 560,
+      "step": 1,
+      "accepted": true
+    },
+    {
+      "id": "NT0105",
+      "name": "Marnoto Fleur De Sel with Oregano, 125g",
+      "url": "https://www.souschef.co.uk/products/marnoto-fleur-de-sel-with-oregano",
+      "pence": 490,
+      "step": 3,
+      "accepted": true
+    }
+  ],
+  "model": "gpt-6.1-terra",
+  "date": "2026-12-17",
+  "calls": 5,
+  "usage": {
+    "input": 7541,
+    "cached": 4040,
+    "output": 177
+  },
+  "seconds": 16.57,
+  "inspected": 11,
+  "admitted": {
+    "hits": 5,
+    "total": 5,
+    "judged": 5,
+    "precision": 1.0,
+    "lower_bound": 1.0,
+    "recall": 1.0,
+    "false_positives": [],
+    "missed": [],
+    "unknown": []
+  },
+  "unsupported": [],
+  "unknown": [
+    "DG0122"
+  ],
+  "failed": [],
+  "recheck": {
+    "held": [
+      "DG0122"
+    ],
+    "normalised": [
+      "BE0023",
+      "BP0023",
+      "BE0022"
+    ]
+  }
+}

@@ -1,15 +1,32 @@
 """Audit the adaptive trace and compare its observed outcomes to the fixed same-brief run."""
 
+from gtm_lab.plugins.ai_visibility.retail import selection
 from gtm_lab.plugins.ai_visibility.retail.adaptive import CARD_LIMIT, estimate
 from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit
 
 
 def validate(run):
-    if run["skill"] != "dd5ea3b848af4cf9d2c272a1f7b5ca88399df15fdaf33ae372417fd0442099d0":
+    selected = run.get("strategy") == "selector-v1"
+    brief = Brief.model_validate(run["brief"])
+    expected = (
+        "e71adb8fe0f3330a36f2a06675e7a3d7337ed8b679b13530f785fbc3702d98fb"
+        if selected
+        else "dd5ea3b848af4cf9d2c272a1f7b5ca88399df15fdaf33ae372417fd0442099d0"
+    )
+    if run["skill"] != expected:
         raise ValueError("Unexpected adaptive instructions")
     seen = set()
     offered = {}
-    for event in run["searches"]:
+    events = run["searches"]
+    for i, event in enumerate(events):
+        if selected:
+            move = selection.choose(brief, events[:i])
+            if move.action == "stop" or (
+                event.get("action"),
+                event["query"],
+                event.get("reason"),
+            ) != (move.action, move.query, move.reason):
+                raise ValueError("Route differs from selector decision")
         ids = set(event["ids"])
         if len(ids) != len(event["ids"]) or len(ids) > CARD_LIMIT:
             raise ValueError("Card budget or uniqueness failure")
@@ -18,14 +35,37 @@ def validate(run):
                 raise ValueError("Failed reads cannot supply evidence")
             continue
         query = event["query"]
-        if query.startswith("route-"):
+        if selected and event["action"] == "continue":
+            prev = events[i - 1]
+            if (
+                any(
+                    event.get(k) != prev.get(k)
+                    for k in ("source", "term", "page", "digest", "routes")
+                )
+                or event.get("offset") != prev.get("offset", 0) + len(prev["ids"])
+                or len(ids) != min(CARD_LIMIT, prev["withheld"])
+                or event["withheld"] != prev["withheld"] - len(ids)
+                or any(
+                    ids.intersection(earlier["ids"])
+                    for earlier in events[:i]
+                    if earlier.get("digest") == event.get("digest")
+                )
+            ):
+                raise ValueError("Invalid continuation")
+        elif query.startswith("route-"):
             route = offered.get(query)
             target = (
                 event["term"]
                 if event["source"] == "/search"
                 else event["source"].removeprefix("/collections/")
             )
-            if route != {"source": target, "page": event["page"]}:
+            kind = "search" if event["source"] == "/search" else "collection"
+            if (
+                not route
+                or route.get("kind", kind) != kind
+                or route["source"] != target
+                or route["page"] != event["page"]
+            ):
                 raise ValueError("Route was not offered")
         elif (
             event["source"] != "/search"
@@ -45,8 +85,11 @@ def validate(run):
             raise ValueError("Inconsistent page counts")
         offered = event["routes"]
         seen.update(ids)
-    checks = admit(Brief.model_validate(run["brief"]), run["pages"], run["pages"])
-    if estimate(run["searches"], run["pages"], checks) != run["coverage"]:
+    checks = admit(brief, run["pages"], run["pages"], policy=run["policy"])
+    coverage = estimate(events, run["pages"], checks)
+    if selected:
+        coverage["withheld"] = selection.sample(events)
+    if coverage != run["coverage"]:
         raise ValueError("Coverage does not follow from the recorded sample")
 
 

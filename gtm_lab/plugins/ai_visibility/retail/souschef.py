@@ -2,6 +2,7 @@
 
 import json
 import re
+from decimal import Decimal
 from hashlib import sha256
 from html import unescape
 from html.parser import HTMLParser
@@ -19,12 +20,16 @@ def search_url(query):
 
 
 def pack(name):
-    sizes = re.findall(r"\b(\d+)\s*g\b", name, re.IGNORECASE)
+    sizes = re.findall(r"(?<![\w.,])(\d+(?:\.\d+)?)\s*(kg|g)\b", name, re.IGNORECASE)
     if len(sizes) != 1 or re.search(
-        r"\d+\s*[x×]|multipack|bundle|trio|pack of|\d+\.\d+\s*g", name, re.IGNORECASE
+        r"\d+\s*[x×]|multipack|bundle|trio|pack of", name, re.IGNORECASE
     ):
         return ""
-    return sizes[0] + "g"
+    value, unit = sizes[0]
+    grams = Decimal(value) * (1000 if unit.lower() == "kg" else 1)
+    if not 0 < grams <= 1000000 or grams != grams.to_integral_value():
+        return ""
+    return f"{int(grams)}g"
 
 
 def product_url(url):

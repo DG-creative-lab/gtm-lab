@@ -48,7 +48,9 @@ def choose(brief, events):
         for code in next_pages:
             route = options[code]
             if (
-                route["source"] == (previous["term"] or previous["source"].split("/")[-1])
+                route.get("kind")
+                in (None, "search" if previous["source"] == "/search" else "collection")
+                and route["source"] == (previous["term"] or previous["source"].split("/")[-1])
                 and route["page"] == previous["page"] + 1
             ):
                 return Move(
@@ -69,6 +71,13 @@ class Session(adaptive.Session):
     def __init__(self, brief, **readers):
         super().__init__(brief, **readers)
         self._tail = {}
+
+    def _merge(self, event, rows, withheld):
+        result = super()._merge(event, rows, withheld)
+        # A query and a collection slug can be identical, even on the same page number.
+        for code, route in event["routes"].items():
+            route["kind"] = "search" if self.routes[code][1] == "/search" else "collection"
+        return result
 
     def _remember(self, nav):
         # Keep unexposed rows local to this session. They cannot grant inspection rights.

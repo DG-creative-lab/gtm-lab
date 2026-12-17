@@ -28,7 +28,21 @@ def frozen(path, expected):
 
 def score(run):
     second = run["brief"].get("retailer") == "Sous Chef UK"
-    if second:
+    salt = run["brief"].get("product") == "salt"
+    if salt:
+        if (run.get("strategy"), run.get("mode")) != ("selector-v1", "live") or run.get(
+            "policy"
+        ) not in {"v2", "v3"}:
+            raise ValueError("Expected frozen live selector study")
+        brief = frozen(
+            BRIEF.with_name("blind-salt.json"),
+            "eabd146c1b023d8d89332a97f3f335c41a8753ee1eafd09956055140ca266bbb",
+        )
+        gold = frozen(
+            ROOT / "evaluations/strategy/reference.json",
+            "e8e1faa8db29e26d1da9067f54d6895867c14e29f13678d97bf7c808d4abb2c0",
+        )
+    elif second:
         if run.get("mode") != "live" or run.get("policy") != "v2":
             raise ValueError("Expected live collection with updated verification")
         brief = frozen(
@@ -52,7 +66,7 @@ def score(run):
         or len(run["pages"]) > MAX_PAGES
     ):
         raise ValueError("Discovery exceeded the budget")
-    if run.get("strategy") == "adaptive" or "coverage" in run:
+    if run.get("strategy") in ("adaptive", "selector-v1") or "coverage" in run:
         adaptive.validate(run)
     if run.get("mode") == "saved-search":
         term, digest, hits = snapshot(

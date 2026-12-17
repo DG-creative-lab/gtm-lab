@@ -2,6 +2,8 @@
 
 [Open the comparison](http://127.0.0.1:8774/?evaluation=blind) · [Frozen protocol](../evaluations/blind/sous-chef/adaptive.md) · [Agent instructions](../gtm_lab/plugins/ai_visibility/retail/ADAPTIVE.md) · [Live trace](../evaluations/blind/sous-chef/adaptive.json)
 
+The [strategy selector follow-up](retrieval-strategy.md) tests when to continue a shelf and when to refine a query.
+
 ## Outcome on 17 December 2026
 
 The agent recovered [Bret’s Garlic & Parsley Butter](https://www.souschef.co.uk/products/brets-garlic-parsley-butter-crisps) at £4.50 on its second read, inspected the exact 125g listing and recommended it. It missed [Bret’s Mushroom](https://www.souschef.co.uk/products/brets-mushroom-crisps). Four other verified offers appeared in both selections.

@@ -92,11 +92,17 @@ def reasons(brief, page, *, policy="v2"):
             or not re.match(r"potato(?:es)?\b", page["ingredients"], re.IGNORECASE)
         ):
             problems.append("Check potato crisps")
+    elif policy == "v3" and brief.product.casefold() == "salt":
+        first = page["ingredients"].split(",")[0].casefold()
+        if not re.search(r"\b(?:salt|fleur de sel|sel marin)\b", first) or re.search(
+            r"\b(?:kit|gift set|multipack|with salt)\b", page["name"], re.IGNORECASE
+        ):
+            problems.append("Check culinary salt as the main product")
     return problems
 
 
 def admit(brief, selected, pages, *, policy="v2"):
-    if policy not in ("v1", "v2"):
+    if policy not in ("v1", "v2", "v3"):
         raise ValueError("Unsupported verification version")
     return {sku: reasons(brief, pages.get(sku), policy=policy) for sku in dict.fromkeys(selected)}
 
@@ -121,8 +127,9 @@ async def investigate(brief, model, session=None):
     instructions = (SKILL.with_name("SELECTION.md") if selector else skill).read_text()
     calls = []
     start = monotonic()
+    policy = "v3" if brief.product.casefold() == "salt" else "v2"
     record = {
-        "policy": "v2",
+        "policy": policy,
         "mode": "saved-search" if session.archive else "live",
         "started": datetime.now(UTC).isoformat(),
         "brief": brief.model_dump(),
@@ -158,7 +165,7 @@ async def investigate(brief, model, session=None):
         record.update(
             selected=choice.selected_ids,
             limitations=choice.limitations,
-            admission=admit(brief, choice.selected_ids, session.pages),
+            admission=admit(brief, choice.selected_ids, session.pages, policy=policy),
         )
         if session.searches and any(p.get("digest") for p in session.pages.values()):
             record["status"] = "complete"
@@ -167,7 +174,9 @@ async def investigate(brief, model, session=None):
     if adaptive_run:
         record["strategy"] = "adaptive"
         record["coverage"] = adaptive.estimate(
-            session.searches, session.pages, admit(brief, session.pages, session.pages)
+            session.searches,
+            session.pages,
+            admit(brief, session.pages, session.pages, policy=policy),
         )
     if selector:
         record["strategy"] = "selector-v1"
