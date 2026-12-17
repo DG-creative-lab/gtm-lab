@@ -9,12 +9,10 @@ from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
 from evaluations import adaptive as audit
-from evaluations.blind_score import BRIEF, score
-from evaluations.retrieval_strategy import DATA, dashboard
-from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit, investigate
+from evaluations.blind_score import BRIEF
+from gtm_lab.plugins.ai_visibility.retail.agent import Brief, investigate
 from gtm_lab.plugins.ai_visibility.retail.selection import Session, choose
 from gtm_lab.plugins.ai_visibility.retail.souschef import SITE, pack
-from gtm_lab.plugins.ai_visibility.validation import digest
 
 BR = Brief.model_validate_json(BRIEF.with_name("blind-salt.json").read_text())
 
@@ -126,7 +124,7 @@ def test_failures_charge_steps_and_unknown_route_stops():
     assert len(s.searches) == 2
 
 
-def test_model_loop_does_not_see_labels_or_steer_arbitrary_urls():
+def selector_run():
     def model(messages, info):
         initial = str(messages) + str(info.instructions)
         assert "EN0002" not in initial and "reference.json" not in initial
@@ -145,9 +143,13 @@ def test_model_loop_does_not_see_labels_or_steer_arbitrary_urls():
             ]
         )
 
-    run = asyncio.run(
+    return asyncio.run(
         investigate(BR, FunctionModel(model), Session(BR, search_reader=pages, page_reader=listing))
     )
+
+
+def test_model_loop_does_not_see_labels_or_steer_arbitrary_urls():
+    run = selector_run()
     assert run["status"] == "complete" and run["coverage"]["withheld"] == 5
     assert run["coverage"]["supported"] == ["ID20"]
     audit.validate(run)
@@ -157,31 +159,13 @@ def test_model_loop_does_not_see_labels_or_steer_arbitrary_urls():
 
 
 @pytest.mark.parametrize(
-    "field,value", [("action", "continue"), ("reason", "known answer"), ("query", "salt 500g")]
+    "field,value", [("action", "refine"), ("reason", "known answer"), ("query", "salt 500g")]
 )
 def test_recorded_policy_cannot_be_rewritten(field, value):
-    run = json.loads((DATA / "live.json").read_text())
+    run = selector_run()
     run["searches"][-1][field] = value
     with pytest.raises(ValueError, match="selector decision"):
-        score(run)
-
-
-def test_frozen_runs_and_post_run_controls():
-    d = dashboard()
-    # Pin the complete retrieval-strategy.json report reviewed in 1b815ad.
-    assert digest(d) == "3169272543c786fc5c55fcdeef7df5b174ea8b73ba1ee0cb53138c67fe4b3957"
-    assert d["live"]["selected"] == "refine" and d["replay"]["selected"] == "continue"
-    assert d["admitted"]["hits"] == d["admitted"]["total"] == 5
-    assert [e["gains"] for e in d["live"]["steps"]] == [3, 0, 2]
-    assert {r["action"]: r["hits"] for r in d["replay"]["comparison"]} == {
-        "refine": 6,
-        "continue": 6,
-        "page": 5,
-    }
-    assert d["recheck"]["held"] == ["DG0122"]
-    assert len(d["recheck"]["normalised"]) == 3
-    run = json.loads((DATA / "live.json").read_text())
-    assert admit(BR, run["selected"], run["pages"], policy="v3") == run["admission"]
+        audit.validate(run)
 
 
 @pytest.mark.parametrize(

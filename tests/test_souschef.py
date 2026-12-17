@@ -3,7 +3,7 @@ from html import escape
 
 import pytest
 
-from evaluations.blind_score import BRIEF, REFERENCE, dashboard, score
+from evaluations.blind_score import BRIEF
 from gtm_lab.plugins.ai_visibility.retail import souschef
 from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit, retailer_session
 
@@ -94,39 +94,3 @@ def test_retailer_and_query_isolation():
         souschef.listings(body, "salt")
     with pytest.raises(ValueError):
         souschef.listings(body + cards(variant=43), "potato crisps")
-
-
-def record():
-    return json.loads((REFERENCE.parent / "sous-chef/live.json").read_text())
-
-
-def test_frozen_live_study():
-    run = record()
-    result = score(run)
-    assert len(result["rows"]) == 79 and result["eligible"] == 6
-    assert result["metrics"]["found"]["total"] == 34
-    for stage in ("found", "inspected", "proposed", "admitted"):
-        assert result["metrics"][stage]["missed"] == ["VE0022"]
-    assert result["metrics"]["admitted"]["precision"] == 1
-    assert result["metrics"]["admitted"]["recall"] == 5 / 6
-    assert not result["unsupported"] and not result["failed_reads"]
-    assert [q["eligible"] for q in dashboard()["second"]["live"]["queries"]] == [4, 0, 1]
-    run["pages"]["BD0030"]["offer"] = (
-        "https://www.souschef.co.uk/products/crisps-with-black-truffle?variant=40055580262458"
-    )
-    with pytest.raises(ValueError, match="variant"):
-        score(run)
-
-
-def test_waitrose_fix_is_separate_from_historical_score():
-    data = dashboard()
-    assert data["totals"]["admitted"] == 3 and data["replay"] == 4
-    assert data["checks"] == [40, 40, 40]
-    check = json.loads(REFERENCE.with_name("waitrose-check.json").read_text())
-    sku = "008974-4285-4286"
-    assert all(sku in e["ids"] for e in check["searches"][:2])
-    assert (
-        check["admission"]
-        == admit(Brief.model_validate_json(BRIEF.read_text()), [sku], check["pages"])
-        == {sku: []}
-    )

@@ -1,8 +1,9 @@
-"""Audit the adaptive trace and compare its observed outcomes to the fixed same-brief run."""
+"""Validate the decisions, budgets and reported coverage of an adaptive discovery run."""
 
 from gtm_lab.plugins.ai_visibility.retail import selection
 from gtm_lab.plugins.ai_visibility.retail.adaptive import CARD_LIMIT, estimate
 from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit
+from gtm_lab.plugins.ai_visibility.retail.waitrose import MAX_PAGES, MAX_SEARCHES
 
 
 def validate(run):
@@ -18,6 +19,13 @@ def validate(run):
     seen = set()
     offered = {}
     events = run["searches"]
+    if (
+        not 1 <= len(run["calls"]) <= 5
+        or len(events) + len(run["inspections"]) > 5
+        or len(events) > MAX_SEARCHES
+        or len(run["pages"]) > MAX_PAGES
+    ):
+        raise ValueError("Discovery exceeded the budget")
     for i, event in enumerate(events):
         if selected:
             move = selection.choose(brief, events[:i])
@@ -91,74 +99,3 @@ def validate(run):
         coverage["withheld"] = selection.sample(events)
     if coverage != run["coverage"]:
         raise ValueError("Coverage does not follow from the recorded sample")
-
-
-def compare(baseline, study, original, current):
-    if study.get("strategy") != "adaptive" or any(
-        study[k] != baseline[k] for k in ("model", "policy", "brief", "mode")
-    ):
-        raise ValueError("Unmatched discovery runs")
-    eligible = {r["id"] for r in current["rows"] if not r["exclude"]}
-    previous = {r["id"] for r in original["rows"] if r["admitted"]}
-    now = {r["id"] for r in current["rows"] if r["admitted"]}
-
-    def costs(run, scored):
-        m = scored["metrics"]
-        return {
-            "requests": len(run["calls"]),
-            "reads": len(run["searches"]),
-            "cards": sum(len(e["ids"]) for e in run["searches"]),
-            "distinct": m["found"]["total"],
-            "inspected": len(run["pages"]),
-            "accepted": m["admitted"]["hits"],
-            "precision": m["admitted"]["precision"],
-            "recall": m["admitted"]["recall"],
-            "seconds": run["seconds"],
-            "tokens": scored["usage"],
-        }
-
-    events = study["searches"]
-    rows = []
-    seen = set()
-    for e in events:
-        fresh = set(e["ids"]) - seen
-        source = e["term"] or e["source"].split("/")[-1].replace("-", " ")
-        rows.append(
-            {
-                "source": source,
-                "page": e["page"],
-                "added": len(fresh),
-                "overlap": e["overlap"],
-                "candidates": e["new_candidates"],
-                "matches": len(fresh & eligible),
-                "withheld": e["withheld"],
-            }
-        )
-        seen.update(fresh)
-    # Retrospective retrieval only. Never reuse the baseline agent's decisions.
-    prefix = {sku for e in events[:2] for sku in e["ids"]}
-    swaps = [
-        {"term": e["query"], "hits": len((prefix | set(e["ids"])) & eligible)}
-        for e in baseline["searches"]
-        if not any(e["query"] == a["term"] for a in events[:2])
-    ]
-    return {
-        "previous": costs(baseline, original),
-        "current": costs(study, current),
-        "coverage": study["coverage"],
-        "eligible": len(eligible),
-        "steps": rows,
-        "swaps": swaps,
-        "remaining": len(events[-1]["routes"]),
-        "rows": [
-            {
-                "name": r["name"],
-                "url": r.get("offer", r["url"]),
-                "before": r["id"] in previous,
-                "after": r["id"] in now,
-                "seen": r["found"],
-            }
-            for r in current["rows"]
-            if not r["exclude"]
-        ],
-    }

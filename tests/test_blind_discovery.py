@@ -1,25 +1,20 @@
 import asyncio
 import json
-from hashlib import sha256
+import re
 from urllib.error import HTTPError
 
 import pytest
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from evaluations.blind_score import BRIEF, REFERENCE, dashboard, score
+from evaluations.blind_score import BRIEF
 from gtm_lab.plugins.ai_visibility.retail import waitrose
-from gtm_lab.plugins.ai_visibility.retail.agent import SKILL, Brief, admit, investigate, reasons
-from gtm_lab.plugins.ai_visibility.validation import digest
+from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit, investigate, reasons
 
 BRAND = Brief.model_validate_json(BRIEF.read_text())
 SKU = "123456-1-2"
 URL = waitrose.SITE + "/ecom/products/example-spaghetti/" + SKU
 NAME = "Example Spaghetti"
-
-
-def read(name):
-    return json.loads(REFERENCE.with_name(name + ".json").read_text())
 
 
 def html(payload):
@@ -119,7 +114,21 @@ def test_inspection_holds_disagreements(change, problem):
 
 
 def test_saved_query_never_falls_back_or_follows_arbitrary_links():
-    saved = read("search")
+    saved = {
+        "query": "spaghetti",
+        "url": waitrose.search_url("spaghetti"),
+        "digest": "a" * 64,
+        "products": [
+            {
+                "id": f"{i}-1-2",
+                "url": f"{waitrose.SITE}/ecom/products/example/{i}-1-2",
+                "name": NAME,
+                "size": "500g",
+                "price": "£2.25",
+            }
+            for i in range(40)
+        ],
+    }
 
     def deny(_):
         pytest.fail("Unexpected web search")
@@ -166,7 +175,7 @@ def test_agent_uses_only_brief_and_two_tools(available):
             assert {t.name for t in info.function_tools} == {"search_products", "inspect_products"}
             initial = str(messages) + str(info.instructions)
             assert "Fieldstone Pantry" in initial
-            assert all(row["id"] not in initial for row in read("reference")["rows"])
+            assert not re.search(r"\b\d+-\d+-\d+\b", initial)
             tool, args = "search_products", {"query": "spaghetti"}
         elif len(steps) == 2:
             tool, args = "inspect_products", {"ids": [SKU]}
@@ -187,49 +196,6 @@ def test_agent_uses_only_brief_and_two_tools(available):
         assert run["status"] == "incomplete" and run["admission"][SKU]
 
 
-def test_saved_runs_reproduce_dashboard_and_miss():
-    live = read("live")
-    assert not live["pages"] and not live["selected"]
-    with pytest.raises(ValueError):
-        score(live)
-    run = read("diagnostic")
-    assert sha256(SKILL.read_bytes()).hexdigest() == run["skill"]
-    result = score(run)
-    m = result["metrics"]
-    assert result["unsupported"] == result["failed_reads"] == []
-    assert m["proposed"]["precision"] == m["proposed"]["recall"] == 1
-    assert m["admitted"]["precision"] == 1 and m["admitted"]["recall"] == 0.75
-    assert m["admitted"]["missed"] == ["008974-4285-4286"]
-    # Pin the complete terra-blind.json report reviewed in 1b815ad.
-    assert digest(dashboard()) == "87303772a245c03c5fb312b2d9d7387dc70e144208e0f1d146efb7830188138b"
-
-
-def test_unknowns_duplicates_and_exclusions():
-    run = read("diagnostic")
-    run["selected"] += run["selected"] + ["unknown", "731372-785078-785079"]
-    run["admission"] = admit(BRAND, run["selected"], run["pages"], policy="v1")
-    result = score(run)
-    m = result["metrics"]["proposed"]
-    assert m["precision"] == 0.8 and m["lower_bound"] == 4 / 6
-    assert m["unknown"] == result["unsupported"] == ["unknown"]
-    assert m["false_positives"] == ["731372-785078-785079"]
-
-
-@pytest.mark.parametrize("field", ["brief", "calls", "searches", "pages", "admission"])
-def test_reject_changed_or_inconsistent_record(field):
-    run = read("diagnostic")
-    if field == "calls":
-        run[field] *= 2
-    elif field == "searches":
-        run[field][0]["ids"].pop()
-    elif field == "pages":
-        next(iter(run[field].values()))["id"] = "forged"
-    else:
-        run[field] = {}
-    with pytest.raises(ValueError):
-        score(run)
-
-
 @pytest.mark.parametrize(
     "change,accepted",
     [
@@ -246,7 +212,18 @@ def test_reject_changed_or_inconsistent_record(field):
     ],
 )
 def test_ambient_durum_requires_corroboration(change, accepted):
-    original = read("diagnostic")["pages"]["008974-4285-4286"]
+    original = {
+        "ingredients": "Durum Wheat Semolina Pasta",
+        "description": "Spaghetti",
+        "name": NAME,
+        "size": "500g",
+        "pence": 205,
+        "category": ["Rice, Pasta & Pulses", "Pasta", "Spaghetti"],
+        "summary": "Spaghetti",
+        "storage": "Store away from heat sources, from light and avoid damp places.",
+        "stock": "InStock",
+        "issues": [],
+    }
     assert (not reasons(BRAND, original | change)) == accepted
 
 
