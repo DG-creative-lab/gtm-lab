@@ -11,6 +11,7 @@ from .evaluators.coverage import coverage
 from .feedback import workspace_board
 from .merchant import readiness, revision
 from .planning import execution_plan
+from .protocols import overview as protocol_overview
 from .routing import route
 from .tools.registry import bind
 
@@ -53,6 +54,7 @@ class Visibility:
         return {
             "tasks": tasks(self.study),
             "discovery": board,
+            "protocols": protocol_overview(self.study.merchant),
             "merchant": readiness(self.study),
             "competition": intelligence(self.study, entries, board["feedback"]),
             "campaign": self.study.data.model_dump(mode="json"),

@@ -1,3 +1,4 @@
+import { Protocols } from "./plugins/ai_visibility/Protocols";
 import { Merchant } from "./plugins/ai_visibility/Merchant";
 import { Competition } from "./plugins/ai_visibility/Competition";
 import { Campaign, downloadCampaign } from "./campaign";
@@ -44,6 +45,7 @@ import {
   ClipboardList,
   Scale,
   Store,
+  Network,
   ArrowLeft,
   Plus,
   Copy,
@@ -54,6 +56,7 @@ type Page =
   | "Evaluation"
   | "Chat"
   | "Digital coverage"
+  | "Commerce protocols"
   | "Merchant readiness"
   | "Competitors"
   | "Product matching"
@@ -134,6 +137,7 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
+          {a.protocols && <Protocols data={a.protocols} />}
           {a.merchant && <Merchant data={a.merchant} />}
           {a.competition && (
             <Competition
@@ -328,6 +332,7 @@ function App() {
       if (recordSlot) params.set("response", recordSlot);
     }
     if (page === "Product matching") params.set("products", "1");
+    if (page === "Commerce protocols") params.set("protocols", "1");
     if (page === "Merchant readiness") params.set("merchant", "1");
     if (page === "Competitors") params.set("competitors", "1");
     if (page === "Digital coverage") params.set("discovery", "1");
@@ -410,37 +415,34 @@ function App() {
         const params = new URLSearchParams(window.location.search);
         const savedResponse =
           init && params.has("responses") ? params.get("response") || "" : "";
-        if (savedResponse) landing = "Capture queue";
-        go(
-          init && new URLSearchParams(window.location.search).has("evaluation")
-            ? "Evaluation"
-            : init &&
-                next.merchant &&
-                next.project.active &&
-                new URLSearchParams(window.location.search).has("merchant")
-              ? "Merchant readiness"
-              : init &&
-                  next.competition &&
-                  next.project.active &&
-                  new URLSearchParams(window.location.search).has("competitors")
-                ? "Competitors"
-                : init &&
-                    Object.keys(next.tasks).length &&
-                    new URLSearchParams(window.location.search).has("responses")
-                  ? "Capture queue"
-                  : init &&
-                      next.discovery.identity &&
-                      new URLSearchParams(window.location.search).has(
-                        "products",
-                      )
-                    ? "Product matching"
-                    : init &&
-                        new URLSearchParams(window.location.search).has(
-                          "discovery",
-                        )
-                      ? "Digital coverage"
-                      : landing,
-        );
+        let destination: Page = savedResponse ? "Capture queue" : landing;
+        if (init) {
+          if (params.has("evaluation")) destination = "Evaluation";
+          else if (
+            next.project.active &&
+            next.protocols &&
+            params.has("protocols")
+          )
+            destination = "Commerce protocols";
+          else if (
+            next.project.active &&
+            next.merchant &&
+            params.has("merchant")
+          )
+            destination = "Merchant readiness";
+          else if (
+            next.project.active &&
+            next.competition &&
+            params.has("competitors")
+          )
+            destination = "Competitors";
+          else if (Object.keys(next.tasks).length && params.has("responses"))
+            destination = "Capture queue";
+          else if (next.discovery.identity && params.has("products"))
+            destination = "Product matching";
+          else if (params.has("discovery")) destination = "Digital coverage";
+        }
+        go(destination);
         setRecordSlot(savedResponse);
         if (
           init &&
@@ -840,6 +842,19 @@ function App() {
               <Store /> Merchant readiness
             </button>
           )}
+          {active && data.protocols && (
+            <button
+              className={
+                "row " + (page === "Commerce protocols" ? "selected" : "")
+              }
+              onClick={() => {
+                go("Commerce protocols");
+                void load(pid, thread);
+              }}
+            >
+              <Network /> Commerce protocols
+            </button>
+          )}
           {hasPlan && (
             <button
               className={
@@ -1149,6 +1164,20 @@ function App() {
                 ) : (
                   <p>Activate AI Visibility to explore sources.</p>
                 ))}
+              {page === "Commerce protocols" &&
+                active &&
+                data.protocols &&
+                data.merchant && (
+                  <Protocols
+                    key={pid}
+                    project={pid}
+                    data={data.protocols}
+                    revision={data.merchant.revision}
+                    refresh={() => load(pid, thread)}
+                    merchant={() => go("Merchant readiness")}
+                    ask={() => fresh(requests.inspect_commerce_protocols)}
+                  />
+                )}
               {page === "Merchant readiness" && active && data.merchant && (
                 <Merchant
                   key={pid}

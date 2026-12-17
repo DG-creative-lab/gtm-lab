@@ -8,6 +8,7 @@ from .discovery import supported
 from .feedback import destination, reconcile
 from .identity import listings
 from .merchant_pages import HOUSE, TASTER, TORRIE, landing, visible_selection
+from .protocols import link_note, selection_note, snapshot
 from .uk_scan import response_product
 
 REVIEW_DATE = "2026-12-17"
@@ -352,6 +353,16 @@ def hypotheses(study, entries, feedback, rows, items):
                     + landing(study.merchant)
                     + " "
                     + visible_selection(study.merchant)
+                )
+                probe = snapshot(study.merchant)
+                evidence += (
+                    " "
+                    + probe["checked"][:10]
+                    + " · Grind UCP. "
+                    + selection_note(probe)
+                    + " "
+                    + link_note(probe)
+                    + " The assistant’s retrieval path is unknown."
                 )
                 mismatch = (study.merchant.get("browser") or {}).get("variant") in (
                     "House",

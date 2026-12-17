@@ -55,6 +55,7 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  protocols?: import("./plugins/ai_visibility/Protocols").ProtocolData;
   merchant?: import("./plugins/ai_visibility/Merchant").MerchantData;
   competition?: CompetitionData;
   matches?: string[];
@@ -125,6 +126,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  protocols: import("./plugins/ai_visibility/Protocols").ProtocolData | null;
   merchant: import("./plugins/ai_visibility/Merchant").MerchantData | null;
   competition: CompetitionData | null;
   tasks: Record<string, import("./plugins/ai_visibility/Responses").Task>;

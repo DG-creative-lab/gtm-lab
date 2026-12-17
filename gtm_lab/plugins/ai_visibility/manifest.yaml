@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 10
+version: 11
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -36,6 +36,9 @@ skills:
   - id: shopper_simulation
     label: Shopper simulation
     description: Wording tests across evidence levels.
+  - id: commerce_protocols
+    label: Commerce protocols
+    description: Compare what the UK Grind UCP catalogue returns to an agent with product markup and visible selection.
   - id: merchant_readiness
     label: Merchant readiness
     description: Inspect product markup, purchase destinations and merchant export agreement for the two UK ten-packs.
@@ -94,6 +97,10 @@ tools:
     label: Check product sources
     description: Check current research evidence for a listing claim.
     skill: representation_analysis
+  - id: inspect_commerce_protocols
+    label: Inspect commerce protocols
+    description: Read the dated Grind UCP profile and four GB catalogue checks. Compare search, default product, blend selection and exact variant lookup against the website. Distinguish platform attribution.
+    skill: commerce_protocols
   - id: inspect_merchant_readiness
     label: Inspect merchant readiness
     description: Compare dated Grind and Torrié structured product data, variant URLs, HTML buy targets, UCP hints and supplied feed checks. Report unresolved evidence.

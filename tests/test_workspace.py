@@ -79,7 +79,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 16
+    assert len(data["tools"]) == 17
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -286,7 +286,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 17 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 18 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -348,9 +348,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 18
+    assert len(data["plugin"]["skills"]) == 19
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 16
+    assert len(data["tools"]) == 17
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -1884,3 +1884,56 @@ def test_visible_selection_is_independent_of_html(client):
     reply = events(send(client, new(client), "What is the visible blend?"))[-1]["result"]
     assert observation["inspection"] in reply["report"]["answer"]
     assert "Reproduce the mismatch" not in reply["report"]["answer"]
+
+
+def test_protocol_workspace_tool_and_refresh(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import protocols, ucp
+
+    before = client.get("/api/workspace").json()
+    evidence = before["protocols"]
+    assert evidence["checks"]["search"]["position"] == 9
+    assert evidence["checks"]["lookup"]["id"] == "40922412449849"
+    assert "regular House" in evidence["selection"]
+    assert "House Decaf URL" in str(evidence["rows"])
+    assert "checkout_url" not in json.dumps(evidence)
+    calls = []
+
+    def refresh():
+        calls.append("scan")
+        data = protocols.snapshot({})
+        data["origin"] = "Project check"
+        data["checks"]["selected"] = {"status": "Not advertised"}
+        return data
+
+    monkeypatch.setattr(ucp, "scan", refresh)
+    question = "Compare Grind’s UCP product data and variant URLs with the website"
+    result = events(send(client, new(client), question))[-1]["result"]
+    assert result["skills"][0]["id"] == "commerce_protocols"
+    assert result["report"]["protocols"] == evidence and not calls
+    path = "/api/projects/grind/merchant"
+    action = {"action": "protocol", "revision": before["merchant"]["revision"]}
+    assert client.post(path, json={**action, "url": "https://test.invalid"}).status_code == 422
+    assert not calls
+    updated = client.post(path, json=action)
+    assert updated.status_code == 200 and "protocol" not in updated.json()
+    assert updated.json()["revision"] != action["revision"]
+    assert client.post(path, json=action).status_code == 409
+    now = client.get("/api/workspace").json()
+    assert now["protocols"]["origin"] == "Project check"
+    assert "not both confirmed" in now["protocols"]["selection"]
+    assert now["merchant"]["browser"] == before["merchant"]["browser"]
+    assert now["merchant"]["feeds"] == before["merchant"]["feeds"]
+    for key in ("entries", "coverage", "discovery"):
+        assert now[key] == before[key]
+    result = events(send(client, new(client), question))[-1]["result"]
+    assert result["report"]["protocols"] == now["protocols"]
+    other = client.post("/api/projects", json={"name": "Separate", "template": "grind"}).json()[
+        "id"
+    ]
+    assert client.get("/api/workspace?project=" + other).json()["protocols"] == evidence
+    unsupported = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    assert client.get("/api/workspace?project=" + unsupported).json()["protocols"] is None
+    assert client.post(f"/api/projects/{unsupported}/merchant", json=action).status_code == 409
+    assert calls == ["scan"]

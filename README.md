@@ -24,7 +24,7 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | --- | --- | --- |
 | [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
 | [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Eighteen skills, sixteen read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Nineteen skills, seventeen read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
 **Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
@@ -76,6 +76,10 @@ Open [Competitors](http://127.0.0.1:8774/?competitors=1) for a UK Grind decaf pr
 ### Check product representation
 
 Open [Merchant readiness](http://127.0.0.1:8774/?merchant=1) to compare the UK Grind House Decaf and Torrié ten-packs. Inspect the product markup and HTML purchase targets, refresh the three public pages or compare authorised CSV and TSV exports. Ask **“Compare Grind and Torrié merchant readiness.”** The [guide](docs/merchant-readiness.md) includes a synthetic example and evidence limits.
+
+### Inspect an agent-facing catalogue
+
+Open [Commerce protocols](http://127.0.0.1:8774/?protocols=1) and ask **“What product data can an agent retrieve through Grind’s UCP catalogue?”** Compare a UK search with a default request, an explicit blend selection and an exact variant lookup. The [guide](docs/commerce-protocols.md) explains the test profile and how to repeat these reads. The default view works offline.
 
 ### Explore a possible intervention
 
