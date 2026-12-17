@@ -1,6 +1,7 @@
 """Reconcile a single UK decaf study. Listing and reference adapters own the facts."""
 
 from datetime import datetime, timedelta
+from types import MappingProxyType
 from typing import Literal
 
 from pydantic import AwareDatetime, Field, field_validator
@@ -25,8 +26,8 @@ class Listing(Value):
     brand: str = Field(min_length=1)
     gtin: str
     packs: tuple[int, ...]
-    original: bool
-    home: bool
+    original: bool = Field(strict=True)
+    home: bool = Field(strict=True)
     pence: int | None = Field(strict=True, gt=0)
     stock: Literal["InStock", "OutOfStock", "Unknown"]
     issues: tuple[str, ...]
@@ -128,14 +129,12 @@ class Evidence:
         if at.tzinfo is None:
             raise ValueError("Use a timezone-aware study date")
         self.at = at
-        self.listings = {p.key: p for p in listings}
-        self.references = {r.key: r for r in references}
+        self.listings = MappingProxyType({p.key: p for p in listings})
+        self.references = MappingProxyType({r.key: r for r in references})
         rows = [*listings, *references]
         if len(set(self.listings) | set(self.references)) != len(rows):
             raise ValueError("Repeated evidence handle")
-        if len({p.url for p in listings}) != len(listings) or len(
-            {r.source for r in references}
-        ) != len(references):
+        if len({p.url for p in listings} | {r.source for r in references}) != len(rows):
             raise ValueError("Supply one observation per source URL")
         for ref in references:
             if ref.target not in self.listings:
@@ -152,18 +151,28 @@ class Evidence:
         conflict = "Price conflict" in issues
         exact = item.packs == (10,)
         for other in shared:
-            if not exact or other.packs != (10,) or other.brand.casefold() != item.brand.casefold():
+            if not item.packs or not other.packs:
+                continue
+            if other.packs != item.packs or other.brand.casefold() != item.brand.casefold():
                 issues.append("Check conflicting brand or pack for this barcode")
                 conflict = True
-            elif other.digest != item.digest and host(other.url) != host(item.url):
+            elif exact and other.digest != item.digest and host(other.url) != host(item.url):
                 peers.append(other.key)
-        refs = [r for r in self.references.values() if r.target == key]
+        # A reference without a bound barcode stays attached to its original check.
+        refs = [
+            r
+            for r in self.references.values()
+            if r.target == key
+            or (r.target in peers and r.gtin == item.gtin and r.support != "held")
+        ]
         valid = [r for r in refs if current(r.observed, self.at)]
         approved = [r.key for r in valid if r.support == "confirmed"]
         restrictions = [r.key for r in valid if r.support == "conditional"]
         original = [key] if item.original else []
         if exact:
             original += approved
+        if len(valid) != len(refs) and not original:
+            issues.append("Refresh secondary guidance")
         if restrictions:
             issues.append("Check the shopper’s machine and any exceptions")
         if original:
