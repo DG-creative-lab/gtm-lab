@@ -3,6 +3,7 @@ name: PR checks
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -38,6 +39,7 @@ jobs:
           while IFS= read -r -d '' path; do
             case "$path" in
               README.md|docs/*) ;;
+              frontend/public/terra-*.json) backend=true; workspace=true ;;
               frontend/*|tests/smoke_workspace.py) workspace=true ;;
               tests/*|evaluations/*) backend=true ;;
               *) backend=true; workspace=true ;;

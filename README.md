@@ -43,7 +43,7 @@ Open [the local demo](http://127.0.0.1:8774/). It starts offline with its own da
 
 ### Pull request checks
 
-The [PR workflow](.github/workflows/pr-checks.yml) checks the candidate merge into main. Documentation-only changes skip dependency installation. Python test and evaluation changes run the Python suite. Frontend changes build and smoke-test the workspace. Backend runtime, Python dependency and shared configuration changes run both sets of checks.
+The [PR workflow](.github/workflows/pr-checks.yml) checks the candidate merge into main when a PR opens, updates, reopens or is edited. This includes retargeting to main. Documentation-only changes skip dependency installation. Python test and evaluation changes run the Python suite. Frontend changes build and smoke-test the workspace. Public evaluation snapshots, backend runtime, Python dependencies and shared configuration run both sets of checks.
 
 After dependencies are installed, run `make check` and then `make smoke` locally. The smoke test serves the compiled frontend from FastAPI, records and reopens a reviewed answer in temporary SQLite, and checks that the offline agent can find it. It uses synthetic data and needs no provider credentials.
 

@@ -25,4 +25,6 @@ check-frontend:
 	$(MAKE) build
 
 smoke:
+	.venv/bin/ruff check tests/smoke_workspace.py
+	.venv/bin/ruff format --check tests/smoke_workspace.py
 	.venv/bin/pytest -q tests/smoke_workspace.py
