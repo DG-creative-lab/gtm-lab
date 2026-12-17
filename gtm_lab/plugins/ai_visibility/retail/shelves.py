@@ -59,6 +59,10 @@ def objects(doc):
 
 def resolve_terms(offer, nodes, url):
     """Join only purchase terms defined on this page. Never retrieve an @id."""
+    if isinstance(offer, list) and len(offer) == 1:
+        offer = offer[0]
+    if not isinstance(offer, dict):
+        return {}
     by_id = {}
     for node in nodes:
         identifier = node.get("@id")
@@ -187,26 +191,21 @@ def schema_page(shop, hit, html):
     url = hit["url"]
     issues = []
     stock_in = ("http://schema.org/InStock", "https://schema.org/InStock")
+    nodes = list(objects(doc))
+    (p,) = [node for node in nodes if node.get("@type") == "Product" and "offers" in node]
+    offer = resolve_terms(p["offers"], nodes, url)
     if shop == "maxi":
-        p = graph(doc, "Product")
         sku = hit["id"].split(":")[1]
-        if p["sku"] != sku or p["offers"]["url"] != url:
+        if p["sku"] != sku or offer["url"] != url:
             raise ValueError("Wrong SKU")
         buttons = re.findall(r"<button\b[^>]*\badd-to-cart\b[^>]*>", html)
         if not any(f'data-pid="{sku}"' in b and "disabled" not in b for b in buttons):
             issues.append("Check order control")
-    else:
-        (p,) = [
-            obj
-            for raw in doc.schemas
-            if (obj := json.loads(raw)).get("@type") == "Product" and "offers" in obj
-        ]
-        if (
-            not re.fullmatch(re.escape(url) + r"\?variant=\d+", p["offers"]["url"])
-            or p["@id"] != urlsplit(url).path + "#product"
-        ):
-            raise ValueError("Wrong variant")
-    offer = resolve_terms(p["offers"], objects(doc), url)
+    elif (
+        not re.fullmatch(re.escape(url) + r"\?variant=\d+", offer["url"])
+        or p["@id"] != urlsplit(url).path + "#product"
+    ):
+        raise ValueError("Wrong variant")
     if p["url"] != url or p["name"] != hit["name"] or offer["@type"] != "Offer":
         raise ValueError("Product mismatch")
     if offer["priceCurrency"] != "GBP" or offer["availability"] not in stock_in:

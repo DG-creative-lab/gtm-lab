@@ -250,20 +250,19 @@ class ProductMarkup(HTMLParser):
                 parent["@type"] == "Product"
                 and (prop, kind) in {("offers", "Offer"), ("brand", "Brand")}
                 or parent["@type"] == "Offer"
-                and (
-                    (prop, kind) == ("shippingDetails", "OfferShippingDetails")
-                    or (prop, kind) == ("eligibleQuantity", "QuantitativeValue")
-                    or (
-                        prop == "priceSpecification"
-                        and kind in {"PriceSpecification", "UnitPriceSpecification"}
-                    )
-                    or (prop, kind) == ("eligibleTransactionVolume", "PriceSpecification")
-                    or (prop in REGION_FIELDS and kind in REGION_TYPES)
-                )
+                and prop == "priceSpecification"
+                and kind in {"PriceSpecification", "UnitPriceSpecification"}
                 or parent["@type"] in {"Offer", "PriceSpecification", "UnitPriceSpecification"}
                 and (
                     prop == "validForMemberTier"
-                    or (prop, kind) == ("referenceQuantity", "QuantitativeValue")
+                    or (prop, kind)
+                    in {
+                        ("eligibleQuantity", "QuantitativeValue"),
+                        ("referenceQuantity", "QuantitativeValue"),
+                        ("eligibleTransactionVolume", "PriceSpecification"),
+                        ("shippingDetails", "OfferShippingDetails"),
+                    }
+                    or (prop in REGION_FIELDS and kind in REGION_TYPES)
                 )
                 or parent["@type"] == "OfferShippingDetails"
                 and prop == "shippingDestination"
@@ -465,9 +464,7 @@ def facts(url, html, targets):
         issues.append("Check single ten-pack")
     if not original:
         issues.append("Check Original compatibility")
-    offer = p.get("offers")
-    if isinstance(offer, list) and len(offer) == 1:
-        offer = offer[0]
+    offer = shelves.resolve_terms(p.get("offers"), nodes, url)
     if (
         not isinstance(offer, dict)
         or offer.get("@type") != "Offer"
@@ -475,7 +472,6 @@ def facts(url, html, targets):
     ):
         issues.append("No single offer bound to this page")
         return row
-    offer = shelves.resolve_terms(offer, nodes, url)
     if offer.get("priceCurrency") == "GBP":
         try:
             row["pence"] = waitrose.pence(offer.get("price"))

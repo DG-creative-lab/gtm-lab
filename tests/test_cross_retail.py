@@ -804,6 +804,11 @@ def test_page_local_offer_terms(field, record, eligible):
         (unit_price(unitCode="MON", billingDuration="P1M"), False),
         (unit_price(unitText="per month"), False),
         (unit_price(billingIncrement=1), False),
+        (unit_price(eligibleQuantity={"minValue": 2}), False),
+        (unit_price(eligibleQuantity={"minValue": 1}), True),
+        (unit_price(eligibleTransactionVolume={"minPrice": 20}), False),
+        (unit_price(eligibleTransactionVolume={"minPrice": 5}), True),
+        (unit_price(eligibleRegion="IE"), False),
         (unit_price(unitCode="C62"), True),
         (unit_price(referenceQuantity={"value": 1, "unitText": "pack"}), True),
     ],
@@ -838,8 +843,31 @@ def test_linked_destination_on_linked_shipping_terms():
     check_purchase({}, {"shippingDetails": {"@id": "#terms"}}, False, records)
 
 
-def check_purchase(item_fields, terms, eligible, records=()):
+@pytest.mark.parametrize(
+    "terms,eligible",
+    [
+        ({}, True),
+        ({"priceSpecification": unit_price(eligibleQuantity={"@id": "#minimum"})}, False),
+        ({"shippingDetails": {"doesNotShip": True, "shippingDestination": "GB"}}, False),
+        (
+            {"priceSpecification": [unit_price(eligibleQuantity={"minValue": 2}), unit_price()]},
+            True,
+        ),
+    ],
+)
+def test_linked_offer_and_minimum(terms, eligible):
+    check_purchase({}, terms, eligible, [{"@id": "#minimum", "minValue": 2}], linked=True)
+
+
+def check_purchase(item_fields, terms, eligible, records=(), *, linked=False):
     from gtm_lab.plugins.ai_visibility.retail import source_discovery as src
+
+    def nodes(p):
+        if not linked:
+            return [p, *records]
+        offer = p["offers"]
+        p["offers"] = {"@id": "#purchase"}
+        return [p, {"@id": "#purchase", **offer}, *records]
 
     def read(url):
         if url not in (MAXI, DIRECT):
@@ -849,10 +877,10 @@ def check_purchase(item_fields, terms, eligible, records=()):
         p["offers"].update(terms)
         if url == MAXI:
             return (
-                schema({"@graph": [p, *records]})
+                schema({"@graph": nodes(p)})
                 + '<button class="add-to-cart" data-pid="123"></button>'
             )
-        return schema(p) + "".join(map(schema, records))
+        return "".join(map(schema, nodes(p)))
 
     s = cr.Session(BR, read)
     s.discover_retailers(list(SEARCH))
@@ -865,10 +893,21 @@ def check_purchase(item_fields, terms, eligible, records=()):
     item = product(url)
     item.update(item_fields)
     item["offers"].update(url=url, **terms)
-    alt = src.inspect(url, targets, lambda _: schema({"@graph": [item, *records]}))
+    alt = src.inspect(url, targets, lambda _: schema({"@graph": nodes(item)}))
     result = src.report([alt], targets)
     assert result["matched"] == [code]
     assert result["alternatives"] == ([code] if eligible else [])
+
+
+@pytest.mark.parametrize("shop,url", [(IDS[0], MAXI), (IDS[1], DIRECT)])
+def test_linked_offer_must_still_match_the_listing(shop, url):
+    p = product(url)
+    offer = p["offers"]
+    offer.update({"@id": "#purchase", "url": url + "?variant=wrong"})
+    p["offers"] = {"@id": "#purchase"}
+    hit = {"name": NAME, "id": shop, "url": url, "price": "£5.99"}
+    with pytest.raises(ValueError, match="Wrong SKU|Wrong variant"):
+        cr.verify(BR, hit, schema({"@graph": [p, offer]}))
 
 
 @pytest.mark.parametrize("shop,url", [(IDS[0], MAXI), (IDS[1], DIRECT)])

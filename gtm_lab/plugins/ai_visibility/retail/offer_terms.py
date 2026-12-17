@@ -396,6 +396,18 @@ def public_price(spec, now):
     return "validForMemberTier" not in spec and pack_rate(spec) and current_offer(spec, now)
 
 
+def eligible_spec(spec, pence, now):
+    text = offer_copy(spec)
+    return (
+        public_price(spec, now)
+        and ("eligibleQuantity" not in spec or allows_one_box(spec["eligibleQuantity"]))
+        and basket_allowed(spec, text, pence)
+        and allows_uk(spec, text)
+        and one_off_price(text, pence)
+        and not SUBSCRIPTION_REQUIRED.search(text)
+    )
+
+
 def available_price(offer, pence, now):
     if not public_price(offer, now):
         return False
@@ -421,11 +433,11 @@ def available_price(offer, pence, now):
         else:
             # Terms without an amount can restrict the offer, but cannot
             # establish a second, unrestricted price.
-            if not public_price(spec, now):
+            if not eligible_spec(spec, pence, now):
                 return False
             continue
         matched = True
-        if public_price(spec, now):
+        if eligible_spec(spec, pence, now):
             available = True
     return not matched or available
 

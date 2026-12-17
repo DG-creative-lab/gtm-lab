@@ -234,6 +234,11 @@ def test_microdata_scope_and_out_of_stock():
             'itemtype="https://schema.org/QuantitativeValue"><meta itemprop="value" content="100">'
             '<meta itemprop="unitCode" content="GRM"></span></span>'
         ),
+        (
+            '<span itemprop="priceSpecification" itemscope itemtype="https://schema.org/UnitPriceSpecification">'
+            '<meta itemprop="price" content="2.87"><span itemprop="eligibleQuantity" itemscope '
+            'itemtype="https://schema.org/QuantitativeValue"><meta itemprop="minValue" content="2"></span></span>'
+        ),
         '<time itemprop="validFrom" datetime="2099-01-01">Later</time>',
         '<meta itemprop="priceValidUntil" content="2020-01-01">',
         (
