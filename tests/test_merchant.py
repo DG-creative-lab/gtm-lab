@@ -210,6 +210,9 @@ def test_torrie_pack_records_can_span_flight_chunks(binary):
         "2 boxes, 10 pods each",
         "10 pods per box (2 boxes)",
         "Two boxes with 10 pods each",
+        "Two 10-pod boxes",
+        "2 10-pod boxes",
+        "2 10‑pod boxes",
     ],
 )
 def test_torrie_rejects_a_multipack_even_with_single_box_storefront_data(quantity):
@@ -217,17 +220,27 @@ def test_torrie_rejects_a_multipack_even_with_single_box_storefront_data(quantit
     assert "error" in pages.inspect("torrie", html(item) + torrie_payload(item))
 
 
+@pytest.mark.parametrize("quantity", ["10-pod box", "One 10‑pod box", "1 10-pod box"])
+def test_torrie_accepts_a_single_box_with_a_pod_count(quantity):
+    item = {**torrie_item(), "name": f"Decaf Pods — {quantity}"}
+    assert pages.inspect("torrie", html(item))["price"] == "4.49"
+
+
 @pytest.mark.parametrize(
-    ("quantity", "multipack"),
+    ("quantity", "multipack", "single_box"),
     [
-        ("2 × 10 pods", ""),
-        ("2 boxes, 10 pods each", ""),
-        ("10 pods", "2"),
-        ("1 × 10 pods", ""),
-        ("1 box, 10 pods", ""),
+        ("2 × 10 pods", "", False),
+        ("2 boxes, 10 pods each", "", False),
+        ("Two 10-pod boxes", "", False),
+        ("2 10-pod boxes", "", False),
+        ("10 pods", "2", False),
+        ("1 × 10 pods", "", True),
+        ("1 box, 10 pods", "", True),
+        ("One 10‑pod box", "", True),
+        ("1 10-pod box", "", True),
     ],
 )
-def test_feed_compares_a_single_box(quantity, multipack):
+def test_feed_compares_a_single_box(quantity, multipack, single_box):
     content = (
         "id,title,link,price,availability,gtin,item_group_id,multipack\n"
         f'PODTRIAL-D,"Grind House Decaf {quantity}",{HOUSE},4.75 GBP,in_stock,4006381333931,g,{multipack}'
@@ -236,7 +249,7 @@ def test_feed_compares_a_single_box(quantity, multipack):
     study.merchant["pages"]["variant"]["gtin"] = "4006381333931"
     result = merchant.compare_feed(content, "grind", study.merchant)
     study.merchant["feeds"]["grind"] = result
-    if quantity.startswith("1 "):
+    if single_box:
         assert not result["issues"]
         assert merchant.readiness(study)["feeds"]["grind"]["status"] == "Checked fields agree"
     else:
@@ -251,7 +264,7 @@ def test_torrie_checks_conflicts_after_many_small_flight_chunks():
     assert "error" in pages.inspect("torrie", html(item) + prefix + conflict)
 
 
-@pytest.mark.parametrize("previous_pack_check", [None, 1])
+@pytest.mark.parametrize("previous_pack_check", [None, 1, 2])
 def test_older_torrie_scan_requires_a_refresh_before_feed_comparison(
     monkeypatch, previous_pack_check
 ):
@@ -276,7 +289,7 @@ def test_older_torrie_scan_requires_a_refresh_before_feed_comparison(
     assert merchant.compare_feed(content, "torrie", study.merchant)["page"] == "torrie"
 
 
-@pytest.mark.parametrize("previous_pack_check", [None, 1])
+@pytest.mark.parametrize("previous_pack_check", [None, 1, 2])
 def test_feed_imports_with_an_older_pack_check_need_reimport(previous_pack_check):
     study = default_plugin().study
     study.merchant["feeds"]["grind"] = {

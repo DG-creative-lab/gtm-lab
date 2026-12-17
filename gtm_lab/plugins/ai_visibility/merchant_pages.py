@@ -17,15 +17,19 @@ TASTER = "https://grind.co.uk/products/taster-pack-pods"
 HOUSE = TASTER + "?variant=40922412449849"
 PAGES = {"grind": TASTER, "variant": HOUSE, "torrie": TORRIE}
 SKUS = {"grind": "PODTRIAL-D", "torrie": "WKB-250767"}
-PACK_CHECK_VERSION = 2
-PACK_UNIT = r"(?:(?:home[ -])?compostable[ -]+)?(?:pods?|capsules?|packs?)"
+PACK_CHECK_VERSION = 3
+PACK_SEPARATOR = r"[\s‐‑-]"
+PACK_UNIT = (
+    rf"(?:(?:home{PACK_SEPARATOR}+)?compostable{PACK_SEPARATOR}+)?(?:pods?|capsules?|packs?)"
+)
 MULTIPACK = re.compile(
-    rf"\b(\d{{1,5}})\s*(?:[x×]|-?(?:boxes?|packs?)\s+of)\s*(\d{{1,5}})[\s-]*{PACK_UNIT}\b"
-    rf"|\b(\d{{1,5}})[\s-]*{PACK_UNIT}\s*[x×]\s*(\d{{1,5}})\b",
+    rf"\b(\d{{1,5}})\s*(?:[x×]|-?(?:boxes?|packs?)\s+of)\s*(\d{{1,5}}){PACK_SEPARATOR}*{PACK_UNIT}\b"
+    rf"|\b(\d{{1,5}}){PACK_SEPARATOR}*{PACK_UNIT}\s*[x×]\s*(\d{{1,5}})\b",
     re.IGNORECASE,
 )
 BOX_COUNT = re.compile(
-    r"\b([0-9]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[\s‑-]+box(?:es)?\b",
+    r"\b([0-9]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+    rf"{PACK_SEPARATOR}+(?:\d{{1,5}}{PACK_SEPARATOR}*{PACK_UNIT}{PACK_SEPARATOR}+)?box(?:es)?\b",
     re.IGNORECASE,
 )
 FLIGHT_PUSH = re.compile(r"\s*self\.__next_f\.push\((\[.*\])\);?\s*", re.DOTALL)
@@ -98,7 +102,7 @@ def pack_evidence(text):
     counts.update(
         int(before or after)
         for before, after in re.findall(
-            rf"\b(\d{{1,5}})[\s-]*{PACK_UNIT}\b|\bpack of (\d{{1,5}})\b",
+            rf"\b(\d{{1,5}}){PACK_SEPARATOR}*{PACK_UNIT}\b|\bpack of (\d{{1,5}})\b",
             MULTIPACK.sub("", text),
             re.IGNORECASE,
         )
