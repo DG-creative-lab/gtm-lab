@@ -152,7 +152,9 @@ def negative_subject(text):
     )
     # The order matters. A seller can charge for a pod, or a pod can
     # have a seller's fee in its description and still be the subject.
-    product = r"\b(?:pods?|capsules?|blends?|packs?|products?|roasts?|varieties|variety|that|which)\b"
+    product = (
+        r"\b(?:pods?|capsules?|blends?|packs?|products?|roasts?|varieties|variety|that|which)\b"
+    )
     transaction = (
         r"\b(?:charges?|pays?|adds?|waives?|imposes?|levies|sells?|"
         r"applies to|apply to|covers?|includes?|offers? (?:free|a|any)|provides?|discounts?|vouchers?|promotions?|coupons?)\b"
