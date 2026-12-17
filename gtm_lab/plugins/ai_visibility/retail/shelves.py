@@ -207,30 +207,37 @@ def listing_key(raw, url):
         return None
 
 
+def product_key(node, url):
+    raw = node.get("url")
+    if not raw:
+        raw = node.get("@id")
+        # A recommendation fragment names a node, not a listing.
+        if isinstance(raw, str) and "#" in raw and not raw.endswith("#product"):
+            return None
+    return listing_key(raw, url)
+
+
 def bound_listing(nodes, url):
-    # Require an explicit base listing before trusting a seller's selected
-    # variant. Other products may have their own offers on the same page.
-    products = [node for node in nodes if node.get("@type") == "Product"]
-    base = listing_key(url, url)
-    (product,) = [node for node in products if listing_key(node.get("url"), url) == base]
+    # Bind the base listing before trusting a seller's selected variant.
     index = reference_index(nodes, url)
+    products = [(node, product_key(node, url)) for node in nodes if node.get("@type") == "Product"]
+    base = listing_key(url, url)
+    (product,) = [node for node, key in products if key == base]
     offer = resolve_terms(product["offers"], index, url)
-    target = {base, listing_key(offer.get("url"), url)}
-    for other in products:
+    target = {base, listing_key(offer.get("url"), url)} - {None}
+    for other, key in products:
         if other is product:
             continue
-        raw = other.get("url") or other.get("@id")
-        # A fragment can merely name a node. In that case check the
-        # recommendation's own inline or linked offers for a listing URL.
-        candidates = [raw]
-        if not other.get("url") and (not raw or isinstance(raw, str) and "#" in raw):
-            if not raw or raw.startswith("#") or not raw.endswith("#product"):
-                candidates = []
+        if key in target:
+            raise ValueError("Conflicting product records")
+        if key is None and not other.get("url"):
+            # Check whether a recommendation without a listing URL has
+            # its own inline or linked offer for the selected product.
             offers = other.get("offers", [])
             for ref in offers if isinstance(offers, list) else [offers]:
-                candidates.append(resolve_terms(ref, index, url).get("url"))
-        if any(listing_key(value, url) in target for value in candidates):
-            raise ValueError("Conflicting product records")
+                other_url = resolve_terms(ref, index, url).get("url")
+                if listing_key(other_url, url) in target:
+                    raise ValueError("Conflicting product records")
     return product, offer
 
 
@@ -250,7 +257,9 @@ def schema_page(shop, hit, html):
             issues.append("Check order control")
     elif (
         not re.fullmatch(re.escape(url) + r"\?variant=\d+", offer["url"])
-        or p["@id"] != urlsplit(url).path + "#product"
+        or not isinstance(p.get("@id"), str)
+        or not p["@id"].endswith("#product")
+        or listing_key(p["@id"], url) != listing_key(url, url)
     ):
         raise ValueError("Wrong variant")
     if p["name"] != hit["name"] or offer["@type"] != "Offer":

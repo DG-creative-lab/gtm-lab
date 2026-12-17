@@ -1001,3 +1001,22 @@ def test_selected_variant_participates_in_uniqueness(alias):
     other["url"] = alias.replace("34", "55")
     other["offers"]["url"] = DIRECT + "?variant=55"
     assert not cr.verify(BR, hit, reader(DIRECT) + schema(other))["issues"]
+
+
+@pytest.mark.parametrize("shop,url", [(IDS[0], MAXI), (IDS[1], DIRECT)])
+@pytest.mark.parametrize("identity", ["relative", "absolute", "fragment"])
+def test_product_id_can_bind_the_listing(shop, url, identity):
+    hit = {"name": NAME, "id": shop, "url": url, "price": "£5.99"}
+    p = product(url)
+    del p["url"]
+
+    def page():
+        return schema(p) + '<button class="add-to-cart" data-pid="123"></button>'
+
+    p["@id"] = {"relative": urlsplit(url).path, "absolute": url, "fragment": ""}[
+        identity
+    ] + "#product"
+    assert not cr.verify(BR, hit, page())["issues"]
+    p["@id"] = url + "-other#product"
+    with pytest.raises(ValueError):
+        cr.verify(BR, hit, page())
