@@ -5,6 +5,7 @@ import json
 import re
 import socket
 import time
+from decimal import Decimal
 from hashlib import sha256
 from html import unescape
 from html.parser import HTMLParser
@@ -12,9 +13,37 @@ from http.client import HTTPSConnection
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import uk_scan
+from ..collection import SUBSCRIPTION_REQUIRED
 from ..discovery import canonical
 from ..identity import gtin_key, validate_gtin
+from ..merchant_pages import pack_evidence
 from . import cross_retail, waitrose
+
+UK_REGIONS = {
+    "gb",
+    "gbr",
+    "uk",
+    "united kingdom",
+    "great britain",
+    "england",
+    "scotland",
+    "wales",
+    "northern ireland",
+}
+ALL_REGIONS = {"worldwide", "global", "all countries"}
+REGION_FIELDS = {"eligibleRegion", "ineligibleRegion"}
+REGION_TYPES = {"Country", "DefinedRegion", "Place", "AdministrativeArea"}
+DECAF_EXCLUSION = re.compile(rf"\b(?:non[\s‐‑–-]+|not\s+(?:actually\s+)?){cross_retail.DECAF}")
+CAFFEINE_EXCLUSION = re.compile(r"\b(?:not\s+(?:actually\s+)?|non[\s‐‑–-]+|no\s+)caffeinated\b")
+CAFFEINATED_CLAIM = re.compile(
+    r"\b(?:contains?|uses?|made (?:from|with)|(?:is|are))\s+(?:(?:regular|fully)\s+)?caffeinated\b|"
+    r"(?:^|[.;]\s*)(?:(?:regular|fully)\s+)?caffeinated(?:\s+coffee)?(?=\s*(?:[.;]|$))"
+)
+LIMITED_DESTINATIONS = re.compile(
+    r"\b(?:ships?|shipping|delivers?|delivery)\s+(?:to|in|within)\s+([a-z &,-]{2,70}?)\s+only\b|"
+    r"\b(?:only (?:ships?|delivers?)|(?:ships?|delivers?) only)"
+    r"\s+(?:to|in|within)\s+([a-z &,-]{2,70})(?=$|[.;!])"
+)
 
 
 def host(url):
@@ -198,23 +227,26 @@ class ProductMarkup(HTMLParser):
             scope = False
         elif "itemscope" in a:
             scope = None
-            kind = (a.get("itemtype") or "").replace("http://", "https://")
-            if kind == "https://schema.org/Product":
-                scope = {"@type": "Product"}
+            uri = (a.get("itemtype") or "").replace("http://", "https://")
+            kind = (
+                uri.removeprefix("https://schema.org/")
+                if uri.startswith("https://schema.org/")
+                else ""
+            )
+            if kind == "Product":
+                scope = {"@type": kind}
                 self.products.append(scope)
-            elif (
-                parent
-                and parent["@type"] == "Product"
+            elif parent and (
+                parent["@type"] == "Product"
+                and (prop, kind) in {("offers", "Offer"), ("brand", "Brand")}
+                or parent["@type"] == "Offer"
                 and (
-                    (prop == "offers" and kind == "https://schema.org/Offer")
-                    or (prop == "brand" and kind == "https://schema.org/Brand")
+                    (prop, kind) == ("eligibleQuantity", "QuantitativeValue")
+                    or (prop in REGION_FIELDS and kind in REGION_TYPES)
                 )
             ):
-                scope = {"@type": kind.split("/")[-1]}
-                if prop in parent:
-                    parent[prop] = None
-                else:
-                    parent[prop] = scope
+                scope = {"@type": kind}
+                self.property(parent, prop, scope)
         elif (
             scope
             and prop
@@ -230,21 +262,88 @@ class ProductMarkup(HTMLParser):
                 "gtin12",
                 "gtin13",
                 "gtin14",
+                "eligibleQuantity",
+                "minValue",
+                "maxValue",
+                "value",
+                "addressCountry",
+                "identifier",
+                *REGION_FIELDS,
             }
             and tag in {"meta", "link"}
         ):
             value = a.get("content" if tag == "meta" else "href")
-            if prop in scope and scope[prop] != value:
-                scope["_conflict"] = True
-            scope[prop] = value
+            self.property(scope, prop, value)
         if len(self.stack) > 256:
             raise ValueError("Nested markup limit")
         if tag not in self.VOID:
             self.stack.append((tag, scope))
 
+    @staticmethod
+    def property(scope, prop, value):
+        if prop in REGION_FIELDS and prop in scope:
+            previous = scope[prop]
+            scope[prop] = [*previous, value] if isinstance(previous, list) else [previous, value]
+        elif prop in scope:
+            if isinstance(value, dict):
+                scope[prop] = None
+            elif scope[prop] != value:
+                scope["_conflict"] = True
+        else:
+            scope[prop] = value
+
     def handle_endtag(self, tag):
         if self.stack and self.stack[-1][0] == tag:
             self.stack.pop()
+
+
+def pack_text(text):
+    text = re.sub(r"\b(\d+)\s*(?:pcs|pk)\b", r"\1 pods", text)
+    return re.sub(r"\bpacks(?=\s+of\b)", "boxes", text)
+
+
+def allows_one_box(quantity):
+    bounds = (
+        {k: quantity[k] for k in ("minValue", "maxValue", "value") if k in quantity}
+        if isinstance(quantity, dict) and not quantity.get("_conflict")
+        else {"value": quantity}
+    )
+    try:
+        amounts = {k: Decimal(str(v)) for k, v in bounds.items()}
+    except ArithmeticError:
+        return False
+    return (
+        bool(amounts)
+        and all(v.is_finite() for v in amounts.values())
+        and amounts.get("minValue", 1) <= 1 <= amounts.get("maxValue", 1)
+        and amounts.get("value", 1) == 1
+    )
+
+
+def regions(value):
+    names = set()
+    for entry in value if isinstance(value, list) else [value]:
+        if isinstance(entry, dict):
+            entry = entry.get("addressCountry") or entry.get("name") or entry.get("identifier")
+        if isinstance(entry, dict):
+            entry = entry.get("name") or entry.get("identifier")
+        if isinstance(entry, str):
+            for part in re.split(r"\s+(?:and|or)\s+|[,&/]", entry.casefold()):
+                name = " ".join(part.replace(".", "").split()).removeprefix("the ")
+                names.add("gb" if re.fullmatch(r"gb-[a-z]{3}", name) else name)
+    return names
+
+
+def allows_uk(offer, text):
+    recognised = UK_REGIONS | ALL_REGIONS
+    if "eligibleRegion" in offer and not regions(offer["eligibleRegion"]) & recognised:
+        return False
+    if regions(offer.get("ineligibleRegion")) & recognised:
+        return False
+    return all(
+        regions(first or second) & recognised
+        for first, second in LIMITED_DESTINATIONS.findall(text)
+    )
 
 
 def facts(url, html, targets):
@@ -297,22 +396,26 @@ def facts(url, html, targets):
     if isinstance(brand, dict):
         brand = brand.get("name") or ""
     brand = unescape(brand)[:64]
-    text = " ".join(
-        (name + " " + unescape(re.sub("<[^>]*>", " ", p.get("description") or ""))).lower().split()
+    description = " ".join(
+        unescape(re.sub("<[^>]*>", " ", p.get("description") or "")).lower().split()
     )
+    text = " ".join((name.lower() + " " + description).split())
     try:
         gtin = code_for(p)
     except (ValueError, TypeError):
         gtin = ""
     # Count pieces, never infer a pack size from a mass such as 10 x 53 g.
     count_text = re.sub(r"\b\d+\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|ml)\b", " ", text)
-    packs = cross_retail.counts(re.sub(r"\b(\d+)\s*(?:pcs|pk)\b", r"\1 pods", count_text))
+    count_text_for_pack = pack_text(count_text)
+    packs = cross_retail.counts(count_text_for_pack)
+    _, product_bundle = pack_evidence(count_text_for_pack)
     if count_text != text:
         issues.append("Check weight and quantity")
+    machine_text = DECAF_EXCLUSION.sub(" ", CAFFEINE_EXCLUSION.sub(" ", text))
     original = bool(
-        re.search(r"\bnespresso[®*™\s-]+original(?:line)?\b(?! blend)", text)
+        re.search(r"\bnespresso[®*™\s-]+original(?:line)?\b(?! blend)", machine_text)
     ) and not re.search(
-        r"\b(?:not|incompatible|excluding|except\w*|vertuo|maestria|restrictions?)\b", text
+        r"\b(?:not|incompatible|excluding|except\w*|vertuo|maestria|restrictions?)\b", machine_text
     )
     row.update(name=name, brand=brand, gtin=gtin, packs=packs, original=original)
     target = targets.get(gtin)
@@ -324,13 +427,21 @@ def facts(url, html, targets):
         short = re.sub(r"^(?:cafes?|caffe)|(?:espresso|caffe|farmersorigins)$", "", known)
         if len(token) < 3 or token not in {known, short}:
             issues.append("Brand needs review")
-    if not re.search(cross_retail.DECAF, name, re.IGNORECASE) or not re.search(
-        r"\b(?:capsules?|pods?)\b", text
+    if (
+        not re.search(cross_retail.DECAF, name, re.IGNORECASE)
+        or not re.search(r"\b(?:capsules?|pods?)\b", text)
+        or DECAF_EXCLUSION.search(text)
+        or re.search(r"\bcaffeinated\b", CAFFEINE_EXCLUSION.sub(" ", name.lower()))
+        or CAFFEINATED_CLAIM.search(CAFFEINE_EXCLUSION.sub(" ", description))
     ):
         issues.append("Check decaf pod identity")
-    if packs != [10] or re.search(
-        r"\b(?:case|bundle|multipack|subscription|variety|refillable|assortment|tassimo|a modo mio|dolce gusto|vertuo)\b",
-        text,
+    if (
+        packs != [10]
+        or product_bundle
+        or re.search(
+            r"\b(?:case|bundle|multipack|subscription|variety|refillable|assortment|tassimo|a modo mio|dolce gusto|vertuo)\b",
+            text,
+        )
     ):
         issues.append("Check single ten-pack")
     if not original:
@@ -362,6 +473,18 @@ def facts(url, html, targets):
         "https://schema.org/InStock",
     ):
         issues.append("Stock unconfirmed")
-    if not uk_route(url):
+    offer_text = " ".join(
+        unescape(re.sub(r"<[^>]*>", " ", str(offer.get(key) or "")[:2000])).casefold()
+        for key in ("name", "description")
+    )
+    offer_text = " ".join(offer_text.split())
+    offer_packs, offer_bundle = pack_evidence(pack_text(offer_text))
+    if (offer_bundle or offer_packs - {10}) and "Check single ten-pack" not in issues:
+        issues.append("Check single ten-pack")
+    if "eligibleQuantity" in offer and not allows_one_box(offer["eligibleQuantity"]):
+        issues.append("Check one-box offer quantity")
+    if SUBSCRIPTION_REQUIRED.search(offer_text):
+        issues.append("Subscription-only offer")
+    if not uk_route(url) or not allows_uk(offer, text + ". " + offer_text):
         issues.append("Check UK market")
     return row

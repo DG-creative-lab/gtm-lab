@@ -283,7 +283,10 @@ def investigate(planner, search, reader=public.fetch, *, first_query=None):
             query = first_query if carry else planner(skill, payload)
             if not re.fullmatch(r"""[a-zA-Z0-9'".*£®é&:() -]{4,180}""", query) or "://" in query:
                 raise ValueError("Expected one plain search query")
-            if query.casefold() in {q.casefold() for q in payload["previous_queries"]}:
+            query_key = " ".join(query.casefold().split())
+            if not query_key:
+                raise ValueError("Expected one plain search query")
+            if query_key in {" ".join(q.casefold().split()) for q in payload["previous_queries"]}:
                 raise ValueError("Duplicate query")
             event["query"] = query
             results = search(query)

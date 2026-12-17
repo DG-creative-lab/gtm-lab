@@ -21,6 +21,7 @@ type Trial = {
     label: string;
     prompt: string;
     at?: string;
+    slot?: string;
     observed?: (string | null)[];
     forecasts?: { original: Forecast; expanded: Forecast };
   }[];
@@ -49,12 +50,14 @@ function price(p: Product) {
 export function Candidates({
   data,
   show,
+  showRecord,
   entries = [],
   ask,
   search,
 }: {
   data: CandidateData;
   show: (id: string) => void;
+  showRecord: (slot: string) => void;
   entries?: Workspace["entries"];
   ask?: (compare: boolean) => void;
   search?: () => void;
@@ -261,17 +264,18 @@ export function Candidates({
           )}
           <div className="ciColumns replayCards">
             {trial.questions.map((q) => {
-              const row = entries.find(
-                (e) =>
-                  e.origin === "validation" &&
-                  e.task === q.id &&
-                  e.observed_at === q.at,
-              );
+              const slot = q.slot ?? (q.at ? "field:" + q.id : undefined);
+              const row = slot
+                ? entries.find((e) => e.slot === slot)
+                : undefined;
               return (
                 <div key={q.id}>
                   <strong>{q.label}</strong>
-                  <button className="rpLink" onClick={() => show(q.id)}>
-                    {q.at ? "View answer" : "Collect answer"} <ArrowUpRight />
+                  <button
+                    className="rpLink"
+                    onClick={() => (slot ? showRecord(slot) : show(q.id))}
+                  >
+                    {slot ? "View answer" : "Collect answer"} <ArrowUpRight />
                   </button>
                   {q.forecasts && (
                     <>

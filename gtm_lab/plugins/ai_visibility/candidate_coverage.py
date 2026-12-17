@@ -66,6 +66,12 @@ def pool(study):
         if page.origin.startswith(("SerpApi", "Imported", "Candidate category"))
     ]
     result = candidates.discover(snapshot, old, extra)
+    rejected = {
+        page.url
+        for page in study.board.pages
+        if page.finding and page.finding.match == "Different product"
+    }
+    result["pending"] = [lead for lead in result["pending"] if lead["url"] not in rejected]
     offers = wave["offers"]
     # Retain both buyer needs and all channels. Prioritise alternatives that span rules.
     groups = {}
@@ -129,8 +135,8 @@ def trial(study, entries, source, wave, base):
         result = {k: q[k] for k in ("id", "label", "prompt", "home")}
         reviewed = holdout.reviewed(study, entries, source, q)
         if reviewed:
-            result["at"] = reviewed["at"]
-            row = next(r for r in entries if r["slot"] == "field:" + q["id"])
+            result.update(at=reviewed["at"], slot=reviewed["slot"])
+            row = next(r for r in entries if r["slot"] == reviewed["slot"])
             answers.append((q["home"], row["matches"]))
         questions.append(result)
     if len(answers) != len(questions):

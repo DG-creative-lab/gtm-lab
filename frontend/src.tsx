@@ -165,7 +165,13 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
-          {a.candidates && <Candidates data={a.candidates} show={show} />}
+          {a.candidates && (
+            <Candidates
+              data={a.candidates}
+              show={show}
+              showRecord={showRecord}
+            />
+          )}
           {a.validation && (
             <Validation
               data={a.validation}
@@ -1417,6 +1423,7 @@ function App() {
                   data={data.candidates}
                   entries={data.entries}
                   show={showSlot}
+                  showRecord={showRecord}
                   search={() => go("Digital coverage")}
                   ask={(compare) =>
                     fresh(

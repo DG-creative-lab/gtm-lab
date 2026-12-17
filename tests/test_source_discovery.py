@@ -70,6 +70,79 @@ def test_ambiguous_or_different_offer(scope, key, value):
     assert pp.facts(URL, page(p), TARGETS)["issues"]
 
 
+@pytest.mark.parametrize(
+    ("scope", "key", "value", "issue"),
+    [
+        ("product", "name", "Kimbo decaf capsules, 2 boxes of 10", "Check single ten-pack"),
+        ("product", "name", "Kimbo decaf capsules, two 10-pod boxes", "Check single ten-pack"),
+        ("offer", "eligibleQuantity", {"minValue": 2}, "Check one-box offer quantity"),
+        ("offer", "description", "Monthly subscription only", "Subscription-only offer"),
+        ("offer", "eligibleRegion", {"@type": "Country", "name": "Ireland"}, "Check UK market"),
+        ("offer", "ineligibleRegion", ["GB"], "Check UK market"),
+        ("offer", "description", "Ships to Ireland only", "Check UK market"),
+    ],
+)
+def test_conflicting_offer_remains_matched_but_cannot_rescue_the_product(scope, key, value, issue):
+    p = product()
+    (p["offers"] if scope == "offer" else p)[key] = value
+    row = src.inspect(URL, TARGETS, lambda _: page(p))
+    assert row["gtin"] == CODE and row["pence"] == 599
+    assert issue in row["issues"]
+    report = src.report([row], TARGETS)
+    assert report["matched"] == [CODE] and report["alternatives"] == []
+    assert src.review_queue([row], TARGETS)[0]["checks"] == row["issues"]
+
+
+@pytest.mark.parametrize(
+    ("name", "description", "conflicts"),
+    [
+        ("Kimbo non-decaf 10 capsules", "Nespresso Original compatible.", True),
+        (
+            "Kimbo Decaf 10 capsules",
+            "Nespresso Original compatible. Contains regular caffeinated coffee.",
+            True,
+        ),
+        ("Kimbo Decaf 10 capsules", "Nespresso Original compatible. Not decaf.", True),
+        ("Kimbo Decaf 10 capsules", "Nespresso Original compatible; not caffeinated.", False),
+        (
+            "Kimbo Decaf 10 capsules",
+            "Nespresso Original compatible. A decaf alternative to caffeinated coffee.",
+            False,
+        ),
+    ],
+)
+def test_product_caffeine_claims_preserve_identity_and_review_conflicts(
+    name, description, conflicts
+):
+    item = product()
+    item.update(name=name, description=description)
+    row = src.inspect(URL, TARGETS, lambda _: page(item))
+    assert row["gtin"] == CODE and row["pence"] == 599
+    assert row["original"]
+    report = src.report([row], TARGETS)
+    assert report["matched"] == [CODE]
+    if conflicts:
+        assert "Check decaf pod identity" in row["issues"]
+        assert report["alternatives"] == []
+        assert src.review_queue([row], TARGETS)[0]["checks"] == row["issues"]
+    else:
+        assert row["issues"] == [] and report["alternatives"] == [CODE]
+
+
+def test_a_single_box_can_qualify_with_explicit_british_availability():
+    p = product()
+    p["name"] = "Kimbo decaf capsules, one box of 10"
+    p["offers"].update(
+        eligibleQuantity={"minValue": 1, "maxValue": 3},
+        eligibleRegion=[{"@type": "Country", "name": "GB"}, "Ireland"],
+        ineligibleRegion=["France"],
+        description="Ships to the UK and Ireland only. No subscription required.",
+    )
+    row = src.inspect(URL, TARGETS, lambda _: page(p))
+    assert row["issues"] == []
+    assert src.report([row], TARGETS)["alternatives"] == [CODE]
+
+
 def test_page_mentions_never_supply_offer_facts():
     p = product()
     p["description"] = ""
@@ -99,6 +172,26 @@ def test_microdata_scope_and_out_of_stock():
     assert row["issues"] == ["Offer marked out of stock"]
     assert not pp.facts(URL, html * 2, TARGETS)["gtin"]
     assert pp.facts(URL, html + page(product()), TARGETS)["issues"]
+
+    restrictions = """
+      <span itemprop="eligibleQuantity" itemscope itemtype="https://schema.org/QuantitativeValue">
+        <meta itemprop="minValue" content="2">
+      </span>
+      <span itemprop="eligibleRegion" itemscope itemtype="https://schema.org/Country">
+        <meta itemprop="name" content="IE">
+      </span>
+      <meta itemprop="description" content="Monthly subscription only">
+    """
+    changed = html.replace("</span></div>", restrictions + "</span></div>").replace(
+        "OutOfStock", "InStock"
+    )
+    held = pp.facts(URL, changed, TARGETS)
+    assert held["gtin"] == CODE
+    assert held["issues"] == [
+        "Check one-box offer quantity",
+        "Subscription-only offer",
+        "Check UK market",
+    ]
 
 
 def test_known_and_unsafe_links_never_reach_reader():
@@ -239,15 +332,19 @@ def test_reject_changed_transcript(change):
         study.score(**data)
 
 
-def test_duplicate_query_stops_before_lookup():
+@pytest.mark.parametrize("variation", ["UK decaf", "uk  DECAF", "  UK decaf  "])
+def test_duplicate_query_stops_before_lookup(variation):
     searches = []
 
     def search(query):
         searches.append(query)
         return []
 
-    run = src.investigate(lambda *_: "UK decaf", search)
-    assert run["status"] == "incomplete" and searches == ["UK decaf"]
+    first = "UK  decaf"
+    queries = iter([first, variation, "UK decaf"])
+    run = src.investigate(lambda *_: next(queries), search)
+    assert run["status"] == "incomplete" and searches == [first]
+    assert run["rounds"][0]["query"] == first
 
 
 def test_identity_replay_stays_in_review():
