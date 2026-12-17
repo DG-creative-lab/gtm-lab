@@ -1,0 +1,86 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Workspace quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the candidate merge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Select checks for the changed files
+        id: impact
+        run: |
+          # Compare the candidate merge with its target branch parent. Treat renames as deletions and additions.
+          changed="$RUNNER_TEMP/gtm-changed-paths"
+          git diff --name-only --no-renames -z HEAD^1 HEAD > "$changed"
+          backend=false
+          workspace=false
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              README.md|docs/*) ;;
+              frontend/public/terra-*.json) backend=true; workspace=true ;;
+              frontend/*|tests/smoke_workspace.py) workspace=true ;;
+              tests/*|evaluations/*) backend=true ;;
+              *) backend=true; workspace=true ;;
+            esac
+          done < "$changed"
+          printf 'backend=%s\nworkspace=%s\n' "$backend" "$workspace" >> "$GITHUB_OUTPUT"
+          printf 'Python regression suite: %s\nBuilt workspace smoke test: %s\n' "$backend" "$workspace"
+
+      - name: Set up uv
+        if: steps.impact.outputs.backend == 'true' || steps.impact.outputs.workspace == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.2"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install Python dependencies
+        if: steps.impact.outputs.backend == 'true' || steps.impact.outputs.workspace == 'true'
+        run: uv sync --locked --python 3.14
+
+      - name: Check Python and run the regression suite
+        if: steps.impact.outputs.backend == 'true'
+        run: make check-backend
+
+      - name: Set up Node.js
+        if: steps.impact.outputs.workspace == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        if: steps.impact.outputs.workspace == 'true'
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-fund --no-audit
+
+      - name: Check and build the frontend
+        if: steps.impact.outputs.workspace == 'true'
+        run: make check-frontend
+
+      - name: Exercise the built workspace and offline review flow
+        if: steps.impact.outputs.workspace == 'true'
+        run: make smoke
