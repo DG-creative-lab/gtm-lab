@@ -9,9 +9,18 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if compare and re.search(
-        r"retrieval (?:strateg|replay|simulat|depth|model)|(?:simulat|replay|reproduc|replicat).*?(?:chatgpt|shortlist|retriev|assistant)|(?:chatgpt|assistant).*?(?:simulat|replay|retrieval strateg)|rank(?:ing)? (?:rules|strategies)",
-        q,
+    if compare and (
+        re.search(
+            r"\bretrieval[- ](?:replay|simulation)\b|"
+            r"\b(?:simulate|replay) (?:the |a |both )?(?:reviewed |observed )?"
+            r"(?:(?:chatgpt|assistant) (?:search )?)?(?:retrieval|shortlists?)\b",
+            q,
+        )
+        or (
+            re.search(r"\b(?:ranking|retrieval) (?:rules?|strateg(?:y|ies)|models?)\b", q)
+            and re.search(r"\b(?:compar(?:e|ing|ison)|reproduc\w*|replicat\w*|closest)\b", q)
+            and re.search(r"\b(?:chatgpt|assistants?|shortlists?)\b", q)
+        )
     ):
         path = ["simulate_retrieval"]
     elif compare and (
@@ -134,6 +143,7 @@ def route(study, question, observations, previous=None):
                 "inspect_commerce_protocols",
                 "compare_discoverability",
                 "interpret_shopper_intent",
+                "simulate_retrieval",
             }
         )
         and re.search(r"^(same|repeat|again|what about|and for)\b", q)

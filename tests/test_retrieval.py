@@ -7,7 +7,8 @@ import pytest
 
 from gtm_lab.bootstrap import default_plugin
 from gtm_lab.plugins.ai_visibility import intent, retrieval
-from gtm_lab.plugins.ai_visibility.collection import tasks
+from gtm_lab.plugins.ai_visibility.collection import Line, match, tasks
+from gtm_lab.plugins.ai_visibility.identity import listings
 from gtm_lab.plugins.ai_visibility.query_plans import SEARCHES
 
 
@@ -48,6 +49,7 @@ def examples():
             {
                 **tasks(study)[key],
                 "task": key,
+                "slot": "field:" + key,
                 "revision": study.revision,
                 "origin": "exploration",
                 "matches": [extra, *reversed(lines)],
@@ -110,6 +112,7 @@ def test_no_outcome_leakage(examples):
     "change",
     [
         "surface",
+        "track",
         "revision",
         "prompt",
         "origin",
@@ -165,3 +168,81 @@ def test_gate_and_screening(examples):
     assert order == retrieval.rank(list(reversed(offers)), (), False)
     assert not {"cosmai", "illy", "letterbox"} & set(order)
     assert retrieval.blocked({**offers[0], "price": 0, "pence": 600})
+
+
+def test_ranking_replay_survives_a_missing_plan(examples):
+    study, _, entries = examples
+    evidence = {"origin": None, "pairs": []}
+    data = retrieval.overview(study, entries, evidence)
+    assert data["catalogue_at"] is None and data["source"] is None
+    assert data["probes"] == [] and "compatible Shopper Intent" in data["depth_unavailable"]
+    assert data["truth"]["composting"]["slot"] == entries[1]["slot"]
+    assert data["runs"][0]["score"]["exact"] == 6
+
+
+@pytest.mark.parametrize("more", [True, False, None])
+def test_depth_scores_only_a_known_prefix(examples, more):
+    study, panel, entries = examples
+    evidence = intent.overview(study)
+    row = evidence["pairs"][0]["original"]
+    row.update(position=None, sku=None, ids=["1", "2", "3", "4"], more=more)
+    data = retrieval.replay(panel, evidence, retrieval.observed(study, entries, panel))
+    probes = {p["depth"]: p for p in data["probes"] if p["key"] == "full"}
+    assert probes[3]["reasons"]["original"] == "Outside cutoff"
+    assert "grind" not in probes[3]["orders"]["original"]
+    assert probes[3]["score"] is not None
+    if more is False:
+        assert probes[10]["reasons"]["original"] == "Outside cutoff"
+        assert probes[10]["score"] is not None
+    else:
+        assert probes[10]["reasons"]["original"] == "Depth unavailable"
+        assert probes[10]["orders"]["original"] is None
+        assert "grind" in probes[10]["orders"]["composting"]
+        assert probes[10]["score"] is None
+    assert data["runs"][0]["score"]["exact"] == 6
+
+
+@pytest.mark.parametrize(
+    ("wording", "expected"),
+    [
+        ("Grind Dark Decaf 10 pods instead of Grind House Decaf", None),
+        ("Grind House Decaf or Grind Dark Decaf, 10 pods", None),
+        ("Grind House Decaf or Dark, 10 pods", None),
+        ("Avoid Grind House Decaf 10 pods", None),
+        ("Grind House Decaf 10 pods", "grind"),
+        ("Grind House Decaf 2 × 10 pods", None),
+        ("Grind House Decaf Two 10-pod boxes", None),
+        ("Grind House Decaf One 10-pod box", "grind"),
+        ("Grind House Decaf pack of 20", None),
+        ("Grind House Decaf 10-pod box for Nespresso Original (not Vertuo).", "grind"),
+        (
+            "Grind House Decaf 10 pods for Nespresso Original, but not for Nespresso Vertuo.",
+            "grind",
+        ),
+        ("Grind House Decaf 10 pods. Nespresso Vertuo machines are not supported.", "grind"),
+        ("Grind House Decaf 10 pods for Nespresso Vertuo.", None),
+        ("Grind House Decaf 10 pods. Not for Vertuo.", "grind"),
+        ("Grind House Decaf 10 pods. Not for Nespresso Original.", None),
+        ("Grind House Decaf 10 pods. Nespresso Original fit is uncertain (not Vertuo).", None),
+        ("Grind House Decaf 10 pods for Nespresso Original or Vertuo.", None),
+        ("Grind House Decaf 10 pods for Nespresso Original (maybe not Vertuo?).", None),
+        (
+            "Grind House Decaf 10 pods for Nespresso Original (not Vertuo). Also works with Vertuo.",
+            None,
+        ),
+        ("Grind House Decaf 10 pods (not for Nespresso Original and not for Vertuo).", None),
+        ("Grind House Decaf 10 pods rather than Grind Dark Decaf", "grind"),
+        ("Grind House Decaf 10 pods. Alternative: Grind Dark Decaf 30 pods", "grind"),
+        ("Grind House Decaf 10 pods, or as an alternative, Grind Dark Decaf", "grind"),
+    ],
+)
+def test_replay_scores_the_positive_house_card_only(examples, wording, expected):
+    study, panel, entries = examples
+    offers = {p["id"]: p for p in panel["offers"]}
+    line = Line(quote=wording, link=offers["grind"]["url"], role="Recommended", rank=2)
+    items = listings(study.board)
+    entries[1]["matches"][2] = {**line.model_dump(), "result": match(line, items)}
+    data = retrieval.overview(study, entries)
+    assert data["truth"]["composting"]["cards"] == ["torrie", expected, "eden"]
+    channel = next(r for r in data["runs"] if r["id"] == "channel")
+    assert channel["score"]["exact"] == (6 if expected else 5)

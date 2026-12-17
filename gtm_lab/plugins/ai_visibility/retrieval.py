@@ -5,9 +5,10 @@ import re
 from pathlib import Path
 
 from . import intent
-from .collection import tasks
+from .collection import Line, match
 from .feedback import destination
-from .merchant_pages import HOUSE
+from .identity import listings
+from .merchant_pages import HOUSE, PACK_SEPARATOR, PACK_UNIT, pack_evidence
 from .query_plans import SEARCHES
 
 PANEL = Path(__file__).resolve().parents[3] / "data/examples/uk-retrieval-panel.json"
@@ -41,6 +42,87 @@ NAMES = {
     "lugat": r"\blugat\b",
     "torrie": r"\btorri[eé]\b",
 }
+ALTERNATIVE = re.compile(
+    r"\b(?:instead of|rather than|as an alternative to)\b|"
+    r"[.;,\n—(]\s*(?:(?:or\s+)?(?:alternatively|as an alternative)\b|(?:(?:an?|another|separate)\s+)?"
+    r"alternative(?: option)?(?:\s+is\b|\s*[:,—–-]))",
+    re.IGNORECASE,
+)
+OTHER_GRIND_BLEND = re.compile(
+    r"\b(?:grind dark|dark(?: (?:blend|roast))? decaf)\b|"
+    r"(?:\b(?:or|versus|vs\.?)\b|/)\s+(?:the\s+)?dark\b|"
+    r"\bor\s+(?:another|any|a different)\s+(?:grind\s+)?(?:blend|variant|product)\b"
+)
+HOUSE_NEGATED = re.compile(
+    rf"\b(?:not|avoid|skip|exclude)\s+(?:(?:buy|choose|pick|recommend)(?:ing)?\s+)?"
+    rf"(?:the\s+)?{NAMES['grind']}|"
+    rf"{NAMES['grind']}\s+(?:is|was)\s+not\s+(?:recommended|a pick)\b"
+)
+NEGATED_FIT = (
+    r"(?:not(?:\s+(?:for|compatible with|suitable for))?|incompatible with|excludes|except for)"
+)
+UNSUPPORTED_FIT = r"(?:incompatible|unsupported|excluded|not\s+(?:compatible|supported|suitable))"
+VERTUO_NAME = r"(?:the\s+)?(?:nespresso\s+)?vertuo(?:\s+(?:machines?|models?|systems?|line))?"
+VERTUO_EXCLUSION = re.compile(
+    rf"(?:^|[([,;.!—–\n]\s*|\b(?:but|and)\s+)"
+    rf"(?:{NEGATED_FIT}\s+{VERTUO_NAME}|"
+    rf"{VERTUO_NAME}\s+(?:(?:is|are)\s+)?{UNSUPPORTED_FIT})"
+    r"(?=\s*(?:$|[)\].;!—–\n]))",
+    re.IGNORECASE,
+)
+ORIGINAL_NAME = (
+    r"(?:(?:nespresso original(?:line)?|original[- ]style nespresso)(?: machines?)?"
+    r"|original(?:line|[- ]line)? machines?)"
+)
+ORIGINAL_FIT_CONFLICT = re.compile(
+    rf"\b{NEGATED_FIT}\s+(?:the\s+)?original(?:line)?\b(?=\s*(?:$|[)\],.;!]))|"
+    rf"\b(?:{NEGATED_FIT}|(?:may|might)\s+(?:fit|work with|be compatible with))\s+"
+    rf"(?:the\s+)?{ORIGINAL_NAME}\b|"
+    rf"\b{ORIGINAL_NAME}\b(?:\s+(?:fit|compatibility))?\s+"
+    rf"(?:(?:is|are)\s+)?{UNSUPPORTED_FIT}\b(?=\s*(?:$|[)\].;!]))|"
+    rf"\b{ORIGINAL_NAME}\b(?:\s+(?:fit|compatibility))?\s*"
+    r"(?:(?:(?:is|remains)\s+)?(?:unknown|unclear|unconfirmed|uncertain)\b|\?)"
+)
+DECAF_NAME = r"decaf(?:feinat(?:o|ed))?"
+DECAF_EXCLUSION = re.compile(rf"\b(?:not\s+(?:actually\s+)?|non[- ]){DECAF_NAME}\b")
+SMALL_COUNTS = [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+]
+TENS_COUNTS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+COUNT_WORD = (
+    rf"(?:(?:{'|'.join(TENS_COUNTS)})(?:{PACK_SEPARATOR}(?:{'|'.join(SMALL_COUNTS[1:10])}))?"
+    rf"|{'|'.join(SMALL_COUNTS)})"
+)
+COUNT_VALUE = {
+    **dict(zip(SMALL_COUNTS, range(20), strict=True)),
+    **dict(zip(TENS_COUNTS, range(20, 100, 10), strict=True)),
+}
+WRITTEN_PACK_COUNT = re.compile(
+    rf"(?<=\bpack of ){COUNT_WORD}\b|"
+    rf"\b{COUNT_WORD}\b(?={PACK_SEPARATOR}*{PACK_UNIT}\b(?!\s+of\b)|"
+    rf"\s*(?:[x×]|(?:boxes?|packs?)\s+of)\s*(?:\d+|{COUNT_WORD}){PACK_SEPARATOR}*{PACK_UNIT}\b)"
+)
+DEPTH_UNKNOWN = "Depth unavailable"
+NO_DEPTH = "Depth probes are unavailable until a compatible Shopper Intent run exists."
 LIMITS = (
     "This panel was assembled after seeing the answers. One observation per question can measure replay agreement only. "
     "The ranking rules, query rewrites and cutoffs are hypotheses. ChatGPT’s actual sources, searches and ranking process are unknown."
@@ -73,7 +155,12 @@ def rank(offers, rules, prefer_home, allow_grind=True):
 
 def gate(row, depth):
     """Optional extra discovery requirement for Grind only. Other merchant ranks are unavailable."""
-    if not row["position"] or row["position"] > depth:
+    position = row["position"]
+    if position is None:
+        if len(row["ids"]) < depth and row.get("more") is not False:
+            return DEPTH_UNKNOWN
+        return "Outside cutoff"
+    if position > depth:
         return "Outside cutoff"
     if row["sku"] != "PODTRIAL-D":
         return "No matching SKU"
@@ -113,11 +200,15 @@ def predict(panel, evidence):
                     "positions": {arm: pair[arm]["position"] for arm in SEARCHES},
                     "reasons": reasons,
                     "orders": {
-                        arm: rank(
-                            offers,
-                            POLICIES["channel"][1],
-                            arm == "composting",
-                            reasons[arm] == "Included",
+                        arm: (
+                            None
+                            if reasons[arm] == DEPTH_UNKNOWN
+                            else rank(
+                                offers,
+                                POLICIES["channel"][1],
+                                arm == "composting",
+                                reasons[arm] == "Included",
+                            )
                         )
                         for arm in SEARCHES
                     },
@@ -126,15 +217,44 @@ def predict(panel, evidence):
     return runs, probes
 
 
-def identify(line, offers):
+def identify(line, offers, items=()):
     """A range URL alone does not identify a blend. Unknown cards remain in their positions."""
-    if line["result"]["state"] in {"Conflict", "Ambiguous"}:
+    state = line["result"]["state"]
+    if state == "Conflict":
         return None
-    link = destination(line)
-    text = " ".join(line["quote"].casefold().split())
-    if re.search(r"\bvertuo\b", text) or not re.search(r"\bdecaf(?:feinat(?:o|ed))?\b", text):
+    quote = line["quote"]
+    house_mentioned = re.search(NAMES["grind"], quote.casefold())
+    primary = ALTERNATIVE.split(quote, maxsplit=1)[0] if house_mentioned else quote
+    text = " ".join(primary.casefold().split())
+    if house_mentioned and (
+        not re.search(NAMES["grind"], text)
+        or OTHER_GRIND_BLEND.search(text)
+        or HOUSE_NEGATED.search(text)
+    ):
         return None
-    if any(n != "10" for n in re.findall(r"\b(\d+)[ -]*(?:pods?|capsules?|pack)\b", text)):
+    link = destination({**line, "quote": primary}) if primary != quote else destination(line)
+    if state == "Ambiguous":
+        if not house_mentioned or primary == quote:
+            return None
+        # The saved ambiguity may come from two products in the full excerpt. Recheck
+        # the explicitly separate recommendation on its own before assigning credit.
+        checked = match(Line(quote=primary, link=link or ""), items)
+        if checked["state"] in {"Conflict", "Ambiguous"}:
+            return None
+    # Only discard definite exclusions. An unqualified or uncertain Vertuo mention
+    # cannot establish that this recommendation fits the shopper's Original machine.
+    machine_text = VERTUO_EXCLUSION.sub("", primary).casefold()
+    if re.search(r"\bvertuo\b", machine_text) or ORIGINAL_FIT_CONFLICT.search(text):
+        return None
+    if DECAF_EXCLUSION.search(text) or not re.search(rf"\b{DECAF_NAME}\b", text):
+        return None
+    # Normalise count words only in pack expressions before checking size and box count.
+    pack_text = WRITTEN_PACK_COUNT.sub(
+        lambda count: str(sum(COUNT_VALUE[word] for word in re.split(PACK_SEPARATOR, count[0]))),
+        text,
+    )
+    counts, multipack = pack_evidence(pack_text)
+    if multipack or counts - {10}:
         return None
     matches = [k for k, pattern in NAMES.items() if re.search(pattern, text)]
     if len(matches) != 1:
@@ -147,8 +267,9 @@ def identify(line, offers):
 
 def observed(study, entries, panel):
     """Use one current reviewed organic card sequence per exact prompt. Never transmit quotes."""
-    available = tasks(study)
+    # The workspace and chat pass captures scoped to the current project.
     offers = {o["id"]: o for o in panel["offers"]}
+    items = listings(study.board)
     result = {}
     for arm, prompt in SEARCHES.items():
         rows = [
@@ -159,20 +280,17 @@ def observed(study, entries, panel):
             and r.get("surface") == "ChatGPT Search"
             and r.get("track") == "Exploratory"
             and r.get("prompt") == prompt
-            and (task := available.get(r.get("task")))
-            and task["prompt"] == prompt
-            and task["surface"] == r["surface"]
-            and task["track"] == r["track"]
+            and r.get("review")
         ]
         if len(rows) != 1:
             continue
         row = rows[0]
-        lines = [m for m in row["matches"] if m["role"] == "Recommended"]
+        lines = [m for m in row.get("matches", []) if m["role"] == "Recommended"]
         ranks = [m["rank"] for m in lines]
         if len(lines) < 3 or set(ranks) != set(range(1, len(lines) + 1)):
             continue
         ordered = sorted(lines, key=lambda m: m["rank"])
-        cards = [identify(m, offers) for m in ordered]
+        cards = [identify(m, offers, items) for m in ordered]
         known = [i for i in cards if i]
         if len(set(known)) != len(known):
             continue
@@ -180,6 +298,7 @@ def observed(study, entries, panel):
         result[arm] = {
             "cards": cards,
             "task": row["task"],
+            "slot": row["slot"],
             "at": row["observed_at"],
             "pick": picks[0] if len(picks) == 1 else None,
             "absent": row["review"]["label"] == "absent" and "grind" not in cards,
@@ -188,7 +307,7 @@ def observed(study, entries, panel):
 
 
 def score(orders, truth):
-    if set(truth) != set(SEARCHES):
+    if set(truth) != set(SEARCHES) or any(order is None for order in orders.values()):
         return None
     exact = overlap = all_exact = total = picks = known_picks = 0
     for arm, record in truth.items():
@@ -244,7 +363,8 @@ def replay(panel, evidence, truth):
         "offers": {o["id"]: {**o, "excluded": blocked(o)} for o in panel["offers"]},
         "panel_date": panel["reviewed"],
         "source": evidence["origin"],
-        "catalogue_at": evidence["pairs"][0]["original"]["at"],
+        "catalogue_at": evidence["pairs"][0]["original"]["at"] if probes else None,
+        "depth_unavailable": None if probes else NO_DEPTH,
         "limits": LIMITS,
         "prompts": SEARCHES,
     }
@@ -274,14 +394,22 @@ def report(study, entries):
                 f"{arm.title()} · {r['at'][:10]} · "
                 + " → ".join(data["offers"][k]["name"] if k else "Unresolved" for k in r["cards"])
             )
-        for depth in (3, 5, 10):
-            rows = [r for r in data["probes"] if r["depth"] == depth]
-            values = ", ".join(f"{r['name']} {r['score']['exact']}/6" for r in rows)
+        if data["probes"]:
+            for depth in (3, 5, 10):
+                rows = [r for r in data["probes"] if r["depth"] == depth]
+                values = ", ".join(
+                    f"{r['name']} {r['score']['exact']}/6"
+                    if r["score"] is not None
+                    else f"{r['name']} depth unavailable"
+                    for r in rows
+                )
+                lines.append(
+                    f"Inspect first {depth} Grind results with the home-claim and channel rule · {values}."
+                )
             lines.append(
-                f"Inspect first {depth} Grind results with the home-claim and channel rule · {values}."
+                "Only Grind has a UCP cutoff in this sensitivity check. All other offers stay fixed."
             )
-        lines.append(
-            "Only Grind has a UCP cutoff in this sensitivity check. All other offers stay fixed."
-        )
+    if data["depth_unavailable"]:
+        lines.append(data["depth_unavailable"])
     lines.append(LIMITS)
     return {"title": title, "answer": "\n".join(lines), "simulation": data}

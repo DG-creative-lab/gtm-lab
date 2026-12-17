@@ -13,7 +13,11 @@ type Score = {
   picks: number;
   known_picks: number;
 };
-type Ranked = { name: string; orders: Both<string[]>; score: Score | null };
+type Ranked = {
+  name: string;
+  orders: Both<string[] | null>;
+  score: Score | null;
+};
 type Run = Ranked & { id: string; method: string };
 type Probe = Ranked & {
   depth: number;
@@ -26,6 +30,7 @@ type Answer = {
   cards: (string | null)[];
   at: string;
   task: string;
+  slot?: string;
   pick: string | null;
   absent: boolean;
 };
@@ -43,8 +48,9 @@ export type Simulation = {
   summary: string;
   limits: string;
   panel_date: string;
-  catalogue_at: string;
-  source: string;
+  catalogue_at: string | null;
+  source: string | null;
+  depth_unavailable?: string | null;
   offers: Record<string, Offer>;
   truth: Partial<Both<Answer>>;
   prompts: Both<string>;
@@ -57,7 +63,10 @@ function download(data: Simulation) {
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
   );
-  a.download = "chatgpt-retrieval-" + data.catalogue_at.slice(0, 10) + ".json";
+  a.download =
+    "chatgpt-retrieval-" +
+    (data.catalogue_at ?? data.panel_date).slice(0, 10) +
+    ".json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
@@ -65,11 +74,11 @@ function download(data: Simulation) {
 function Cards({
   data,
   row,
-  show,
+  showRecord,
 }: {
   data: Simulation;
   row: Ranked;
-  show: (id: string) => void;
+  showRecord: (slot: string) => void;
 }) {
   const label = (id: string | null) =>
     id ? data.offers[id].name : "Unresolved";
@@ -79,12 +88,17 @@ function Cards({
         const observed = data.truth[arm],
           order = row.orders[arm];
         const count = observed?.cards.length ?? 3;
-        const pos = order.indexOf("grind");
+        const pos = order?.indexOf("grind");
         return (
           <div key={arm}>
             <strong>{names[arm]}</strong>
             {observed ? (
-              <button className="rpLink" onClick={() => show(observed.task)}>
+              <button
+                className="rpLink"
+                onClick={() =>
+                  showRecord(observed.slot ?? "field:" + observed.task)
+                }
+              >
                 View answer · {observed.at.slice(0, 10)} <ArrowUpRight />
               </button>
             ) : (
@@ -97,13 +111,14 @@ function Cards({
             </div>
             {Array.from({ length: count }, (_, i) => {
               const actual = observed?.cards[i],
-                hit = actual && actual === order[i];
+                predicted = order?.[i],
+                hit = actual && actual === predicted;
               return (
                 <div className="rpLine" key={i}>
                   <span>{i + 1}</span>
                   <span>{actual === undefined ? "—" : label(actual)}</span>
                   <span className={hit ? "ciFirst" : ""}>
-                    {order[i] ? label(order[i]) : "—"}
+                    {predicted ? label(predicted) : "—"}
                     {hit ? " ✓" : ""}
                   </span>
                 </div>
@@ -111,11 +126,13 @@ function Cards({
             })}
             <small>
               Grind in simulation ·{" "}
-              {pos < 0
-                ? "Filtered out"
-                : pos < count
-                  ? "#" + (pos + 1)
-                  : "Outside displayed list"}
+              {pos === undefined
+                ? "Depth unavailable"
+                : pos < 0
+                  ? "Filtered out"
+                  : pos < count
+                    ? "#" + (pos + 1)
+                    : "Outside displayed list"}
             </small>
             {observed?.absent && <small>Reviewed answer · Grind absent</small>}
             {observed?.pick && (
@@ -130,31 +147,38 @@ function Cards({
 
 export function Retrieval({
   data,
-  show,
+  showRecord,
   ask,
 }: {
   data: Simulation;
-  show: (id: string) => void;
+  showRecord: (slot: string) => void;
   ask?: () => void;
 }) {
   const [rule, select] = useState(data.runs[0].id);
   const [depth, limit] = useState(5);
   const [rewrite, choose] = useState("category");
   const [step, setStep] = useState<"rules" | "depth">("rules");
-  const run = data.runs.find((r) => r.id === rule)!;
-  const probes = data.probes.filter((r) => r.depth === depth),
-    probe = probes.find((r) => r.key === rewrite)!;
+  const run = data.runs.find((r) => r.id === rule) ?? data.runs[0];
+  const probes = data.probes.filter((r) => r.depth === depth);
+  const probe = probes.find((r) => r.key === rewrite) ?? probes[0];
   const active = step === "rules" ? run : probe;
-  const score = active.score;
-  const completeMatches = probes.filter((p) => p.score?.exact === 6).length;
-  const misses = arms.flatMap(
-    (arm) =>
-      data.truth[arm]?.cards.flatMap((k, i) =>
-        k && k !== active.orders[arm][i] && data.offers[k].excluded
-          ? [data.offers[k].name + " · " + data.offers[k].excluded]
-          : [],
-      ) ?? [],
-  );
+  const score = active?.score;
+  const depthUnknown =
+    active && arms.some((arm) => active.orders[arm] === null);
+  const scoredProbes = probes.filter((p) => p.score !== null);
+  const completeMatches = scoredProbes.filter(
+    (p) => p.score?.exact === 6,
+  ).length;
+  const misses = arms.flatMap((arm) => {
+    const order = active?.orders[arm];
+    return order
+      ? (data.truth[arm]?.cards.flatMap((k, i) =>
+          k && k !== order[i] && data.offers[k].excluded
+            ? [data.offers[k].name + " · " + data.offers[k].excluded]
+            : [],
+        ) ?? [])
+      : [];
+  });
   return (
     <div className="competition merchant xp replay">
       {ask && (
@@ -220,13 +244,13 @@ export function Retrieval({
           </div>
           <p>Ranking order · {run.method}</p>
         </>
-      ) : (
+      ) : probe ? (
         <>
           <h3>How far does an assistant look?</h3>
-          {probe.score && (
+          {scoredProbes.length > 0 && (
             <strong aria-live="polite">
-              {completeMatches} of {probes.length} query pairs reproduce both
-              top threes at a depth of {depth}.
+              {completeMatches} of {scoredProbes.length} scored query pairs
+              reproduce both top threes at a depth of {depth}.
             </strong>
           )}
           <p>
@@ -262,7 +286,11 @@ export function Retrieval({
                 <span>{r.name}</span>
                 {arms.map((a) => (
                   <span key={a}>
-                    {r.positions[a] ? "#" + r.positions[a] : "Off page"}
+                    {r.positions[a]
+                      ? "#" + r.positions[a]
+                      : r.orders[a] === null
+                        ? "Unknown"
+                        : "Off page"}
                     {r.reasons[a] === "Included" ? " ✓" : ""}
                   </span>
                 ))}
@@ -290,39 +318,50 @@ export function Retrieval({
               suitability.
             </p>
           )}
-          <small>
-            {data.source} · Grind UCP · {data.catalogue_at.slice(0, 10)}
-          </small>
+          {data.source && data.catalogue_at && (
+            <small>
+              {data.source} · Grind UCP · {data.catalogue_at.slice(0, 10)}
+            </small>
+          )}
         </>
-      )}
-      <section aria-live="polite">
-        <h3>
-          {active.name}
-          {step === "depth" ? " · first " + depth : ""}
-        </h3>
-        <p>
-          {score
-            ? "Exact positions across all cards · " +
-              score.all +
-              "/" +
-              score.total +
-              (score.known_picks
-                ? " · First picks matched · " +
-                  score.picks +
-                  "/" +
-                  score.known_picks
-                : "")
-            : "Waiting for both reviewed lists"}
+      ) : (
+        <p role="status">
+          {data.depth_unavailable ??
+            "Depth probes need a compatible Shopper Intent run."}
         </p>
-        <Cards data={data} row={active} show={show} />
-        {misses.length > 0 && (
+      )}
+      {active && (
+        <section aria-live="polite">
+          <h3>
+            {active.name}
+            {step === "depth" ? " · first " + depth : ""}
+          </h3>
           <p>
-            Excluded by the fixed product panel
-            <br />
-            {misses.join("  /  ")}
+            {score
+              ? "Exact positions across all cards · " +
+                score.all +
+                "/" +
+                score.total +
+                (score.known_picks
+                  ? " · First picks matched · " +
+                    score.picks +
+                    "/" +
+                    score.known_picks
+                  : "")
+              : depthUnknown
+                ? "The observed pages do not cover this cutoff for both questions."
+                : "Waiting for both reviewed lists"}
           </p>
-        )}
-      </section>
+          <Cards data={data} row={active} showRecord={showRecord} />
+          {misses.length > 0 && (
+            <p>
+              Excluded by the fixed product panel
+              <br />
+              {misses.join("  /  ")}
+            </p>
+          )}
+        </section>
+      )}
       <details>
         <summary>Inspect the two questions and scoring</summary>
         {arms.map((arm) => (

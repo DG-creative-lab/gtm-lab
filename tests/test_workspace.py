@@ -1573,7 +1573,14 @@ def test_response_links_outside_connector_are_manual_only(client, monkeypatch):
 
 
 def comparison_fixture(
-    client, role="Recommended", picked=True, url=None, wording=None, grind_url=None
+    client,
+    role="Recommended",
+    picked=True,
+    url=None,
+    wording=None,
+    grind_url=None,
+    third=None,
+    grind_quote="Grind House Decaf 10 pods",
 ):
     from gtm_lab.plugins.ai_visibility.competitors import TASTER, TORRIE
 
@@ -1593,15 +1600,16 @@ def comparison_fixture(
     other = {
         "role": "Recommended",
         "link": grind_url,
-        "quote": "Grind House Decaf 10 pods",
+        "quote": grind_quote,
         "rank": 2,
     }
+    lines = [line, other] + ([third] if third else [])
     reason = wording or "Torrié – best match. I like the TÜV marking and the buy once option."
     body = {
         **response_fixture(data, key),
-        "lines": [line, other],
-        "sources": [url, grind_url],
-        "text": "\n".join([line["quote"], other["quote"], reason, "PRIVATE TEST MARKER"]),
+        "lines": lines,
+        "sources": [card["link"] for card in lines],
+        "text": "\n".join([*(card["quote"] for card in lines), reason, "PRIVATE TEST MARKER"]),
         "review": {"label": "unknown", "note": "Fixture only"},
     }
     saved = client.post("/api/projects/grind/responses/review", json=body)
@@ -2432,3 +2440,119 @@ def test_retrieval_uses_reviewed_project_only(client):
         "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
     ).json()["id"]
     assert client.get("/api/workspace?project=" + other).json()["simulation"] is None
+    unsupported = events(send(client, new(client, other), question, project=other))
+    assert "simulate_retrieval" not in {event.get("tool") for event in unsupported}
+
+
+def test_retrieval_keeps_the_saved_record_when_the_generated_task_changes(
+    client, monkeypatch, tmp_path
+):
+    from gtm_lab.plugins.ai_visibility import collection, retrieval
+
+    panel = json.loads(retrieval.PANEL.read_text())
+    eden = next(offer for offer in panel["offers"] if offer["id"] == "eden")
+    comparison_fixture(
+        client,
+        third={
+            "role": "Recommended",
+            "link": eden["url"],
+            "quote": "Eden Project Decaf 10 pods",
+            "rank": 3,
+        },
+    )
+    before = client.get("/api/workspace").json()
+    (entry,) = before["entries"]
+    replay = before["simulation"]["truth"]["composting"]
+    assert replay["cards"] == ["torrie", "grind", "eden"]
+    assert replay["slot"] == entry["slot"] == "field:" + entry["task"]
+    assert replay["task"] == entry["task"]
+    monkeypatch.setattr(
+        collection,
+        "SCENARIOS",
+        tuple(
+            (label, cue + " Include delivery times.", term, fit)
+            if label == "Composting"
+            else (label, cue, term, fit)
+            for label, cue, term, fit in collection.SCENARIOS
+        ),
+    )
+    after = client.get("/api/workspace").json()
+    assert entry["task"] not in after["tasks"]
+    assert after["simulation"]["truth"]["composting"] == replay
+    assert after["experiment"]["answers"]["composting"]["slot"] == entry["slot"]
+    reply = events(send(client, new(client), "Show the retrieval simulation."))[-1]["result"]
+    assert reply["report"]["simulation"]["truth"]["composting"] == replay
+
+    other = client.post(
+        "/api/projects", json={"name": "Another Grind", "template": "grind"}
+    ).json()["id"]
+    assert (
+        client.get("/api/workspace", params={"project": other}).json()["simulation"]["truth"] == {}
+    )
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    assert store.add(
+        {**entry, "slot": "field:second-chatgpt-answer", "task": "second-chatgpt-answer"}
+    )
+    assert client.get("/api/workspace").json()["simulation"]["truth"] == {}
+
+
+@pytest.mark.parametrize(
+    ("question", "tool"),
+    [
+        ("Reproduce the ChatGPT shopper prompts for the next capture", "inspect_coverage"),
+        ("Reproduce the reviewed ChatGPT answers in the capture queue", "inspect_coverage"),
+        ("How often do assistants recommend Grind in our reviewed answers?", "inspect_coverage"),
+        ("Show the retrieval simulation.", "simulate_retrieval"),
+        ("Replay the reviewed ChatGPT shortlists", "simulate_retrieval"),
+        ("Compare the ranking strategies for ChatGPT’s shortlist.", "simulate_retrieval"),
+        (
+            "Which retrieval strategies come closest to reproducing both ChatGPT answers? Where do they fail?",
+            "simulate_retrieval",
+        ),
+        ("Does ChatGPT use UCP to retrieve this product?", "inspect_commerce_protocols"),
+    ],
+)
+def test_retrieval_routing_preserves_capture_and_commerce_workflows(client, question, tool):
+    reply = events(send(client, new(client), question))
+    assert next(event["tool"] for event in reply if "tool" in event) == tool
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        ("Grind House Decaf 2 × 10 pods", None),
+        ("Grind House Decaf Two 10-pod boxes", None),
+        ("Grind House Decaf One 10-pod box", "grind"),
+        ("Grind House Decaf 10 pods for Nespresso Original (not Vertuo).", "grind"),
+        ("Grind House Decaf 10 pods for Nespresso Original or Vertuo.", None),
+        ("Grind House Decaf 10 pods for Nespresso (not Original).", None),
+        ("Grind House Decaf 10 pods. Nespresso Original is unsupported.", None),
+        ("Grind House Decaf 10 pods (not decaf).", None),
+        ("Grind House Decaf twenty pods.", None),
+        ("Grind House Decaf twenty-one pods.", None),
+        ("Grind House Decaf pack of twenty.", None),
+        ("Grind House Decaf ten pods.", "grind"),
+        ("Grind House Decaf one pack of ten pods.", "grind"),
+        ("Grind House Decaf two packs of ten pods.", None),
+        ("Grind House Decaf 10 pods (not original packaging).", "grind"),
+    ],
+)
+def test_retrieval_keeps_pack_and_machine_evidence_on_saved_cards(client, quote, expected):
+    from gtm_lab.plugins.ai_visibility import retrieval
+
+    panel = json.loads(retrieval.PANEL.read_text())
+    eden = next(offer for offer in panel["offers"] if offer["id"] == "eden")
+    comparison_fixture(
+        client,
+        third={
+            "role": "Recommended",
+            "link": eden["url"],
+            "quote": "Eden Project Decaf 10 pods",
+            "rank": 3,
+        },
+        grind_quote=quote,
+    )
+    recorded = client.get("/api/workspace").json()
+    replay = recorded["simulation"]["truth"]["composting"]
+    assert replay["slot"] == recorded["entries"][0]["slot"]
+    assert replay["cards"] == ["torrie", expected, "eden"]

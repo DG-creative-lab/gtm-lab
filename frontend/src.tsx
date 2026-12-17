@@ -159,7 +159,9 @@ function Answer({
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
-          {a.simulation && <Retrieval data={a.simulation} show={show} />}
+          {a.simulation && (
+            <Retrieval data={a.simulation} showRecord={showRecord} />
+          )}
           {a.intent && <ShopperIntent data={a.intent} />}
           {a.experiment && (
             <Discoverability data={a.experiment} showRecord={showRecord} />
@@ -1363,7 +1365,7 @@ function App() {
                 <Retrieval
                   key={pid}
                   data={data.simulation}
-                  show={showSlot}
+                  showRecord={showRecord}
                   ask={() => fresh(requests.simulate_retrieval)}
                 />
               )}
