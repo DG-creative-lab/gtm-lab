@@ -2636,3 +2636,85 @@ dialog:has(.planner) {
 .merchant li::marker {
   color: var(--em);
 }
+
+.xp mark {
+  color: var(--em);
+  background: var(--tint);
+}
+.xpPlot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20% minmax(0, 1fr);
+  align-items: start;
+  margin: 18px 0 10px;
+  font-size: 13px;
+}
+.xpPlot > svg {
+  width: 100%;
+  margin-top: 32px;
+  grid-column: 2;
+  grid-row: 1;
+}
+.xpRight {
+  grid-column: 3;
+  grid-row: 1;
+}
+.xpLeft {
+  grid-column: 1;
+  grid-row: 1;
+  text-align: right;
+}
+.xpPlot strong {
+  display: block;
+  line-height: 32px;
+  white-space: nowrap;
+}
+.xpPlot button {
+  font-size: inherit;
+  padding: 0;
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  height: 32px;
+  width: 100%;
+  border-radius: 6px;
+}
+.xpRight button {
+  flex-direction: row-reverse;
+}
+.xpPlot b {
+  font-weight: 550;
+  text-align: center;
+  min-width: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.xpPlot button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xpPlot button[aria-pressed="true"] {
+  color: var(--em);
+  background: var(--tint);
+  font-weight: 600;
+}
+.xpReadout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.xpReadout span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.xp summary {
+  margin-bottom: 12px;
+}
+@media (max-width: 500px) {
+  .xpPlot {
+    font-size: 12px;
+    grid-template-columns: minmax(0, 1fr) 14% minmax(0, 1fr);
+  }
+}

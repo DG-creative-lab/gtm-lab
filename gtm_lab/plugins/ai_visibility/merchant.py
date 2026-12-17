@@ -14,8 +14,8 @@ from pydantic import StringConstraints
 
 from gtm_lab.contracts import Value
 
+from . import discoverability, ucp
 from . import merchant_pages as pages
-from . import ucp
 from .collection import offer_destinations
 from .discovery import canonical, supported
 from .identity import gtin_key, listings, validate_gtin
@@ -36,7 +36,7 @@ class Selection(Value):
 
 class Action(Value):
     revision: str
-    action: Literal["scan", "import", "clear", "observe", "protocol"]
+    action: Literal["scan", "import", "clear", "observe", "protocol", "experiment"]
     selection: Selection | None = None
     brand: Literal["grind", "torrie"] | None = None
     content: Annotated[str, StringConstraints(strip_whitespace=False, max_length=1_000_000)] = ""
@@ -218,6 +218,8 @@ def compare_feed(content, brand, state):
 
 
 def update(state, action):
+    if action.action == "experiment":
+        return {**state, "experiment": discoverability.scan()}
     if action.action == "protocol":
         return {**state, "protocol": ucp.scan()}
     if action.action == "observe":
@@ -327,7 +329,7 @@ def readiness(study):
                 else "Checked fields agree",
             }
     return {
-        **{k: v for k, v in state.items() if k != "protocol"},
+        **{k: v for k, v in state.items() if k not in {"protocol", "experiment"}},
         "pages": checks,
         "feeds": feeds,
         "urls": PAGES,

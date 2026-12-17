@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 17
+    assert len(data["tools"]) == 18
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 18 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 19 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -454,9 +454,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 19
+    assert len(data["plugin"]["skills"]) == 20
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 17
+    assert len(data["tools"]) == 18
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -2072,3 +2072,58 @@ def test_protocol_workspace_tool_and_refresh(client, monkeypatch):
     saved = client.get("/api/workspace").json()
     assert saved["protocols"] == now["protocols"]
     assert saved["merchant"]["revision"] == now["merchant"]["revision"]
+
+
+def test_experiment_workspace_and_reviewed_answers(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import discoverability as exp
+
+    ref = client.get("/api/workspace").json()["experiment"]
+    assert ref["answers"] == {}
+    assert ref["identical"] and "4 of 4" in ref["evidence"]
+    assert all(pair["change"] == 2 and pair["overlap"] == 8 for pair in ref["pairs"])
+    comparison_fixture(client)
+    before = client.get("/api/workspace").json()
+    data = before["experiment"]
+    assert set(data["answers"]) == {"composting"}
+    assert data["answers"]["composting"]["grind"] == "#2 · Recommended"
+    assert "PRIVATE TEST MARKER" not in json.dumps(data)
+    calls = []
+
+    def repeat():
+        calls.append(1)
+        if len(calls) > 1:
+            raise ValueError("Previous experiment retained.")
+        return {**json.loads(exp.REFERENCE.read_text()), "origin": "Project run"}
+
+    monkeypatch.setattr(exp, "scan", repeat)
+    reply = events(
+        send(client, new(client), "Compare UCP and ChatGPT for the composting preference")
+    )[-1]["result"]
+    assert reply["skills"][0]["id"] == "catalogue_discoverability"
+    assert reply["report"]["experiment"] == data
+    assert "No matching reviewed answer" in reply["report"]["answer"]
+    path = "/api/projects/grind/merchant"
+    body = {"action": "experiment", "revision": before["merchant"]["revision"]}
+    assert client.post(path, json={**body, "query": "bad"}).status_code == 422
+    assert not calls
+    saved = client.post(path, json=body)
+    assert saved.status_code == 200 and "experiment" not in saved.json()
+    assert client.post(path, json=body).status_code == 409
+    now = client.get("/api/workspace").json()
+    assert now["experiment"] == {**data, "origin": "Project run"}
+    for key in ("entries", "coverage", "discovery", "protocols"):
+        assert before[key] == now[key]
+    for key in ("browser", "feeds"):
+        assert before["merchant"][key] == now["merchant"][key]
+    assert client.post(path, json={**body, "revision": saved.json()["revision"]}).status_code == 422
+    assert client.get("/api/workspace").json()["experiment"] == now["experiment"]
+    other = client.post("/api/projects", json={"name": "Separate", "template": "grind"}).json()[
+        "id"
+    ]
+    assert client.get("/api/workspace?project=" + other).json()["experiment"] == ref
+    audio = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    assert client.get("/api/workspace?project=" + audio).json()["experiment"] is None
+    assert client.post(f"/api/projects/{audio}/merchant", json=body).status_code == 409
+    assert len(calls) == 2

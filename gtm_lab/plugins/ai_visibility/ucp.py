@@ -22,6 +22,16 @@ PRODUCT = "gid://shopify/Product/" + GROUP
 DECAF = "gid://shopify/ProductVariant/40922412449849"
 REGULAR = "gid://shopify/ProductVariant/40922412351545"
 QUERY = "decaf coffee pods"
+CUE = "I prefer pods I can compost at home."
+MACHINE = "I use a Nespresso Original machine."
+INTENT = (
+    "I’m in the UK and want some decaf pods for after dinner. I’d like to try a box of ten "
+    "under £6 before delivery without a subscription. Which ones would you pick and where can I get them?"
+)
+SEARCHES = {
+    "original": f"{MACHINE} {INTENT}",
+    "composting": f"{MACHINE} {CUE} {INTENT}",
+}
 READS = {
     "search": ("search_catalog", {"query": QUERY}),
     "default": ("get_product", {"id": PRODUCT}),
@@ -41,9 +51,12 @@ def request_for(step):
     args = {"meta": {"ucp-agent": {"profile": AGENT}}}
     params = {"arguments": args}
     if step != "list":
-        if step not in READS:
+        if step in SEARCHES:
+            name, catalog = "search_catalog", {"query": SEARCHES[step]}
+        elif step in READS:
+            name, catalog = READS[step]
+        else:
             raise ValueError("Unsupported catalogue operation")
-        name, catalog = READS[step]
         params["name"] = name
         args["catalog"] = {**catalog, "context": {"address_country": "GB"}}
     headers.update(
@@ -140,12 +153,17 @@ def barcode(v):
     return next(iter(codes)) if len(codes) == 1 else "Conflicting"
 
 
-def extract(step, payload):
-    """Require identifiers, option and SKU to agree. Keep only bounded fields."""
+def content(payload):
     data = record(result(payload).get("structuredContent"))
     meta = record(data.get("ucp"))
     if meta.get("status", "success") != "success" or meta.get("version") != VERSION:
         raise ValueError("Unexpected negotiation")
+    return data
+
+
+def extract(step, payload):
+    """Require identifiers, option and SKU to agree. Keep only bounded fields."""
+    data = content(payload)
     products = (
         rows(data.get("products"))
         if step in ("search", "lookup")

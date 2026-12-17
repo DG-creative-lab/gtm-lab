@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 11
+version: 12
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -36,6 +36,9 @@ skills:
   - id: shopper_simulation
     label: Shopper simulation
     description: Wording tests across evidence levels.
+  - id: catalogue_discoverability
+    label: Catalogue discoverability
+    description: Interpret controlled Grind UCP searches with and without the home composting preference and compare exact ChatGPT prompts.
   - id: commerce_protocols
     label: Commerce protocols
     description: Compare what the UK Grind UCP catalogue returns to an agent with product markup and visible selection.
@@ -97,6 +100,10 @@ tools:
     label: Check product sources
     description: Check current research evidence for a listing claim.
     skill: representation_analysis
+  - id: compare_discoverability
+    label: Compare catalogue discoverability
+    description: Read two paired UK Grind UCP searches in opposite orders. Compare first-page position and House Decaf inclusion with reviewed ChatGPT Search answers to the same prompts.
+    skill: catalogue_discoverability
   - id: inspect_commerce_protocols
     label: Inspect commerce protocols
     description: Read the dated Grind UCP profile and four GB catalogue checks. Compare search, default product, blend selection and exact variant lookup against the website. Distinguish platform attribution.

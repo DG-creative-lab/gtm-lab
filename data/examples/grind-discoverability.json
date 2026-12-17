@@ -1,0 +1,112 @@
+{
+  "origin": "Public reference",
+  "profile": "https://grind.co.uk/.well-known/ucp",
+  "agent": "https://shopify.dev/ucp/agent-profiles/examples/2026-08-25/valid-with-capabilities.json",
+  "version": "2026-08-25",
+  "country": "GB",
+  "queries": {
+    "original": "I use a Nespresso Original machine. I’m in the UK and want some decaf pods for after dinner. I’d like to try a box of ten under £6 before delivery without a subscription. Which ones would you pick and where can I get them?",
+    "composting": "I use a Nespresso Original machine. I prefer pods I can compost at home. I’m in the UK and want some decaf pods for after dinner. I’d like to try a box of ten under £6 before delivery without a subscription. Which ones would you pick and where can I get them?"
+  },
+  "tool": "search_catalog",
+  "profile_digest": "5c0f108cd8d3ee0bf9b8ab0012da4cda70f1879917ec6c6e23651e8f39514a1b",
+  "tools_digest": "1fdf704680603770bf5ca8f9cdce2693a05265b42bb80645038f6243d3fba4c4",
+  "trials": [
+    {
+      "arm": "original",
+      "at": "2026-12-17T08:14:22.961865+00:00",
+      "ids": [
+        "6972858925113",
+        "4807729741881",
+        "6972863414329",
+        "2475311005753",
+        "7017951035449",
+        "6925611401273",
+        "7085382008889",
+        "15981409403253",
+        "7283355975737",
+        "14832823566709"
+      ],
+      "response": "c442a427d176b473c9a4f4e850ecdb43f0b5363b62c3a77c2370885ed1896a76",
+      "position": 6,
+      "more": true,
+      "variants": 10,
+      "sku": "PODTRIAL-D",
+      "price": "4.75",
+      "stock": "in_stock",
+      "status": "Returned"
+    },
+    {
+      "arm": "composting",
+      "at": "2026-12-17T08:14:23.722667+00:00",
+      "ids": [
+        "6972858925113",
+        "4807729741881",
+        "6972863414329",
+        "7017951035449",
+        "2475311005753",
+        "15981409403253",
+        "7085382008889",
+        "6925611401273",
+        "1604443668537",
+        "6953213198393"
+      ],
+      "response": "7b4a97c08856b2c1a2845b1322f88ad724f7bf99a3bd6188181696aed21d03e7",
+      "position": 8,
+      "more": true,
+      "variants": 10,
+      "sku": "PODTRIAL-D",
+      "price": "4.75",
+      "stock": "in_stock",
+      "status": "Returned"
+    },
+    {
+      "arm": "composting",
+      "at": "2026-12-17T08:14:24.546444+00:00",
+      "ids": [
+        "6972858925113",
+        "4807729741881",
+        "6972863414329",
+        "7017951035449",
+        "2475311005753",
+        "15981409403253",
+        "7085382008889",
+        "6925611401273",
+        "1604443668537",
+        "6953213198393"
+      ],
+      "response": "7b4a97c08856b2c1a2845b1322f88ad724f7bf99a3bd6188181696aed21d03e7",
+      "position": 8,
+      "more": true,
+      "variants": 10,
+      "sku": "PODTRIAL-D",
+      "price": "4.75",
+      "stock": "in_stock",
+      "status": "Returned"
+    },
+    {
+      "arm": "original",
+      "at": "2026-12-17T08:14:25.398903+00:00",
+      "ids": [
+        "6972858925113",
+        "4807729741881",
+        "6972863414329",
+        "2475311005753",
+        "7017951035449",
+        "6925611401273",
+        "7085382008889",
+        "15981409403253",
+        "7283355975737",
+        "14832823566709"
+      ],
+      "response": "c442a427d176b473c9a4f4e850ecdb43f0b5363b62c3a77c2370885ed1896a76",
+      "position": 6,
+      "more": true,
+      "variants": 10,
+      "sku": "PODTRIAL-D",
+      "price": "4.75",
+      "stock": "in_stock",
+      "status": "Returned"
+    }
+  ]
+}

@@ -17,3 +17,5 @@ Use compare_competitors for Torrié versus Grind, including why ChatGPT preferre
 Use inspect_merchant_readiness for product representation, variant URLs and feed questions. Keep HTML, rendered selection, export agreement and platform ingestion separate.
 
 For UCP and agent-facing catalogue questions use inspect_commerce_protocols. A merchant response gives no evidence that a particular AI platform used that protocol.
+
+Use compare_discoverability for paired shopper prompts and the composting experiment. Separate merchant search order from consumer recommendations.

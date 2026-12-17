@@ -10,6 +10,11 @@ def route(study, question, observations, previous=None):
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
     if compare and re.search(
+        r"catalog(?:ue)? (?:discoverability|experiment)|(?:ucp|catalog(?:ue)?|chatgpt).*(?:compost|paired search|same (?:shopper )?(?:prompts|queries))|(?:compost|paired search).*(?:ucp|catalog(?:ue)?|chatgpt)|compost(?:ability|ing) (?:preference|experiment)|compare discoverability|discoverability experiment|ucp.*chatgpt|chatgpt.*ucp",
+        q,
+    ):
+        path = ["compare_discoverability"]
+    elif compare and re.search(
         r"\b(?:ucp|mcp|get_product|lookup_catalog|search_catalog)\b|commerce protocols?|agent[- ]facing catalog|catalog(?:ue)? (?:protocol|lookup|search)|what (?:can|do) (?:ai )?agents (?:see|retrieve)|product data .*available to (?:the )?agents",
         q,
     ):

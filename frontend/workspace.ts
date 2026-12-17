@@ -55,6 +55,7 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  experiment?: import("./plugins/ai_visibility/Discoverability").Experiment;
   protocols?: import("./plugins/ai_visibility/Protocols").ProtocolData;
   merchant?: import("./plugins/ai_visibility/Merchant").MerchantData;
   competition?: CompetitionData;
@@ -126,6 +127,8 @@ export type Run = {
   };
 };
 export type Workspace = {
+  experiment:
+    import("./plugins/ai_visibility/Discoverability").Experiment | null;
   protocols: import("./plugins/ai_visibility/Protocols").ProtocolData | null;
   merchant: import("./plugins/ai_visibility/Merchant").MerchantData | null;
   competition: CompetitionData | null;
