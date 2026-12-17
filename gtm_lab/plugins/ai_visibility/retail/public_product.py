@@ -207,6 +207,7 @@ class ProductMarkup(HTMLParser):
         self.stack = []
         self.products = []
         self.captures = []
+        self.inert = []
 
     # Each sibling group ends at its enclosing container. Do not close an
     # outer list item or cell when a nested list or table starts.
@@ -234,6 +235,12 @@ class ProductMarkup(HTMLParser):
                 break
 
     def handle_starttag(self, tag, attrs):
+        # Hidden markup cannot implicitly close any enclosing live element.
+        if tag in {"template", "noscript", "svg", "script", "style"}:
+            self.inert.append(tag)
+            return
+        if self.inert:
+            return
         a = dict(attrs)
         if self.BLOCK.fullmatch(tag):
             self.close_previous({"p"}, {"button", "table", "td", "th", "template"})
@@ -244,9 +251,7 @@ class ProductMarkup(HTMLParser):
         parent = self.stack[-1][1] if self.stack else None
         scope = parent
         prop = a.get("itemprop")
-        if tag in {"template", "noscript", "svg"} or parent is False:
-            scope = False
-        elif "itemscope" in a:
+        if "itemscope" in a:
             scope = None
             uri = (a.get("itemtype") or "").replace("http://", "https://")
             kind = (
@@ -324,12 +329,16 @@ class ProductMarkup(HTMLParser):
             scope[prop] = value
 
     def handle_data(self, data):
-        if self.captures and self.stack:
+        if not self.inert and self.captures and self.stack:
             _, scope, _, chunks = self.captures[-1]
             if self.stack[-1][1] is scope:
                 chunks.append(data)
 
     def handle_endtag(self, tag):
+        if self.inert:
+            if self.inert[-1] == tag:
+                self.inert.pop()
+            return
         # Closing an ancestor also closes children with omitted end tags.
         for index in range(len(self.stack) - 1, -1, -1):
             if self.stack[index][0] == tag:

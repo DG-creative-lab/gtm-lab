@@ -119,10 +119,9 @@ OTHER_MACHINE = r"(?:(?:nespresso[®*™\s-]+)?vertuo\w*|dolce gusto|a modo mio)
 OTHER_EXCLUSION = re.compile(
     rf"\b(?:not|incompatible|unsupported|except|excluding|excludes|does not|doesn['’]t)"
     rf"(?: (?:compatible|suitable|work|fit|support|use))?(?: (?:with|on|for|in))? {OTHER_MACHINE}\b"
-    # A denial can govern a list of systems, including repeated prepositions.
-    # A new compatibility predicate starts a separate claim.
-    r"(?!(?: machines?)?\s*(?:,\s*)?(?:and/or|and|or|nor|&|/|,|plus)\s*"
-    r"(?:(?:with|for|on|in) )?(?:(?:the|any|all) )?(?:nespresso[®*™\s-]+)?original(?:line)?\b)"
+    # Keep the denial for a whole list, but stop when a new claim starts.
+    r"(?!(?:(?!\b(?:but|however|compatible with|works? with|supports?|fits?)\b)[^.!?;])"
+    r"{0,160}\boriginal(?:line)?\b)"
     rf"|\b{OTHER_MACHINE}(?: machines)?(?: is| are)? (?:excluded|unsupported|incompatible|not (?:compatible|supported))\b"
 )
 

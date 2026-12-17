@@ -300,6 +300,7 @@ def test_no_preference_uplift_without_positive_home_claim(claim):
         {"description": "Does not work with Nespresso Vertuo or with Nespresso Original."},
         {"name": "Not compatible with Nespresso Original"},
         {"description": "No UK delivery."},
+        {"description": "Not compatible with Nespresso Vertuo, Tassimo or Nespresso Original."},
         {"description": "Not compatible with Nespresso Vertuo or Nespresso Original."},
         {"shippingDetails": {"shippingDestination": {"addressCountry": "GB"}, "doesNotShip": True}},
     ],

@@ -234,6 +234,15 @@ def test_microdata_scope_and_out_of_stock():
         ('<meta itemprop="doesNotShip" content="true">', True),
         ('<span itemprop="doesNotShip">true</span>', True),
         (
+            '<table><tr><td><template><td itemprop="doesNotShip">true</td></template></td></tr></table>',
+            False,
+        ),
+        ('<ul><li><template><li itemprop="doesNotShip">true</li></template></li></ul>', False),
+        (
+            '<ul><li><template><li itemprop="doesNotShip">false</li></template><span itemprop="doesNotShip">true</span></li></ul>',
+            True,
+        ),
+        (
             '<dl><dt>Shipping excluded<dd itemprop="doesNotShip">false<dt>Carrier<dd>Royal Mail</dl>',
             False,
         ),
@@ -419,6 +428,8 @@ def test_identity_replay_stays_in_review():
     [
         "Nespresso Original is unsupported.",
         "Not compatible with Nespresso Vertuo or Nespresso Original.",
+        "Not compatible with Nespresso Vertuo, Tassimo or Nespresso Original.",
+        "Not compatible with Nespresso Vertuo, Tassimo, Keurig or with Nespresso Original.",
         "Does not work with Nespresso Vertuo or with Nespresso Original.",
         "Not compatible with Nespresso Vertuo, nor with OriginalLine machines.",
         "Not compatible with Nespresso Vertuo and Original machines.",
