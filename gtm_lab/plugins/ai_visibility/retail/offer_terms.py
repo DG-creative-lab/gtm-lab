@@ -145,11 +145,12 @@ OTHER_EXCLUSION = re.compile(
 def original_denied(text):
     text = OTHER_EXCLUSION.sub(" ", PURCHASE_WAIVER.sub(" ", text))
     denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
-    # A shared subject can place "neither" well before "works with".
-    # Only extend its scope through a machine-specific predicate.
+    # A negative subject must govern the compatibility verb itself. A retailer
+    # can waive fees on "pods compatible with Original" without denying a fit.
     negative_subject = (
-        r"\b(?:neither|nor)\b(?:(?!\b(?:but|however|yet|required|needed|necessary)\b)[^,.!?;]){0,80}?\b"
-        r"(?:works? (?:with|in)|compatible with|supports?|fits?|suitable for|designed for) "
+        r"\b(?:neither|nor)\b(?:(?!\b(?:but|however|yet|charges? (?:for )?(?:delivery|shipping|postage))\b)[^,.!?;]){0,80}?\b"
+        r"(?:works? (?:with|in)|supports?|fits?|"
+        r"(?:is|are|was|were) (?:compatible with|suitable for|designed for)) "
         rf"(?:the )?{MACHINE}"
     )
     coordinated = (
