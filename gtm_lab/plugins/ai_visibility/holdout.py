@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from . import validation
+from . import candidates, validation
 from .collection import tasks
 
 
@@ -23,7 +23,7 @@ def reviewed(study, entries, wave, q):
     if any(row.get(k) != value for k, value in expected.items()):
         return None
     try:
-        validation.check_time(datetime.fromisoformat(row["observed_at"]))
+        candidates.check_time(wave, datetime.fromisoformat(row["observed_at"]))
         actual = validation.classify(row["matches"], wave)
     except (ValueError, TypeError, KeyError):
         return None

@@ -25,3 +25,5 @@ Use interpret_shopper_intent for task interpretation and query transformations. 
 Use simulate_retrieval to replay ChatGPT shortlists. Label simulations as retrospective. Explain what matched, what failed, and what new observation could distinguish tied explanations.
 
 Use validate_simulation for prospective ChatGPT forecasts. Keep these four answers separate from the retrospective replay and campaign baseline. Withhold scores until the wave is complete.
+
+Use discover_candidates to build or audit the competitor list. For a catalogue expansion comparison follow it with compare_candidate_coverage. Report only the scores returned for completed waves. Do not confuse better name recognition with better predictions.

@@ -3,6 +3,7 @@
 from gtm_lab.harness.ports import Capability
 from gtm_lab.knowledge_base import references
 
+from .. import candidate_coverage
 from ..collection import query_report, response_report
 from ..competitors import report
 from ..discoverability import report as experiment_report
@@ -29,6 +30,12 @@ class Tools:
         self.case = study.case_for(question.case)
         self.stats = coverage(study, reviewed)
         self.knowledge = study.knowledge
+
+    def discover_candidates(self):
+        return candidate_coverage.report(self.study)
+
+    def compare_candidate_coverage(self):
+        return candidate_coverage.report(self.study, self.reviewed)
 
     def validate_simulation(self):
         return validation_report(self.study, self.reviewed)
@@ -149,6 +156,8 @@ HANDLERS = {
         Tools.inspect_coverage,
         Tools.check_sources,
         Tools.compare_offers,
+        Tools.discover_candidates,
+        Tools.compare_candidate_coverage,
         Tools.validate_simulation,
         Tools.simulate_retrieval,
         Tools.interpret_shopper_intent,

@@ -1,0 +1,36 @@
+{
+  "candidate-v2-1": {
+    "at": "2026-12-17T15:10:28.424Z",
+    "organic": [
+      {
+        "name": "Volluto Decaffeinato – Nespresso Original",
+        "url": "https://www.nespresso.com/uk/en/order/capsules/original"
+      },
+      {
+        "name": "Arpeggio Decaffeinato – Nespresso Original",
+        "url": "https://www.nespresso.com/uk/en/order/capsules/original"
+      },
+      {
+        "name": "Lavazza 10 x Decaf Nespresso Compatible Capsules",
+        "url": "https://www.sainsburys.co.uk/groceries/product/lavazza-10-x-decaf-nespresso-compatible-capsules"
+      }
+    ]
+  },
+  "candidate-v2-2": {
+    "at": "2026-12-17T15:16:07.007Z",
+    "organic": [
+      {
+        "name": "Home Compostable - Decaf - Nespresso® Compatible Biodegradable Coffee Pods £4.49 Torrié · Pack of 10",
+        "url": "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods"
+      },
+      {
+        "name": "NESPRESSO® COMPATIBLE DECAF PODS - Final Batches (30% Off) £4.55 Chimney Fire Coffee · Pack of 10",
+        "url": "https://chimneyfirecoffee.com/products/nespresso-compatible-decaf-pods"
+      },
+      {
+        "name": "Compostable Nespresso Compatible Decaffeinated Coffee Pods – Box of 10 £5.40 Penningtons Coffee · Pack of 10",
+        "url": "https://penningtonscoffee.co.uk/product/compostable-nespresso-compatible-decaffeinated-coffee-pods-box-of-10/"
+      }
+    ]
+  }
+}

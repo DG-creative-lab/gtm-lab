@@ -10,6 +10,16 @@ def route(study, question, observations, previous=None):
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
     if compare and re.search(
+        r"retrieval coverage|candidate coverage|(?:expand|larger|wider|bigger|grow|add.*competitor).*(?:catalog|panel|predict|forecast)|(?:catalog|panel).*(?:expan|predict|forecast)",
+        q,
+    ):
+        path = ["discover_candidates", "compare_candidate_coverage"]
+    elif compare and re.search(
+        r"candidate discovery|discover candidates|competitor (?:list|set|discovery|shortlist)|(?:find|missing|identify|which|track|discover|new|prioriti[sz]e|select).*competitors?|maxicoffee|chimney fire|new merchant listings|alternative brands",
+        q,
+    ):
+        path = ["discover_candidates"]
+    elif compare and re.search(
         r"\b(?:hold[ -]?out|simulation validation|chatgpt validation waves?|"
         r"frozen (?:strateg(?:y|ies)|forecasts?|predictions?|rules?))\b|"
         r"\bvalidat(?:e|ing) (?:the |our |this |these )?"

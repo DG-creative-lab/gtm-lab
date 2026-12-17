@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 21
+    assert len(data["tools"]) == 23
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 22 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 24 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -454,9 +454,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 23
+    assert len(data["plugin"]["skills"]) == 25
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 21
+    assert len(data["tools"]) == 23
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -2760,3 +2760,35 @@ def test_validation_wave_respects_approved_shopper_machine(
         assert not queued
         assert workspace["validation"] is None
         assert "validation" not in reply
+
+
+def test_candidate_report_and_new_merchant_leads_are_project_scoped(client):
+    before = client.get("/api/workspace").json()
+    data = before["candidates"]
+    assert len(data["shortlist"]) == 4
+    assert "runs" not in data["fresh"] and "runs" not in data["replay"]
+    assert {"Alternatives", "MaxiCoffee", "Specialists"} <= before["discovery"]["queries"].keys()
+    url = "https://example.org/decaf-ten-pods-experimental"
+    res = client.post(
+        "/api/projects/grind/discovery",
+        json={"action": "add", "urls": [url], "revision": before["discovery"]["revision"]},
+    )
+    assert res.status_code == 200
+    now = client.get("/api/workspace").json()
+    assert url in {p["url"] for p in now["candidates"]["pending"]}
+    assert now["candidates"]["groups"] == data["groups"]
+    assert now["coverage"] == before["coverage"]
+    result = events(send(client, new(client), "Compare candidate coverage across catalogues"))[-1][
+        "result"
+    ]
+    assert [e["tool"] for e in result["events"]] == [
+        "discover_candidates",
+        "compare_candidate_coverage",
+    ]
+    assert url not in json.dumps(result)
+    other = client.post("/api/projects", json={"name": "Grind B", "template": "grind"}).json()["id"]
+    assert url not in json.dumps(client.get("/api/workspace?project=" + other).json()["candidates"])
+    other = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    assert client.get("/api/workspace?project=" + other).json()["candidates"] is None

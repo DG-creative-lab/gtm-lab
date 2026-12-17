@@ -139,7 +139,9 @@ export function Discovery({
       const next: Board = data;
       changed(next);
       setPanel("");
-      setFilter(["add", "search"].includes(action) ? "New" : "All");
+      setFilter(
+        ["add", "search", "categories"].includes(action) ? "New" : "All",
+      );
       setStatus(
         action === "scan"
           ? Object.values(next.indexes).filter((c) => c.digest).length +
@@ -299,6 +301,18 @@ export function Discovery({
       {panel === "add" && (
         <div className="dcEdit">
           <strong>Search public sources</strong>
+          {board.supported && (
+            <>
+              <p>
+                Read MaxiCoffee UK and Chimney Fire decaf categories. Add new
+                candidate links to the project for review. Frozen forecasts stay
+                unchanged.
+              </p>
+              <button disabled={busy} onClick={() => run("categories")}>
+                <RefreshCw /> Check competitor categories
+              </button>
+            </>
+          )}
           <p>
             Each query opens in Google. Check the results and paste candidate
             links below.

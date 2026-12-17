@@ -55,6 +55,7 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  candidates?: import("./plugins/ai_visibility/Candidates").CandidateData;
   validation?: import("./plugins/ai_visibility/Validation").ValidationData;
   simulation?: import("./plugins/ai_visibility/Retrieval").Simulation;
   intent?: import("./plugins/ai_visibility/ShopperIntent").Intent;
@@ -130,6 +131,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  candidates: import("./plugins/ai_visibility/Candidates").CandidateData | null;
   validation:
     import("./plugins/ai_visibility/Validation").ValidationData | null;
   simulation: import("./plugins/ai_visibility/Retrieval").Simulation | null;
