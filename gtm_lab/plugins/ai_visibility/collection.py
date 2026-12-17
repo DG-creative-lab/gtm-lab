@@ -2,6 +2,7 @@
 
 import re
 from datetime import UTC, datetime
+from decimal import Decimal
 from hashlib import sha256
 from typing import Literal
 
@@ -52,6 +53,17 @@ SUBSCRIPTION_REQUIRED = re.compile(
 )
 
 
+GBP_AMOUNT = re.compile(r"£\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)(?![0-9]|[.,][0-9])")
+UNDER_GBP = re.compile(r"\bunder\s+" + GBP_AMOUNT.pattern, re.IGNORECASE)
+
+
+def budget_limit(*texts):
+    return min(
+        (Decimal(value.replace(",", "")) for text in texts for value in UNDER_GBP.findall(text)),
+        default=None,
+    )
+
+
 def tasks(study):
     """Approved prompts never change. Generated prompts have their own observation IDs."""
     b = study.data.brief
@@ -70,10 +82,11 @@ def tasks(study):
     surfaces = [s.strip() for s in b.get("platforms", "").split(",") if s.strip()]
     if not surfaces:
         surfaces = list(dict.fromkeys(slot["surface"] for slot in study.plan.values()))
-    budget = "under £6" in b["item"].casefold()
+    budget = budget_limit(b["item"])
+    budget_phrase = f"under £{budget:f}" if budget is not None else ""
     ten = bool(re.search(r"\b(?:ten|10)[ -](?:pack|pods?)", b["item"], re.IGNORECASE))
     quantity = "a box of ten" if ten else "one box"
-    limit = " under £6 before delivery" if budget else ""
+    limit = f" {budget_phrase} before delivery" if budget_phrase else ""
     buying = " without a subscription" if ONE_OFF.search(b["item"]) else ""
     for surface in dict.fromkeys(surfaces):
         if surface not in PLATFORMS:
@@ -91,7 +104,7 @@ def tasks(study):
                             "decaf pods",
                             "for " + term if term else "",
                             "10 pack" if ten else "",
-                            "under £6" if budget else "",
+                            budget_phrase,
                             "UK",
                         ],
                     )
@@ -393,8 +406,10 @@ def eligible(line, brief, task, source):
         line.get("purchase_terms") != "One-off" or SUBSCRIPTION_REQUIRED.search(text)
     ):
         return False
-    under_six = "under £6" in item or "under £6" in task["prompt"].casefold()
-    if under_six and any(float(n) >= 6 for n in re.findall(r"£\s*(\d+(?:\.\d+)?)", text)):
+    budget = budget_limit(item, task["prompt"])
+    if budget is not None and any(
+        Decimal(value.replace(",", "")) >= budget for value in GBP_AMOUNT.findall(text)
+    ):
         return False
     source_url = canonical(str(source)).rstrip("/")
     for offer in line["result"]["candidates"]:
@@ -405,7 +420,7 @@ def eligible(line, brief, task, source):
         if one_off_required and offer.get("one_off") is not True:
             continue
         price = offer.get("one_off_price") if one_off_required else offer["price"]
-        if under_six and (not price or float(price[1:]) >= 6):
+        if budget is not None and (not price or Decimal(price[1:]) >= budget):
             continue
         return True
     return False

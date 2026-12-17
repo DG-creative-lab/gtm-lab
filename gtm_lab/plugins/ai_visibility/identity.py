@@ -29,6 +29,10 @@ def gtin_key(value):
     return value.zfill(14) if value else ""
 
 
+def conflicting_gtins(codes):
+    return len({gtin_key(code) for code in codes if code}) > 1
+
+
 class Variant(Value):
     blend: Literal["House decaf", "Dark decaf", "Unknown"]
     gtin: str = ""
@@ -74,10 +78,7 @@ def listings(board):
                         and offer.sku == variant.sku
                     ):
                         codes.add(offer.gtin)
-            keys = {gtin_key(c) for c in codes}
-            conflict = len(keys) > 1 or bool(
-                keys and variant.gtin and gtin_key(variant.gtin) not in keys
-            )
+            conflict = conflicting_gtins([variant.gtin, *codes])
             rows.append(
                 {
                     "id": row_id,
@@ -105,8 +106,9 @@ def listings(board):
     groups = {}
     for row in rows:
         row["product_id"] = None
-        if row["gtin"]:
-            groups.setdefault(gtin_key(row["gtin"]), []).append(row)
+        keys = {gtin_key(code) for code in (row["gtin"], row.get("base_gtin")) if code}
+        for key in keys:
+            groups.setdefault(key, []).append(row)
     for key, group in groups.items():
         blends = {r["blend"] for r in group if r["blend"] != "Unknown"}
         packs = {r["pack"] for r in group if r["pack"]}
@@ -119,7 +121,7 @@ def listings(board):
 
 
 def deduplicate_variant_pages(board, rows):
-    """An exact URL review governs that destination, including exclusions."""
+    """Keep the exact URL review and combine barcode evidence for the same variant."""
     reviewed_urls = {page.url for page in board.pages if page.finding}
     by_url = {}
     for row in rows:
@@ -132,16 +134,20 @@ def deduplicate_variant_pages(board, rows):
             continue
         row["variant_url"] = ""
         for exact in by_url.get(url, []):
-            if (
-                row["kind"] == exact["kind"] == "Brand"
-                and all(row[k] == exact[k] for k in ("sku", "blend", "pack"))
-                and not (
-                    row["gtin"]
-                    and exact["gtin"]
-                    and gtin_key(row["gtin"]) != gtin_key(exact["gtin"])
-                )
+            if row["kind"] == exact["kind"] == "Brand" and all(
+                row[k] == exact[k] for k in ("sku", "blend", "pack")
             ):
                 exact["base_url"] = row["url"]
+                if row["gtin"]:
+                    exact["base_gtin"] = row["gtin"]
+                    if not exact["gtin"]:
+                        exact["gtin"] = row["gtin"]
+                exact["observed"] = sorted(set(exact["observed"]) | set(row["observed"]))
+                exact["conflict"] = (
+                    row["conflict"]
+                    or exact["conflict"]
+                    or conflicting_gtins([exact["gtin"], row["gtin"], *exact["observed"]])
+                )
                 duplicates.add(row["id"])
                 break
     return [row for row in rows if row["id"] not in duplicates]

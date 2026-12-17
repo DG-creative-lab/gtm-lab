@@ -21,6 +21,7 @@ type Listing = Variant & {
   checked: string;
   reviewer: string;
   observed: string[];
+  base_gtin?: string;
 };
 type Comparison = {
   state: "match" | "unresolved" | "different" | "conflict";
@@ -160,6 +161,12 @@ export function Products({
                   <dd className={r.gtin ? "code" : "missing"}>
                     {r.gtin || "Missing"}
                   </dd>
+                  {r.base_gtin && r.base_gtin !== r.gtin && (
+                    <>
+                      <dt>Reviewed base page GTIN</dt>
+                      <dd className="code">{r.base_gtin}</dd>
+                    </>
+                  )}
                   {r.observed.length > 0 && (
                     <>
                       <dt>Page data</dt>

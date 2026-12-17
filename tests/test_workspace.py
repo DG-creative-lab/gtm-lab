@@ -818,6 +818,44 @@ def test_subscription_price_does_not_prove_one_off_budget_fit(client):
     assert candidate["price"] == "£4.85" and candidate["one_off_price"] == "£5.99"
 
 
+def test_decimal_budget_from_task_and_brief(client):
+    cfg = client.get("/api/workspace").json()["campaign"]
+    cfg["brief"]["item"] = cfg["brief"]["item"].replace("under £6", "under £6.75")
+    slot = cfg["plan"]["UK-01"]
+    slot["prompt"] = slot["prompt"].replace("under £6", "under £6.50")
+    pid = client.post("/api/projects", json={"name": "UK budget check", "campaign": cfg}).json()[
+        "id"
+    ]
+    data = client.get("/api/workspace", params={"project": pid}).json()
+    row = response_fixture(data)
+    url = row["sources"][0]
+    finding = next(p["finding"] for p in data["discovery"]["pages"] if p["url"] == url)
+    evidence = {k: v for k, v in finding.items() if k not in {"checked", "reviewer"}}
+    for price, quoted, status in [
+        ("£6.50", "£6.25", 422),
+        ("£6.25", "£6.50", 422),
+        ("£6.25", "£6.25", 200),
+    ]:
+        review = client.post(
+            f"/api/projects/{pid}/discovery",
+            json={
+                "action": "review",
+                "urls": [url],
+                "revision": row["revision"],
+                "evidence": {**evidence, "one_off_price": price},
+            },
+        )
+        assert review.status_code == 200, review.text
+        row["revision"] = review.json()["revision"]
+        row["text"] = row["lines"][0]["quote"] = (
+            f"Grind House Decaf 10 pods at Waitrose. Buy once for {quoted}."
+        )
+        result = client.post(f"/api/projects/{pid}/responses/review", json=row)
+        assert result.status_code == status, result.text
+    trials = [t for t in data["tasks"].values() if t["track"] == "Exploratory"]
+    assert trials and all("under £6.75" in t["prompt"] for t in trials)
+
+
 def test_one_off_purchase_must_be_reviewed_for_a_no_subscription_task(client):
     data = client.get("/api/workspace").json()
     row = response_fixture(data)
@@ -1140,7 +1178,9 @@ def test_legacy_exact_variant_review_survives_base_enrichment(client, monkeypatc
                 "price": "£5.00",
                 "availability": "Order option",
                 "note": "Previously reviewed this exact variant URL.",
-                "variants": [{"blend": "House decaf", "sku": "EX-D"}],
+                "one_off": True,
+                "one_off_price": "£5.00",
+                "variants": [{"blend": "House decaf", "sku": "EX-D", "gtin": "5060574950212"}],
             },
         },
     ).json()
@@ -1160,10 +1200,13 @@ def test_legacy_exact_variant_review_survives_base_enrichment(client, monkeypatc
 
     response_link(client, url)
     calls = []
+    observed = "05060574950212"
 
     def fetch(link):
         calls.append(link)
-        return page_fixture(grind_markup(url))
+        schema = grind_markup(url)
+        schema["hasVariant"][0]["gtin"] = observed
+        return page_fixture(schema)
 
     monkeypatch.setattr("gtm_lab.plugins.ai_visibility.uk_scan.fetch", fetch)
     action = {"action": "check_response", "urls": [url], "revision": reviewed["revision"]}
@@ -1178,9 +1221,52 @@ def test_legacy_exact_variant_review_survives_base_enrichment(client, monkeypatc
     assert (offer["url"], offer["sku"], offer["price"]) == (exact, "EX-D", "£5.00")
     (house,) = [i for i in approved["identity"]["items"] if i["sku"] == "EX-D"]
     assert house["url"] == exact and house["reviewer"] == "Operator"
+    assert house["product_id"] == "gtin:05060574950212"
     base_link = next(i for i in approved["feedback"]["links"] if i["url"] == url)
     assert base_link["uses"][0]["after"] == "Listing match"
     assert saved in client.get("/api/workspace").json()["entries"]
+
+    observed = "4006381333931"
+    refreshed = client.post(path, json={**action, "revision": approved["revision"]}).json()
+    data = client.get("/api/workspace").json()
+    candidate = response_fixture(data, "UK-02")
+    candidate["text"] = "Grind House Decaf, 10 pods. Buy once for £5.00."
+    candidate["lines"][0].update(quote=candidate["text"], link=exact)
+    candidate["sources"] = [exact]
+    candidate["review"]["source"] = exact
+    capture = client.post("/api/projects/grind/responses/review", json=candidate)
+    assert capture.status_code == 422, capture.text
+    (house,) = [i for i in refreshed["identity"]["items"] if i["sku"] == "EX-D"]
+    assert house["url"] == exact and house["gtin"] == "5060574950212"
+    assert house["observed"] == [observed] and house["conflict"] and house["product_id"] is None
+    (current,) = refreshed["feedback"]["current"][saved["slot"]]
+    assert current["state"] == "Conflict"
+    assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 1
+
+    observed = "5060574950212"
+    corrected = client.post(path, json={**action, "revision": refreshed["revision"]}).json()
+    candidate["revision"] = corrected["revision"]
+    assert client.post("/api/projects/grind/responses/review", json=candidate).status_code == 200
+
+    reviewed_base = client.post(
+        path,
+        json={
+            "action": "review",
+            "urls": [url],
+            "revision": corrected["revision"],
+            "evidence": {
+                "kind": "Brand",
+                "match": "Named blend",
+                "pack": 10,
+                "note": "A separate base-page review recorded a different barcode.",
+                "variants": [{"blend": "House decaf", "sku": "EX-D", "gtin": "4006381333931"}],
+            },
+        },
+    ).json()
+    (house,) = [i for i in reviewed_base["identity"]["items"] if i["sku"] == "EX-D"]
+    assert house["url"] == exact and house["gtin"] == "5060574950212"
+    assert house["base_gtin"] == "4006381333931"
+    assert house["conflict"] and house["product_id"] is None
 
 
 def test_failed_refresh_keeps_reviewed_selector_evidence(client, monkeypatch):
