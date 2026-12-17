@@ -174,11 +174,15 @@ def negative_subject(text):
         head = re.split(
             r"\s+(?:that|which|who|the|a|an|for|in|from|with|on|by|at|to|of)\b", prefix, maxsplit=1
         )[0]
-        if not re.search(
-            r"\b(?:retailers?|sellers?|merchants?|shops?|stores?|suppliers?|vendors?|brands?|"
-            r"discounts?|promotions?|vouchers?|offers?|coupons?|deals?|codes?|schemes?)$",
+        # Sellers can be named. Check what the action describes instead of
+        # requiring the subject to match a seller vocabulary.
+        product_subject = re.search(
+            r"\b(?:pods?|capsules?|blends?|packs?|products?|roasts?|coffees?|boxes|box|items?|variet(?:y|ies))$",
             head,
-        ):
+        )
+        complement = subject[action.end() : claim.start()]
+        describes_purchase = re.search(r"\b(?:that|which|who|to)\b", complement)
+        if product_subject or not describes_purchase:
             return True
     return False
 

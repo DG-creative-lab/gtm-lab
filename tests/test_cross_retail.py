@@ -476,6 +476,16 @@ def test_eligible_offer_with_unrelated_exclusions(text):
             "Neither seller charges extra for capsules that are certified to work with Nespresso Original.",
             True,
         ),
+        (
+            "Neither Waitrose nor Ocado charges a delivery fee on pods that work with Nespresso Original.",
+            True,
+        ),
+        ("Neither company charges delivery on pods that work with Nespresso Original.", True),
+        (
+            "Neither retailer’s website charges a fee for pods that work with Nespresso Original.",
+            True,
+        ),
+        ("Neither pod sold by Waitrose or Ocado works with Nespresso Original.", False),
         ("Neither retailer charges delivery on pods that can work with Nespresso Original.", True),
         (
             "Neither retailer charges shipping on pods which have been tested to work with Nespresso Original.",
