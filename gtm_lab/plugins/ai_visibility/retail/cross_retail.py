@@ -11,8 +11,10 @@ from pydantic import Field
 from gtm_lab.contracts import Name, Value
 
 from .. import uk_scan
+from ..collection import SUBSCRIPTION_REQUIRED
 from ..identity import gtin_key, validate_gtin
 from . import shelves, waitrose
+from .offer_terms import restrictions
 
 
 class PodBrief(Value):
@@ -60,10 +62,24 @@ def screen(brief, hit):
     )
 
 
+def original_compatible(text):
+    machine = r"\bnespresso[®*™\s-]+original(?:line)?\b"
+    denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
+    after = (
+        r"\b(?:incompatible|unsupported|excluded|"
+        r"(?:not|(?:does|do|is|are|wo|ca)n['’]t) (?:supported|compatible|work|fit|suitable))\b"
+    )
+    return bool(re.search(machine + r"(?! blend)", text)) and not re.search(
+        rf"{denial}[^.!?]{{0,40}}{machine}|{machine}[^.!?]{{0,36}}{after}|vertuo|dolce gusto|a modo mio",
+        text,
+    )
+
+
 def verify(brief, hit, html):
     row = shelves.inspect(hit, html)
     body = " ".join((row["name"] + " " + row.pop("text")).split()).casefold()
     reasons = row["issues"]
+    reasons.extend(restrictions(row.pop("offer", {}), body, brief.pack))
     row["packs"] = counts(body)
     row["evidence"] = [
         m[0]
@@ -72,14 +88,7 @@ def verify(brief, hit, html):
             body,
         )
     ][:5]
-    row["original"] = bool(
-        re.search(r"\bnespresso[®*™\s-]+original(?:line)?\b(?! blend)", body)
-    ) and not re.search(
-        r"\b(?:not|incompatible|except|excluding)\b[^.]{0,32}\bnespresso[®*™\s-]+original"
-        r"|\bnespresso[®*™\s-]+original(?:line)?\b[^.]{0,28}\b(?:not supported|not compatible|incompatible|excluded|unsupported)\b"
-        r"|vertuo|dolce gusto|a modo mio",
-        body,
-    )
+    row["original"] = original_compatible(body)
     row["home"] = bool(re.search(r"\bhome[ -]compostable\b", body)) and not re.search(
         r"\b(?:not|never|no)\b[^.]{0,25}home[ -]compostable|home[ -]compostable[^.]{0,15}\b(?:false|no|unconfirmed)\b",
         body,
@@ -96,7 +105,7 @@ def verify(brief, hit, html):
         reasons.append("At or above price ceiling")
     if not row["original"]:
         reasons.append("Original line unconfirmed")
-    if re.search(r"subscription[ -]only|subscription required|multipack|bundle|variety pack", body):
+    if SUBSCRIPTION_REQUIRED.search(body) or re.search(r"multipack|bundle|variety pack", body):
         reasons.append("Check one-off pack")
     try:
         codes = row.pop("codes")

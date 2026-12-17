@@ -7,7 +7,9 @@ from gtm_lab.plugins.ai_visibility.retail.waitrose import MAX_PAGES, MAX_SEARCHE
 
 
 def validate(run):
-    selected = run.get("strategy") == "selector-v1"
+    if run["status"] != "complete" or run.get("strategy") not in {"adaptive", "selector-v1"}:
+        raise ValueError("Expected a completed adaptive run")
+    selected = run["strategy"] == "selector-v1"
     brief = Brief.model_validate(run["brief"])
     expected = (
         "e71adb8fe0f3330a36f2a06675e7a3d7337ed8b679b13530f785fbc3702d98fb"
@@ -93,7 +95,18 @@ def validate(run):
             raise ValueError("Inconsistent page counts")
         offered = event["routes"]
         seen.update(ids)
-    checks = admit(brief, run["pages"], run["pages"], policy=run["policy"])
+    pages = run["pages"]
+    inspected = {sku for batch in run["inspections"] for sku in batch}
+    if inspected != pages.keys() or not inspected <= seen:
+        raise ValueError("Inspection records do not match the returned listings")
+    if not any(page.get("digest") for page in pages.values()) or any(
+        sku != page["id"] or (not page.get("digest") and not page["issues"])
+        for sku, page in pages.items()
+    ):
+        raise ValueError("Missing or mismatched product evidence")
+    if admit(brief, run["selected"], pages, policy=run["policy"]) != run["admission"]:
+        raise ValueError("Stored admission differs from the inspected listings")
+    checks = admit(brief, pages, pages, policy=run["policy"])
     coverage = estimate(events, run["pages"], checks)
     if selected:
         coverage["withheld"] = selection.sample(events)

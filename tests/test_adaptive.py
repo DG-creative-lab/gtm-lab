@@ -189,3 +189,25 @@ def test_detect_unfounded_success(change):
         run["searches"].extend([last, last])
     with pytest.raises(ValueError, match="exceeded the budget" if change == "budget" else None):
         audit.validate(run)
+
+
+@pytest.mark.parametrize("change", ["inspections", "id", "unseen", "digest", "admission", "status"])
+def test_adaptive_evidence_must_follow_inspections(change):
+    run = partial_run()
+    page = run["pages"]["P5"]
+    if change == "inspections":
+        run["inspections"].clear()
+    elif change == "id":
+        page["id"] = "P2"
+    elif change == "unseen":
+        run["pages"]["other"] = run["pages"].pop("P5")
+        page["id"] = "other"
+        run["inspections"] = [["other"]]
+    elif change == "digest":
+        del page["digest"]
+    elif change == "admission":
+        run["admission"] = {}
+    else:
+        run["status"] = "incomplete"
+    with pytest.raises(ValueError):
+        audit.validate(run)

@@ -281,3 +281,50 @@ def test_no_preference_uplift_without_positive_home_claim(claim):
     html = schema({"@graph": [p]}) + '<button class="add-to-cart" data-pid="123"></button>'
     row = cr.verify(BR, {"id": IDS[0], "name": NAME, "url": MAXI, "price": "£5.99"}, html)
     assert not row["home"] and not row["issues"]
+
+
+@pytest.mark.parametrize("shop", ["maxi", "direct"])
+@pytest.mark.parametrize(
+    "restriction",
+    [
+        {"eligibleQuantity": {"minValue": 2}},
+        {"eligibleRegion": "Ireland"},
+        {"ineligibleRegion": ["GB"]},
+        {"description": "Ships to Ireland only"},
+        {"name": "Monthly subscription only"},
+        {"description": "Two boxes of 10 pods"},
+        {"name": "20 capsules"},
+    ],
+)
+def test_restricted_offers_do_not_count_as_verified(shop, restriction):
+    url = MAXI if shop == "maxi" else DIRECT
+
+    def restricted(link):
+        if link != url:
+            return reader(link)
+        p = product(link)
+        p["offers"].update(restriction)
+        if link == MAXI:
+            return schema({"@graph": [p]}) + '<button class="add-to-cart" data-pid="123"></button>'
+        return schema(p)
+
+    s = cr.Session(BR, restricted)
+    s.discover_retailers(list(SEARCH))
+    s.inspect_products(IDS)
+    row = s.pages[shop + ":123"]
+    assert row["gtin"] and row["issues"]
+    report = cr.estimate(BR, s.searches, s.pages, IDS)
+    assert report["verified"] == 1
+    assert cr.confidence(report, s.pages)["corroborated"] == 0
+
+
+def test_optional_subscription_and_uk_single_pack_remain_eligible():
+    p = product(DIRECT)
+    p["offers"].update(
+        eligibleQuantity={"minValue": 1},
+        eligibleRegion=["UK", "Ireland"],
+        description="No subscription required.",
+    )
+    p["description"] = "No subscription required."
+    hit = {"id": IDS[1], "name": NAME, "url": DIRECT, "price": ""}
+    assert not cr.verify(BR, hit, schema(p))["issues"]

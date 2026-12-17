@@ -5,7 +5,6 @@ import json
 import re
 import socket
 import time
-from decimal import Decimal
 from hashlib import sha256
 from html import unescape
 from html.parser import HTMLParser
@@ -13,24 +12,12 @@ from http.client import HTTPSConnection
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import uk_scan
-from ..collection import SUBSCRIPTION_REQUIRED
 from ..discovery import canonical
 from ..identity import gtin_key, validate_gtin
 from ..merchant_pages import pack_evidence
 from . import cross_retail, waitrose
+from .offer_terms import pack_text, restrictions
 
-UK_REGIONS = {
-    "gb",
-    "gbr",
-    "uk",
-    "united kingdom",
-    "great britain",
-    "england",
-    "scotland",
-    "wales",
-    "northern ireland",
-}
-ALL_REGIONS = {"worldwide", "global", "all countries"}
 REGION_FIELDS = {"eligibleRegion", "ineligibleRegion"}
 REGION_TYPES = {"Country", "DefinedRegion", "Place", "AdministrativeArea"}
 DECAF_EXCLUSION = re.compile(rf"\b(?:non[\s‐‑–-]+|not\s+(?:actually\s+)?){cross_retail.DECAF}")
@@ -38,11 +25,6 @@ CAFFEINE_EXCLUSION = re.compile(r"\b(?:not\s+(?:actually\s+)?|non[\s‐‑–-]+
 CAFFEINATED_CLAIM = re.compile(
     r"\b(?:contains?|uses?|made (?:from|with)|(?:is|are))\s+(?:(?:regular|fully)\s+)?caffeinated\b|"
     r"(?:^|[.;]\s*)(?:(?:regular|fully)\s+)?caffeinated(?:\s+coffee)?(?=\s*(?:[.;]|$))"
-)
-LIMITED_DESTINATIONS = re.compile(
-    r"\b(?:ships?|shipping|delivers?|delivery)\s+(?:to|in|within)\s+([a-z &,-]{2,70}?)\s+only\b|"
-    r"\b(?:only (?:ships?|delivers?)|(?:ships?|delivers?) only)"
-    r"\s+(?:to|in|within)\s+([a-z &,-]{2,70})(?=$|[.;!])"
 )
 
 
@@ -297,55 +279,6 @@ class ProductMarkup(HTMLParser):
             self.stack.pop()
 
 
-def pack_text(text):
-    text = re.sub(r"\b(\d+)\s*(?:pcs|pk)\b", r"\1 pods", text)
-    return re.sub(r"\bpacks(?=\s+of\b)", "boxes", text)
-
-
-def allows_one_box(quantity):
-    bounds = (
-        {k: quantity[k] for k in ("minValue", "maxValue", "value") if k in quantity}
-        if isinstance(quantity, dict) and not quantity.get("_conflict")
-        else {"value": quantity}
-    )
-    try:
-        amounts = {k: Decimal(str(v)) for k, v in bounds.items()}
-    except ArithmeticError:
-        return False
-    return (
-        bool(amounts)
-        and all(v.is_finite() for v in amounts.values())
-        and amounts.get("minValue", 1) <= 1 <= amounts.get("maxValue", 1)
-        and amounts.get("value", 1) == 1
-    )
-
-
-def regions(value):
-    names = set()
-    for entry in value if isinstance(value, list) else [value]:
-        if isinstance(entry, dict):
-            entry = entry.get("addressCountry") or entry.get("name") or entry.get("identifier")
-        if isinstance(entry, dict):
-            entry = entry.get("name") or entry.get("identifier")
-        if isinstance(entry, str):
-            for part in re.split(r"\s+(?:and|or)\s+|[,&/]", entry.casefold()):
-                name = " ".join(part.replace(".", "").split()).removeprefix("the ")
-                names.add("gb" if re.fullmatch(r"gb-[a-z]{3}", name) else name)
-    return names
-
-
-def allows_uk(offer, text):
-    recognised = UK_REGIONS | ALL_REGIONS
-    if "eligibleRegion" in offer and not regions(offer["eligibleRegion"]) & recognised:
-        return False
-    if regions(offer.get("ineligibleRegion")) & recognised:
-        return False
-    return all(
-        regions(first or second) & recognised
-        for first, second in LIMITED_DESTINATIONS.findall(text)
-    )
-
-
 def facts(url, html, targets):
     doc = uk_scan.Extract()
     doc.feed(html)
@@ -412,9 +345,7 @@ def facts(url, html, targets):
     if count_text != text:
         issues.append("Check weight and quantity")
     machine_text = DECAF_EXCLUSION.sub(" ", CAFFEINE_EXCLUSION.sub(" ", text))
-    original = bool(
-        re.search(r"\bnespresso[®*™\s-]+original(?:line)?\b(?! blend)", machine_text)
-    ) and not re.search(
+    original = cross_retail.original_compatible(machine_text) and not re.search(
         r"\b(?:not|incompatible|excluding|except\w*|vertuo|maestria|restrictions?)\b", machine_text
     )
     row.update(name=name, brand=brand, gtin=gtin, packs=packs, original=original)
@@ -473,18 +404,7 @@ def facts(url, html, targets):
         "https://schema.org/InStock",
     ):
         issues.append("Stock unconfirmed")
-    offer_text = " ".join(
-        unescape(re.sub(r"<[^>]*>", " ", str(offer.get(key) or "")[:2000])).casefold()
-        for key in ("name", "description")
-    )
-    offer_text = " ".join(offer_text.split())
-    offer_packs, offer_bundle = pack_evidence(pack_text(offer_text))
-    if (offer_bundle or offer_packs - {10}) and "Check single ten-pack" not in issues:
-        issues.append("Check single ten-pack")
-    if "eligibleQuantity" in offer and not allows_one_box(offer["eligibleQuantity"]):
-        issues.append("Check one-box offer quantity")
-    if SUBSCRIPTION_REQUIRED.search(offer_text):
-        issues.append("Subscription-only offer")
-    if not uk_route(url) or not allows_uk(offer, text + ". " + offer_text):
-        issues.append("Check UK market")
+    for issue in restrictions(offer, text, 10, uk=uk_route(url)):
+        if issue not in issues:
+            issues.append(issue)
     return row

@@ -154,6 +154,7 @@ def schema_page(shop, hit, html):
     return {
         "brand": p["brand"]["name"],
         "text": body,
+        "offer": offer,
         "codes": [p[k] for k in ("gtin", "gtin13", "gtin14", "gtin12", "gtin8") if p.get(k)],
         "pence": price,
         "stock": offer["availability"].split("/")[-1][:25],

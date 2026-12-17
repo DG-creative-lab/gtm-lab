@@ -353,3 +353,22 @@ def test_identity_replay_stays_in_review():
     result = src.review_queue([study.records()["microdata"]], TARGETS)[0]
     assert result["matched_product"] == TARGETS[CODE] and result["checks"]
     assert "Resolve" in result["next"]
+
+
+@pytest.mark.parametrize(
+    "denial",
+    [
+        "Nespresso Original is unsupported.",
+        "Nespresso OriginalLine machines are excluded.",
+        "Doesn't work with Nespresso Original.",
+        "Unsupported on Nespresso Original machines.",
+        "Nespresso Original isn't compatible.",
+    ],
+)
+def test_original_denials_keep_the_barcode_but_block_the_alternative(denial):
+    p = product()
+    p["description"] = denial
+    row = src.inspect(URL, TARGETS, lambda _: page(p))
+    assert not row["original"] and "Check Original compatibility" in row["issues"]
+    report = src.report([row], TARGETS)
+    assert report["matched"] == [CODE] and not report["alternatives"]
