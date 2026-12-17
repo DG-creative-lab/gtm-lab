@@ -77,6 +77,8 @@ Open [the ranked hypotheses](http://127.0.0.1:8774/?competitors=hypotheses) to s
 
 ### Check product representation
 
+Open [Campaign decision](http://127.0.0.1:8774/?decision=1) to review a staging brief with owners, evidence and six paired checks when the impact comparison is supported. The archived search records lack affirmative claim evidence, so the initial brief is unavailable until that evidence is confirmed. The [operator guide](docs/campaign-decisions.md) covers approval, deferral, rollback, handoff exports and post-change review. Ask **“Review our campaign decision and next steps.”**
+
 Open [Intervention impact](http://127.0.0.1:8774/?impact=1) to compare 15 proposed changes and combinations with the shared-link baseline when the fixed campaign constraints and product claims are confirmed. The archived search records contain mentions only, so the comparison is withheld until affirmative evidence is available. Ask **“Which intervention should we test first for Grind House Decaf?”** The [simulation guide](docs/intervention-impact.md) explains the paired cases, effort assumptions and reasons to hold a proposal back.
 
 Open [Merchant readiness](http://127.0.0.1:8774/?merchant=1) to compare the UK Grind House Decaf and Torrié ten-packs. Inspect the product markup and HTML purchase targets, refresh the three public pages or compare authorised CSV and TSV exports. Ask **“Compare Grind and Torrié merchant readiness.”** The [guide](docs/merchant-readiness.md) includes a synthetic example and evidence limits.

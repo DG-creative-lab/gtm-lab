@@ -1,0 +1,153 @@
+.decision {
+  container-type: inline-size;
+  padding-bottom: 40px;
+  overflow-wrap: anywhere;
+}
+.decisionStatus,
+.decisionStats,
+.decisionStep,
+.decisionSource {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin: 12px 0;
+}
+.decisionStatus,
+.decisionStats,
+.decisionSource {
+  background: var(--nav);
+}
+.decisionStatus b,
+.decisionStep > small {
+  color: var(--em);
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+.decision .decisionStatus p:last-child,
+.decision .decisionStep p:last-child {
+  margin-bottom: 0;
+}
+.decisionStats,
+.decisionPeople,
+.decisionReadings > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.decisionStats b {
+  font-size: 26px;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+.decisionStep strong {
+  display: block;
+  margin-top: 4px;
+}
+.decisionStep dl {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 8px;
+  background: var(--nav);
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.decisionStep dt {
+  color: var(--quiet);
+}
+.decisionStep dd {
+  margin: 0;
+}
+.decision summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.decision details {
+  margin: 20px 0;
+}
+.decision fieldset {
+  padding: 12px 18px 18px;
+  border: 1px solid var(--edge);
+  margin: 24px 0;
+  min-width: 0;
+  border-radius: 12px;
+}
+.decision legend {
+  padding: 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.decision label {
+  display: block;
+  font-size: 13px;
+  color: var(--quiet);
+  margin: 12px 0;
+}
+.decision select,
+.decision input,
+.decision textarea {
+  display: block;
+  margin-top: 6px;
+  padding: 10px;
+  width: 100%;
+  color: var(--fg);
+  background: var(--nav);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.decision textarea {
+  resize: vertical;
+}
+.decisionPeople {
+  grid-template-columns: 1fr 1fr;
+}
+.decisionActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.decisionReadings > div {
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.decisionReadings strong {
+  grid-column: 1/-1;
+  font-size: 14px;
+}
+.decisionReadings label {
+  margin: 0;
+}
+.decision [role="alert"] {
+  color: var(--em);
+}
+@container (max-width:510px) {
+  .decisionStats {
+    padding: 10px;
+    gap: 8px;
+  }
+  .decisionStats b {
+    font-size: 20px;
+  }
+  .decisionStats small {
+    font-size: 11px;
+  }
+  .decisionPeople {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .decision fieldset {
+    padding: 10px;
+  }
+  .decisionReadings select {
+    padding: 8px 2px;
+    font-size: 12px;
+  }
+  .decisionReadings label {
+    font-size: 11px;
+  }
+  .decisionPicker select {
+    white-space: normal;
+  }
+}

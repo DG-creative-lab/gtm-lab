@@ -3,7 +3,7 @@
 from gtm_lab.harness.ports import Capability
 from gtm_lab.knowledge_base import references
 
-from .. import candidate_coverage
+from .. import candidate_coverage, decisions
 from ..collection import query_report, response_report
 from ..competitors import report
 from ..discoverability import report as experiment_report
@@ -51,6 +51,9 @@ class Tools:
 
     def inspect_commerce_protocols(self):
         return protocol_report(self.study)
+
+    def review_campaign_decision(self):
+        return decisions.report(self.study, self.reviewed)
 
     def simulate_interventions(self):
         return interventions.report(self.study)
@@ -169,6 +172,7 @@ HANDLERS = {
         Tools.interpret_shopper_intent,
         Tools.compare_discoverability,
         Tools.inspect_commerce_protocols,
+        Tools.review_campaign_decision,
         Tools.simulate_interventions,
         Tools.simulate_storefront,
         Tools.inspect_merchant_readiness,

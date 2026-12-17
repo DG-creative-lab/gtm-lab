@@ -50,6 +50,10 @@ class SQLiteStore:
                 CREATE TABLE IF NOT EXISTS merchant_audits(
                   project TEXT NOT NULL REFERENCES projects(id), campaign TEXT NOT NULL,
                   stamp TEXT NOT NULL, snapshot TEXT NOT NULL, PRIMARY KEY(project,campaign));
+                CREATE TABLE IF NOT EXISTS campaign_decisions(
+                  seq INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id),
+                  campaign TEXT NOT NULL, event TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS decisions_by_project ON campaign_decisions(project,campaign,seq);
                 CREATE TABLE IF NOT EXISTS discovery_runs(
                   seq INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id),
                   campaign TEXT NOT NULL, stamp TEXT NOT NULL, snapshot TEXT NOT NULL,
@@ -116,6 +120,30 @@ class SQLiteStore:
                 "INSERT INTO discovery_runs(project,campaign,stamp,snapshot) VALUES (?,?,?,?)",
                 (self.project, campaign, stamp, snapshot),
             )
+
+    def decision_history(self, campaign):
+        with self.db() as db:
+            return [
+                json.loads(row[0])
+                for row in db.execute(
+                    "SELECT event FROM campaign_decisions WHERE project=? AND campaign=? ORDER BY seq",
+                    (self.project, campaign),
+                )
+            ]
+
+    @contextmanager
+    def decision_writer(self):
+        """Lock evidence and decision writes before rereading the review basis."""
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+
+            def append(campaign, event):
+                db.execute(
+                    "INSERT INTO campaign_decisions(project,campaign,event) VALUES(?,?,?)",
+                    (self.project, campaign, encode(event)),
+                )
+
+            yield append
 
     def merchant_snapshot(self, campaign):
         with self.db() as db:
