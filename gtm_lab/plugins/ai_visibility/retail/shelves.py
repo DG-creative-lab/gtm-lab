@@ -4,7 +4,7 @@ import json
 import re
 from hashlib import sha256
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from .. import candidates, uk_scan
 from . import waitrose
@@ -42,6 +42,76 @@ class SearchLinks(HTMLParser):
         if re.fullmatch(r"/products/[a-z0-9-]+\?_pos=\d+&[^#]+", href):
             url = DIRECT + href.partition("?")[0]
             self.links.setdefault(url, a["aria-label"][:180])
+
+
+def objects(doc):
+    for raw in doc.schemas:
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            continue
+        for node in data if isinstance(data, list) else [data]:
+            if isinstance(node, dict):
+                yield node
+                if isinstance(node.get("@graph"), list):
+                    yield from (n for n in node["@graph"] if isinstance(n, dict))
+
+
+def resolve_terms(offer, nodes, url):
+    """Join only purchase terms defined on this page. Never retrieve an @id."""
+    by_id = {}
+    for node in nodes:
+        identifier = node.get("@id")
+        if isinstance(identifier, str) and identifier:
+            try:
+                key = urljoin(url, identifier)
+            except ValueError:
+                continue
+            by_id.setdefault(key, []).append(node)
+
+    fields = {
+        "priceSpecification",
+        "shippingDetails",
+        "eligibleTransactionVolume",
+        "eligibleQuantity",
+        "shippingDestination",
+        "referenceQuantity",
+        "eligibleRegion",
+        "ineligibleRegion",
+        "addressCountry",
+    }
+
+    remaining = 256
+
+    def resolve(value, depth):
+        nonlocal remaining
+        remaining -= 1
+        if remaining < 0 or depth > 4:
+            raise ValueError("Offer reference limit")
+        if isinstance(value, list):
+            return [resolve(entry, depth) for entry in value]
+        if not isinstance(value, dict):
+            return value
+        item = value.copy()
+        identifier = item.get("@id")
+        if isinstance(identifier, str):
+            for definition in by_id.get(urljoin(url, identifier), []):
+                for k, v in definition.items():
+                    if k == "@id":
+                        continue
+                    if k in item and item[k] != v:
+                        raise ValueError("Conflicting offer references")
+                    item[k] = v
+            if not item.keys() - {"@id", "@type", "@context"}:
+                raise ValueError("Missing offer reference")
+        for key in fields.intersection(item):
+            item[key] = resolve(item[key], depth + 1)
+        return item
+
+    try:
+        return resolve(offer, 0)
+    except ValueError:
+        return dict(offer, _conflict=True)
 
 
 def graph(doc, kind):
@@ -136,7 +206,7 @@ def schema_page(shop, hit, html):
             or p["@id"] != urlsplit(url).path + "#product"
         ):
             raise ValueError("Wrong variant")
-    offer = p["offers"]
+    offer = resolve_terms(p["offers"], objects(doc), url)
     if p["url"] != url or p["name"] != hit["name"] or offer["@type"] != "Offer":
         raise ValueError("Product mismatch")
     if offer["priceCurrency"] != "GBP" or offer["availability"] not in stock_in:

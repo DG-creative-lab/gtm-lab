@@ -364,8 +364,40 @@ def comparison_price(spec):
     return str(kind).rsplit("/", 1)[-1] in {"StrikethroughPrice", "ListPrice", "MSRP", "SRP"}
 
 
+def pack_rate(spec):
+    if "billingDuration" in spec or "billingIncrement" in spec:
+        return False
+    quantity = spec.get("referenceQuantity", {})
+    if not isinstance(quantity, dict) or quantity.get("_conflict"):
+        return False
+    if "referenceQuantity" in spec and not allows_one_box(quantity):
+        return False
+    for terms in (spec, quantity):
+        for key in ("unitCode", "unitText"):
+            if key in terms and str(terms[key]).lower().strip() not in {
+                "c62",
+                "ea",
+                "h87",
+                "xpk",
+                "xbx",
+                "one",
+                "each",
+                "piece",
+                "unit",
+                "pack",
+                "box",
+                "sleeve",
+            }:
+                return False
+    return True
+
+
+def public_price(spec, now):
+    return "validForMemberTier" not in spec and pack_rate(spec) and current_offer(spec, now)
+
+
 def available_price(offer, pence, now):
-    if "validForMemberTier" in offer or not current_offer(offer, now):
+    if not public_price(offer, now):
         return False
     # No specification is required for a standalone Offer price. Where
     # specifications describe that same price, at least one must allow a
@@ -389,11 +421,11 @@ def available_price(offer, pence, now):
         else:
             # Terms without an amount can restrict the offer, but cannot
             # establish a second, unrestricted price.
-            if "validForMemberTier" in spec or not current_offer(spec, now):
+            if not public_price(spec, now):
                 return False
             continue
         matched = True
-        if "validForMemberTier" not in spec and current_offer(spec, now):
+        if public_price(spec, now):
             available = True
     return not matched or available
 
@@ -404,6 +436,8 @@ def restrictions(offer, text, offer_text, pack, pence, *, uk=True):
     combined = text + ". " + offer_text
     if decaf_conflict(str(offer.get("name", "")).casefold(), offer_text):
         issues.append("Check decaf coffee pods")
+    if offer.get("_conflict"):
+        issues.append("Check linked offer terms")
     if not available_price(offer, pence, datetime.now(UTC)):
         issues.append("Check current non-member price")
     if not one_off_price(combined, pence):

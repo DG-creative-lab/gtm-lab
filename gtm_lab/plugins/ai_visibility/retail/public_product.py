@@ -1,7 +1,6 @@
 """Read only public product pages returned by search. No cookies, redirects or scripts."""
 
 import ipaddress
-import json
 import re
 import socket
 import time
@@ -15,7 +14,7 @@ from .. import uk_scan
 from ..discovery import canonical
 from ..identity import gtin_key, validate_gtin
 from ..merchant_pages import pack_evidence
-from . import cross_retail, waitrose
+from . import cross_retail, shelves, waitrose
 from .offer_terms import (
     CAFFEINE_EXCLUSION,
     DECAF_EXCLUSION,
@@ -125,19 +124,6 @@ def fetch(url):
             return body.decode("utf-8", errors="replace")
     finally:
         conn.close()
-
-
-def objects(doc):
-    for raw in doc.schemas:
-        try:
-            data = json.loads(raw)
-        except ValueError:
-            continue
-        for node in data if isinstance(data, list) else [data]:
-            if isinstance(node, dict):
-                yield node
-                if isinstance(node.get("@graph"), list):
-                    yield from (n for n in node["@graph"] if isinstance(n, dict))
 
 
 def same_url(raw, url):
@@ -275,7 +261,10 @@ class ProductMarkup(HTMLParser):
                     or (prop in REGION_FIELDS and kind in REGION_TYPES)
                 )
                 or parent["@type"] in {"Offer", "PriceSpecification", "UnitPriceSpecification"}
-                and prop == "validForMemberTier"
+                and (
+                    prop == "validForMemberTier"
+                    or (prop, kind) == ("referenceQuantity", "QuantitativeValue")
+                )
                 or parent["@type"] == "OfferShippingDetails"
                 and prop == "shippingDestination"
                 and kind in REGION_TYPES
@@ -290,6 +279,11 @@ class ProductMarkup(HTMLParser):
             "priceCurrency",
             "priceType",
             "validForMemberTier",
+            "referenceQuantity",
+            "billingDuration",
+            "billingIncrement",
+            "unitCode",
+            "unitText",
             "availability",
             "gtin",
             "gtin8",
@@ -398,7 +392,8 @@ def facts(url, html, targets):
         if re.search(pattern, visible)
     ]
     issues = row["issues"]
-    products = [o for o in objects(doc) if o.get("@type") == "Product"]
+    nodes = list(shelves.objects(doc))
+    products = [o for o in nodes if o.get("@type") == "Product"]
     bound = [o for o in products if same_url(o.get("url") or o.get("@id"), url)]
     markup = ProductMarkup()
     markup.feed(html)
@@ -480,6 +475,7 @@ def facts(url, html, targets):
     ):
         issues.append("No single offer bound to this page")
         return row
+    offer = shelves.resolve_terms(offer, nodes, url)
     if offer.get("priceCurrency") == "GBP":
         try:
             row["pence"] = waitrose.pence(offer.get("price"))

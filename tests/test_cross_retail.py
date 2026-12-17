@@ -769,7 +769,76 @@ def test_bound_purchase_terms(item_fields, terms, eligible):
     check_purchase(item_fields, terms, eligible)
 
 
-def check_purchase(item_fields, terms, eligible):
+@pytest.mark.parametrize(
+    "field, record, eligible",
+    [
+        ("priceSpecification", unit_price(validForMemberTier=PAID_TIER), False),
+        ("priceSpecification", unit_price(validThrough="2020-01-01"), False),
+        ("priceSpecification", unit_price(), True),
+        ("priceSpecification", None, False),
+        (
+            "shippingDetails",
+            {"doesNotShip": True, "shippingDestination": {"addressCountry": "GB"}},
+            False,
+        ),
+        (
+            "shippingDetails",
+            {"doesNotShip": True, "shippingDestination": {"addressCountry": "IE"}},
+            True,
+        ),
+        ("shippingDetails", None, False),
+        ("eligibleQuantity", {"minValue": 2}, False),
+        ("eligibleTransactionVolume", {"minPrice": 20}, False),
+    ],
+)
+def test_page_local_offer_terms(field, record, eligible):
+    records = [{"@id": "#term", **record}] if record else []
+    check_purchase({}, {field: {"@id": "#term"}}, eligible, records)
+
+
+@pytest.mark.parametrize(
+    "rate,eligible",
+    [
+        (unit_price(referenceQuantity={"value": 100, "unitCode": "GRM"}), False),
+        (unit_price(referenceQuantity={"value": 1, "unitCode": "KGM"}), False),
+        (unit_price(unitCode="MON", billingDuration="P1M"), False),
+        (unit_price(unitText="per month"), False),
+        (unit_price(billingIncrement=1), False),
+        (unit_price(unitCode="C62"), True),
+        (unit_price(referenceQuantity={"value": 1, "unitText": "pack"}), True),
+    ],
+)
+def test_public_price_must_buy_a_single_pack(rate, eligible):
+    check_purchase(
+        {},
+        {
+            "priceSpecification": [
+                unit_price(validForMemberTier=PAID_TIER),
+                rate,
+                unit_price(price=7.50),
+            ]
+        },
+        eligible,
+    )
+
+
+def test_conflicting_page_references_cannot_supply_a_public_price():
+    records = [
+        dict(unit_price(), **{"@id": "#price"}),
+        dict(unit_price(price=7.5), **{"@id": "#price"}),
+    ]
+    check_purchase({}, {"priceSpecification": {"@id": "#price"}}, False, records)
+
+
+def test_linked_destination_on_linked_shipping_terms():
+    records = [
+        {"@id": "#terms", "shippingDestination": {"@id": "#uk"}, "doesNotShip": True},
+        {"@id": "#uk", "addressCountry": "GB"},
+    ]
+    check_purchase({}, {"shippingDetails": {"@id": "#terms"}}, False, records)
+
+
+def check_purchase(item_fields, terms, eligible, records=()):
     from gtm_lab.plugins.ai_visibility.retail import source_discovery as src
 
     def read(url):
@@ -779,8 +848,11 @@ def check_purchase(item_fields, terms, eligible):
         p.update(item_fields)
         p["offers"].update(terms)
         if url == MAXI:
-            return schema({"@graph": [p]}) + '<button class="add-to-cart" data-pid="123"></button>'
-        return schema(p)
+            return (
+                schema({"@graph": [p, *records]})
+                + '<button class="add-to-cart" data-pid="123"></button>'
+            )
+        return schema(p) + "".join(map(schema, records))
 
     s = cr.Session(BR, read)
     s.discover_retailers(list(SEARCH))
@@ -793,7 +865,7 @@ def check_purchase(item_fields, terms, eligible):
     item = product(url)
     item.update(item_fields)
     item["offers"].update(url=url, **terms)
-    alt = src.inspect(url, targets, lambda _: schema(item))
+    alt = src.inspect(url, targets, lambda _: schema({"@graph": [item, *records]}))
     result = src.report([alt], targets)
     assert result["matched"] == [code]
     assert result["alternatives"] == ([code] if eligible else [])

@@ -228,6 +228,12 @@ def test_microdata_scope_and_out_of_stock():
             '<span itemprop="priceSpecification" itemscope itemtype="https://schema.org/UnitPriceSpecification">'
             '<meta itemprop="price" content="2.87"><link itemprop="validForMemberTier" href="#club"></span>'
         ),
+        (
+            '<span itemprop="priceSpecification" itemscope itemtype="https://schema.org/UnitPriceSpecification">'
+            '<meta itemprop="price" content="2.87"><span itemprop="referenceQuantity" itemscope '
+            'itemtype="https://schema.org/QuantitativeValue"><meta itemprop="value" content="100">'
+            '<meta itemprop="unitCode" content="GRM"></span></span>'
+        ),
         '<time itemprop="validFrom" datetime="2099-01-01">Later</time>',
         '<meta itemprop="priceValidUntil" content="2020-01-01">',
         (
