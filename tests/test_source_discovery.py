@@ -428,6 +428,8 @@ def test_identity_replay_stays_in_review():
     [
         "Nespresso Original is unsupported.",
         "Not compatible with Nespresso Vertuo or Nespresso Original.",
+        "These capsules are not compatible with Vertuo or suitable for Nespresso Original machines.",
+        "Not compatible with Vertuo, or designed for Nespresso Original machines.",
         "Not compatible with Nespresso Vertuo, nor does it work with Nespresso Original.",
         "Works with neither Vertuo nor Nespresso Original.",
         "Not compatible with Nespresso Vertuo, Tassimo or Nespresso Original.",
@@ -458,6 +460,7 @@ def test_original_denials_keep_the_barcode_but_block_the_alternative(denial, sco
         "Compatible with Nespresso Original. Not compatible with Nespresso Vertuo.",
         "Nespresso Original, not Vertuo.",
         "No UK delivery fees on this item.",
+        "Neither a subscription nor a minimum order is required for Nespresso Original capsules.",
         "No UK shipping charges on this item.",
         "UK delivery excluded from our free shipping promotion. Standard UK shipping is available.",
         "UK delivery is unavailable under our free shipping promotion. Standard UK delivery is available.",

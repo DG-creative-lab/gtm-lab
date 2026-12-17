@@ -116,12 +116,13 @@ MACHINE = r"\bnespresso[®*™\s-]+original(?:line)?\b"
 
 # Excluding a different system does not contradict a positive Original claim.
 OTHER_MACHINE = r"(?:(?:nespresso[®*™\s-]+)?vertuo\w*|dolce gusto|a modo mio)"
-NEW_CLAIM = (
-    r"\b(?:but|however|compatible with|works? with|supports?|fits?|"
-    r"(?:designed|made|intended|suitable|specially built|built|ideal|perfect|recommended|"
-    r"available|developed|created|sized|engineered|formulated|optimised|optimized) for|"
+# "or suitable for" continues a denial. A contrast or a separate affirmative
+# clause can instead introduce an independent compatibility statement.
+PREDICATE = (
+    r"(?:compatible with|works? with|supports?|fits?|[a-z]+ for|"
     r"(?:for )?use (?:with|in)|designed to (?:fit|work with))\b"
 )
+NEW_CLAIM = rf"(?:\b(?:but|however|yet)\b|(?:,\s*|\band\s+)(?!or\b|nor\b){PREDICATE})"
 OTHER_EXCLUSION = re.compile(
     rf"\b(?:not|incompatible|unsupported|except|excluding|excludes|does not|doesn['’]t)"
     rf"(?: (?:compatible|suitable|work|fit|support|use))?(?: (?:with|on|for|in))? {OTHER_MACHINE}\b"
@@ -134,14 +135,19 @@ OTHER_EXCLUSION = re.compile(
 
 def original_denied(text):
     text = OTHER_EXCLUSION.sub(" ", text)
-    denial = r"\b(?:not|nor|neither|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
+    denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
+    # Neither/nor may govern price or delivery rather than the machine.
+    coordinated = (
+        r"\b(?:neither|nor) (?:(?:does|do|is|are) (?:it|they|these|the capsules) )?"
+        rf"(?:{PREDICATE} |with |for )?(?:the )?{MACHINE}"
+    )
     after = (
         r"\b(?:incompatible|unsupported|excluded|"
         r"(?:not|(?:does|do|is|are|wo|ca)n['’]t) (?:supported|compatible|work|fit|suitable))\b"
     )
     return bool(
         re.search(
-            rf"{denial}[^.!?]{{0,40}}{MACHINE}|{MACHINE}[^.!?]{{0,36}}{after}|vertuo|dolce gusto|a modo mio",
+            rf"{coordinated}|{denial}[^.!?]{{0,40}}{MACHINE}|{MACHINE}[^.!?]{{0,36}}{after}|vertuo|dolce gusto|a modo mio",
             text,
         )
     )

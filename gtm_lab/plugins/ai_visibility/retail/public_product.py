@@ -420,6 +420,14 @@ def facts(url, html, targets):
     machine_text = OTHER_EXCLUSION.sub(
         " ", DECAF_EXCLUSION.sub(" ", CAFFEINE_EXCLUSION.sub(" ", text))
     )
+    # An explicit waiver is not a subscription product or a machine denial.
+    machine_text = re.sub(
+        r"\b(?:neither (?:a )?subscription nor [^.!?;]{1,40} (?:is|are) required|"
+        r"neither [^.!?;]{1,40} nor (?:a )?subscription (?:is|are) required|"
+        r"no subscription (?:is )?required)\b",
+        " ",
+        machine_text,
+    )
     original = original_compatible(machine_text) and not re.search(
         r"\b(?:not|incompatible|excluding|except\w*|vertuo|maestria|restrictions?)\b", machine_text
     )
