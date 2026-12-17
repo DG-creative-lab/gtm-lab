@@ -145,16 +145,18 @@ OTHER_EXCLUSION = re.compile(
 def original_denied(text):
     text = OTHER_EXCLUSION.sub(" ", PURCHASE_WAIVER.sub(" ", text))
     denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
-    # A negative subject must govern the compatibility verb itself. A retailer
-    # can waive fees on "pods compatible with Original" without denying a fit.
-    boundary = r"\b(?:but|however|yet|charges?|pays?|levies|imposes?|requires?|sells?|ships?)\b"
+    # "Neither pod that needs an adapter works" denies compatibility.
+    # In "Neither seller charges for pods that work", the relative clause
+    # describes the pods and the negation governs the seller's action.
     modifiers = r"(?:(?:[a-z]+ly|at all|in fact|even|ever|yet|quite|very|in any way) ){0,4}"
-    negative_subject = (
-        rf"\b(?:neither|nor)\b(?:(?!{boundary})[^,.!?;]){{0,80}}?\b"
+    predicate = (
         rf"(?:works? {modifiers}(?:with|in)|supports?|fits?|"
         rf"(?:is|are|was|were) {modifiers}(?:compatible with|suitable for|designed for)) "
         rf"(?:the )?{MACHINE}"
     )
+    relative = rf"(?:that|which|who) {modifiers}{predicate}"
+    boundary = rf"\b(?:but|however|yet|{relative})\b"
+    negative_subject = rf"\b(?:neither|nor)\b(?:(?!{boundary})[^,.!?;]){{0,100}}?\b{predicate}"
     coordinated = (
         r"\b(?:neither|nor) (?:(?:does|do|is|are) (?:it|they|these|the capsules) )?"
         rf"(?:{PREDICATE} |with |for )?(?:the )?{MACHINE}"

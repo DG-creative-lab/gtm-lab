@@ -300,6 +300,7 @@ def test_no_preference_uplift_without_positive_home_claim(claim):
         {"description": "Does not work with Nespresso Vertuo or with Nespresso Original."},
         {"name": "Not compatible with Nespresso Original"},
         {"description": "No UK delivery."},
+        {"description": "Neither pod that requires an adapter works with Nespresso Original."},
         {"description": "Neither blend is at all compatible with Nespresso Original."},
         {
             "description": "Neither blend required for the tasting selection works with Nespresso Original."
@@ -359,6 +360,9 @@ def test_optional_subscription_and_uk_single_pack_remain_eligible():
         "Compatible with Nespresso Original. Not compatible with Nespresso Vertuo.",
         "Nespresso Original compatible, not Vertuo.",
         "No UK delivery fees on this item.",
+        "Neither retailer adds a shipping fee to pods that work with Nespresso Original.",
+        "Neither retailer sells a pod which works reliably with Nespresso Original.",
+        "Neither seller adds a fee for capsules that are fully compatible with Nespresso Original.",
         "Neither retailer charges a delivery fee on pods that work with Nespresso Original.",
         "Neither retailer charges an extra shipping fee on pods that work with Nespresso Original.",
         "Neither retailer charges delivery on pods compatible with Nespresso Original.",
