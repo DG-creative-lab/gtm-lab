@@ -126,11 +126,12 @@ async def investigate(brief, model, session=None):
             session,
             SKILL.with_name("CROSS_RETAIL.md"),
             session.discover_retailers,
-            "pods-v1",
+            cross_retail.POLICY,
         )
         record["coverage"] = cross_retail.estimate(
             brief, session.searches, session.pages, record["selected"]
         )
+        record["confidence"] = cross_retail.confidence(record["coverage"], session.pages)
         return record
     session = session or retailer_session(brief)
     if session.retailer != brief.retailer:
@@ -206,7 +207,7 @@ async def run_analyst(brief, model, session, skill, discover, policy):
             selected=choice.selected_ids,
             limitations=choice.limitations,
             admission=cross_retail.admission(session.pages, choice.selected_ids)
-            if policy == "pods-v1"
+            if isinstance(brief, cross_retail.PodBrief)
             else admit(brief, choice.selected_ids, session.pages, policy=policy),
         )
         if session.searches and any(p.get("digest") for p in session.pages.values()):

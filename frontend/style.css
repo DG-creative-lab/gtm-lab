@@ -2843,3 +2843,70 @@ dialog:has(.planner) {
     grid-template-columns: 1fr;
   }
 }
+
+.retailStudy .retailFunnel {
+  margin: 12px 0 28px;
+}
+.retailFunnel > div {
+  margin: 18px 0;
+}
+.retailFunnel header,
+.retailRow {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.retailFunnel header {
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.retailFunnel header span,
+.retailRow small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.retailFunnel .retailTrack {
+  height: 9px;
+  background: var(--edge);
+  margin-top: 7px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.retailTrack div {
+  height: 100%;
+  background: var(--quiet);
+}
+.retailTrack div div {
+  background: var(--fg);
+}
+.retailRow {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 14px;
+}
+.retailRow small {
+  display: block;
+  margin-top: 5px;
+}
+.retailRow strong {
+  white-space: nowrap;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.retailStudy details {
+  margin: 22px 0;
+}
+.retailStudy summary {
+  cursor: pointer;
+  font-weight: 550;
+  font-size: 15px;
+}
+.retailStudy .filters {
+  margin: 12px 0;
+}
+.retailStudy .stress {
+  padding: 16px;
+  background: var(--float);
+  border-radius: 12px;
+}

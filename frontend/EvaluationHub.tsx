@@ -1,3 +1,4 @@
+import { CrossRetailStudy } from "./plugins/ai_visibility/CrossRetailStudy";
 import { RetrievalStudy } from "./plugins/ai_visibility/RetrievalStudy";
 import { BlindStudy } from "./plugins/ai_visibility/BlindStudy";
 import { FeedbackStudy } from "./plugins/ai_visibility/FeedbackStudy";
@@ -148,6 +149,7 @@ export function EvaluationHub({
       <div className="evalViews hubViews" role="group" aria-label="Evaluations">
         {[
           ["project", "Project runs"],
+          ["retail", "Cross-retailer discovery"],
           ["strategy", "Retrieval strategy"],
           ["blind", "Blind discovery"],
           ["feedback", "Lesson test"],
@@ -159,7 +161,9 @@ export function EvaluationHub({
           </button>
         ))}
       </div>
-      {view === "strategy" ? (
+      {view === "retail" ? (
+        <CrossRetailStudy />
+      ) : view === "strategy" ? (
         <RetrievalStudy />
       ) : view === "blind" ? (
         <BlindStudy />

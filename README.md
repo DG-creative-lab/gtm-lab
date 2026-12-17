@@ -136,6 +136,7 @@ The reviewer decides which methods to reinforce. The system never promotes a gen
 | [Project runs](http://127.0.0.1:8774/?evaluation=project) | Recent runs, checks and reviewer decisions for the selected project |
 | [First study](http://127.0.0.1:8774/?evaluation=terra) | [Eight saved investigations](docs/terra-evaluation.md), including a retest where an apparent gain disappears after matching the evidence |
 | [Terra challenges](http://127.0.0.1:8774/?evaluation=challenge) | [Five synthetic cases](docs/observability.md#challenge-run-01) testing conflicting sources, missing coverage and shopper harm |
+| [Cross-retailer discovery](http://127.0.0.1:8774/?evaluation=retail) | [Grind UK study](docs/cross-retailer-discovery.md) covering three retailers. Remove one retailer, inspect unresolved offers and check which known alternatives the agent missed |
 | [Retrieval strategy](http://127.0.0.1:8774/?evaluation=strategy) | [Compare selector decisions](docs/retrieval-strategy.md) on a fresh live salt study and an offline crisps replay |
 | [Blind discovery](http://127.0.0.1:8774/?evaluation=blind) | [Adaptive discovery](docs/adaptive-discovery.md) and [earlier studies](docs/autonomous-discovery.md) comparing merchant navigation, keyword searches and verification |
 | [Lesson test](http://127.0.0.1:8774/?evaluation=feedback) | [Eight paired cases](docs/lesson-test.md) comparing answers with and without an approved reminder |

@@ -3,6 +3,7 @@
 import re
 from collections import defaultdict
 from hashlib import sha256
+from itertools import combinations
 from typing import Literal
 
 from pydantic import Field
@@ -25,6 +26,7 @@ class PodBrief(Value):
 
 DECAF = r"\b(?:decaf\w*|deca|dek)\b"
 ERRORS = (*waitrose.ERRORS, IndexError, RecursionError)
+POLICY = "pods-v2"
 
 
 def counts(text):
@@ -66,18 +68,21 @@ def verify(brief, hit, html):
     row["evidence"] = [
         m[0]
         for m in re.finditer(
-            r"\bnespresso[®*™\s-]+original(?:line)?\b.{0,20}|home[ -]compostable|\b\d+ (?:single dose )?(?:capsules|pods)\b",
+            r"\bnespresso[®*™\s-]+original(?:line)?\b(?: line| compatible| machines)?|home[ -]compostable|\b\d+ (?:single dose )?(?:capsules|pods)\b",
             body,
         )
     ][:5]
     row["original"] = bool(
         re.search(r"\bnespresso[®*™\s-]+original(?:line)?\b(?! blend)", body)
     ) and not re.search(
-        r"\b(?:not|incompatible|except|excluding)\b.{0,32}\bnespresso[®*™\s-]+original|vertuo|dolce gusto|a modo mio",
+        r"\b(?:not|incompatible|except|excluding)\b[^.]{0,32}\bnespresso[®*™\s-]+original"
+        r"|\bnespresso[®*™\s-]+original(?:line)?\b[^.]{0,28}\b(?:not supported|not compatible|incompatible|excluded|unsupported)\b"
+        r"|vertuo|dolce gusto|a modo mio",
         body,
     )
     row["home"] = bool(re.search(r"\bhome[ -]compostable\b", body)) and not re.search(
-        r"\b(?:not|never|no)\b.{0,25}home[ -]compostable", body
+        r"\b(?:not|never|no)\b[^.]{0,25}home[ -]compostable|home[ -]compostable[^.]{0,15}\b(?:false|no|unconfirmed)\b",
+        body,
     )
     if not re.search(r"\b(?:pods?|capsules?)\b", body) or re.search(
         r"\b(?:not decaf\w*|half[ -]caf\w*|caffeinated|refillable|cleaning)\b", body
@@ -94,7 +99,10 @@ def verify(brief, hit, html):
     if re.search(r"subscription[ -]only|subscription required|multipack|bundle|variety pack", body):
         reasons.append("Check one-off pack")
     try:
-        keys = {gtin_key(validate_gtin(c)) for c in row.pop("codes") if c}
+        codes = row.pop("codes")
+        keys = (
+            {gtin_key(validate_gtin(c)) for c in codes if c} if isinstance(codes, list) else set()
+        )
     except (TypeError, ValueError):
         keys = set()
     row["gtin"] = next(iter(keys)) if len(keys) == 1 else ""
@@ -122,8 +130,8 @@ class Session(waitrose.Session):
                 cards = shelves.cards(shop, html)
                 if not cards or len({c["id"] for c in cards}) != len(cards):
                     raise ValueError("Ambiguous results")
-                event.update(digest=sha256(html.encode()).hexdigest(), cards=cards)
                 hits = {c["id"]: c for c in cards if screen(self.brief, c)}
+                event.update(digest=sha256(html.encode()).hexdigest(), cards=cards)
                 self.hits.update(hits)
                 batches.append(
                     {
@@ -199,6 +207,18 @@ def estimate(brief, searches, pages, selected):
             or (page.get("digest") and card["name"] != page["name"])
         ):
             raise ValueError("Evidence mismatch")
+        if (
+            page.get("digest")
+            and not page["issues"]
+            and (
+                not re.fullmatch("[a-f0-9]{64}", page["digest"])
+                or page["packs"] != [brief.pack]
+                or page["stock"] != "InStock"
+                or not page["original"]
+                or not 0 < page["pence"] < brief.under_pence
+            )
+        ):
+            raise ValueError("Unsupported admission")
         if page.get("gtin"):
             groups[validate_gtin(page["gtin"])].append(page)
     decisions = admission(pages, selected)
@@ -268,4 +288,52 @@ def estimate(brief, searches, pages, selected):
         "groups": len(
             {r["gtin"] if r["identity"] == "Corroborated" else r["id"] for r in accepted}
         ),
+    }
+
+
+def confidence(coverage, pages):
+    """Stress the recorded sample by withdrawing each seller, without reallocating reads."""
+    offers = coverage["offers"]
+    verified = [o for o in offers if o["state"] == "Verified"]
+
+    def group(o):
+        return o["gtin"] if o["identity"] == "Corroborated" else o["id"]
+
+    retained = {}
+    for source in coverage["sources"]:
+        remaining = {group(o) for o in verified if o["shop"] != source["shop"]}
+        retained[source["shop"]] = len(remaining)
+    # Brand overlap is a review lead only. It cannot grant a cross-shop product match.
+    pairs = []
+
+    def mentions(brand, name):
+        return len(brand) >= 3 and re.search(
+            r"(?<!\w)" + re.escape(brand) + r"(?!\w)", name, re.IGNORECASE
+        )
+
+    for left, right in combinations(offers, 2):
+        if left["shop"] == right["shop"] or not left["identity"] or not right["identity"]:
+            continue
+        a, b = (pages[r["id"]] for r in (left, right))
+        shared = a["gtin"] and a["gtin"] == b["gtin"]
+        if not (shared or mentions(a["brand"], b["name"]) or mentions(b["brand"], a["name"])):
+            continue
+        if shared:
+            label = (
+                "Corroborated"
+                if left["identity"] == right["identity"] == "Corroborated"
+                else "Check shared barcode"
+            )
+        else:
+            label = "Different barcodes" if a["gtin"] and b["gtin"] else "Identity unresolved"
+        pairs.append({"left": a["id"], "right": b["id"], "reason": label})
+    total = coverage["plausible"]
+    return {
+        "sample_checked": coverage["inspected"] / total if total else None,
+        "unread": total - coverage["inspected"],
+        "held": sum(o["state"] == "Held" for o in offers),
+        "corroborated": len({group(o) for o in verified if o["identity"] == "Corroborated"}),
+        "retained": retained,
+        "minimum_retention": min(retained.values()) / coverage["groups"] if verified else None,
+        "pairs": pairs,
     }
