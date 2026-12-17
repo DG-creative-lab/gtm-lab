@@ -298,6 +298,7 @@ def test_no_preference_uplift_without_positive_home_claim(claim):
         {"description": "Does not ship to the UK."},
         {"name": "Not compatible with Nespresso Original"},
         {"description": "No UK delivery."},
+        {"shippingDetails": {"shippingDestination": {"addressCountry": "GB"}, "doesNotShip": True}},
     ],
 )
 def test_restricted_offers_do_not_count_as_verified(shop, restriction):
@@ -330,5 +331,27 @@ def test_optional_subscription_and_uk_single_pack_remain_eligible():
         description="No subscription required.",
     )
     p["description"] = "No subscription required."
+    hit = {"id": IDS[1], "name": NAME, "url": DIRECT, "price": ""}
+    assert not cr.verify(BR, hit, schema(p))["issues"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Compatible with Nespresso Original. Not compatible with Nespresso Vertuo.",
+        "Nespresso Original compatible, not Vertuo.",
+        "No UK delivery fees on this item.",
+        "No UK shipping charges.",
+    ],
+)
+def test_eligible_offer_with_unrelated_exclusions(text):
+    p = product(DIRECT)
+    p["offers"].update(
+        description=text,
+        shippingDetails=[
+            {"doesNotShip": True, "shippingDestination": {"addressCountry": "IE"}},
+            {"doesNotShip": False, "shippingDestination": {"addressCountry": "GB"}},
+        ],
+    )
     hit = {"id": IDS[1], "name": NAME, "url": DIRECT, "price": ""}
     assert not cr.verify(BR, hit, schema(p))["issues"]

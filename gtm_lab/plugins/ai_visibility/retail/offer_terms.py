@@ -33,7 +33,7 @@ BLOCKED = (
 )
 UK_EXCLUDED = re.compile(
     rf"\b(?:no|not|never|cannot|(?:do|does|ca|wo)n['’]t) (?:currently )?{DELIVERY} (?:to|in|within) {UK}"
-    rf"|\bno {UK} {DELIVERY}\b"
+    rf"|\bno {UK} {DELIVERY}\b(?! (?:fees?|costs?|charges?|surcharges?|restrictions?|limits?)\b)"
     rf"|\b(?:{UK} {DELIVERY}|{DELIVERY} (?:to|in|within) {UK}) (?:is )?{BLOCKED}\b"
     rf"|\b{DELIVERY} (?:is )?{BLOCKED} (?:to|in|within) {UK}"
     rf"|\b(?:excluding|except|excludes) {UK}|\b{UK} (?:is )?excluded\b"
@@ -63,9 +63,13 @@ def allows_one_box(quantity):
     )
 
 
+def entries(value):
+    return value if isinstance(value, list) else [value]
+
+
 def regions(value):
     names = set()
-    for entry in value if isinstance(value, list) else [value]:
+    for entry in entries(value):
         if isinstance(entry, dict):
             entry = entry.get("addressCountry") or entry.get("name") or entry.get("identifier")
         if isinstance(entry, dict):
@@ -81,6 +85,17 @@ def allows_uk(offer, text):
     if UK_EXCLUDED.search(text):
         return False
     recognised = UK_REGIONS | ALL_REGIONS
+    for detail in entries(offer.get("shippingDetails", [])):
+        if not isinstance(detail, dict) or detail.get("_conflict"):
+            return False
+        if "doesNotShip" not in detail:
+            continue
+        denied = str(detail["doesNotShip"]).strip().casefold().rsplit("/", 1)[-1]
+        if denied in {"false", "0"}:
+            continue
+        destinations = regions(detail.get("shippingDestination"))
+        if not destinations or destinations & recognised:
+            return False
     if "eligibleRegion" in offer and not regions(offer["eligibleRegion"]) & recognised:
         return False
     if regions(offer.get("ineligibleRegion")) & recognised:
@@ -94,7 +109,17 @@ def allows_uk(offer, text):
 MACHINE = r"\bnespresso[®*™\s-]+original(?:line)?\b"
 
 
+# Excluding a different system does not contradict a positive Original claim.
+OTHER_MACHINE = r"(?:(?:nespresso[®*™\s-]+)?vertuo\w*|dolce gusto|a modo mio)"
+OTHER_EXCLUSION = re.compile(
+    rf"\b(?:not|incompatible|unsupported|except|excluding|excludes|does not|doesn['’]t)"
+    rf"(?: (?:compatible|suitable|work|fit|support|use))?(?: (?:with|on|for|in))? {OTHER_MACHINE}\b"
+    rf"|\b{OTHER_MACHINE}(?: machines)?(?: is| are)? (?:excluded|unsupported|incompatible|not (?:compatible|supported))\b"
+)
+
+
 def original_denied(text):
+    text = OTHER_EXCLUSION.sub(" ", text)
     denial = r"\b(?:not|incompatible|unsupported|excluded|excluding|except|(?:does|do|is|are|wo|ca)n['’]t)\b"
     after = (
         r"\b(?:incompatible|unsupported|excluded|"

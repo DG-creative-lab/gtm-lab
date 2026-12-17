@@ -16,7 +16,14 @@ from ..discovery import canonical
 from ..identity import gtin_key, validate_gtin
 from ..merchant_pages import pack_evidence
 from . import cross_retail, waitrose
-from .offer_terms import offer_copy, original_compatible, original_denied, pack_text, restrictions
+from .offer_terms import (
+    OTHER_EXCLUSION,
+    offer_copy,
+    original_compatible,
+    original_denied,
+    pack_text,
+    restrictions,
+)
 
 REGION_FIELDS = {"eligibleRegion", "ineligibleRegion"}
 REGION_TYPES = {"Country", "DefinedRegion", "Place", "AdministrativeArea"}
@@ -223,9 +230,13 @@ class ProductMarkup(HTMLParser):
                 and (prop, kind) in {("offers", "Offer"), ("brand", "Brand")}
                 or parent["@type"] == "Offer"
                 and (
-                    (prop, kind) == ("eligibleQuantity", "QuantitativeValue")
+                    (prop, kind) == ("shippingDetails", "OfferShippingDetails")
+                    or (prop, kind) == ("eligibleQuantity", "QuantitativeValue")
                     or (prop in REGION_FIELDS and kind in REGION_TYPES)
                 )
+                or parent["@type"] == "OfferShippingDetails"
+                and prop == "shippingDestination"
+                and kind in REGION_TYPES
             ):
                 scope = {"@type": kind}
                 self.property(parent, prop, scope)
@@ -248,6 +259,8 @@ class ProductMarkup(HTMLParser):
                 "minValue",
                 "maxValue",
                 "value",
+                "doesNotShip",
+                "shippingDestination",
                 "addressCountry",
                 "identifier",
                 *REGION_FIELDS,
@@ -263,7 +276,7 @@ class ProductMarkup(HTMLParser):
 
     @staticmethod
     def property(scope, prop, value):
-        if prop in REGION_FIELDS and prop in scope:
+        if prop in REGION_FIELDS | {"shippingDetails", "shippingDestination"} and prop in scope:
             previous = scope[prop]
             scope[prop] = [*previous, value] if isinstance(previous, list) else [previous, value]
         elif prop in scope:
@@ -344,7 +357,9 @@ def facts(url, html, targets):
     _, product_bundle = pack_evidence(count_text_for_pack)
     if count_text != text:
         issues.append("Check weight and quantity")
-    machine_text = DECAF_EXCLUSION.sub(" ", CAFFEINE_EXCLUSION.sub(" ", text))
+    machine_text = OTHER_EXCLUSION.sub(
+        " ", DECAF_EXCLUSION.sub(" ", CAFFEINE_EXCLUSION.sub(" ", text))
+    )
     original = original_compatible(machine_text) and not re.search(
         r"\b(?:not|incompatible|excluding|except\w*|vertuo|maestria|restrictions?)\b", machine_text
     )
@@ -371,7 +386,7 @@ def facts(url, html, targets):
         or product_bundle
         or re.search(
             r"\b(?:case|bundle|multipack|subscription|variety|refillable|assortment|tassimo|a modo mio|dolce gusto|vertuo)\b",
-            text,
+            machine_text,
         )
     ):
         issues.append("Check single ten-pack")

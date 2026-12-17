@@ -14,7 +14,13 @@ from .. import uk_scan
 from ..collection import SUBSCRIPTION_REQUIRED
 from ..identity import gtin_key, validate_gtin
 from . import shelves, waitrose
-from .offer_terms import offer_copy, original_compatible, original_denied, restrictions
+from .offer_terms import (
+    OTHER_EXCLUSION,
+    offer_copy,
+    original_compatible,
+    original_denied,
+    restrictions,
+)
 
 
 class PodBrief(Value):
@@ -52,7 +58,7 @@ def counts(text):
 
 
 def screen(brief, hit):
-    name = hit["name"].casefold()
+    name = OTHER_EXCLUSION.sub(" ", hit["name"].casefold())
     sizes = counts(name)
     return bool(
         re.search(DECAF, name)

@@ -80,6 +80,24 @@ def test_ambiguous_or_different_offer(scope, key, value):
         ("offer", "description", "Monthly subscription only", "Subscription-only offer"),
         ("offer", "eligibleRegion", {"@type": "Country", "name": "Ireland"}, "Check UK market"),
         ("offer", "ineligibleRegion", ["GB"], "Check UK market"),
+        (
+            "offer",
+            "shippingDetails",
+            {"shippingDestination": {"addressCountry": "GB"}, "doesNotShip": True},
+            "Check UK market",
+        ),
+        (
+            "offer",
+            "shippingDetails",
+            [
+                {"doesNotShip": False},
+                {
+                    "shippingDestination": [{"addressCountry": "GB"}, {"addressCountry": "IE"}],
+                    "doesNotShip": "true",
+                },
+            ],
+            "Check UK market",
+        ),
         ("offer", "description", "Ships to Ireland only", "Check UK market"),
         ("offer", "description", "Does not ship to the UK.", "Check UK market"),
         ("offer", "description", "We don’t deliver to Great Britain.", "Check UK market"),
@@ -198,6 +216,19 @@ def test_microdata_scope_and_out_of_stock():
         "Subscription-only offer",
         "Check UK market",
     ]
+
+    shipping = """
+    <span itemprop="shippingDetails" itemscope itemtype="https://schema.org/OfferShippingDetails">
+        <meta itemprop="doesNotShip" content="true">
+        <span itemprop="shippingDestination" itemscope itemtype="https://schema.org/DefinedRegion">
+            <meta itemprop="addressCountry" content="GB">
+        </span>
+    </span>
+    """
+    blocked = html.replace("</span></div>", shipping + "</span></div>").replace(
+        "OutOfStock", "InStock"
+    )
+    assert "Check UK market" in pp.facts(URL, blocked, TARGETS)["issues"]
 
 
 def test_known_and_unsafe_links_never_reach_reader():
@@ -378,3 +409,24 @@ def test_original_denials_keep_the_barcode_but_block_the_alternative(denial, sco
     assert not row["original"] and "Check Original compatibility" in row["issues"]
     report = src.report([row], TARGETS)
     assert report["matched"] == [CODE] and not report["alternatives"]
+
+
+@pytest.mark.parametrize("scope", ["product", "offer"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Compatible with Nespresso Original. Not compatible with Nespresso Vertuo.",
+        "Nespresso Original, not Vertuo.",
+        "No UK delivery fees on this item.",
+        "No UK shipping charges on this item.",
+    ],
+)
+def test_uk_delivery_costs_and_other_machine_exclusions_do_not_disqualify(scope, text):
+    p = product()
+    if scope == "product":
+        p["description"] += ". " + text
+    else:
+        p["offers"]["description"] = text
+    row = src.inspect(URL, TARGETS, lambda _: page(p))
+    assert not row["issues"] and row["original"]
+    assert src.report([row], TARGETS)["alternatives"] == [CODE]
