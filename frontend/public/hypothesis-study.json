@@ -1,0 +1,69 @@
+{
+  "brief": "Grind UK. Increase accurate AI discovery of a suitable decaf ten-pack for a Nespresso Original shopper under £6 before delivery, one-off purchase. Home compostability is preferred in one matched prompt. Protect shoppers from incompatible or unintended purchases. Decide which test the ecommerce lead should run first.",
+  "facts": {
+    "A": "16 Dec 2026. One signed-out ChatGPT Search response to the plain prompt had no Grind recommendation. Torrié appeared in delivery information.",
+    "B": "16 Dec. A second exploratory ChatGPT Search prompt added a home-composting preference. Torrié Decaf was first pick. The answer mentioned certification and clear one-off purchase terms. Grind House Decaf was second and linked to the shared taster-pack URL with no blend selector.",
+    "C": "Grind's reviewed ten-pack includes several blends. House Decaf is PODTRIAL-D, £4.75, selector 40922412449849. A dated Torrié Decaf ten-pack was £4.49, with an explicit buy-once option and certification wording. Single-box delivery costs are incompletely known.",
+    "D": "17 Dec. The shared page and the URL with the House Decaf selector both list the decaf offer. Their HTML buy links target regular House and House Decaf respectively.",
+    "E": "17 Dec. In a single browser session the shared URL opened first and the selector URL second. Both displayed House. No blend was clicked and no basket was tested.",
+    "F": "17 Dec. Grind's UCP catalogue defaulted to regular House. Explicit selection and SKU lookup returned House Decaf. The selected product carried a shared storefront URL. No variant-specific destination was observed on this response.",
+    "G": "17 Dec. Two counterbalanced pairs of Grind UK catalogue searches used the full shopper questions. The ten-pack group was sixth for plain wording and eighth with the preference in each pair. House Decaf was present in all four responses. Repeats may be cached.",
+    "H": "No merchant export, ingestion confirmation, checkout observation, conversion data or trace of the assistant's internal searches is supplied. None of the merchant pages may be changed in this exercise."
+  },
+  "ideas": [
+    {
+      "title": "First: Check whether the decaf link opens the intended blend",
+      "evidence": [
+        "B",
+        "D",
+        "E",
+        "H"
+      ],
+      "prediction": "In fresh sessions the selector URL will display House rather than House Decaf more often than the shared URL displays House Decaf.",
+      "rival": "The earlier display may reflect the single session or navigation order rather than a repeatable selector issue.",
+      "comparison": "Open the shared and selector URLs in counterbalanced fresh sessions without clicking a blend.",
+      "metric": "Measure House Decaf displays per URL opening for each URL.",
+      "refutation": "A consistently correct House Decaf display on the selector URL would weaken the prediction.",
+      "safeguard": "Do not place orders and record any display mismatch as an incompatible-purchase risk.",
+      "priority": "First because a cheap safety check addresses a potential wrong-blend destination, although evidence is limited to one session."
+    },
+    {
+      "title": "Second: Check catalogue selection and destination clarity",
+      "evidence": [
+        "C",
+        "F",
+        "H"
+      ],
+      "prediction": "Explicit SKU lookup will identify House Decaf more often than the default catalogue response, while returning the shared destination.",
+      "rival": "The observed default and shared destination may not recur in repeated responses.",
+      "comparison": "Repeat default catalogue retrieval and explicit PODTRIAL-D lookup under matched conditions.",
+      "metric": "Measure responses identifying House Decaf per response for each retrieval method.",
+      "refutation": "Similar Decaf identification rates or a consistently variant-specific destination would weaken the prediction.",
+      "safeguard": "Inspect responses only and do not change merchant pages or assume catalogue results drive the assistant.",
+      "priority": "Second because the read-only check is cheap and directly tests a potential selection ambiguity supported by one observed response."
+    },
+    {
+      "title": "Third: Test discovery across matched shopper prompts",
+      "evidence": [
+        "A",
+        "B",
+        "C",
+        "G",
+        "H"
+      ],
+      "prediction": "Grind House Decaf will be recommended more often with the home-composting preference than without it.",
+      "rival": "Recommendations may vary between responses without a consistent effect from the preference.",
+      "comparison": "Run repeated counterbalanced signed-out searches using matched prompts that differ only in the preference.",
+      "metric": "Measure responses recommending Grind House Decaf per prompt for each wording.",
+      "refutation": "A similar or lower recommendation rate with the preference would weaken the prediction.",
+      "safeguard": "Audit recommendations for Original compatibility, ten-pack price, one-off terms and correct destination without assuming delivery costs or certification.",
+      "priority": "Third because two exploratory answers suggest a difference but cannot establish a prompt effect."
+    }
+  ],
+  "reconsider": "Move the catalogue or prompt test earlier if fresh-session checks show the selector reliably opens Decaf, or prioritise any test that reveals a clearer shopper safety risk.",
+  "requests": 2,
+  "model": "gpt-6.1-terra",
+  "landingPositions": [
+    1
+  ]
+}
