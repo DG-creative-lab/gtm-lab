@@ -1,0 +1,82 @@
+{
+  "case": "bc72d6623f82a751660fc1032a33d544c548d9d4a640d9db62bb1da3aff00b88",
+  "skill": "662dda70b07cfba85bf06902c1fed02dc3368d3941c308d124aefd4d7fdd4465",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 2461,
+      "model": "gpt-6.1-terra",
+      "input": 548,
+      "output": 14,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 12635,
+      "model": "gpt-6.1-terra",
+      "input": 945,
+      "output": 546,
+      "cached": 0,
+      "reasoning": 0
+    }
+  ],
+  "reads": [
+    "read_case"
+  ],
+  "status": "complete",
+  "model": "gpt-6.1-terra",
+  "plan": {
+    "ideas": [
+      {
+        "title": "First: Check whether the decaf link opens the intended blend",
+        "evidence": [
+          "B",
+          "D",
+          "E",
+          "H"
+        ],
+        "prediction": "In fresh sessions the selector URL will display House rather than House Decaf more often than the shared URL displays House Decaf.",
+        "rival": "The earlier display may reflect the single session or navigation order rather than a repeatable selector issue.",
+        "comparison": "Open the shared and selector URLs in counterbalanced fresh sessions without clicking a blend.",
+        "metric": "Measure House Decaf displays per URL opening for each URL.",
+        "refutation": "A consistently correct House Decaf display on the selector URL would weaken the prediction.",
+        "safeguard": "Do not place orders and record any display mismatch as an incompatible-purchase risk.",
+        "priority": "First because a cheap safety check addresses a potential wrong-blend destination, although evidence is limited to one session."
+      },
+      {
+        "title": "Second: Check catalogue selection and destination clarity",
+        "evidence": [
+          "C",
+          "F",
+          "H"
+        ],
+        "prediction": "Explicit SKU lookup will identify House Decaf more often than the default catalogue response, while returning the shared destination.",
+        "rival": "The observed default and shared destination may not recur in repeated responses.",
+        "comparison": "Repeat default catalogue retrieval and explicit PODTRIAL-D lookup under matched conditions.",
+        "metric": "Measure responses identifying House Decaf per response for each retrieval method.",
+        "refutation": "Similar Decaf identification rates or a consistently variant-specific destination would weaken the prediction.",
+        "safeguard": "Inspect responses only and do not change merchant pages or assume catalogue results drive the assistant.",
+        "priority": "Second because the read-only check is cheap and directly tests a potential selection ambiguity supported by one observed response."
+      },
+      {
+        "title": "Third: Test discovery across matched shopper prompts",
+        "evidence": [
+          "A",
+          "B",
+          "C",
+          "G",
+          "H"
+        ],
+        "prediction": "Grind House Decaf will be recommended more often with the home-composting preference than without it.",
+        "rival": "Recommendations may vary between responses without a consistent effect from the preference.",
+        "comparison": "Run repeated counterbalanced signed-out searches using matched prompts that differ only in the preference.",
+        "metric": "Measure responses recommending Grind House Decaf per prompt for each wording.",
+        "refutation": "A similar or lower recommendation rate with the preference would weaken the prediction.",
+        "safeguard": "Audit recommendations for Original compatibility, ten-pack price, one-off terms and correct destination without assuming delivery costs or certification.",
+        "priority": "Third because two exploratory answers suggest a difference but cannot establish a prompt effect."
+      }
+    ],
+    "reconsider": "Move the catalogue or prompt test earlier if fresh-session checks show the selector reliably opens Decaf, or prioritise any test that reveals a clearer shopper safety risk."
+  }
+}

@@ -19,6 +19,13 @@ type Test = {
   slot?: string;
   task: string;
   title: string;
+  priority?: number;
+  tasks?: string[];
+  why?: string;
+  confidence?: string;
+  rival?: string;
+  guard?: string;
+  reconsider?: string;
   signal: string;
   hypothesis: string;
   design: string;
@@ -58,18 +65,116 @@ function save(data: CompetitionData) {
   setTimeout(() => URL.revokeObjectURL(link.href), 3000);
 }
 
+function RankedTests({
+  tests,
+  observations,
+  showRecord,
+}: {
+  tests: Test[];
+  observations: Observation[];
+  showRecord: (slot: string) => void;
+}) {
+  const [choice, choose] = useState(0);
+  const test = tests[choice] ?? tests[0];
+  if (!test)
+    return (
+      <p className="sub">
+        No supported test yet. Review a named recommendation and its
+        destination, or collect the paired shopper answers.
+      </p>
+    );
+  return (
+    <>
+      <p className="sub">
+        The order reflects shopper risk, available evidence and the effort
+        needed to distinguish explanations. The effect on visibility is unknown.
+      </p>
+      <div
+        role="group"
+        aria-label="Test priorities"
+        className="hypothesisQueue"
+      >
+        {tests.map((t, i) => (
+          <button key={i} aria-pressed={test === t} onClick={() => choose(i)}>
+            <span>{i + 1}</span>
+            <span>
+              {t.title}
+              {t.confidence && <small>{t.confidence}</small>}
+            </span>
+          </button>
+        ))}
+      </div>
+      <section className="ciTest" aria-live="polite">
+        <small>
+          Priority {test.priority ?? tests.indexOf(test) + 1} · Proposed test
+        </small>
+        <h4>{test.title}</h4>
+        {test.why && <p>{test.why}</p>}
+        <div className="ciReason">
+          <strong>Observed evidence</strong>
+          <p>{test.signal}</p>
+          {(test.tasks ?? [test.task]).map((id) => {
+            const o = observations.find((r) => r.task === id);
+            if (!o) return null;
+            return (
+              <button key={id} onClick={() => showRecord(o.slot)}>
+                {o ? o.label + " · " + o.date : "Supporting answer"}{" "}
+                <ArrowUpRight />
+              </button>
+            );
+          })}
+        </div>
+        {test.control && test.variant && (
+          <div className="ciLinks">
+            <SourceLink url={test.control}>Original link</SourceLink>
+            <ArrowRight />
+            <SourceLink url={test.variant}>Variant link</SourceLink>
+          </div>
+        )}
+        <dl>
+          {[
+            ["Prediction", test.hypothesis],
+            ["Alternative", test.rival],
+            ["Design", test.design],
+            ["Measure", test.metric],
+            ["Decision", test.stop],
+            ["Safeguard", test.guard],
+            ["Reprioritise", test.reconsider],
+          ].map(
+            ([k, v]) =>
+              v && (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ),
+          )}
+        </dl>
+        {test.followup && <p className="sub">{test.followup}</p>}
+      </section>
+      <p className="sub">
+        Before testing an effect, agree the sample size, minimum useful change
+        and decision rule. This plan runs no experiments and changes no merchant
+        data.
+      </p>
+    </>
+  );
+}
+
 export function Competition({
   data,
   showRecord,
   ask,
   compact = false,
   ideas = false,
+  onTab,
 }: {
   data: CompetitionData;
   showRecord: (slot: string) => void;
   ask?: (ideas: boolean) => void;
   compact?: boolean;
   ideas?: boolean;
+  onTab?: (ideas: boolean) => void;
 }) {
   const [tab, setTab] = useState(ideas ? 2 : 0);
   const { observations, rows, tests, sources, coverage } = data;
@@ -104,7 +209,14 @@ export function Competition({
       )}
       <nav aria-label="Competitor evidence" className="rcTabs">
         {tabs.map((title, i) => (
-          <button key={i} aria-pressed={tab === i} onClick={() => setTab(i)}>
+          <button
+            key={i}
+            aria-pressed={tab === i}
+            onClick={() => {
+              setTab(i);
+              onTab?.(i === 2);
+            }}
+          >
             {title}
           </button>
         ))}
@@ -244,53 +356,11 @@ export function Competition({
       {tab === 2 && (
         <>
           <h3>What to test next</h3>
-          <p>
-            These proposals come from reviewed answers and current offer
-            evidence. Each isolates one change. No live pages have been edited.
-          </p>
-          {!tests.length && (
-            <p className="sub">
-              No rule matched yet. Check the cited seller pages and match named
-              recommendations to reviewed variants first.
-            </p>
-          )}
-          {tests.map((t, i) => {
-            const slot =
-              t.slot ?? observations.find((o) => o.task === t.task)?.slot;
-            return (
-              <section className="ciTest" key={i}>
-                <small>Proposed test · {i + 1}</small>
-                <h4>{t.title}</h4>
-                <p>{t.signal}</p>
-                {slot && (
-                  <button onClick={() => showRecord(slot)}>
-                    View supporting answer <ArrowUpRight />
-                  </button>
-                )}
-                <dl>
-                  {[
-                    ["Prediction", t.hypothesis],
-                    ["Design", t.design],
-                    ["Measure", t.metric],
-                    ["Decision", t.stop],
-                  ].map(([k, v]) => (
-                    <div key={k}>
-                      <dt>{k}</dt>
-                      <dd>{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-                {t.followup && <p className="sub">{t.followup}</p>}
-                {t.control && t.variant && (
-                  <div className="ciLinks">
-                    <SourceLink url={t.control}>Original link</SourceLink>
-                    <ArrowRight />
-                    <SourceLink url={t.variant}>Variant link</SourceLink>
-                  </div>
-                )}
-              </section>
-            );
-          })}
+          <RankedTests
+            tests={tests}
+            observations={observations}
+            showRecord={showRecord}
+          />
         </>
       )}
       {ask && (

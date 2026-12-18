@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 16
+version: 17
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -65,7 +65,7 @@ skills:
     description: Compare direct offers, reviewed citations, distribution and stated choice reasons for Torrié and Grind.
   - id: hypothesis_design
     label: Hypothesis design
-    description: Identify supported changes and specify a control, outcome and rejection criterion.
+    description: Rank supported hypotheses, compare rival explanations and design controlled tests with a clear rejection criterion.
   - id: competitive_analysis
     label: Competitive analysis
     description: Eligible competitors and price comparisons.
@@ -153,7 +153,7 @@ tools:
     skill: competitor_intelligence
   - id: propose_hypotheses
     label: Propose hypotheses
-    description: Detect generic links to named variants or purchase wording gaps using reviewed response and catalogue evidence. Return testable hypotheses.
+    description: Prioritise tests of blend selection, catalogue links, assistant visibility and purchase terms from reviewed campaign evidence.
     skill: hypothesis_design
   - id: compare_offers
     label: Compare offers

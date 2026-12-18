@@ -2531,6 +2531,47 @@ dialog:has(.planner) {
 .ciTest {
   margin: 16px 0;
 }
+.hypothesisQueue {
+  display: grid;
+  gap: 8px;
+}
+.hypothesisQueue button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.hypothesisQueue button[aria-pressed="true"] {
+  border-color: var(--em);
+  background: var(--float);
+}
+.hypothesisQueue span:first-child {
+  min-width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: var(--float);
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+.hypothesisQueue button[aria-pressed="true"] span:first-child {
+  background: var(--fg);
+  color: var(--bg);
+}
+.hypothesisQueue small {
+  display: block;
+  color: var(--quiet);
+  margin-top: 2px;
+}
+.ciTest .ciReason button {
+  margin-right: 14px;
+}
 .ciTest > small {
   color: var(--em);
 }

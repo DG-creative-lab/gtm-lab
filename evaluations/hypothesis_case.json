@@ -1,0 +1,13 @@
+{
+  "brief": "Grind UK. Increase accurate AI discovery of a suitable decaf ten-pack for a Nespresso Original shopper under £6 before delivery, one-off purchase. Home compostability is preferred in one matched prompt. Protect shoppers from incompatible or unintended purchases. Decide which test the ecommerce lead should run first.",
+  "facts": {
+    "A": "16 Dec 2026. One signed-out ChatGPT Search response to the plain prompt had no Grind recommendation. Torrié appeared in delivery information.",
+    "B": "16 Dec. A second exploratory ChatGPT Search prompt added a home-composting preference. Torrié Decaf was first pick. The answer mentioned certification and clear one-off purchase terms. Grind House Decaf was second and linked to the shared taster-pack URL with no blend selector.",
+    "C": "Grind's reviewed ten-pack includes several blends. House Decaf is PODTRIAL-D, £4.75, selector 40922412449849. A dated Torrié Decaf ten-pack was £4.49, with an explicit buy-once option and certification wording. Single-box delivery costs are incompletely known.",
+    "D": "17 Dec. The shared page and the URL with the House Decaf selector both list the decaf offer. Their HTML buy links target regular House and House Decaf respectively.",
+    "E": "17 Dec. In a single browser session the shared URL opened first and the selector URL second. Both displayed House. No blend was clicked and no basket was tested.",
+    "F": "17 Dec. Grind's UCP catalogue defaulted to regular House. Explicit selection and SKU lookup returned House Decaf. The selected product carried a shared storefront URL. No variant-specific destination was observed on this response.",
+    "G": "17 Dec. Two counterbalanced pairs of Grind UK catalogue searches used the full shopper questions. The ten-pack group was sixth for plain wording and eighth with the preference in each pair. House Decaf was present in all four responses. Repeats may be cached.",
+    "H": "No merchant export, ingestion confirmation, checkout observation, conversion data or trace of the assistant's internal searches is supplied. None of the merchant pages may be changed in this exercise."
+  }
+}

@@ -327,6 +327,11 @@ function Dialog({
   );
 }
 function App() {
+  const [showHypotheses, selectHypotheses] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get("competitors") ===
+      "hypotheses",
+  );
   const [evalView, setEvalView] = useState(
     () =>
       new URLSearchParams(window.location.search).get("evaluation") ||
@@ -400,7 +405,8 @@ function App() {
     if (page === "Discoverability") params.set("experiment", "1");
     if (page === "Commerce protocols") params.set("protocols", "1");
     if (page === "Merchant readiness") params.set("merchant", "1");
-    if (page === "Competitors") params.set("competitors", "1");
+    if (page === "Competitors")
+      params.set("competitors", showHypotheses ? "hypotheses" : "1");
     if (page === "Digital coverage") params.set("discovery", "1");
     if (page === "Evaluation") params.set("evaluation", evalView);
     if (pid !== data.default_project) params.set("project", pid);
@@ -410,7 +416,7 @@ function App() {
       "",
       params.size ? "?" + params.toString() : "/",
     );
-  }, [data, pid, thread, page, evalView, recordSlot]);
+  }, [data, pid, thread, page, evalView, recordSlot, showHypotheses]);
   function close() {
     setModal("None");
     setQuery("");
@@ -1512,6 +1518,8 @@ function App() {
                 <Competition
                   data={data.competition}
                   showRecord={showRecord}
+                  ideas={showHypotheses}
+                  onTab={selectHypotheses}
                   ask={(ideas) =>
                     fresh(
                       ideas

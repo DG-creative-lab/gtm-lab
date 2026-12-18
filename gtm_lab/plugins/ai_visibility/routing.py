@@ -9,7 +9,19 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if compare and (
+    if (
+        compare
+        and re.search(r"\bhypothes[ie]s\b", q)
+        and re.search(
+            r"\b(?:should|could|can|shall) (?:we|i) (?:test|try|prioriti[sz]e|rank)\b|"
+            r"\bhypothes[ie]s (?:to test|to prioritise|to prioritize|to rank)\b|"
+            r"^(?:please )?(?:prioriti[sz]e|rank|propose|suggest)\b|"
+            r"\btestable hypothes[ie]s\b.*\bfollow from\b",
+            q,
+        )
+    ):
+        path = ["propose_hypotheses"]
+    elif compare and (
         re.search(r"\b(?:retrieval|candidate|panel) coverage\b", q)
         or (
             re.search(
@@ -130,13 +142,22 @@ def route(study, question, observations, previous=None):
         q,
     ):
         path = ["inspect_merchant_readiness"]
-    elif (
-        compare
-        and re.search(r"\b(?:test(?:s|ing|able)?|hypothes[ie]s|experiments?)\b", q)
-        and re.search(
-            r"\b(?:torri[eé]|competitors?|reviewed product links|"
-            r"variant[- ](?:specific|links?|landings?)|wrong[- ]blend)\b",
+    elif compare and (
+        re.search(
+            r"^(?:which|what).*?(?:experiments?|tests?) (?:first|next|to run)[.?!]?$|"
+            r"^(?:which|what) (?:experiments?|tests?) should we run (?:first|next)[.?!]?$|"
+            r"^(?:prioriti[sz]e|rank) (?:our |the )?(?:experiments?|tests?)[.?!]?$|"
+            r"^(?:experiment|test) prioriti[sz]ation[.?!]?$|"
+            r"what (?:else )?(?:can|should|could) we test[.?!]?$",
             q,
+        )
+        or (
+            re.search(r"\b(?:test(?:s|ing|able)?|hypothes[ie]s|experiments?)\b", q)
+            and re.search(
+                r"\b(?:torri[eé]|competitors?|reviewed product links|"
+                r"variant[- ](?:specific|links?|landings?)|wrong[- ]blend)\b",
+                q,
+            )
         )
     ):
         path = ["propose_hypotheses"]

@@ -73,6 +73,8 @@ From **Records → Linked offers**, check newly cited pages, review the variant 
 
 Open [Competitors](http://127.0.0.1:8774/?competitors=1) for a UK Grind decaf project. Compare Torrié with Grind House Decaf, open a shopper row to see the reviewed answer, and inspect the evidence behind each proposed test. Ask **“Why did ChatGPT prefer Torrié?”** or **“What hypotheses can we test?”**. [Evidence and test design](docs/competitor-intelligence.md)
 
+Open [the ranked hypotheses](http://127.0.0.1:8774/?competitors=hypotheses) to see the reviewed answer, rival explanation, measurement and decision rule for each test. Ask **“Which hypothesis should we test first?”** The [method and model evaluation](docs/hypothesis-prioritisation.md) explain why the Grind demo starts with blend selection.
+
 ### Check product representation
 
 Open [Merchant readiness](http://127.0.0.1:8774/?merchant=1) to compare the UK Grind House Decaf and Torrié ten-packs. Inspect the product markup and HTML purchase targets, refresh the three public pages or compare authorised CSV and TSV exports. Ask **“Compare Grind and Torrié merchant readiness.”** The [guide](docs/merchant-readiness.md) includes a synthetic example and evidence limits.
@@ -136,6 +138,7 @@ The reviewer decides which methods to reinforce. The system never promotes a gen
 | [Project runs](http://127.0.0.1:8774/?evaluation=project) | Recent runs, checks and reviewer decisions for the selected project |
 | [First study](http://127.0.0.1:8774/?evaluation=terra) | [Eight saved investigations](docs/terra-evaluation.md), including a retest where an apparent gain disappears after matching the evidence |
 | [Terra challenges](http://127.0.0.1:8774/?evaluation=challenge) | [Five synthetic cases](docs/observability.md#challenge-run-01) testing conflicting sources, missing coverage and shopper harm |
+| [Hypothesis design](http://127.0.0.1:8774/?evaluation=hypotheses) | [Grind experiment priorities](docs/hypothesis-prioritisation.md) and a review of three model-generated proposals |
 | [Reconciliation](http://127.0.0.1:8774/?evaluation=reconciliation) | [Cross-source evidence](docs/cross-source-reconciliation.md) comparing seller offers and manufacturer guidance |
 | [Lesson test](http://127.0.0.1:8774/?evaluation=feedback) | [Eight paired cases](docs/lesson-test.md) comparing answers with and without an approved reminder |
 

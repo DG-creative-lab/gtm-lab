@@ -1,14 +1,13 @@
 """A dated UK product comparison, grounded in the active project's reviewed answers."""
 
 import re
-from urllib.parse import urlsplit
 
 from .collection import offer_destinations
 from .discovery import supported
 from .feedback import destination, reconcile
+from .hypotheses import prioritise
 from .identity import listings
-from .merchant_pages import HOUSE, TASTER, TORRIE, landing, visible_selection
-from .protocols import link_note, selection_note, snapshot
+from .merchant_pages import TASTER, TORRIE
 from .uk_scan import response_product
 
 REVIEW_DATE = "2026-12-17"
@@ -304,104 +303,14 @@ def observations(study, entries, feedback, items):
     return observations
 
 
-def hypotheses(study, entries, feedback, rows, items):
-    """A rule must be supported by the specific observation and current, reviewed catalogue."""
-    tests = []
-    seen = set()
-    by_slot = {r["slot"]: r for r in entries}
-    for row in rows:
-        if row["fit"] != "Fits":
-            continue
-        r = by_slot[row["slot"]]
-        for m, now in zip(r["matches"], feedback["current"][r["slot"]], strict=True):
-            if (
-                m["role"] != "Recommended"
-                or now["state"] != "Listing match"
-                or len(now["candidates"]) != 1
-            ):
-                continue
-            offer = now["candidates"][0]
-            url = destination(m)
-            base = offer.get("base_url")
-            variant = offer["url"] if base else offer["variant_url"]
-            if (
-                not url
-                or url != (base or offer["url"])
-                or urlsplit(url).query
-                or not variant
-                or offer["availability"] != "Order option"
-            ):
-                continue
-            if len({i["blend"] for i in items if url in offer_destinations(i)}) < 2:
-                continue
-            if offer["id"] in seen:
-                continue
-            if not re.search(
-                r"\b" + offer["blend"].split()[0] + r" (?:blend )?decaf\b",
-                m["quote"],
-                re.IGNORECASE,
-            ):
-                continue
-            seen.add(offer["id"])
-            evidence = ""
-            mismatch = False
-            if url == TASTER and offer["sku"] == "PODTRIAL-D" and variant == HOUSE:
-                evidence = (
-                    " "
-                    + study.merchant["checked"][:10]
-                    + " · "
-                    + landing(study.merchant)
-                    + " "
-                    + visible_selection(study.merchant)
-                )
-                probe = snapshot(study.merchant)
-                evidence += (
-                    " "
-                    + probe["checked"][:10]
-                    + " · Grind UCP. "
-                    + selection_note(probe)
-                    + " "
-                    + link_note(probe)
-                    + " The assistant’s retrieval path is unknown."
-                )
-                mismatch = (study.merchant.get("browser") or {}).get("variant") in (
-                    "House",
-                    "Other blend",
-                )
-            tests.append(
-                {
-                    "slot": row["slot"],
-                    "task": row["task"],
-                    "title": "Check why the storefront shows another blend"
-                    if mismatch
-                    else "Open the recommended blend directly",
-                    "signal": f"{row['surface']} recommended {offer['blend']} ({offer['sku']}). The link points to a shared product page and does not specify a blend.{evidence}",
-                    "hypothesis": "The storefront may ignore the variant parameter when it sets the visible blend."
-                    if mismatch
-                    else "A link that preselects the recommended blend may reduce wrong-blend landings.",
-                    "design": "Open both URLs in separate fresh sessions. Reverse the order and repeat on mobile and desktop. Record the displayed blend before interaction. Keep the feed unchanged."
-                    if mismatch
-                    else "First verify both URLs in clean sessions. Randomly split matched visits between the original link and the variant link. Keep price, copy and stock fixed.",
-                    "metric": "Share of visits showing the recommended blend before any click. Track wrong-blend basket additions separately.",
-                    "stop": "If House Decaf consistently appears on the variant URL, investigate session effects. Otherwise check storefront selection before any feed experiment."
-                    if mismatch
-                    else "Reject if the variant fails to persist or a powered comparison shows no improvement. Measure AI ranking separately.",
-                    "control": url,
-                    "variant": variant,
-                    "followup": f"If preselection works, test discoverability separately. With merchant approval, change only the {offer['blend']} product URL in one feed. After confirmed ingestion, repeat fixed and held-out prompts against an unchanged comparison blend. Measure exact-variant links per eligible answer, including absences. No relative improvement weakens the hypothesis.",
-                }
-            )
-    return tests
-
-
 def intelligence(study, entries, feedback=None):
     if not supported(study.data.brief):
         return None
     feedback = feedback or reconcile(study, entries, study.board)
     items = listings(study.board)
     rows = observations(study, entries, feedback, items)
-    tests = hypotheses(study, entries, feedback, rows, items)
     product = comparison(study, items)
+    tests = prioritise(study, entries, feedback, rows, product)
     attributed = next((r for r in rows if r["reasons"]), None)
     explanation = (
         "No explicit reason for a Torrié first pick was identified in the eligible ChatGPT answers."
@@ -411,27 +320,6 @@ def intelligence(study, entries, feedback=None):
             f"In the {attributed['label']} answer on {attributed['date']}, ChatGPT favoured Torrié for "
             + " and ".join(attributed["reasons"])
             + "."
-        )
-    if (
-        attributed
-        and attributed["grind"].startswith("#")
-        and attributed["grind_offer_url"] == attributed["grind_url"]
-        and attributed["fit"] == "Fits"
-        and any("one-off" in reason for reason in attributed["reasons"])
-        and product["one_off"] is True
-        and product["delta"] != "Price comparison pending"
-    ):
-        tests.append(
-            {
-                "slot": attributed["slot"],
-                "task": attributed["task"],
-                "title": "Test how visible the purchase terms are",
-                "signal": explanation,
-                "hypothesis": "Showing the one-off purchase option beside the price may help shoppers recognise they can buy without subscribing.",
-                "design": "Compare the current page with a version adding only a truthful buy-once label. Randomise sessions and hold certification, destination and price fixed.",
-                "metric": "Share correctly identifying the one-off purchase option without help.",
-                "stop": "Reject if recognition fails to improve or subscription confusion increases. This does not measure ChatGPT ranking.",
-            }
         )
     if attributed and any(r["grind_first"] and r["surface"] == "ChatGPT Search" for r in rows):
         explanation += (
@@ -477,17 +365,24 @@ def report(study, entries, *, ideas=False):
         }
     if ideas:
         parts = [
-            t["title"]
-            + ". "
+            f"{t['priority']}. {t['title']} · {t['confidence']}. "
+            + t["why"]
+            + " "
             + t["signal"]
             + " "
             + t["hypothesis"]
+            + " "
+            + t["rival"]
             + " "
             + t["design"]
             + " "
             + t["metric"]
             + " "
             + t["stop"]
+            + " "
+            + t["guard"]
+            + " "
+            + t["reconsider"]
             + " "
             + t.get("followup", "")
             for t in data["tests"]
