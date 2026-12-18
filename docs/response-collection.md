@@ -2,6 +2,20 @@
 
 [Open AI responses in the local demo](http://127.0.0.1:8774/?responses=1) · [Platform protocol](visibility-platforms.md) · [Product identity](product-identity.md)
 
+## Choose the source before collecting
+
+Start at [AI platforms](http://127.0.0.1:8774/?platforms=1). The bundled plan stays fixed. Use **Plan with** to preselect a source for another brief, or choose multiple platforms in **Review scope**. Approval generates tasks locally. The platform list uses the project’s saved observations. The guide’s four recorded answers never populate an empty project.
+
+| Platform | How an answer arrives | How it counts |
+| --- | --- | --- |
+| ChatGPT Search | Operator pastes the first search answer | Planned after review, otherwise exploratory or validation |
+| Meta Muse | Operator pastes the redacted first answer and records session conditions | Planned after review or exploratory |
+| Google AI Mode | Manual capture, JSON import or one explicit SerpApi request | A reviewed planned manual answer can count. Provider results stay separate |
+| Google AI Overviews | Manual panel capture, JSON import or up to two explicit SerpApi requests | Separate search study |
+| ChatGPT Dots | Disclosed private case after permission and acknowledgement | Outside the baseline and agent product summaries |
+
+The platform chat summarises saved product matches for one platform across shoppers. It reports counts for provider and validation samples separately. The chat cannot run a shopper search. The **Records** tab and its export cover the full project.
+
 ## Run one observation
 
 1. Select **Planned** to fill an approved slot. The bundled project has 24 slots across ChatGPT Search and Google AI Mode. **Generated** opens a separate set of eight exploratory tasks. **Validation** holds the [four frozen ChatGPT questions](simulation-validation.md) separately. Follow their listed order, capture one first answer per fresh signed-out conversation and record consecutive organic ranks from one. For Muse, Dots and Overviews, [approve a UK discovery campaign](http://127.0.0.1:8774/?plan=grind) with those experiences selected.

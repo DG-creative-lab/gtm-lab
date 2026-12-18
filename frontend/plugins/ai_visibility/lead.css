@@ -547,3 +547,167 @@
     transition: none !important;
   }
 }
+
+.sourceBoard {
+  max-width: 900px;
+  margin: 0 auto;
+}
+.sourceFlow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+  padding: 20px 0;
+  margin: 24px 0 12px;
+  list-style: none;
+  border-block: 1px solid var(--edge);
+  color: var(--quiet);
+  font-size: 14px;
+}
+.sourceFlow b {
+  display: block;
+  color: var(--em);
+  margin-bottom: 4px;
+}
+.sourceItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 36px;
+  padding: 23px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.sourceItem h3 {
+  font-size: 21px;
+  margin: 6px 0;
+}
+.sourceItem small,
+.lead .smallSource {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.sourceItem .sourceCounts {
+  margin-top: 9px;
+  font-size: 13px;
+  color: var(--fg);
+}
+.sourceControls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+}
+.sourceItem .sourceControls button {
+  font-size: 13px;
+}
+.ldSwitch button svg {
+  width: 15px;
+}
+.ldSwitch .ldSource {
+  border-left: 1px solid var(--edge);
+}
+.rcRoute,
+.caseOrigin {
+  border-left: 2px solid var(--accent);
+  padding-left: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--quiet);
+}
+.caseOrigin {
+  margin-top: 16px;
+}
+.caseOrigin summary {
+  cursor: pointer;
+  color: var(--fg);
+}
+.caseOrigin p {
+  padding: 8px 0;
+}
+.scopeLine {
+  font-size: 12px;
+  color: var(--quiet);
+  margin: 0 8px 8px;
+}
+.casePrompts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 14px;
+}
+.casePrompts button {
+  font-size: 13px;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  padding: 7px 12px;
+}
+@container (max-width:680px) {
+  .sourceFlow,
+  .sourceItem {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .sourceFlow b {
+    display: inline;
+    margin-right: 8px;
+  }
+  .sourceControls {
+    align-items: stretch;
+  }
+  .ldTop .ldSwitch {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}
+@media (max-width: 760px) {
+  header .askLabel {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  header .breadcrumb {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .planMode {
+    flex-wrap: wrap;
+  }
+  .scopeLine {
+    font-size: 11px;
+  }
+}
+.askShort {
+  display: none;
+}
+@media (max-width: 760px) {
+  .askShort {
+    display: inline;
+  }
+}
+
+.responses .rcTitle {
+  gap: 4px;
+}
+.responses .rcTitle h1 {
+  margin-right: auto;
+}
+.responses .platformLink {
+  font-size: 13px;
+}
+.responses .rcTitle button {
+  padding: 5px;
+}
+@media (max-width: 420px) {
+  .responses .rcTitle h1 {
+    font-size: 26px;
+  }
+  .responses .platformLink svg {
+    display: none;
+  }
+}
+.sourceBoard > .ldText {
+  margin-top: 12px;
+}
+.sourceBoard .sourceItem {
+  margin: 0;
+  padding-block: 22px;
+}

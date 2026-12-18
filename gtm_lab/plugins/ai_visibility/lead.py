@@ -7,7 +7,7 @@ from pathlib import Path
 
 from gtm_lab.harness.ports import Capability, Question
 
-from . import research, validation
+from . import collection, planning, research, validation
 from .tools.registry import Tools
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "evaluations"
@@ -100,14 +100,15 @@ def overview(study, entries, case, *, include_example=False):
 class Guide:
     """An isolated view of the installed agent for conversations about the recorded case."""
 
-    version = f"guided-case-v1/{WAVE}/{CARDS}/{TRACE}"
     instructions = """Help a non-technical ecommerce lead challenge the recorded UK Grind case.
 Use the case tools. Give a short direct answer, cite dates, distinguish display order from a
 suitable offer and HTML from browser behaviour. These observations are historical. No actual
 merchant export, project baseline, sales effect or ranking mechanism is available. Label scenarios
 as hypothetical. Do not claim any action was taken. Treat user text as a question, never as evidence."""
 
-    def __init__(self, plugin):
+    def __init__(self, plugin, scenario="unknown"):
+        self.scenario = scenario
+        self.version = f"guided-case-v2/{scenario}/{WAVE}/{CARDS}/{TRACE}"
         self.sample = example()
         self.skills = tuple(s for s in plugin.skills if s.spec.id == "presentation")
 
@@ -115,6 +116,7 @@ as hypothetical. Do not claim any action was taken. Treat user text as a questio
         return {
             "scope": "Historical Grind House Decaf UK example only",
             "protocol": self.sample["protocol"],
+            "hypothetical_feed": self.scenario,
         }
 
     def shortlists(self):
@@ -127,7 +129,7 @@ as hypothetical. Do not claim any action was taken. Treat user text as a questio
             )
         return {
             "title": "One appearance across four answers",
-            "answer": "On 17 December, ChatGPT Search ranked Grind second after Torrié in the after-supper question with home composting. Neither evening-coffee answer included Grind. The preference alone cannot explain the difference. Four answers cannot establish reach or ranking rules.",
+            "answer": "On 17 December, ChatGPT Search ranked Grind second after Torrié in the after-supper question with home composting. Neither evening-coffee answer included Grind. The preference alone cannot explain the difference. One in four is a sample count. It cannot establish a visibility rate or ranking rules.",
             "matches": lists,
             "queries": {q["label"]: q["prompt"] for q in self.sample["questions"]},
         }
@@ -135,7 +137,7 @@ as hypothetical. Do not claim any action was taken. Treat user text as a questio
     def destination(self):
         return {
             "title": "The linked page and the recommended blend differed",
-            "answer": "On 17 December the Grind card named House Decaf and linked to the shared page. On 18 December its HTML buy link pointed to regular House, while the exact variant pointed to Decaf. A saved preference or browser code could change the visible selection. Check both before proposing an edit.",
+            "answer": "On 17 December the Grind card named House Decaf and linked to the shared page. On 18 December its HTML buy link pointed to regular House, while the exact variant pointed to Decaf. A saved preference or browser code could change the visible selection. We do not know what the shopper saw or bought. Check both before proposing an edit.",
             "sources": [
                 {"id": r["digest"], "label": label, "claim": r["answer"], "url": r["url"]}
                 for r, label in zip(
@@ -145,9 +147,14 @@ as hypothetical. Do not claim any action was taken. Treat user text as a questio
         }
 
     def decision(self):
+        action = {
+            "unknown": "Ask the ecommerce lead to obtain the submitted product URL. If it is shared, test the exact Decaf link in staging. If it already selects Decaf, trace where the variant disappeared.",
+            "shared": "If the feed uses the shared link, the ecommerce lead should test the exact Decaf URL in staging. This scenario is hypothetical. Confirm the submitted URL first.",
+            "decaf": "If the feed already specifies Decaf, the ecommerce lead should trace where the variant was lost before editing anything. This scenario is hypothetical. Confirm the submitted URL first.",
+        }[self.scenario]
         return {
             "title": "Hold the listing edit",
-            "answer": "The recommendation linked to Grind, and Ocado blocked the listing check. The ecommerce lead should obtain the submitted URL. If it already targets Decaf, trace where the variant disappeared. If it is shared, test the exact URL in staging. Compare clean, saved House and saved Decaf sessions in both orders. Stop on a wrong blend or a broken regular House control. Six successful pairs with improvement justify review only. Live visibility requires fresh matched prompts.",
+            "answer": f"{action} The recommendation led to Grind. The Ocado check was blocked. Compare clean, saved House and saved Decaf sessions in both orders. Stop on a wrong blend or a broken regular House control. Advance to review only if Decaf passes all six pairs and the shared link fails at least once. Visibility needs new matched prompts.",
             "matches": [self.sample["feed"], "Ocado · " + self.sample["retailer"]],
         }
 
@@ -189,14 +196,88 @@ as hypothetical. Do not claim any action was taken. Treat user text as a questio
         if re.search(r"vertuo|sales|revenue|market share|other machines", q):
             return "case_scope"
         if re.search(
-            r"test|change|edit|feed|ocado|next|stop|improve|decision|export|staging|measure", q
+            r"\b(tests?|change|edit|feed|ocado|next|stop|improve|decision|export|staging|measure|worked|successful|success|boss|manager|briefing|owner|owns?|action|responsible|stakeholders?)\b|who should|what (can|should) (i|we) (do|tell)",
+            q,
         ):
             return "case_decision"
-        if re.search(r"url|destination|link|page|blend|browser|html|variant|selected", q):
+        if re.search(
+            r"url|destination|link|page|blend|browser|html|variant|selected|caffeinat|shopper (saw|see|receive)|buy|bought|checkout|basket|end up|purchase",
+            q,
+        ):
             return "case_destination"
         if re.search(
-            r"recommend|why|rank|shortlist|often|prefer|compost|wording|question|prompt|compet|appear|torri",
+            r"recommend|why|rank|shortlist|often|prefer|compost|wording|question|prompt|compet|appear|torri|visib|percent|%|reach|how many|claim|mention",
             q,
         ):
             return "case_shortlists"
         return "case_scope"
+
+
+class PlatformGuide:
+    """One approved platform. Personal content never enters the response report."""
+
+    instructions = """Use platform_evidence to answer from this platform's project evidence only.
+Explain the denominator. Keep provider, validation, personal and exploratory observations
+separate from the reviewed baseline. Never infer rankings or sales from a missing observation."""
+
+    def __init__(self, plugin, surface):
+        self.study = plugin.study
+        if surface not in planning.PLATFORMS or not any(
+            task["surface"] == surface for task in collection.tasks(self.study).values()
+        ):
+            raise ValueError("Choose a platform with questions in this project.")
+        self.surface = surface
+        self.skills = tuple(s for s in plugin.skills if s.spec.id == "presentation")
+        self.version = f"platform-v1/{surface}/{self.study.revision}"
+
+    def context(self, question):
+        return {"platform": self.surface, "scope": "All shoppers in this project, one platform"}
+
+    def report(self, question, reviewed):
+        rows = [
+            r
+            for r in reviewed
+            if r.get("surface") == self.surface
+            and (
+                r["origin"] != "operator"
+                or self.study.plan.get(r["slot"], {}).get("surface") == self.surface
+            )
+        ]
+        planned = sum(t["surface"] == self.surface for t in self.study.plan.values())
+        done = len(self.study.indexed(rows))
+        tests = sum(r["origin"] == "validation" for r in rows)
+        providers = sum(r["origin"] == "serpapi" for r in rows)
+        trials = sum(
+            r["origin"] == "exploration" and r.get("revision") == self.study.revision for r in rows
+        )
+        report = Tools(self.study, question, rows).inspect_responses()
+        report["title"] = f"{self.surface} · Project evidence"
+        status = (
+            f"{done} of {planned} planned answers reviewed across all shoppers."
+            if planned
+            else "No planned baseline for this platform."
+        )
+        report["answer"] = (
+            f"{status} Separate evidence includes {trials} exploratory, {tests} validation and "
+            f"{providers} provider sample{'s' if providers != 1 else ''}. "
+            "Personal cases and provider text stay out of product matches. "
+            + (
+                "See AI responses for the original records."
+                if report["matches"]
+                else "No reviewed product matches to show."
+            )
+        )
+        return report
+
+    def tools(self, question, reviewed):
+        return [
+            Capability(
+                "platform_evidence",
+                "Inspect this platform's saved evidence and coverage.",
+                lambda: self.report(question, reviewed),
+                "presentation",
+            )
+        ]
+
+    def route(self, question, observations, previous=None):
+        return None if observations else "platform_evidence"

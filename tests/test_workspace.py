@@ -4649,3 +4649,33 @@ def test_guided_chat_uses_claim_and_recovers_original_operation(client, tmp_path
     resumed = events(client.post(path, json={**body, "retry": True}))[-1]["result"]
     assert resumed["id"] == operation and resumed["status"] == "complete"
     assert events(client.post(path, json={**body, "retry": True})) == [{"result": resumed}]
+
+
+def test_platform_chat_requires_selected_source_and_scopes_recall(client):
+    chat = new(client)
+
+    def ask(**kwargs):
+        return client.post(
+            f"/api/projects/grind/chats/{chat}/{uuid4()}",
+            json={"text": "What can we infer?", **kwargs},
+        )
+
+    for body in [
+        {"mode": "platform"},
+        {"mode": "platform", "platform": "Meta Muse"},
+        {"platform": "ChatGPT Search"},
+        {"scenario": "shared"},
+    ]:
+        assert ask(**body).status_code == 422
+    for surface in ("ChatGPT Search", "Google AI Mode"):
+        result = events(ask(mode="platform", platform=surface))[-1]["result"]
+        assert result["report"]["title"].startswith(surface) and not result.get("context")
+    for scenario, expected in [
+        ("shared", "If the feed uses the shared link"),
+        ("decaf", "If the feed already specifies Decaf"),
+    ]:
+        result = events(ask(mode="guided", scenario=scenario, text="What is the next step?"))[-1][
+            "result"
+        ]
+        assert result["report"]["answer"].startswith(expected)
+    assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 0

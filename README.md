@@ -61,6 +61,16 @@ The [guided Grind case](http://127.0.0.1:8774/?lead=shortlist) opens on a fresh 
 
 To repeat the desktop and mobile walkthrough against a temporary database, run `node --test frontend/lead.test.mjs` after building the app, with Playwright Chromium installed.
 
+### Which AI platforms supply the evidence?
+
+Open [AI platforms](http://127.0.0.1:8774/?platforms=1) from the scan, project brief or sidebar. The guide shows four historical ChatGPT Search answers. The bundled project plans 12 ChatGPT Search and 12 Google AI Mode answers. The counts for other observations appear separately.
+
+1. **Choose platforms** — To change the mix, choose **Plan with Meta Muse** or **Choose platforms for a new project**, then **Review scope**. Select one or more platforms, check the first shopper question and approve the plan. The original campaign stays intact.
+2. **Collect** — Approval prepares questions locally. Open **Planned questions** or **Exploratory questions** for the chosen platform. For manual collection, run the exact question in an authorised session and paste the redacted first response and links. Google tasks also accept a matching UK English SerpApi export or an explicit live request using your own key.
+3. **Review** — Check the matches and save a finding. Only reviewed planned consumer answers advance baseline coverage. **Ask about [platform]** summarises the selected source across the project’s shoppers. The chat model setting controls analysis. Changing it never collects shopper responses.
+
+The header follows the displayed case, project or collection task. **Resume a chat** reopens an earlier conversation with its own evidence scope. Refresh restores the queue selection, case step and hypothetical feed choice. Keep unsaved edits separately. See [collection methods and limits](docs/response-collection.md).
+
 ### Try the Grind campaign
 
 Start with **Prioritise research questions** in a [new chat](http://127.0.0.1:8774/?new=1) or **Brief**. Choose a shopper and send the draft to turn the brief into [ranked research objectives](docs/research-objectives.md). Inspect the evidence behind each question, what would resolve it and which checks can proceed. The plan uses saved evidence only. Individual checks open as separate drafts.

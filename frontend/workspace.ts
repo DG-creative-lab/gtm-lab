@@ -7,7 +7,7 @@ type Project = {
   brief: string;
   active: boolean;
 };
-type Chat = { id: string; title: string };
+type Chat = { version?: string | null; id: string; title: string };
 export type Route = "offline" | "personal" | "openai" | "openrouter";
 export type Source = { id: string; label: string; claim: string; url: string };
 type Row = {
@@ -166,6 +166,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  platforms: string[];
   recent_research: string | null;
   continuation: import("./plugins/ai_visibility/Programme").Checkpoint | null;
   objectives: { programme: string; question: string; snapshot: string };

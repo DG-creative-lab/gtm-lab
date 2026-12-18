@@ -24,6 +24,10 @@ Only the original bundled Grind project can add the guided case. It verifies the
 
 Guided conversations use the same bounded harness with a separate revision and four read-only case tools. The revision isolates recalled turns. The tools read the verified example and ignore project captures. The app restores the case mode from the saved turn when a chat reopens. This separation is for evidence quality. The workspace still has a single local owner.
 
+[AI platforms](../frontend/plugins/ai_visibility/Platforms.tsx) uses the planning registry and the current project's actual tasks, coverage and records. The platform review accepts only a supported source with tasks in the active project. Its single read-only tool filters observations before product reconciliation and reports provider counts separately. The harness revision includes the project study revision and platform. Guided revisions include the hypothetical feed choice. Saved conversations recover their scope from the stored revision. The standard project agent retains its original tool set.
+
+The capture URL carries the project, task ID and platform. A mismatch blocks the question until the operator makes a valid selection. Browser history tracks the case step, wording pair, hypothetical URL choice and return shopper. The view can reconstruct a suggested question. Credentials, response text and arbitrary draft edits stay out of navigation state.
+
 ## Inside AI Visibility
 
 - [manifest.yaml](../gtm_lab/plugins/ai_visibility/manifest.yaml) declares the plugin version, ordered skill list, tool descriptions and display labels. [Catalogue validation](../gtm_lab/plugins/ai_visibility/catalogue.py) checks tool IDs against the installed Python functions and validates the installed files at startup. The Plugins screen receives public metadata.

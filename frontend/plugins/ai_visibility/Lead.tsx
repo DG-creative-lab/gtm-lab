@@ -57,7 +57,7 @@ export type LeadLocation = {
   shopper: string;
 };
 export function leadLocation(params = new URLSearchParams()): LeadLocation {
-  const step = params.get("lead");
+  const step = params.get("lead") || params.get("backTo");
   return {
     step:
       step === "project" || step === "link" || step === "decision"
@@ -74,6 +74,7 @@ export function leadLocation(params = new URLSearchParams()): LeadLocation {
   };
 }
 type Destination =
+  | "AI platforms"
   | "Campaign decision"
   | "Project brief"
   | "Evidence"
@@ -88,7 +89,7 @@ type Controls = {
   open: (destination: Destination) => void;
   capture: (slot: string) => void;
   showRecord: (slot: string) => void;
-  askCase: (prompt: string) => void;
+  askCase: () => void;
   discuss: (question: "review" | "priorities", shopper: string) => void;
   resume: (chat: string) => void;
   busy: boolean;
@@ -137,11 +138,11 @@ function Shortlist({
         shortlists.
       </h2>
       <p>
-        Each question asked for ten decaf pods under £6. We varied the wording
-        and the preference for home composting.
+        The only mention came after supper with home composting. These four
+        answers from one day cannot establish a visibility rate.
       </p>
       <div className="ldLine ldPair">
-        <strong>Compare shopper questions</strong>
+        <strong>Compare wording · 2 answers per pair</strong>
         <div className="ldSwitch" role="group" aria-label="Question wording">
           {["After supper", "Evening coffee"].map((name, i) => (
             <button
@@ -211,6 +212,7 @@ function Shortlist({
 }
 
 function BuyingLink({ sample }: { sample: Sample }) {
+  const hit = sample.questions.find((q) => q.products.some((p) => p.target))!;
   return (
     <>
       <div className="ldKicker">
@@ -223,6 +225,17 @@ function BuyingLink({ sample }: { sample: Sample }) {
         ChatGPT named House Decaf. The next day, both pages listed that offer,
         but their buy links selected different blends in the page code.
       </p>
+      <details className="caseOrigin">
+        <summary>
+          Source · ChatGPT Search · {date(hit.at)} · After supper · Home
+          composting · #2
+        </summary>
+        <p>{hit.prompt}</p>
+        <p>
+          Torrié came first, followed by Grind House Decaf. Neither evening
+          coffee answer included Grind.
+        </p>
+      </details>
       <div className="ldLinks">
         {sample.links.map((row, i) => (
           <div key={row.url}>
@@ -285,6 +298,19 @@ const actions = [
     "Trace where the variant was lost between the submitted URL and the displayed citation. Hold the feed edit.",
   ],
 ];
+export function casePrompt(location: LeadLocation) {
+  if (location.step === "link")
+    return "Did the Grind link select the right blend for the shopper?";
+  if (location.step === "decision")
+    return location.scenario
+      ? "If the feed contained the " +
+          actions[location.scenario][0] +
+          ", what should we test next?"
+      : "What should the ecommerce lead test before changing the feed?";
+  return location.pair === 2
+    ? "Why was Grind absent from the evening coffee shortlists?"
+    : "Does home composting explain Grind’s shortlist appearance?";
+}
 function DecisionStep({
   sample,
   scenario,
@@ -303,8 +329,10 @@ function DecisionStep({
         Verify the destination <em>before editing.</em>
       </h2>
       <p>
-        Hold the Ocado wording request. This recommendation led to Grind’s own
-        site. The retailer listing check returned {sample.retailer}
+        The original question was whether Ocado should clarify machine
+        compatibility. The only Grind recommendation led to Grind’s own site, so
+        check that destination first. Hold the Ocado edit. Its listing check
+        returned {sample.retailer}
       </p>
       <div className="ldLine ldPair">
         <strong>Which link could be in the feed?</strong>
@@ -431,6 +459,15 @@ function ProjectView({
         : { title: "Review project brief", run: () => open("Project brief") };
   return (
     <>
+      {controls.data.project.id === controls.data.default_project &&
+        controls.data.project.template === "grind" && (
+          <p className="ldNote">
+            The four recorded examples stay separate from this project’s{" "}
+            {data.coverage.planned} planned answers. Counts below cover the
+            selected shopper. A separate storefront review can use earlier
+            observations.
+          </p>
+        )}
       <div className="ldLine ldProfile">
         <div>
           <div className="ldKicker">Project question</div>
@@ -623,6 +660,15 @@ export default function Lead(controls: Controls) {
       });
     return () => controller.abort();
   }, [pid, shopper, attempt, data]);
+  useEffect(() => {
+    if (
+      loaded?.workspace === data &&
+      loaded.value.project === pid &&
+      loaded.value.warning &&
+      location.step !== "project"
+    )
+      change({ ...location, step: "project" });
+  }, [loaded, data, location.step, pid]);
   if (failed === data)
     return (
       <div className="lead">
@@ -659,16 +705,24 @@ export default function Lead(controls: Controls) {
           </h1>
           <p>{showcase ? "10 coffee pods · Nespresso Original" : brief.item}</p>
         </div>
-        {sample && (
-          <div className="ldSwitch" role="group" aria-label="Evidence source">
-            <button aria-pressed={showcase} onClick={() => move("shortlist")}>
-              Guided case
-            </button>
-            <button aria-pressed={!showcase} onClick={() => move("project")}>
-              My project
-            </button>
-          </div>
-        )}
+        <div className="ldSwitch" role="group" aria-label="Evidence source">
+          {sample && (
+            <>
+              <button aria-pressed={showcase} onClick={() => move("shortlist")}>
+                Guided case
+              </button>
+              <button aria-pressed={!showcase} onClick={() => move("project")}>
+                My project
+              </button>
+            </>
+          )}
+          <button
+            className="ldSource"
+            onClick={() => controls.open("AI platforms")}
+          >
+            AI platforms <ArrowUpRight />
+          </button>
+        </div>
       </div>
       {saved.warning && <p role="status">{saved.warning}</p>}
       {showcase && sample ? (
@@ -715,21 +769,7 @@ export default function Lead(controls: Controls) {
               <button
                 className="ldAsk"
                 disabled={controls.busy}
-                onClick={() =>
-                  controls.askCase(
-                    step === "shortlist"
-                      ? location.pair === 2
-                        ? "Why was Grind absent from the evening coffee shortlists?"
-                        : "Does home composting explain Grind’s shortlist appearance?"
-                      : step === "link"
-                        ? "Did the Grind link select the right blend for the shopper?"
-                        : location.scenario
-                          ? "If the feed contained the " +
-                            actions[location.scenario][0] +
-                            ", what should we test next?"
-                          : "What should the ecommerce lead test before changing the feed?",
-                  )
-                }
+                onClick={controls.askCase}
               >
                 <MessageSquareText />
                 Ask about this case
@@ -747,7 +787,9 @@ export default function Lead(controls: Controls) {
                 }
               >
                 {step === "shortlist"
-                  ? "Trace the Grind link"
+                  ? location.pair === 2
+                    ? "See the link from After supper"
+                    : "Trace the Grind link"
                   : step === "link"
                     ? "Choose the next test"
                     : "Review my project"}
