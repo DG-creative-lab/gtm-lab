@@ -286,6 +286,8 @@ def test_four_read_limit_including_directory_and_no_imputed_match():
     "name",
     [
         "Grind House Decaf 2 boxes of 10 pods",
+        "Grind House Decaf 10 pods pack of 2",
+        "Grind House Decaf pods box of 20",
         "Grind House Decaf 2 × 10 pods",
         "Grind House Decaf Two 10-pod boxes",
         "Grind House Decaf 20 eco pods",

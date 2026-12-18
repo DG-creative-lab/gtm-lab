@@ -18,7 +18,7 @@ from gtm_lab.adapters.sqlite import Conflict, RetryEvidenceChanged
 from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
-from gtm_lab.harness.planner import execute
+from gtm_lab.harness.planner import execute, planning_request
 from gtm_lab.harness.ports import Question
 from gtm_lab.plugins.ai_visibility import (
     collection,
@@ -281,8 +281,6 @@ def create_app(harness, *, personal=False):
             raise Conflict("Activate AI Visibility in this project first.")
         if turn.mode == "research" and not research.eligible(plugin.study):
             raise HTTPException(422, "This study requires a UK Grind decaf ten-pack brief.")
-        if turn.mode == "selection" and not source_selection.reference(plugin.study):
-            raise HTTPException(422, "Review a unique UK Grind House Decaf ten-pack barcode first.")
         if thread in running:
             raise Conflict("An answer is already in progress.")
         try:
@@ -300,12 +298,29 @@ def create_app(harness, *, personal=False):
                 raise HTTPException(401, "Connect a key for this provider.")
             model = live(turn.route, key=raw[7:])
         question = Question(text=turn.text, case=case, view=turn.view)
+        replay = None
+        if turn.mode == "selection" and not source_selection.reference(plugin.study):
+            selection_request = planning_request(
+                plugin,
+                question,
+                model,
+                route=turn.route,
+                mode="selection",
+                installed=source_selection.SKILLS,
+            )
+            replay = view.completed(str(operation), selection_request, retry=turn.retry)
+            if replay is None:
+                raise HTTPException(
+                    422, "Review a unique UK Grind House Decaf ten-pack barcode first."
+                )
         updates = asyncio.Queue()
 
         async def run():
             try:
                 with view.claim_turn(retry=turn.retry) as claimed:
-                    if turn.mode != "chat":
+                    if replay is not None:
+                        answer = replay
+                    elif turn.mode != "chat":
                         if turn.mode == "selection":
                             mission = source_selection.SourceSelection(plugin, question)
                         elif turn.mode == "research":

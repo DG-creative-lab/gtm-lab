@@ -299,6 +299,26 @@ class SQLiteStore:
             view._retry_interrupted = retry
             yield view
 
+    def _check_operation(self, stored_request, request, chat, *, retry):
+        if chat != self.thread or (
+            stored_request != encode(request)
+            and (
+                not retry
+                or {**json.loads(stored_request), "version": request.get("version")} != request
+            )
+        ):
+            raise Conflict("Operation already used with different input")
+
+    def completed(self, key, request, *, retry=False):
+        """Recover an existing result without creating or resuming an operation."""
+        with self.db() as db:
+            row = db.execute("SELECT request,result,chat FROM runs WHERE id=?", (key,)).fetchone()
+        if not row:
+            return None
+        stored_request, result, chat = row
+        self._check_operation(stored_request, request, chat, retry=retry)
+        return json.loads(result) if result is not None else None
+
     def start(self, key, request, *, evidence_digest=None):
         encoded = encode(request)
         with self.db() as db:
@@ -318,15 +338,7 @@ class SQLiteStore:
             if row:
                 stored_request, result, chat, stored_digest, selection_reads = row
                 changed_version = stored_request != encoded
-                if chat != self.thread or (
-                    changed_version
-                    and (
-                        not self._retry_interrupted
-                        or {**json.loads(stored_request), "version": request.get("version")}
-                        != request
-                    )
-                ):
-                    raise Conflict("Operation already used with different input")
+                self._check_operation(stored_request, request, chat, retry=self._retry_interrupted)
                 if result is not None:
                     return json.loads(result)
                 if not self._retry_interrupted:

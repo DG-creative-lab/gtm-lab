@@ -48,21 +48,28 @@ def validate(move, available, seen):
         raise Rejected("The proposed conclusion lacks valid evidence references.")
 
 
-async def execute(mission, store, key, model=None, *, route="offline", emit=None):
-    plugin = mission.plugin
+def planning_request(plugin, question, model, *, route, mode, installed):
     name = model.model_name if model is not None else "adaptive-policy-v1"
-    installed = getattr(mission, "skills", plugin.skills)
-    mode = getattr(mission, "mode", "autonomous")
     version = revision(plugin.version, installed) + "/planning-v1"
     if mode != "autonomous":
         version += "/" + mode
-    request = {
+    return {
         "mode": mode,
-        "question": mission.question.model_dump(),
+        "question": question.model_dump(),
         "model": name,
         "version": version,
         "route": route,
     }
+
+
+async def execute(mission, store, key, model=None, *, route="offline", emit=None):
+    plugin = mission.plugin
+    installed = getattr(mission, "skills", plugin.skills)
+    mode = getattr(mission, "mode", "autonomous")
+    request = planning_request(
+        plugin, mission.question, model, route=route, mode=mode, installed=installed
+    )
+    name, version = request["model"], request["version"]
     prior = store.start(key, request, evidence_digest=mission.snapshot)
     if prior is not None:
         return prior

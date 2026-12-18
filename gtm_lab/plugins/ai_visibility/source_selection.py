@@ -125,6 +125,7 @@ def classify(doc, url, gtin, reviewed):
             quantity,
         )
         sizes, bundle = merchant_pages.pack_evidence(quantity)
+        sizes.update(int(count) for count in re.findall(r"\b(?:pack|box) of (\d{1,4})\b", text))
         if (
             re.search(r"\bdark\b", text)
             or bundle

@@ -3861,3 +3861,62 @@ def test_selection_retry_uses_claim_and_detects_changed_board(client, tmp_path, 
         == "retry_evidence_changed"
     )
     assert len(calls) == 3
+
+
+def test_completed_selection_replays_after_its_barcode_anchor_is_withdrawn(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import source_selection
+
+    calls = []
+
+    def blocked(url):
+        calls.append(url)
+        raise OSError("Offline fixture")
+
+    monkeypatch.setattr(source_selection.uk_scan, "fetch", blocked)
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"mode": "selection", "text": source_selection.QUESTION, "route": "offline"}
+    original = events(client.post(path, json=turn))[-1]["result"]
+    assert original["status"] == "complete"
+    for site in ("waitrose.com", "peeko.co.uk"):
+        board = client.get("/api/workspace").json()["discovery"]
+        page = next(p for p in board["pages"] if site in p["url"])
+        response = client.post(
+            "/api/projects/grind/discovery",
+            json={
+                "action": "review",
+                "revision": board["revision"],
+                "urls": [page["url"]],
+                "evidence": {
+                    "kind": "Retailer",
+                    "match": "Different product",
+                    "note": "Other product",
+                },
+            },
+        )
+        assert response.status_code == 200
+    assert events(client.post(path, json={**turn, "retry": True})) == [{"result": original}]
+    assert len(calls) == 3
+    assert (
+        client.post(path, json={**turn, "text": "Different question", "retry": True}).status_code
+        == 409
+    )
+    assert (
+        client.post(f"/api/projects/grind/chats/{thread}/{uuid4()}", json=turn).status_code == 422
+    )
+    other_thread = new(client)
+    assert (
+        client.post(
+            f"/api/projects/grind/chats/{other_thread}/{operation}", json={**turn, "retry": True}
+        ).status_code
+        == 409
+    )
+    assert len(calls) == 3
+    other_project = client.post("/api/projects", json={"name": "Other", "brief": "Tea"}).json()[
+        "id"
+    ]
+    other_chat = new(client, other_project)
+    other_path = f"/api/projects/{other_project}/chats/{other_chat}/{operation}"
+    assert client.post(other_path, json={**turn, "retry": True}).status_code == 409
+    assert len(calls) == 3
