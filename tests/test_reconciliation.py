@@ -88,6 +88,9 @@ def test_brand_transfers_exact_claim_only(cohort):
         "Cru Kafe Dark Roast Decaf 10 pods",
         "Cru Kafe Organic Dark Roast Decaf 10 pods",
         "Cru Kafe Organic Light Roast Decaf 10 pods",
+        "Cru Kafe Organic Dark Decaf 10 pods",
+        "Cru Kafe Organic Vanilla Decaf 10 pods",
+        "Cru Kafe Organic Espresso Decaf 10 pods",
     ],
 )
 def test_brand_guidance_does_not_transfer_to_conflicting_variant(cohort, name):
@@ -101,10 +104,30 @@ def test_brand_guidance_does_not_transfer_to_conflicting_variant(cohort, name):
     )
     evidence = Evidence([page, other], [cohort.references["C1"]], cohort.at)
     result = evidence.reconcile("other")
+    assert result["action"] == "conflict"
+    assert result["peers"] == []
+    assert evidence.reconcile("B02")["action"] == "conflict"
+    assert evidence.reconcile("B02")["peers"] == []
+    assert result["machineSources"] == []
+    assert "C1" not in result["references"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Cru Kafe Organic Dark Roast Decaf 10 pods",
+        "Cru Kafe Organic Dark Decaf 10 pods",
+        "Cru Kafe Organic Vanilla Decaf 10 pods",
+        "Cru Kafe Organic Espresso Decaf 10 pods",
+    ],
+)
+def test_direct_guidance_does_not_clear_a_conflicting_variant(cohort, name):
+    page = change(cohort.listings["B02"], name=name)
+    evidence = Evidence([page], [cohort.references["C1"]], cohort.at)
+    result = evidence.reconcile("B02")
     assert result["action"] == "hold"
     assert result["machineSources"] == []
     assert "C1" not in result["references"]
-    assert evidence.reconcile("B02")["action"] == "include"
 
 
 @pytest.mark.parametrize(

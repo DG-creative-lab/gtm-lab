@@ -119,16 +119,26 @@ def check_route(ref, item):
         raise ValueError("No approved unconditional manufacturer statement")
 
 
-def transferable(ref, item, source):
-    """Require the receiving listing to support the same registered variant."""
+def variant_descriptors(name):
+    """Return explicit roast and flavour descriptors from a listing name."""
+    return set(
+        re.findall(
+            r"\b(?:dark|light|medium|blonde|vanilla|caramel|hazelnut|espresso)\b", name.casefold()
+        )
+    )
+
+
+def transferable(ref, item):
+    """Require the listing to support the registered variant before using guidance."""
     try:
         check_route(ref, item)
     except ValueError:
         return False
-    roast = r"\b(?:dark|light|medium|blonde|espresso)\s+roast\b"
-    source_roasts = set(re.findall(roast, source.name.casefold()))
-    item_roasts = set(re.findall(roast, item.name.casefold()))
-    return not (item_roasts - source_roasts)
+    route = compatibility.ROUTES[item.gtin]
+    descriptors = variant_descriptors(item.name)
+    if ref.support != "confirmed":
+        descriptors.discard("espresso")
+    return not (descriptors - variant_descriptors(route.term))
 
 
 def current(observed, at):
@@ -166,8 +176,12 @@ class Evidence:
         for other in shared:
             if not item.packs or not other.packs:
                 continue
-            if other.packs != item.packs or other.brand.casefold() != item.brand.casefold():
-                issues.append("Check conflicting brand or pack for this barcode")
+            if (
+                other.packs != item.packs
+                or other.brand.casefold() != item.brand.casefold()
+                or variant_descriptors(item.name) != variant_descriptors(other.name)
+            ):
+                issues.append("Check conflicting brand, variant or pack for this barcode")
                 conflict = True
             elif exact and other.digest != item.digest and host(other.url) != host(item.url):
                 peers.append(other.key)
@@ -175,12 +189,12 @@ class Evidence:
         refs = [
             r
             for r in self.references.values()
-            if r.target == key
+            if (r.target == key and transferable(r, item))
             or (
                 r.target in peers
                 and r.gtin == item.gtin
                 and r.support != "held"
-                and transferable(r, item, self.listings[r.target])
+                and transferable(r, item)
             )
         ]
         valid = [r for r in refs if current(r.observed, self.at)]
