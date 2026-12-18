@@ -70,7 +70,16 @@ def shopper_product_conflict(text):
     from .merchant_pages import pack_evidence
     from .retail.offer_terms import decaf_conflict
 
+    modifier = r"(?:decaf(?:feinated)?|caffeinated|eco|coffee|compostable|home[ -]compostable|organic|recyclable)"
+
     def pack_details(value):
+        # Keep a bounded set of product descriptors from separating a quantity
+        # from its unit. Preserve the original text for caffeine checks.
+        value = re.sub(
+            rf"\b(\d+|ten|twenty|thirty)((?:[ -]+{modifier})+)[ -]+(?=pods?\b|capsules?\b|packs?\b|boxes?\b)",
+            r"\1 ",
+            value,
+        )
         value = re.sub(r"\bdecaf(?:feinated)?[ -]+", "", value)
         value = re.sub(r"\bbox of (?=(?:ten|10)\b)", "pack of ", value)
         value = re.sub(
@@ -89,16 +98,16 @@ def shopper_product_conflict(text):
     # identified, retain the clause so conflicting evidence is not erased.
     product = re.compile(
         r"\b(?:\d+|one|two|ten|twenty|thirty)(?:\s*[×x]\s*\d+)?"
-        r"[ -]+(?:decaf(?:feinated)?[ -]+|caffeinated[ -]+)?"
+        rf"(?:[ -]+{modifier})*[ -]+"
         r"(?:pods?|capsules?|packs?|boxes?)\b"
-        r"(?:\s+of\s+(?:\d+|ten|twenty|thirty)(?:\s+(?:decaf\s+)?(?:pods?|capsules?))?)?"
+        rf"(?:\s+of\s+(?:\d+|ten|twenty|thirty)(?:(?:\s+{modifier})*\s+(?:pods?|capsules?))?)?"
         r"|\b(?:decaf(?:feinated)?|caffeinated|regular)[ -]+(?:coffee|pods?|capsules?)\b"
     )
 
     def remove_alternative(match):
         prefix = re.split(r"[,;.!?]", match.string[: match.start()])[-1]
         sizes, multiple = pack_details(prefix)
-        if sizes or multiple or re.search(r"\b(?:decaf\w*|caffeinated)\b", prefix):
+        if sizes or multiple:
             return " "
         named = product.search(match.group())
         return " " + match.group()[named.end() :] if named else match.group()
@@ -122,8 +131,8 @@ def shopper_product_conflict(text):
     text = re.sub(
         r"\b(?:not|avoid|exclude|excluding|without)\s+(?:the\s+)?"
         r"(?:\d+|one|two|ten|twenty|thirty)(?:\s*[×x]\s*\d+)?"
-        r"[ -]+(?:decaf(?:feinated)?[ -]+)?(?:pods?|capsules?|packs?|boxes?)\b"
-        r"(?:\s+of\s+(?:\d+|ten|twenty|thirty)(?:\s+(?:decaf\s+)?(?:pods?|capsules?))?)?",
+        rf"(?:[ -]+{modifier})*[ -]+(?:pods?|capsules?|packs?|boxes?)\b"
+        rf"(?:\s+of\s+(?:\d+|ten|twenty|thirty)(?:(?:\s+{modifier})*\s+(?:pods?|capsules?))?)?",
         exclude,
         text,
     )
