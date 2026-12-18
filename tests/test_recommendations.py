@@ -201,6 +201,9 @@ def test_cross_platform_routing_preserves_specialised_campaign_and_capture_workf
         "Show cross-platform recommendations": "compare_recommendations",
         "Compare picks across platforms": "compare_recommendations",
         "Generate cross-platform shopper queries for the next capture": "generate_queries",
+        "Generate shopper queries for cross-platform recommendations": "generate_queries",
+        "Generate shopper queries to compare recommendations across platforms": "generate_queries",
+        "Compare recommendations across platforms for the same shopper queries": "compare_recommendations",
         "Show me cross-platform evidence coverage": "check_sources",
     }
     for text, expected in examples.items():
