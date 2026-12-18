@@ -3201,3 +3201,41 @@ def test_intervention_project_brief_gates_fixed_scenario(
     assert saved.status_code == 200
     result = client.get("/api/workspace", params={"project": project}).json()["interventions"]
     assert ("options" in result) is eligible
+
+
+@pytest.mark.parametrize("fault", ["none", "fallback_claim", "foreign_destination"])
+def test_intervention_search_evidence_scopes_proposals(client, monkeypatch, fault):
+    from test_ucp import mock_fetch, page, target
+
+    from gtm_lab.plugins.ai_visibility import ucp
+
+    def fetch(step):
+        if step in ("profile", "list"):
+            return mock_fetch(step)
+        product = target()
+        description = "Compatible with Original-style Nespresso machines. Home-compostable."
+        if fault == "fallback_claim" and step == "category_composting":
+            description = "Compatible with Original-style Nespresso machines. Not home-compostable."
+        product["variants"][0]["description"]["html"] = description
+        if fault == "foreign_destination" and step == "full_composting":
+            product["variants"][0]["url"] = "https://elsewhere.example/other-product"
+        return page(product)
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    initial = client.get("/api/workspace").json()
+    response = client.post(
+        "/api/projects/grind/merchant",
+        json={"action": "intent", "revision": initial["merchant"]["revision"]},
+    )
+    assert response.status_code == 200
+    workspace = client.get("/api/workspace").json()
+    impact = workspace["interventions"]
+    if fault == "foreign_destination":
+        assert workspace["intent"]["pairs"][0]["composting"]["variant_destination"] == "unconfirmed"
+        assert "error" in impact
+    else:
+        assert len(impact["options"]) == (16 if fault == "none" else 8)
+        assert impact["fallback_available"] is (fault == "none")
+        assert all("fallback" not in option["changes"] for option in impact["options"]) is (
+            fault == "fallback_claim"
+        )

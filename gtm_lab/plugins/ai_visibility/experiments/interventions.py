@@ -123,29 +123,38 @@ def validate_inputs(study, evidence, panel):
     pairs = {p["key"]: p for p in evidence["pairs"]}
     if len(pairs) != len(evidence["pairs"]):
         raise ValueError("Duplicate query pair.")
+
+    def usable(row, arm):
+        if not isinstance(row, dict):
+            return False
+        position = row.get("position")
+        ids = row.get("ids")
+        return bool(
+            row.get("status") == "Returned"
+            and row.get("sku") == "PODTRIAL-D"
+            and row.get("variant_url") is False
+            and intent.variant_destination(row) in ("missing", "shared")
+            and type(position) is int
+            and isinstance(ids, list)
+            and 1 <= position <= len(ids)
+            and ids[position - 1] == PLAN["offer"]["group"]
+            and ids.count(PLAN["offer"]["group"]) == 1
+            and row.get("price") == PLAN["offer"]["price"]
+            and row.get("stock") == "in_stock"
+            and row.get("plan") in ("Unknown", "Not required", "Required")
+            and row.get("original_affirmed") is True
+            and (arm != "composting" or row.get("compost_affirmed") is True)
+        )
+
     inputs = {}
     for arm in SEARCHES:
         for key in ("full", "category"):
-            row = pairs[key][arm]
-            position = row["position"]
-            if (
-                row["status"] != "Returned"
-                or row["sku"] != "PODTRIAL-D"
-                or row["variant_url"] is not False
-                or type(position) is not int
-                or not 1 <= position <= len(row["ids"])
-                or row["ids"][position - 1] != PLAN["offer"]["group"]
-                or row["ids"].count(PLAN["offer"]["group"]) != 1
-                or row["price"] != PLAN["offer"]["price"]
-                or row["stock"] != "in_stock"
-                or row["plan"] not in {"Unknown", "Not required", "Required"}
-                or row.get("original_affirmed") is not True
-                or (arm == "composting" and row.get("compost_affirmed") is not True)
-            ):
+            row = pairs.get(key, {}).get(arm)
+            if not usable(row, arm) and key == "full":
                 raise ValueError(
                     "Unexpected baseline. Recheck the fixed SKU, offer and destination."
                 )
-            inputs[arm, key] = row
+            inputs[arm, key] = row if usable(row, arm) else None
     return inputs
 
 
@@ -159,7 +168,8 @@ def routes(inputs, offers):
             for key in ("full", "category"):
                 row = inputs[arm, key]
                 eligible.append(
-                    retrieval.gate(row, depth) == "Included"
+                    row is not None
+                    and retrieval.gate(row, depth) == "Included"
                     and row.get("original_affirmed") is True
                     and (arm != "composting" or row.get("compost_affirmed") is True)
                     and (not strict or row["plan"] == "Not required")
@@ -253,9 +263,11 @@ def simulate(inputs, panel, model):
         (r["arm"], r["rule"], r["saved"]): r for r in model["cases"] if r["linked"] and r["listed"]
     }
     table = routes(inputs, panel["offers"])
+    fallback_available = all(inputs[arm, "category"] is not None for arm in SEARCHES)
+    changes_available = [k for k in CHANGES if k != "fallback" or fallback_available]
     options = []
-    for size in range(len(CHANGES) + 1):
-        for changes in combinations(CHANGES, size):
+    for size in range(len(changes_available) + 1):
+        for changes in combinations(changes_available, size):
             options.append(
                 {
                     "id": "+".join(changes) or "baseline",
@@ -272,7 +284,11 @@ def simulate(inputs, panel, model):
             option["without"][key] = {
                 view: counts["aligned"] for view, counts in by_id[other]["counts"].items()
             }
-    return {"options": options, "order": {v: prioritise(options, v) for v in VIEWS}}
+    return {
+        "options": options,
+        "order": {v: prioritise(options, v) for v in VIEWS},
+        "fallback_available": fallback_available,
+    }
 
 
 def overview(study, evidence=None):
@@ -298,7 +314,11 @@ def overview(study, evidence=None):
     return {
         "origin": "simulation",
         "version": "grind-impact-v1",
-        "changes": CHANGES,
+        "changes": {
+            k: value
+            for k, value in CHANGES.items()
+            if k != "fallback" or result["fallback_available"]
+        },
         "views": VIEWS,
         "limits": LIMITS,
         "feed": feed_gate(study.merchant),
@@ -309,7 +329,9 @@ def overview(study, evidence=None):
         "panel": panel["reviewed"],
         "storefront": model["product"]["date"],
         "queries": [
-            {k: r[k] for k in ("query", "position", "at", "plan")} for r in inputs.values()
+            {k: r[k] for k in ("query", "position", "at", "plan")}
+            for r in inputs.values()
+            if r is not None
         ],
         "policies": [name for name, _ in retrieval.POLICIES.values()],
         **result,
@@ -349,10 +371,15 @@ def report(study):
         lines.append(
             "No proposal improved alignment without adding blend or buy-target mismatches. Resolve the evidence gaps first."
         )
-    retry = options["fallback"]["counts"]["all"]
-    lines.append(
-        f"The category retry alone changed top-three appearances from {base['shortlist']} to {retry['shortlist']} and introduced {retry['new_unsafe']} wrong destinations."
-    )
+    if "fallback" in options:
+        retry = options["fallback"]["counts"]["all"]
+        lines.append(
+            f"The category retry alone changed top-three appearances from {base['shortlist']} to {retry['shortlist']} and introduced {retry['new_unsafe']} wrong destinations."
+        )
+    else:
+        lines.append(
+            "Category retry comparisons are withheld until both fallback searches are verified."
+        )
     if shortlist:
         lines.extend(f"{CHANGES[k]['owner']} · {CHANGES[k]['test']}" for k in best["changes"])
     lines.extend([data["landing"], data["feed"], LIMITS])
@@ -365,5 +392,5 @@ def report(study):
             for o in data["options"]
             if len(o["changes"]) <= 1 or o["id"] in shortlist[:1]
         ],
-        "designs": CHANGES,
+        "designs": data["changes"],
     }

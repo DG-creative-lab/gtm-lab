@@ -44,6 +44,7 @@ type Data = {
   landing: string;
   feed: string;
   limits: string;
+  fallback_available: boolean;
   source: string;
   panel: string;
   storefront: string;
@@ -123,8 +124,14 @@ export function Interventions({
       </div>
       <p>
         Which changes help a House Decaf recommendation lead to the right
-        ten-pack? Compare all 15 proposals with the shared link.
+        ten-pack? Compare {options.length - 1} proposals with the shared link.
       </p>
+      {!data.fallback_available && (
+        <p role="status">
+          Category retry comparisons are withheld until both fallback searches
+          are verified.
+        </p>
+      )}
       <div className="impactTools">
         <label>
           Assumptions
@@ -327,8 +334,8 @@ export function Interventions({
           no preference, House and House Decaf saved.
         </p>
         <p>
-          UK catalogue · {data.source}. Each prompt is followed by its category
-          retry.
+          UK catalogue · {data.source}. Verified full and category queries are
+          listed below.
         </p>
         {data.queries.map((q) => (
           <div key={q.query} className="impactTest">

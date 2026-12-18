@@ -188,6 +188,44 @@ def test_negated_search_description_cannot_supply_claims(study):
     assert "error" in impact.overview(study, evidence)
 
 
+@pytest.mark.parametrize("destination", ["unconfirmed", "exact"])
+def test_unconfirmed_or_exact_baseline_destination_is_not_a_shared_link(study, destination):
+    evidence = intent.overview(study)
+    row = evidence["pairs"][0]["composting"]
+    row["variant_destination"] = destination
+    row["variant_url"] = destination == "exact"
+    assert "error" in impact.overview(study, evidence)
+
+
+@pytest.mark.parametrize("destination", ["missing", "shared"])
+def test_confirmed_missing_or_shared_destination_remains_usable(study, destination):
+    evidence = intent.overview(study)
+    row = evidence["pairs"][0]["composting"]
+    row.update(variant_destination=destination, variant_url=False)
+    assert impact.overview(study, evidence)["order"]["all"]
+
+
+@pytest.mark.parametrize("fault", ["claim", "destination", "missing"])
+def test_unverified_fallback_does_not_block_independent_changes(study, fault):
+    complete = impact.overview(study)
+    saved = study.merchant["intent"]
+    row = next(r for r in saved["trials"] if r["arm"] == "category_composting")
+    if fault == "claim":
+        row["compost_affirmed"] = False
+    elif fault == "destination":
+        row["variant_destination"] = "unconfirmed"
+    else:
+        del row["original_affirmed"]
+    partial = impact.overview(study)
+    assert not partial["fallback_available"] and "fallback" not in partial["changes"]
+    assert len(partial["options"]) == 8
+    expected = {o["id"]: o["counts"] for o in complete["options"] if "fallback" not in o["changes"]}
+    assert {o["id"]: o["counts"] for o in partial["options"]} == expected
+    report = impact.report(study)
+    assert "Category retry comparisons are withheld" in report["answer"]
+    assert "fallback" not in report["designs"]
+
+
 def test_strict_is_a_real_gate(study):
     evidence = intent.overview(study)
     for pair in evidence["pairs"][:2]:
