@@ -3920,3 +3920,32 @@ def test_completed_selection_replays_after_its_barcode_anchor_is_withdrawn(clien
     other_path = f"/api/projects/{other_project}/chats/{other_chat}/{operation}"
     assert client.post(other_path, json={**turn, "retry": True}).status_code == 409
     assert len(calls) == 3
+
+
+def test_objective_turn_is_project_scoped_and_read_only(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    def no_fetch(*args, **kwargs):
+        pytest.fail("No external research in objective mode")
+
+    monkeypatch.setattr(uk_scan, "_read_html", no_fetch)
+    before = client.get("/api/workspace").json()
+    data = {"mode": "objectives", "text": before["objectives"]["question"]}
+    tid = new(client)
+    url = f"/api/projects/grind/chats/{tid}/{uuid4()}"
+    first = events(client.post(url, json=data))[-1]
+    result = first["result"]
+    assert result["autonomy"]["snapshot"] == before["objectives"]["snapshot"]
+    assert result["report"]["agenda"][0]["key"] == "identity"
+    assert events(client.post(url, json=data)) == [first]
+    after = client.get("/api/workspace").json()
+    for field in ("objectives", "decision", "entries", "merchant", "discovery"):
+        assert before[field] == after[field]
+    other = client.post("/api/projects", json={"name": "Maple", "brief": "Tea"}).json()["id"]
+    chat = new(client, other)
+    path = f"/api/projects/{other}/chats/{chat}/{uuid4()}"
+    other_result = events(client.post(path, json=data))[-1]["result"]
+    assert other_result["report"]["agenda"][0]["key"] == "scope"
+    assert "Grind" not in json.dumps(other_result)
+    assert other_result["autonomy"]["snapshot"] != result["autonomy"]["snapshot"]
+    assert client.post(path.replace(chat, tid), json=data).status_code in {404, 409}

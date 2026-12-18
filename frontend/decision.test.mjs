@@ -332,6 +332,11 @@ test("an incomplete autonomous handoff still opens the current staging decision"
 
 for (const { mode, button, notice } of [
   {
+    mode: "objectives",
+    button: "Prioritise research questions",
+    notice: /Up to 4 checks of saved evidence/,
+  },
+  {
     mode: "research",
     button: "Research live product links",
     notice: /Sending this question allows up to 4 public page reads/,

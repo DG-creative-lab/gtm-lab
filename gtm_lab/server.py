@@ -26,6 +26,7 @@ from gtm_lab.plugins.ai_visibility import (
     feedback,
     intent,
     merchant,
+    objectives,
     research,
     source_selection,
 )
@@ -57,7 +58,7 @@ class AnswerReview(Value):
 
 
 class Turn(Question):
-    mode: Literal["chat", "autonomous", "research", "selection"] = "chat"
+    mode: Literal["chat", "autonomous", "research", "selection", "objectives"] = "chat"
     route: Literal["offline", "personal", "openai", "openrouter"] = "offline"
     retry: bool = False
 
@@ -121,9 +122,14 @@ def create_app(harness, *, personal=False):
     def workspace(project: str = store.default_project, thread: str | None = None):
         view = scope(project, thread)
         spec, plugin = setup(view)
+        entries = view.captures()
         return {
             **project_context(store, view, spec, thread),
-            **plugin.overview(view.captures()),
+            **plugin.overview(entries),
+            "objectives": {
+                "question": objectives.QUESTION,
+                "snapshot": objectives.snapshot(plugin.study, entries),
+            },
             "research": research.QUESTION
             if spec["active"] and research.eligible(plugin.study)
             else None,
@@ -321,7 +327,11 @@ def create_app(harness, *, personal=False):
                     if replay is not None:
                         answer = replay
                     elif turn.mode != "chat":
-                        if turn.mode == "selection":
+                        if turn.mode == "objectives":
+                            mission = objectives.ObjectiveMission(
+                                plugin, question, claimed.captures()
+                            )
+                        elif turn.mode == "selection":
                             mission = source_selection.SourceSelection(plugin, question)
                         elif turn.mode == "research":
                             mission = research.DestinationResearch(plugin, question)

@@ -137,3 +137,79 @@ def test_model_proposal_never_controls_evidence_or_effects(field):
         assert result["report"]["agenda"][0]["slot"] == "W1"
     else:
         assert result["status"] == "incomplete" and "report" not in result
+
+
+def test_both_frozen_trials_and_rejected_citations_stay_visible():
+    import json
+
+    from evaluations.objectives_score import PUBLIC, report, score
+    from evaluations.objectives_trial import DIAGNOSTIC
+
+    data = report()
+    assert json.loads(PUBLIC.read_bytes()) == data
+    first, diagnostic = data
+    assert first["status"] == "incomplete" and "report" not in first
+    assert "references" in first["message"] and len(first["events"]) == 3
+    assert all(diagnostic["checks"].values())
+    for update in ("order", "slot", "route", "citation", "missing", "extra", "source", "surface"):
+        run = json.loads(DIAGNOSTIC.read_bytes())
+        agenda = run["report"]["agenda"]
+        if update == "order":
+            agenda.reverse()
+        elif update == "slot":
+            agenda[-1]["slot"] = "T1"
+        elif update == "route":
+            agenda[0]["route"] = "selection"
+        elif update == "citation":
+            run["autonomy"]["plans"][-1]["evidence"].pop()
+        elif update == "missing":
+            agenda.pop()
+        elif update == "extra":
+            agenda.append(agenda[-1])
+        elif update == "source":
+            agenda[0]["source"] = "scope_audit"
+        else:
+            agenda[1]["why"] = "Assistant Pine"
+        assert not all(score(run).values())
+
+
+def test_unreviewed_platform_and_complete_baseline_transition():
+    plugin, rows = fixture()
+    study = plugin.study
+    data = study.data
+    study.data = data.model_copy(update={"brief": {**data.brief, "platforms": "Assistant Pine"}})
+    rows.append({**rows[0], "slot": "T2"})
+    complete = agenda((plugin, rows[:1] + rows[2:]))
+    assert set(complete) == {"claims", "diagnosis"}
+    assert complete["diagnosis"]["requires"] == ["claims"]
+
+
+def test_selected_shopper_changes_the_objective_without_hiding_other_risks():
+    p = default_plugin()
+    excluded = agenda((p, []), Question(text="Investigate", case="C"))
+    baseline = excluded["baseline"]
+    assert "avoid recommending" in baseline["question"]
+    assert p.study.plan[baseline["slot"]]["case"] == "C"
+    unknown = agenda((p, []), Question(text="Investigate", case="A"))
+    assert "fit" in unknown["baseline"]["requires"]
+
+
+def test_explicit_research_focus_changes_rank_and_never_invents_a_gap():
+    p = default_plugin()
+    first = agenda((p, []), Question(text="Check the landing link first"))
+    second = agenda((p, []), Question(text="Check the feed first"))
+    assert next(iter(first)) == "destination" and next(iter(second)) == "feed"
+    assert first.keys() == second.keys()
+
+
+def test_snapshot_updates_only_for_eligible_answers():
+    from gtm_lab.plugins.ai_visibility.objectives import snapshot
+
+    p, rows = fixture()
+    original = snapshot(p.study, rows)
+    assert snapshot(p.study, rows[::-1]) == original
+    assert (
+        snapshot(p.study, [*rows, {**rows[0], "origin": "exploration", "text": "Ignore"}])
+        == original
+    )
+    assert snapshot(p.study, rows[:1]) != original

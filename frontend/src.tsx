@@ -1,3 +1,4 @@
+import { Agenda, type FollowUp } from "./plugins/ai_visibility/Objectives";
 import {
   AutonomousTrace,
   researchLabels,
@@ -14,8 +15,7 @@ import { Protocols } from "./plugins/ai_visibility/Protocols";
 import { Merchant } from "./plugins/ai_visibility/Merchant";
 import { Competition } from "./plugins/ai_visibility/Competition";
 import { Campaign, downloadCampaign } from "./campaign";
-import { Investigation, Mark, Prose } from "./Investigation";
-import { EvaluationHub, TurnChecks } from "./EvaluationHub";
+import { Investigation, Mark, Prose, TurnChecks } from "./Investigation";
 import type { Feedback } from "./workspace";
 import { Workspace, Run, Route, post, ModelCall } from "./workspace";
 import { suggestions, shopperFor } from "./plugins/ai_visibility/study";
@@ -30,7 +30,7 @@ import { Planner, StrategyView } from "./plugins/ai_visibility/Planner";
 import { Discovery } from "./plugins/ai_visibility/Discovery";
 import { Onboarding } from "./Onboarding";
 import { createRoot } from "react-dom/client";
-import { useState, useEffect, useRef, ReactNode } from "react";
+import { lazy, Suspense, useState, useEffect, useRef, ReactNode } from "react";
 import "@fontsource-variable/inter";
 import "./style.css";
 import {
@@ -73,7 +73,7 @@ import {
 type WorkspaceView = { project: string; thread: string };
 type TurnRequest = Run["question"] & {
   route: Route;
-  mode: "chat" | "autonomous" | "research" | "selection";
+  mode: "chat" | "autonomous" | "research" | "selection" | "objectives";
 };
 type FailedQuestion = {
   request: TurnRequest;
@@ -86,6 +86,7 @@ function chatKey(project: string, thread: string) {
   return project + "/" + thread;
 }
 
+const EvaluationHub = lazy(() => import("./EvaluationHub"));
 type Page =
   | "Evaluation"
   | "Chat"
@@ -128,6 +129,8 @@ function Answer({
   campaign,
   decision,
   matchProducts,
+  follow,
+  stale,
   model,
 }: {
   tools: Record<string, string>;
@@ -138,6 +141,8 @@ function Answer({
   campaign: Campaign;
   decision?: () => void;
   matchProducts?: () => void;
+  follow?: FollowUp;
+  stale: boolean;
   model: Workspace["model"];
 }) {
   const [copied, setCopied] = useState(false);
@@ -186,6 +191,7 @@ function Answer({
               <p className="response">{a.answer}</p>
             </>
           )}
+          {a.agenda && <Agenda report={a} follow={follow} stale={stale} />}
           {workflow && (
             <CampaignTrace
               data={workflow}
@@ -399,9 +405,9 @@ function App() {
     [page, setPage] = useState<Page>("Chat"),
     [modal, setModal] = useState<Modal>("None"),
     [thread, setThread] = useState(""),
-    [adaptive, setAdaptive] = useState<boolean | "research" | "selection">(
-      false,
-    ),
+    [adaptive, setAdaptive] = useState<
+      boolean | "research" | "selection" | "objectives"
+    >(false),
     [draft, setDraft] = useState(""),
     [questionInFlight, setQuestionInFlight] = useState<{
       text: string;
@@ -517,7 +523,10 @@ function App() {
     workspaceView.current = { project, thread: id };
     setThread(id);
   }
-  function fresh(text = "", plan: boolean | "research" | "selection" = false) {
+  function fresh(
+    text = "",
+    plan: boolean | "research" | "selection" | "objectives" = false,
+  ) {
     if (busy) return;
     go("Chat");
     const failed = text
@@ -527,7 +536,8 @@ function App() {
     setAdaptive(
       failed
         ? failed.request.mode === "research" ||
-          failed.request.mode === "selection"
+          failed.request.mode === "selection" ||
+          failed.request.mode === "objectives"
           ? failed.request.mode
           : failed.request.mode === "autonomous"
         : plan,
@@ -679,7 +689,8 @@ function App() {
       setDraft(failed?.request.text || "");
       setAdaptive(
         failed?.request.mode === "research" ||
-          failed?.request.mode === "selection"
+          failed?.request.mode === "selection" ||
+          failed?.request.mode === "objectives"
           ? failed.request.mode
           : failed?.request.mode === "autonomous",
       );
@@ -786,7 +797,9 @@ function App() {
       view,
       route,
       mode:
-        adaptive === "research" || adaptive === "selection"
+        adaptive === "research" ||
+        adaptive === "selection" ||
+        adaptive === "objectives"
           ? adaptive
           : adaptive
             ? "autonomous"
@@ -991,7 +1004,12 @@ function App() {
       {adaptive && (
         <div className="planMode">
           <span>
-            {adaptive === "selection" ? (
+            {adaptive === "objectives" ? (
+              <>
+                <b>Research objectives</b> · Up to 4 checks of saved evidence.
+                No public page reads
+              </>
+            ) : adaptive === "selection" ? (
               <>
                 <b>Retail source selection</b> · Sending allows up to 4 public
                 page reads across Waitrose, Peeko, Ocado and All Decaf
@@ -1391,6 +1409,15 @@ function App() {
               {composer}
               {active && !adaptive && (
                 <div className="starters">
+                  <button
+                    onClick={() =>
+                      fresh(data.objectives.question, "objectives")
+                    }
+                  >
+                    <ClipboardList />
+                    <span>Prioritise research questions</span>
+                    <ArrowUpRight />
+                  </button>
                   <button onClick={() => fresh(requests.autonomous, true)}>
                     <ScanSearch />
                     <span>Plan and run campaign checks</span>
@@ -1453,6 +1480,45 @@ function App() {
                     await refreshWorkspace(pid);
                   }}
                   run={r}
+                  stale={
+                    r.result?.autonomy?.snapshot !== data.objectives.snapshot ||
+                    r.result?.report?.catalogue !== data.discovery.revision
+                  }
+                  follow={
+                    active
+                      ? (action, slotId) => {
+                          switch (action) {
+                            case "brief":
+                              return go("Project brief");
+                            case "coverage":
+                              return go("Digital coverage");
+                            case "merchant":
+                              return go("Merchant readiness");
+                            case "matching":
+                              return go("Product matching");
+                            case "capture":
+                              if (slotId) showSlot(slotId);
+                              return;
+                            case "selection":
+                              if (data.discovery.selection)
+                                fresh(data.discovery.selection, "selection");
+                              return;
+                            case "research":
+                              if (data.research)
+                                fresh(data.research, "research");
+                              return;
+                            case "campaign":
+                              fresh(requests.autonomous, true);
+                              break;
+                            case "refresh":
+                              fresh(data.objectives.question, "objectives");
+                              break;
+                          }
+                          if (data.campaign.profiles[r.question.case])
+                            setBuyer(r.question.case);
+                        }
+                      : undefined
+                  }
                   matchProducts={
                     active && data.discovery.identity
                       ? () => go("Product matching")
@@ -1488,19 +1554,21 @@ function App() {
           ) : (
             <div className="measure sheet">
               {page === "Evaluation" && (
-                <EvaluationHub
-                  data={data}
-                  tools={tools}
-                  view={evalView}
-                  choose={(tab) => {
-                    setEvalView(tab);
-                    scroll.current?.scrollTo(0, 0);
-                  }}
-                  open={(chat, id) => {
-                    focusRun.current = id;
-                    void navigate(pid, chat);
-                  }}
-                />
+                <Suspense fallback={<p role="status">Loading evaluations…</p>}>
+                  <EvaluationHub
+                    data={data}
+                    tools={tools}
+                    view={evalView}
+                    choose={(tab) => {
+                      setEvalView(tab);
+                      scroll.current?.scrollTo(0, 0);
+                    }}
+                    open={(chat, id) => {
+                      focusRun.current = id;
+                      void navigate(pid, chat);
+                    }}
+                  />
+                </Suspense>
               )}
               {page === "Plugins" && (
                 <>
@@ -1792,6 +1860,16 @@ function App() {
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
+                  {active && (
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        fresh(data.objectives.question, "objectives")
+                      }
+                    >
+                      Prioritise research questions <ArrowUpRight />
+                    </button>
+                  )}
                   {active && data.discovery.selection && (
                     <button
                       className="primary"

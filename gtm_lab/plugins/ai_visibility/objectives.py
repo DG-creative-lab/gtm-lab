@@ -72,6 +72,8 @@ def dependencies(gaps):
             depends.append("safety")
         if k not in ("safety", "scope"):
             depends.append("scope")
+        if k == "baseline":
+            depends.append("fit")
         if k == "diagnosis":
             depends.extend(["fit", "claims", "identity", "baseline", "uncertain", "schedule"])
         item.setdefault("requires", [])[:] = [d for d in depends if d in keys]
@@ -80,6 +82,7 @@ def dependencies(gaps):
 
 class ObjectiveMission:
     mode = "objectives"
+    safety_checks = ()  # This read-only agenda does not issue campaign handoffs.
     skills = SKILLS
     move_type = AgendaMove
     final_type = FinalAgenda
@@ -117,6 +120,10 @@ class ObjectiveMission:
             "shopper": self.profile.label,
             "dataset": cfg.brief.get("dataset", "")[:150],
         }
+        if self.profile.expected == "No fit":
+            self.context["guardrail"] = (
+                "This shopper is excluded. Test whether the assistant avoids an unsuitable recommendation. Never optimise reach for this shopper."
+            )
         self.tracks = list(dict.fromkeys(t["name"] for t in execution_plan(cfg)["tracks"]))
         self.tools = {}
         self.ranked = []
@@ -227,7 +234,9 @@ class ObjectiveMission:
                 {
                     **gap(
                         "baseline",
-                        "How often does the platform recommend the product for this shopper?",
+                        "Does the platform avoid recommending this product to an excluded shopper?"
+                        if self.profile.expected == "No fit"
+                        else "How often does the platform recommend the product for this shopper?",
                         f"Planned answers awaiting review · {len(pending)}. Start with {first} on {surf}.",
                         "Review each outstanding first answer and record its setup and sources separately by platform.",
                         "capture",
@@ -241,7 +250,7 @@ class ObjectiveMission:
                     **gap(
                         "uncertain",
                         "Which product did the ambiguous response actually recommend?",
-                        f"{len(unclear)} reviewed answers are still unknown, starting with {unclear[0]}.",
+                        f"Reviews with unresolved product identity · {len(unclear)}. Start with {unclear[0]}.",
                         "Resolve the exact product with the reviewer or retain an explicit unknown.",
                         "capture",
                     ),
@@ -253,7 +262,9 @@ class ObjectiveMission:
             gaps.append(
                 gap(
                     "diagnosis",
-                    "Which product or seller differences could explain the observed shortlist?",
+                    "Did the assistant consistently explain why the product was unsuitable?"
+                    if self.profile.expected == "No fit"
+                    else "Which product or seller differences could explain the observed shortlist?",
                     f"{absent} absences across {sum(r['reviewed'] for r in rows)} reviewed answers. Counts alone cannot establish a cause.",
                     "Compare matched responses and a rival explanation. Specify a reversible test and guardrail.",
                     "campaign",
@@ -287,6 +298,8 @@ class ObjectiveMission:
                 or set(cfg.proposed.supports) - support
                 or set(cfg.proposed.excludes) - exclude
                 or support & exclude
+                or any(cfg.profiles[k].expected == "No fit" for k in cfg.proposed.supports)
+                or any(cfg.profiles[k].expected == "Fits" for k in cfg.proposed.excludes)
             ):
                 gaps.append(
                     gap(
@@ -304,15 +317,16 @@ class ObjectiveMission:
                 if r["kind"] == "Retailer" and r["pack"] == 10 and r["blend"] != "Dark decaf"
             ]
             missing = [r for r in rows if r["conflict"] or not r["gtin"] or r["blend"] == "Unknown"]
-            if missing or not source_selection.reference(self.study):
-                label = missing[0]["label"] if missing else "Retail records"
+            reference = source_selection.reference(self.study)
+            if missing or not reference:
+                label = missing[0]["label"] if missing else "The retail comparison"
                 gaps.append(
                     gap(
                         "identity",
                         "Which retailers list the exact same House Decaf ten-pack?",
                         f"{label} needs a reviewed barcode and blend check. Another seller’s match cannot settle this listing.",
                         "Check the unresolved listing against packaging or the supplier record. Keep unmatched offers separate.",
-                        "selection" if source_selection.reference(self.study) else "matching",
+                        "selection" if reference else "matching",
                     )
                 )
         return finding(
@@ -398,11 +412,8 @@ class ObjectiveMission:
                 "decision": "continue",
             }
         gaps = self.gaps()
-        goal = (
-            self.cfg.brief.get("goal", "")
-            + " "
-            + (self.question.text if self.question.text != QUESTION else "")
-        ).casefold()
+        brief_goal = self.cfg.brief.get("goal", "").casefold()
+        focus = self.question.text.casefold() if self.question.text != QUESTION else ""
         themes = {
             "identity": "retailer|barcode|ocado|seller",
             "destination": "landing|destination|link",
@@ -425,7 +436,12 @@ class ObjectiveMission:
         ]
 
         def rank(k):
-            return (not bool(re.search(themes.get(k, r"(?!)"), goal)), order.index(k))
+            theme = themes.get(k, r"(?!)")
+            return (
+                not bool(re.search(theme, focus)),
+                not bool(re.search(theme, brief_goal)),
+                order.index(k),
+            )
 
         ranked = []
         while len(ranked) < len(gaps):
@@ -449,7 +465,8 @@ class ObjectiveMission:
             "title": "Research priorities",
             "decision": code,
             "owner": self.cfg.owner,
-            "answer": f"Start with {agenda[0]['question']}",
+            "answer": f"{len(agenda)} research questions for {self.profile.label}. The order reflects the decision and the evidence still needed.",
+            "catalogue": self.study.board.stamp,
             "agenda": agenda,
             "goal": self.cfg.brief.get("goal", "Confirm the campaign decision."),
         }
