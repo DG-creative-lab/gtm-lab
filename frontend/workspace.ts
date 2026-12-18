@@ -18,6 +18,7 @@ type Row = {
 };
 type Slot = { case: string; prompt: string; surface: string; repeat: number };
 type Entry = {
+  revision?: string;
   surface?: string;
   task?: string;
   reason?: string;
@@ -220,6 +221,7 @@ export type Workspace = {
   };
   tools: { id: string; label: string; description: string; skill: string }[];
   plan: Record<string, Slot>;
+  revision: string;
   entries: Entry[];
   history: Run[];
   knowledge: {

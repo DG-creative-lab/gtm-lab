@@ -275,6 +275,11 @@ test(
       .filter({ hasText: "Google AI Overviews" })
       .locator("input")
       .check();
+    await p
+      .locator("label.surface")
+      .filter({ hasText: "ChatGPT Dots" })
+      .locator("input")
+      .check();
     await click("Preview plan");
     await click("Approve & create project");
     await p.waitForURL(/brief=1.*project=/);
@@ -282,6 +287,55 @@ test(
     await row("Meta Muse")
       .getByText(/0 \/ 1 planned/)
       .waitFor();
+    const projectId = new URL(p.url()).searchParams.get("project");
+    const projectData = await (
+      await p.request.get(base + "api/workspace?project=" + projectId)
+    ).json();
+    const [personalId, personalTask] = Object.entries(projectData.tasks).find(
+      ([, task]) => task.surface === "ChatGPT Dots",
+    );
+    const savedPersonal = await p.request.post(
+      base + "api/projects/" + projectId + "/responses/review",
+      {
+        headers: { origin: new URL(base).origin },
+        data: {
+          task: personalId,
+          prompt: personalTask.prompt,
+          text: "Private fixture content",
+          lines: [],
+          confirmed: true,
+          observed_at: "2026-10-01T12:00:00Z",
+          setup: "test",
+          revision: projectData.discovery.revision,
+          review: { label: "unknown", note: "fixture" },
+          consent: true,
+        },
+      },
+    );
+    assert.equal(savedPersonal.status(), 200);
+    await p.reload();
+    await row("ChatGPT Dots")
+      .getByText(/1 \/ 1 personal cases/)
+      .waitFor();
+    assert.equal(
+      await row("ChatGPT Dots")
+        .getByText(/exploratory answers/)
+        .count(),
+      0,
+    );
+    await row("ChatGPT Dots")
+      .getByRole("button", { name: "Personal questions" })
+      .waitFor();
+    await row("ChatGPT Dots")
+      .getByRole("button", { name: "Ask about ChatGPT Dots" })
+      .click();
+    await click("Send message");
+    await p
+      .locator("article p.response")
+      .filter({ hasText: /0 exploratory, 1 personal case/ })
+      .waitFor();
+    await click("Return to visibility scan");
+    await click("AI platforms");
     await row("Google AI Overviews")
       .getByRole("button", { name: "Exploratory questions" })
       .click();

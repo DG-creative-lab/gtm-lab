@@ -95,3 +95,16 @@ def test_one_platform_excludes_other_answers_and_raw_provider_data():
     report = guide.report(Question(text="What is available?"), rows)
     assert "0 of 12 planned" in report["answer"] and "0 validation" in report["answer"]
     assert "1 provider" in report["answer"] and "secret" not in json.dumps(report)
+
+
+def test_platform_personal_counts_ignore_other_revisions():
+    guide = lead.PlatformGuide(default_plugin(), "Google AI Mode")
+    guide.surface = "ChatGPT Dots"
+    rows = [
+        {"origin": "exploration", "surface": "ChatGPT Dots", "revision": guide.study.revision},
+        {"origin": "exploration", "surface": "ChatGPT Dots", "revision": "older"},
+        {"origin": "exploration", "surface": "ChatGPT Search", "revision": guide.study.revision},
+    ]
+    result = guide.report(Question(text="What evidence?"), rows)
+    assert "0 exploratory, 1 personal case" in result["answer"]
+    assert result["matches"] == []

@@ -99,8 +99,9 @@ export function Platforms({
           items.find(
             ([k]) => !rows.some((r) => r.slot === k || r.slot === "field:" + k),
           ) || items[0];
+        const personalPlatform = name === "ChatGPT Dots";
         const exploratory = rows.filter(
-          (r) => r.origin === "exploration",
+          (r) => r.origin === "exploration" && r.revision === data.revision,
         ).length;
         const validation = rows.filter((r) => r.origin === "validation").length;
         const google =
@@ -130,7 +131,8 @@ export function Platforms({
                       count("planned") +
                       " planned answers reviewed"
                     : "Separate study · no planned answers"}{" "}
-                  · {exploratory} / {generated.length} exploratory answers
+                  · {exploratory} / {generated.length}{" "}
+                  {personalPlatform ? "personal cases" : "exploratory answers"}
                   {google &&
                     " · " +
                       rows.filter((r) => r.origin === "serpapi").length +
@@ -168,7 +170,10 @@ export function Platforms({
                   className={planned.length ? "ldText" : "ldPrimary"}
                   onClick={() => collect(next(generated)[0])}
                 >
-                  Exploratory questions <ArrowRight />
+                  {personalPlatform
+                    ? "Personal questions"
+                    : "Exploratory questions"}{" "}
+                  <ArrowRight />
                 </button>
               )}
               {group.length > 0 && data.platforms.includes(name) && (

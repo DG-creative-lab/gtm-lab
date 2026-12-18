@@ -4679,3 +4679,44 @@ def test_platform_chat_requires_selected_source_and_scopes_recall(client):
         ]
         assert result["report"]["answer"].startswith(expected)
     assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 0
+
+
+def test_platform_personal_cases_are_counted_separately_and_scoped(client):
+    intake = client.get("/api/planning/example").json()
+    scope = client.post("/api/planning/clarify", json=intake).json()["values"]
+    spec = {"name": "Personal case study", "intake": intake, "scope": scope}
+    revision = client.post("/api/planning/preview", json=spec).json()["revision"]
+    pid = client.post(
+        "/api/planning/approve", json={**spec, "revision": revision, "approved": True}
+    ).json()["id"]
+    data = client.get("/api/workspace", params={"project": pid}).json()
+    key, task = next((k, t) for k, t in data["tasks"].items() if t["surface"] == "ChatGPT Dots")
+    assert task["track"] == "Personal case"
+    capture = {
+        "task": key,
+        "prompt": task["prompt"],
+        "text": "Private fixture content",
+        "lines": [],
+        "confirmed": True,
+        "observed_at": "2026-10-01T12:00:00Z",
+        "setup": "test",
+        "revision": data["discovery"]["revision"],
+        "review": {"label": "unknown", "note": "fixture"},
+        "consent": True,
+    }
+    assert client.post(f"/api/projects/{pid}/responses/review", json=capture).status_code == 200
+    thread = new(client, pid)
+    turn = {
+        "text": "What evidence?",
+        "mode": "platform",
+        "platform": "ChatGPT Dots",
+        "route": "offline",
+    }
+    result = events(client.post(f"/api/projects/{pid}/chats/{thread}/{uuid4()}", json=turn))[-1][
+        "result"
+    ]
+    answer = result["report"]["answer"]
+    assert "0 exploratory, 1 personal case" in answer
+    assert "Private fixture content" not in json.dumps(result)
+    assert result["report"]["matches"] == []
+    assert client.get("/api/workspace", params={"project": "grind"}).json()["entries"] == []

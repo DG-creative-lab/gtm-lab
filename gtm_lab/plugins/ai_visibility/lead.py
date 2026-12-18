@@ -247,9 +247,13 @@ separate from the reviewed baseline. Never infer rankings or sales from a missin
         done = len(self.study.indexed(rows))
         tests = sum(r["origin"] == "validation" for r in rows)
         providers = sum(r["origin"] == "serpapi" for r in rows)
-        trials = sum(
-            r["origin"] == "exploration" and r.get("revision") == self.study.revision for r in rows
-        )
+        current_trials = [
+            r
+            for r in rows
+            if r["origin"] == "exploration" and r.get("revision") == self.study.revision
+        ]
+        personal = sum(r["surface"] == collection.DOTS for r in current_trials)
+        trials = len(current_trials) - personal
         report = Tools(self.study, question, rows).inspect_responses()
         report["title"] = f"{self.surface} · Project evidence"
         status = (
@@ -258,7 +262,8 @@ separate from the reviewed baseline. Never infer rankings or sales from a missin
             else "No planned baseline for this platform."
         )
         report["answer"] = (
-            f"{status} Separate evidence includes {trials} exploratory, {tests} validation and "
+            f"{status} Separate evidence includes {trials} exploratory, {personal} personal "
+            f"case{'s' if personal != 1 else ''}, {tests} validation and "
             f"{providers} provider sample{'s' if providers != 1 else ''}. "
             "Personal cases and provider text stay out of product matches. "
             + (
