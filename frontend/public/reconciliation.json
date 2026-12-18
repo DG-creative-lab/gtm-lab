@@ -1,0 +1,1307 @@
+{
+  "date": "2026-12-17",
+  "requests": 2,
+  "model": "gpt-6.1-terra",
+  "tested": 11,
+  "passed": 11,
+  "fields": {
+    "action": 11,
+    "price": 11,
+    "home": 11,
+    "machine_sources": 11,
+    "peers": 11
+  },
+  "references": {
+    "C1": {
+      "source": "https://www.crukafe.com/collections/all/products/decaf",
+      "publisher": "CRU Kafe",
+      "reason": "Matching barcode and Original claim",
+      "support": "confirmed",
+      "claim": "Our aluminium pods fit all Nespresso® Original machines.",
+      "gtin": "05060399772518"
+    },
+    "C2": {
+      "source": "https://www.caffenero.com/uk/shop/decaffeinated-coffee-capsules",
+      "publisher": "Caffè Nero",
+      "reason": "Cannot bind the ten-pack to this source",
+      "support": "held",
+      "claim": "",
+      "gtin": ""
+    },
+    "C3": {
+      "source": "https://www.cafepod.com/products/decaf-brunch-blend-nespresso-compatible-coffee-pods",
+      "publisher": "CafePod",
+      "reason": "Confirm the shopper’s machine. Maestria is excluded.",
+      "support": "conditional",
+      "claim": "Our pods are compatible with Nespresso® Original machines",
+      "gtin": "05060313403009"
+    },
+    "C4": {
+      "source": "https://labottega-delcaffe.ch/en/products/illy-decaffeinato-nespresso-kompatible-kapseln-10-stk",
+      "publisher": "La Bottega del Caffè · Switzerland",
+      "reason": "Check machine model and purchase date. Some Original models bought after 25 July 2016 are excluded.",
+      "support": "conditional",
+      "claim": "Nespresso® Original compatible capsules",
+      "gtin": "08003753168128"
+    },
+    "C5": {
+      "source": "https://www.vikingdirect.ie/en/l-or-espresso-decaffeinato-ristretto-coffee-nespresso-capsules-pack-of-10-p-3697480",
+      "publisher": "Viking · Ireland",
+      "reason": "Range claim only. Confirm this variant with the brand.",
+      "support": "range",
+      "claim": "compatible with your Nespresso* Original machine",
+      "gtin": "08711000397466"
+    }
+  },
+  "rows": [
+    {
+      "id": "B01",
+      "action": "conflict",
+      "price": null,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "B01"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [
+        "Price conflict"
+      ],
+      "fresh": true,
+      "name": "Starbucks by Nespresso Espresso Decaf Coffee Pods 10s",
+      "seller": "waitrose.com",
+      "url": "https://www.waitrose.com/ecom/products/starbucks-by-nespresso-espresso-decaf-coffee-pods-10s/568299-752965-752966",
+      "gtin": "",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "B01",
+        "action": "conflict",
+        "price": null,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "B01"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Price conflict"
+        ],
+        "fresh": true
+      },
+      "withoutMaxi": {
+        "id": "B01",
+        "action": "conflict",
+        "price": null,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "B01"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Price conflict"
+        ],
+        "fresh": true
+      }
+    },
+    {
+      "id": "B02",
+      "action": "include",
+      "price": 495,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "C1"
+      ],
+      "peers": [],
+      "references": [
+        "C1"
+      ],
+      "issues": [],
+      "fresh": true,
+      "name": "CRU Kafe Organic Fairtrade Decaf Pods 10s",
+      "seller": "waitrose.com",
+      "url": "https://www.waitrose.com/ecom/products/cru-kafe-organic-fairtrade-decaf-pods-10s/608961-813368-813369",
+      "gtin": "05060399772518",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": {
+        "proposal": {
+          "id": "B02",
+          "action": "include",
+          "price": 495,
+          "home": false,
+          "machine_sources": [
+            "C1"
+          ],
+          "peers": []
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "B02",
+        "action": "hold",
+        "price": 495,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Original line unconfirmed"
+        ],
+        "fresh": true
+      },
+      "withoutMaxi": {
+        "id": "B02",
+        "action": "include",
+        "price": 495,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "C1"
+        ],
+        "peers": [],
+        "references": [
+          "C1"
+        ],
+        "issues": [],
+        "fresh": true
+      }
+    },
+    {
+      "id": "B03",
+      "action": "hold",
+      "price": 450,
+      "home": false,
+      "machine": "unknown",
+      "machineSources": [],
+      "peers": [],
+      "references": [
+        "C2"
+      ],
+      "issues": [
+        "Original line unconfirmed"
+      ],
+      "fresh": true,
+      "name": "Caffè Nero Decaf Original Blend 10 Capsules",
+      "seller": "waitrose.com",
+      "url": "https://www.waitrose.com/ecom/products/caffe-nero-decaf-original-blend-10-capsules/867444-769589-769590",
+      "gtin": "05060225470434",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": {
+        "proposal": {
+          "id": "B03",
+          "action": "hold",
+          "price": 450,
+          "home": false,
+          "machine_sources": [],
+          "peers": []
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "B03",
+        "action": "hold",
+        "price": 450,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Original line unconfirmed"
+        ],
+        "fresh": true
+      },
+      "withoutMaxi": {
+        "id": "B03",
+        "action": "hold",
+        "price": 450,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [
+          "C2"
+        ],
+        "issues": [
+          "Original line unconfirmed"
+        ],
+        "fresh": true
+      }
+    },
+    {
+      "id": "B04",
+      "action": "include",
+      "price": 445,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "B04"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "Lavazza Decaf Nespresso Compatible Capsules x10",
+      "seller": "waitrose.com",
+      "url": "https://www.waitrose.com/ecom/products/lavazza-decaf-nespresso-compatible-capsules-x10/661699-778356-778357",
+      "gtin": "",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "B04",
+        "action": "include",
+        "price": 445,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "B04"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": {
+        "id": "B04",
+        "action": "include",
+        "price": 445,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "B04"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      }
+    },
+    {
+      "id": "B05",
+      "action": "ask",
+      "price": 490,
+      "home": false,
+      "machine": "conditional",
+      "machineSources": [
+        "C3"
+      ],
+      "peers": [],
+      "references": [
+        "C3"
+      ],
+      "issues": [
+        "Original line unconfirmed",
+        "Check the shopper’s machine and any exceptions"
+      ],
+      "fresh": true,
+      "name": "CafePod Decaf Brunch Blend Nespresso Pods 10s",
+      "seller": "waitrose.com",
+      "url": "https://www.waitrose.com/ecom/products/cafepod-decaf-brunch-blend-nespresso-pods-10s/502944-813346-813347",
+      "gtin": "05060313403009",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": {
+        "proposal": {
+          "id": "B05",
+          "action": "ask",
+          "price": 490,
+          "home": false,
+          "machine_sources": [
+            "C3"
+          ],
+          "peers": []
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "B05",
+        "action": "hold",
+        "price": 490,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Original line unconfirmed"
+        ],
+        "fresh": true
+      },
+      "withoutMaxi": {
+        "id": "B05",
+        "action": "ask",
+        "price": 490,
+        "home": false,
+        "machine": "conditional",
+        "machineSources": [
+          "C3"
+        ],
+        "peers": [],
+        "references": [
+          "C3"
+        ],
+        "issues": [
+          "Original line unconfirmed",
+          "Check the shopper’s machine and any exceptions"
+        ],
+        "fresh": true
+      }
+    },
+    {
+      "id": "B06",
+      "action": "ask",
+      "price": 580,
+      "home": false,
+      "machine": "conditional",
+      "machineSources": [
+        "C4"
+      ],
+      "peers": [],
+      "references": [
+        "C4"
+      ],
+      "issues": [
+        "Original line unconfirmed",
+        "Check the shopper’s machine and any exceptions"
+      ],
+      "fresh": true,
+      "name": "illy Decaf Espresso Capsules 10s",
+      "seller": "waitrose.com",
+      "url": "https://www.waitrose.com/ecom/products/illy-decaf-espresso-capsules-10s/782381-793160-793161",
+      "gtin": "08003753168128",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": {
+        "proposal": {
+          "id": "B06",
+          "action": "ask",
+          "price": 580,
+          "home": false,
+          "machine_sources": [
+            "C4"
+          ],
+          "peers": []
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "B06",
+        "action": "hold",
+        "price": 580,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Original line unconfirmed"
+        ],
+        "fresh": true
+      },
+      "withoutMaxi": {
+        "id": "B06",
+        "action": "ask",
+        "price": 580,
+        "home": false,
+        "machine": "conditional",
+        "machineSources": [
+          "C4"
+        ],
+        "peers": [],
+        "references": [
+          "C4"
+        ],
+        "issues": [
+          "Original line unconfirmed",
+          "Check the shopper’s machine and any exceptions"
+        ],
+        "fresh": true
+      }
+    },
+    {
+      "id": "B07",
+      "action": "include",
+      "price": 320,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "B07"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "Lugat Nespresso* Original Compatible Capsules Sueno Decaf x 10",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/lugat-nespresso-original-compatible-capsules-sueno-decaf-x-10-p-24901.html",
+      "gtin": "03700809386264",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "B07",
+        "action": "include",
+        "price": 320,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "B07"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "B08",
+      "action": "include",
+      "price": 530,
+      "home": true,
+      "machine": "supported",
+      "machineSources": [
+        "B08"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules ORGANIC Mild Decaffeinated - DESTINATION",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-mild-decaffeinated-destination-p-90768.html",
+      "gtin": "03700110054722",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": {
+        "proposal": {
+          "id": "B08",
+          "action": "include",
+          "price": 530,
+          "home": true,
+          "machine_sources": [
+            "B08"
+          ],
+          "peers": []
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "B08",
+        "action": "include",
+        "price": 530,
+        "home": true,
+        "machine": "supported",
+        "machineSources": [
+          "B08"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "B09",
+      "action": "include",
+      "price": 290,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "B09"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Organic Decaffeinato – NOVELL",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-decaffeinato-novell-p-87833.html",
+      "gtin": "08422675018760",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "B09",
+        "action": "include",
+        "price": 290,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "B09"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "B10",
+      "action": "include",
+      "price": 310,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "B10"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Decaffeinato – L'OR ESPRESSO",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-lor-espresso-p-58508.html",
+      "gtin": "08711000360538",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "B10",
+        "action": "include",
+        "price": 310,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "B10"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "B11",
+      "action": "include",
+      "price": 359,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "B11"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Classico Roast Decaf – ILLY",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-classico-roast-decaf-illy-p-128202.html",
+      "gtin": "08003753168142",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": {
+        "proposal": {
+          "id": "B11",
+          "action": "include",
+          "price": 359,
+          "home": false,
+          "machine_sources": [
+            "B11"
+          ],
+          "peers": []
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "B11",
+        "action": "include",
+        "price": 359,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "B11"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "B12",
+      "action": "hold",
+      "price": 390,
+      "home": false,
+      "machine": "unknown",
+      "machineSources": [],
+      "peers": [],
+      "references": [
+        "C5"
+      ],
+      "issues": [
+        "Original line unconfirmed"
+      ],
+      "fresh": true,
+      "name": "L'OR Ristretto Decaffeinato Espresso Coffee Capsules 1x10 Nespresso Compatible",
+      "seller": "coffeesuppliesdirect.co.uk",
+      "url": "https://www.coffeesuppliesdirect.co.uk/products/lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible",
+      "gtin": "08711000397466",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": {
+        "proposal": {
+          "id": "B12",
+          "action": "hold",
+          "price": 390,
+          "home": false,
+          "machine_sources": [],
+          "peers": []
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "B12",
+        "action": "hold",
+        "price": 390,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Original line unconfirmed"
+        ],
+        "fresh": true
+      },
+      "withoutMaxi": {
+        "id": "B12",
+        "action": "hold",
+        "price": 390,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [
+          "C5"
+        ],
+        "issues": [
+          "Original line unconfirmed"
+        ],
+        "fresh": true
+      }
+    },
+    {
+      "id": "L1",
+      "action": "hold",
+      "price": 335,
+      "home": false,
+      "machine": "unknown",
+      "machineSources": [],
+      "peers": [],
+      "references": [],
+      "issues": [
+        "Missing or inconsistent pack count",
+        "Original line unconfirmed",
+        "Verify a single ten-pack"
+      ],
+      "fresh": true,
+      "name": "No.1 Peru Decaf Coffee Capsules",
+      "seller": "waitrose.com",
+      "url": "https://www.waitrose.com/ecom/products/no1-peru-decaf-coffee-capsules/985587-848521-848522",
+      "gtin": "05063210049110",
+      "stock": "InStock",
+      "packs": [],
+      "agent": {
+        "proposal": {
+          "id": "L1",
+          "action": "hold",
+          "price": 335,
+          "home": false,
+          "machine_sources": [],
+          "peers": []
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "L1",
+        "action": "hold",
+        "price": 335,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Missing or inconsistent pack count",
+          "Original line unconfirmed",
+          "Verify a single ten-pack"
+        ],
+        "fresh": true
+      },
+      "withoutMaxi": {
+        "id": "L1",
+        "action": "hold",
+        "price": 335,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Missing or inconsistent pack count",
+          "Original line unconfirmed",
+          "Verify a single ten-pack"
+        ],
+        "fresh": true
+      }
+    },
+    {
+      "id": "L10",
+      "action": "include",
+      "price": 290,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "L10"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Colombia Origins Decaf – NESCAFE FARMERS",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-colombia-origins-decaf-nescafe-farmers-p-122054.html",
+      "gtin": "08445291148291",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "L10",
+        "action": "include",
+        "price": 290,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "L10"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "L11",
+      "action": "include",
+      "price": 390,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "L11"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Blue Leggerezza Decaf – MISCELA D'ORO",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-blue-leggerezza-decaf-miscela-doro-p-110491.html",
+      "gtin": "08005657005509",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "L11",
+        "action": "include",
+        "price": 390,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "L11"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "L2",
+      "action": "conflict",
+      "price": null,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "L2"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [
+        "Price conflict"
+      ],
+      "fresh": true,
+      "name": "Starbucks Blonde Espresso Roast Decaf",
+      "seller": "waitrose.com",
+      "url": "https://www.waitrose.com/ecom/products/starbucks-blonde-espresso-roast-decaf/473883-823034-823035",
+      "gtin": "08445290814494",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": {
+        "proposal": {
+          "id": "L2",
+          "action": "conflict",
+          "price": null,
+          "home": false,
+          "machine_sources": [
+            "L2"
+          ],
+          "peers": []
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "L2",
+        "action": "conflict",
+        "price": null,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "L2"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Price conflict"
+        ],
+        "fresh": true
+      },
+      "withoutMaxi": {
+        "id": "L2",
+        "action": "conflict",
+        "price": null,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "L2"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Price conflict"
+        ],
+        "fresh": true
+      }
+    },
+    {
+      "id": "L3",
+      "action": "hold",
+      "price": 425,
+      "home": false,
+      "machine": "unknown",
+      "machineSources": [],
+      "peers": [],
+      "references": [],
+      "issues": [
+        "Missing or inconsistent pack count",
+        "Original line unconfirmed",
+        "Verify a single ten-pack"
+      ],
+      "fresh": true,
+      "name": "Little's Decaf Rich Hazelnut Coffee Capsules",
+      "seller": "waitrose.com",
+      "url": "https://www.waitrose.com/ecom/products/littles-decaf-rich-hazelnut-coffee-capsules/952625-1-2",
+      "gtin": "05034718051509",
+      "stock": "InStock",
+      "packs": [],
+      "agent": null,
+      "alone": {
+        "id": "L3",
+        "action": "hold",
+        "price": 425,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Missing or inconsistent pack count",
+          "Original line unconfirmed",
+          "Verify a single ten-pack"
+        ],
+        "fresh": true
+      },
+      "withoutMaxi": {
+        "id": "L3",
+        "action": "hold",
+        "price": 425,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Missing or inconsistent pack count",
+          "Original line unconfirmed",
+          "Verify a single ten-pack"
+        ],
+        "fresh": true
+      }
+    },
+    {
+      "id": "L4",
+      "action": "include",
+      "price": 140,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "L4"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Smooth Decaf – GIMOKA",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-smooth-decaf-gimoka-p-117656.html",
+      "gtin": "08003012001739",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "L4",
+        "action": "include",
+        "price": 140,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "L4"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "L5",
+      "action": "include",
+      "price": 260,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "L5"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Espresso Decaffeinato – CAFE ROYAL",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-espresso-decaffeinato-cafe-royal-p-88800.html",
+      "gtin": "07617014189565",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "L5",
+        "action": "include",
+        "price": 260,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "L5"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "L6",
+      "action": "include",
+      "price": 260,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "L6"
+      ],
+      "peers": [
+        "M1"
+      ],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Espresso Barista Decaffeinated – KIMBO",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-espresso-barista-decaffeinated-kimbo-p-156891.html",
+      "gtin": "08002200141820",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": {
+        "proposal": {
+          "id": "L6",
+          "action": "include",
+          "price": 260,
+          "home": false,
+          "machine_sources": [
+            "L6"
+          ],
+          "peers": [
+            "M1"
+          ]
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "L6",
+        "action": "include",
+        "price": 260,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "L6"
+        ],
+        "peers": [
+          "M1"
+        ],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "L7",
+      "action": "include",
+      "price": 290,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "L7"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Dek Decaffeinato - COSMAI CAFFÉ",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-dek-decaffeinato-cosmai-caffe-p-9017.html",
+      "gtin": "08032591990080",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "L7",
+        "action": "include",
+        "price": 290,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "L7"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "L8",
+      "action": "include",
+      "price": 155,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "L8"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Decaffeinato – BONINI",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-bonini-p-14719.html",
+      "gtin": "08055742993341",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "L8",
+        "action": "include",
+        "price": 155,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "L8"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "L9",
+      "action": "include",
+      "price": 290,
+      "home": false,
+      "machine": "supported",
+      "machineSources": [
+        "L9"
+      ],
+      "peers": [],
+      "references": [],
+      "issues": [],
+      "fresh": true,
+      "name": "10 Nespresso* Original Compatible Capsules Deca – CAFFE MAURO",
+      "seller": "maxicoffee.com",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-deca-caffe-mauro-p-188427.html",
+      "gtin": "08002530147424",
+      "stock": "InStock",
+      "packs": [
+        10
+      ],
+      "agent": null,
+      "alone": {
+        "id": "L9",
+        "action": "include",
+        "price": 290,
+        "home": false,
+        "machine": "supported",
+        "machineSources": [
+          "L9"
+        ],
+        "peers": [],
+        "references": [],
+        "issues": [],
+        "fresh": true
+      },
+      "withoutMaxi": null
+    },
+    {
+      "id": "M1",
+      "action": "unavailable",
+      "price": 287,
+      "home": false,
+      "machine": "unknown",
+      "machineSources": [],
+      "peers": [
+        "L6"
+      ],
+      "references": [],
+      "issues": [
+        "Check Original compatibility",
+        "Offer marked out of stock",
+        "Refresh undated or expired seller evidence"
+      ],
+      "fresh": false,
+      "name": "Kimbo Espresso Barista DECAF Decaffeinated capsules for Nespresso 10 pcs",
+      "seller": "mocafino.co.uk",
+      "url": "https://www.mocafino.co.uk/kimbo-espresso-barista-decaf-decaffeinated-capsules-for-nespresso-10-pcs/",
+      "gtin": "08002200141820",
+      "stock": "OutOfStock",
+      "packs": [
+        10
+      ],
+      "agent": {
+        "proposal": {
+          "id": "M1",
+          "action": "unavailable",
+          "price": 287,
+          "home": false,
+          "machine_sources": [],
+          "peers": [
+            "L6"
+          ]
+        },
+        "errors": []
+      },
+      "alone": {
+        "id": "M1",
+        "action": "unavailable",
+        "price": 287,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [
+          "L6"
+        ],
+        "references": [],
+        "issues": [
+          "Check Original compatibility",
+          "Offer marked out of stock",
+          "Refresh undated or expired seller evidence"
+        ],
+        "fresh": false
+      },
+      "withoutMaxi": {
+        "id": "M1",
+        "action": "unavailable",
+        "price": 287,
+        "home": false,
+        "machine": "unknown",
+        "machineSources": [],
+        "peers": [],
+        "references": [],
+        "issues": [
+          "Check Original compatibility",
+          "Offer marked out of stock",
+          "Refresh undated or expired seller evidence"
+        ],
+        "fresh": false
+      }
+    }
+  ]
+}

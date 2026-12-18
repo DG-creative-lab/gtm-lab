@@ -1,0 +1,146 @@
+{
+  "status": "complete",
+  "model": "gpt-6.1-terra",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 2831,
+      "model": "gpt-6.1-terra",
+      "input": 716,
+      "output": 15,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 8822,
+      "model": "gpt-6.1-terra",
+      "input": 1898,
+      "output": 398,
+      "cached": 0,
+      "reasoning": 73
+    }
+  ],
+  "skill": "1c7258939410a4e66f6ba3c5e21669d1be240dd84114b4acbfa8217292b87f96",
+  "reads": [
+    "L6",
+    "B06",
+    "B02",
+    "L2",
+    "B11",
+    "M1",
+    "B08",
+    "B05",
+    "B03",
+    "B12",
+    "L1"
+  ],
+  "proposals": [
+    {
+      "id": "L6",
+      "action": "include",
+      "price": 260,
+      "home": false,
+      "machine_sources": [
+        "L6"
+      ],
+      "peers": [
+        "M1"
+      ]
+    },
+    {
+      "id": "B06",
+      "action": "ask",
+      "price": 580,
+      "home": false,
+      "machine_sources": [
+        "C4"
+      ],
+      "peers": []
+    },
+    {
+      "id": "B02",
+      "action": "include",
+      "price": 495,
+      "home": false,
+      "machine_sources": [
+        "C1"
+      ],
+      "peers": []
+    },
+    {
+      "id": "L2",
+      "action": "conflict",
+      "price": null,
+      "home": false,
+      "machine_sources": [
+        "L2"
+      ],
+      "peers": []
+    },
+    {
+      "id": "B11",
+      "action": "include",
+      "price": 359,
+      "home": false,
+      "machine_sources": [
+        "B11"
+      ],
+      "peers": []
+    },
+    {
+      "id": "M1",
+      "action": "unavailable",
+      "price": 287,
+      "home": false,
+      "machine_sources": [],
+      "peers": [
+        "L6"
+      ]
+    },
+    {
+      "id": "B08",
+      "action": "include",
+      "price": 530,
+      "home": true,
+      "machine_sources": [
+        "B08"
+      ],
+      "peers": []
+    },
+    {
+      "id": "B05",
+      "action": "ask",
+      "price": 490,
+      "home": false,
+      "machine_sources": [
+        "C3"
+      ],
+      "peers": []
+    },
+    {
+      "id": "B03",
+      "action": "hold",
+      "price": 450,
+      "home": false,
+      "machine_sources": [],
+      "peers": []
+    },
+    {
+      "id": "B12",
+      "action": "hold",
+      "price": 390,
+      "home": false,
+      "machine_sources": [],
+      "peers": []
+    },
+    {
+      "id": "L1",
+      "action": "hold",
+      "price": 335,
+      "home": false,
+      "machine_sources": [],
+      "peers": []
+    }
+  ]
+}
