@@ -84,15 +84,26 @@ def shopper_product_conflict(text):
 
     text = text.casefold()
     alternative = r"\b(?:rather than|instead of|compared (?:with|to)|versus|vs|against)\b\.?"
-    # When the alternative comes first, retain the following stated request.
-    text = re.sub(
-        alternative
-        + r"[^,;.!?]*?(?=\b(?:i|we)\s+(?:want|need|prefer|would like|am looking for|are looking for)\b)",
-        " ",
-        text,
+    # Keep the remainder after a leading alternative's product, regardless of
+    # how the shopper phrases the later request. If the alternative cannot be
+    # identified, retain the clause so conflicting evidence is not erased.
+    product = re.compile(
+        r"\b(?:\d+|one|two|ten|twenty|thirty)(?:\s*[×x]\s*\d+)?"
+        r"[ -]+(?:decaf(?:feinated)?[ -]+|caffeinated[ -]+)?"
+        r"(?:pods?|capsules?|packs?|boxes?)\b"
+        r"(?:\s+of\s+(?:\d+|ten|twenty|thirty)(?:\s+(?:decaf\s+)?(?:pods?|capsules?))?)?"
+        r"|\b(?:decaf(?:feinated)?|caffeinated|regular)[ -]+(?:coffee|pods?|capsules?)\b"
     )
-    # A trailing alternative ends at punctuation, preserving any later clause.
-    text = re.sub(alternative + r"[^,;.!?]*", " ", text)
+
+    def remove_alternative(match):
+        prefix = re.split(r"[,;.!?]", match.string[: match.start()])[-1]
+        sizes, multiple = pack_details(prefix)
+        if sizes or multiple or re.search(r"\b(?:decaf\w*|caffeinated)\b", prefix):
+            return " "
+        named = product.search(match.group())
+        return " " + match.group()[named.end() :] if named else match.group()
+
+    text = re.sub(alternative + r"[^,;.!?]*", remove_alternative, text)
     comparison = re.search(r"\bcompar(?:e|ing|ison)\b([^,;.!?]*?)\b(?:with|and)\b[^,;.!?]*", text)
     if comparison and re.search(r"\b(?:\d+|ten|twenty|thirty|decaf\w*)\b", comparison[1]):
         text = text[: comparison.start()] + comparison[1] + text[comparison.end() :]
