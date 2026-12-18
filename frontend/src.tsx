@@ -359,8 +359,13 @@ function Answer({
       {a && (
         <button
           className="copy"
-          title="Copy answer"
+          title={
+            a.programme && stale
+              ? "Refresh priorities before copying"
+              : "Copy answer"
+          }
           aria-label="Copy answer"
+          disabled={!!a.programme && stale}
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(r?.commentary || a.answer);

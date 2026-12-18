@@ -513,6 +513,11 @@ test("stale combined report labels historical findings and hides next steps", as
   );
   const report = page.getByRole("region", { name: "Combined research report" });
   await report.getByText(/findings are historical/).waitFor();
+  const article = page.locator("article").filter({ has: report });
+  assert.equal(
+    await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+    true,
+  );
   assert.equal(await report.getByText("Next step", { exact: true }).count(), 0);
   await report.getByRole("button", { name: "Refresh priorities" }).click();
   await page.getByText(/Research objectives.*4 checks/).waitFor();
@@ -528,4 +533,13 @@ test("current combined report keeps its next steps", async (t) => {
   await report.waitFor();
   assert.equal(await report.getByText(/findings are historical/).count(), 0);
   assert.ok((await report.getByText("Next step", { exact: true }).count()) > 0);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const article = page.locator("article").filter({ has: report });
+  const copy = article.getByRole("button", { name: "Copy answer" });
+  assert.equal(await copy.isEnabled(), true);
+  await copy.click();
+  assert.match(
+    await page.evaluate(() => navigator.clipboard.readText()),
+    /Investigated/,
+  );
 });
