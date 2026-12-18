@@ -2768,6 +2768,7 @@ function App() {
                   <ShopperIntent
                     key={pid}
                     project={pid}
+                    readOnly={data.pilot}
                     data={data.intent}
                     revision={data.merchant.revision}
                     refresh={refreshCurrentWorkspace}
@@ -2781,6 +2782,7 @@ function App() {
                   <Discoverability
                     key={pid}
                     project={pid}
+                    readOnly={data.pilot}
                     data={data.experiment}
                     revision={data.merchant.revision}
                     refresh={refreshCurrentWorkspace}
@@ -2795,6 +2797,7 @@ function App() {
                   <Protocols
                     key={pid}
                     project={pid}
+                    readOnly={data.pilot}
                     data={data.protocols}
                     revision={data.merchant.revision}
                     refresh={refreshCurrentWorkspace}

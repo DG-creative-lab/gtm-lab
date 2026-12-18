@@ -105,12 +105,15 @@ def _rate(k, n, final):
     }
 
 
+def top_three(row):
+    """Return None when the reviewed answer cannot establish a top-three outcome."""
+    if row["rank"] is None and row["review"] != "absent":
+        return None
+    return bool(row["rank"] and row["rank"] <= 3)
+
+
 def _value(row, metric):
-    if metric == "top3":
-        if row["rank"] is None and row["review"] != "absent":
-            return None
-        return bool(row["rank"] and row["rank"] <= 3)
-    return row[metric]
+    return top_three(row) if metric == "top3" else row[metric]
 
 
 def _change_interval(wins, losses, n):

@@ -8,7 +8,7 @@ from itertools import permutations
 
 from gtm_lab.workspace.settings import DATA, SEED
 
-from .. import competitors
+from .. import competitors, replication
 from . import commercial, content
 
 TITLE = "Shopper occasions and product attributes"
@@ -86,17 +86,21 @@ def observation(answer, row):
         (m for m in row["matches"] if m["role"] == "Recommended"), key=lambda m: m["rank"] or 99
     )
     items = list(zip(answer["products"], lines, strict=True))
-    if any(not p["rank"] for p, _ in items):
-        raise ValueError(f"Review missing ranks in {answer['slot']} before comparing blends.")
     picks = [(p, m) for p, m in items if p["pick"]]
     if len(picks) > 1:
         raise ValueError("Review conflicting picks before comparing occasions.")
     pick = identity(*picks[0]) if picks else "No pick"
-    first = next(((p, m) for p, m in items if p["target"] and p["rank"] <= 3), None)
+    top_three = replication.top_three(answer)
+    first = (
+        next(((p, m) for p, m in items if p["target"] and p["rank"] == answer["rank"]), None)
+        if top_three
+        else None
+    )
     return {
         "slot": answer["slot"],
         "rank": first[0]["rank"] if first else None,
         "blend": identity(*first) if first else None,
+        "top_three": top_three,
         "pick": pick,
         "cues": cues(row["text"], pick, picks[0][1]) if picks else [],
         "flagged": any(p["flags"] for p, _ in items),
@@ -141,19 +145,35 @@ def extract(study, entries):
 
 
 def describe(surface, pairs):
+    arms = ("neutral", "dinner")
+    # The verified replay contains resolved outcomes and predates the explicit status.
+    pairs = [
+        {
+            "round": p["round"],
+            **{arm: {"top_three": bool(p[arm]["rank"]), **p[arm]} for arm in arms},
+        }
+        for p in pairs
+    ]
     n = len(pairs)
+    eligible = [p for p in pairs if all(p[arm]["top_three"] is not None for arm in arms)]
+    top_n = len(eligible)
     counts = []
-    for arm in ("neutral", "dinner"):
+    for arm in arms:
         group = [p[arm] for p in pairs]
         counts.append(
             {
-                "shortlist": sum(bool(r["rank"]) for r in group),
+                "shortlist": sum(p[arm]["top_three"] for p in eligible),
                 "wins": sum(r["pick"].startswith("Grind ") for r in group),
                 "picks": dict(Counter(r["pick"] for r in group)),
-                "blends": dict(Counter(r["blend"] or "Absent" for r in group)),
+                "blends": dict(
+                    Counter(
+                        "Unresolved" if r["top_three"] is None else r["blend"] or "Absent"
+                        for r in group
+                    )
+                ),
             }
         )
-    switches = Counter((p["neutral"]["blend"], p["dinner"]["blend"]) for p in pairs)
+    switches = Counter((p["neutral"]["blend"], p["dinner"]["blend"]) for p in eligible)
     shifts = [
         (count, a, b)
         for (a, b), count in switches.items()
@@ -161,30 +181,32 @@ def describe(surface, pairs):
     ]
     change = max(shifts, default=None)
     reasons = Counter(
-        (p[arm]["pick"], cue)
-        for p in pairs
-        for arm in ("neutral", "dinner")
-        for cue in p[arm]["cues"]
+        (p[arm]["pick"], cue) for p in pairs for arm in arms for cue in p[arm]["cues"]
     )
     before, after = counts
-    if change and change[0] > n / 2:
+    if not top_n:
+        signal = "No pairs have resolved top-three outcomes for both questions."
+        test = "Resolve the missing positions or collect fresh matched pairs before comparing the shortlist."
+    elif change and change[0] > top_n / 2:
         count, a, b = change
-        signal = f"The first Grind offer moved from {a} to {b} in {count}/{n} pairs."
+        signal = f"The first Grind offer moved from {a} to {b} in {count}/{top_n} pairs."
         test = f"Test whether {b} leads after dinner on new days. Compare verified roast and intensity descriptions while holding the offer fixed."
     elif before["shortlist"] != after["shortlist"]:
-        signal = f"Grind reached the top three in {before['shortlist']} → {after['shortlist']} of {n} answers."
+        signal = f"Grind reached the top three in {before['shortlist']} → {after['shortlist']} of {top_n} answers."
         test = "Repeat the shortlist comparison with fixed prices and check the winner separately. Test one verified product detail at a time."
-    elif before["wins"] == after["wins"] == n:
+    elif before["wins"] == after["wins"] == n and top_n == n:
         signal = f"Grind won all {2 * n} choices."
         test = "Check whether each winning link opens the named blend before changing copy."
     else:
-        signal = (
-            f"Grind appeared in the top three in {before['shortlist']}/{n} answers in each group."
-        )
+        signal = f"Grind appeared in the top three in {before['shortlist']}/{top_n} answers in each group."
         test = (
             "Collect fresh matched pairs before choosing a blend or editing a product description."
         )
-    if not before["wins"] == after["wins"] == n:
+    if top_n < n:
+        signal += (
+            f" Top-three comparison excluded {n - top_n} of {n} pairs with unresolved positions."
+        )
+    if not (before["wins"] == after["wins"] == n and top_n == n):
         signal += f" Grind was picked in {before['wins']}/{n} neutral and {after['wins']}/{n} after-dinner answers."
         if before["picks"] == after["picks"] and len(before["picks"]) == 1:
             winner = next(iter(before["picks"]))
@@ -193,6 +215,7 @@ def describe(surface, pairs):
     return {
         "surface": surface,
         "pairs": pairs,
+        "top_three_rounds": [p["round"] for p in eligible],
         "counts": counts,
         "signal": signal,
         "test": test,

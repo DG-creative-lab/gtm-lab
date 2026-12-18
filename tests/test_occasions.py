@@ -7,6 +7,7 @@ import pytest
 from paired_fixtures import child
 from paired_fixtures import content_sample as sample
 
+from gtm_lab.plugins.ai_visibility import replication
 from gtm_lab.plugins.ai_visibility.evaluators.answers import assess_output
 from gtm_lab.plugins.ai_visibility.experiments import occasions as o
 
@@ -36,7 +37,7 @@ def test_replay_is_minimal_and_keeps_counterexamples_and_controls_separate():
     assert "Flavour" in google["pairs"][1]["dinner"]["cues"]
 
 
-def test_scores_follow_new_reviews_exclude_unranked_and_do_not_fill_from_replay():
+def test_scores_follow_new_reviews_and_do_not_fill_from_replay():
     s, rows = child()
     prior = deepcopy(rows)
     a = o.report(s, rows)
@@ -59,7 +60,8 @@ def test_scores_follow_new_reviews_exclude_unranked_and_do_not_fill_from_replay(
         == "Grind unresolved"
     )
     m["rank"] = None
-    assert "occasions" not in o.report(s, rows)
+    pair = o.report(s, rows)["occasions"]["platforms"][0]["pairs"][0]
+    assert pair["neutral"]["top_three"] is None
     rows[-1]["review"]["label"] = "incompatible"
     assert "occasions" not in o.report(s, rows)
     assert (
@@ -69,6 +71,43 @@ def test_scores_follow_new_reviews_exclude_unranked_and_do_not_fill_from_replay(
         )["state"]
         == "review"
     )
+
+
+@pytest.mark.parametrize(
+    ("review", "rank", "rounds", "hits", "status"),
+    [
+        ("unknown", None, [2, 3, 4], [3, 3], "Unresolved"),
+        ("absent", None, [1, 2, 3, 4], [3, 4], "Absent"),
+        ("unknown", 4, [1, 2, 3, 4], [3, 4], "Absent"),
+    ],
+)
+def test_occasion_top_three_uses_replication_pairs(review, rank, rounds, hits, status):
+    study, rows = child()
+    change = next(r for r in rows if r["surface"] == "ChatGPT Search" and r["case"] == "base")
+    change["review"]["label"] = review
+    if rank is None:
+        change["text"] = "The response did not establish a recommendation."
+        change["matches"] = []
+    else:
+        change["matches"][0]["rank"] = rank
+
+    report = o.report(study, rows)["occasions"]["platforms"][0]
+    metric = replication.report(study, rows)["replication"]["platforms"][0]["metrics"][0]
+    assert report["top_three_rounds"] == metric["rounds"] == rounds
+    assert (
+        [c["shortlist"] for c in report["counts"]]
+        == [
+            metric["baseline"]["hits"],
+            metric["variant"]["hits"],
+        ]
+        == hits
+    )
+    assert report["counts"][0]["blends"] == {"Grind House": 3, status: 1}
+    if status == "Unresolved":
+        assert report["pairs"][0]["neutral"]["top_three"] is None
+        assert report["pairs"][0]["dinner"]["top_three"] is True
+        assert "3/3 answers in each group" in report["signal"]
+        assert "3/4 neutral and 4/4 after-dinner" in report["signal"]
 
 
 @pytest.mark.parametrize(

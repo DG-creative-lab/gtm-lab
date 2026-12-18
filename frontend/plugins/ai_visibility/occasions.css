@@ -54,7 +54,8 @@
   background: var(--accent);
 }
 .ocRow strong,
-.ocRow div span {
+.ocRow div span,
+.ocRow > span small {
   display: block;
 }
 .ocRow div span {

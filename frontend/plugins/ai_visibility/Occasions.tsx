@@ -6,6 +6,7 @@ type Case = {
   slot: string;
   rank: number | null;
   blend: string | null;
+  top_three?: boolean | null;
   pick: string;
   cues: string[];
   flagged: boolean;
@@ -25,6 +26,7 @@ export type OccasionData = {
     test: string;
     counts: Totals[];
     pairs: { round: number; neutral: Case; dinner: Case }[];
+    top_three_rounds?: number[];
     language: { product: string; cue: string; hits: number }[];
   }[];
 };
@@ -34,7 +36,11 @@ function Outcome({ item: r }: { item: Case }) {
     <div>
       <strong>{r.pick}</strong>
       <span>
-        {r.rank ? r.blend + " at #" + r.rank : "Grind outside top three"}
+        {r.top_three === null
+          ? "Grind position unresolved"
+          : r.rank
+            ? r.blend + " at #" + r.rank
+            : "Grind outside top three"}
       </span>
       <small>
         {r.slot}
@@ -49,6 +55,7 @@ export default function Occasions({ data: d }: { data: OccasionData }) {
   const p = d.platforms[index],
     n = p.pairs.length,
     [a, b] = p.counts;
+  const topThreeRounds = p.top_three_rounds ?? p.pairs.map((r) => r.round);
   return (
     <section aria-label="Shopper occasions" className="rp occasion">
       <small>{d.evidence} · Exploratory</small>
@@ -75,23 +82,24 @@ export default function Occasions({ data: d }: { data: OccasionData }) {
           <b>Neutral</b>
           <b>After dinner</b>
         </div>
-        {(["shortlist", "wins"] as const).map((k) => (
-          <div key={k} className="ocGrid ocStat">
-            <span>{k === "wins" ? "Picked" : "Top three"}</span>
-            {[a, b].map((c, i) => (
-              <div key={i}>
-                <b>
-                  {c[k]} / {n}
-                </b>
-                <div className="ocBar" aria-hidden="true">
-                  {p.pairs.map((r) => (
-                    <i key={r.round} className={r.round <= c[k] ? "hit" : ""} />
-                  ))}
+        {(["shortlist", "wins"] as const).map((k) => {
+          const total = k === "shortlist" ? topThreeRounds.length : n;
+          return (
+            <div key={k} className="ocGrid ocStat">
+              <span>{k === "wins" ? "Picked" : "Top three"}</span>
+              {[a, b].map((c, i) => (
+                <div key={i}>
+                  <b>{total ? c[k] + " / " + total : "—"}</b>
+                  <div className="ocBar" aria-hidden="true">
+                    {Array.from({ length: total }, (_, j) => (
+                      <i key={j} className={j < c[k] ? "hit" : ""} />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        ))}
+              ))}
+            </div>
+          );
+        })}
         <h3>Who won each round?</h3>
         <small>
           The explicit pick is in bold. Below it are the first Grind product in
@@ -105,7 +113,12 @@ export default function Occasions({ data: d }: { data: OccasionData }) {
         </div>
         {p.pairs.map((r) => (
           <div className="ocGrid ocRow" key={r.round}>
-            <span>{r.round}</span>
+            <span>
+              {r.round}
+              {!topThreeRounds.includes(r.round) && (
+                <small>Excluded from top-three comparison</small>
+              )}
+            </span>
             <Outcome item={r.neutral} />
             <Outcome item={r.dinner} />
           </div>
