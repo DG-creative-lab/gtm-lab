@@ -3499,3 +3499,35 @@ def test_autonomous_model_surfaces_incompatible_evidence_before_staging(client, 
     assert "incompatible" in reply["report"]["answer"]
     assert reply["report"]["stage"] == "Review again"
     assert "inspect_coverage" in reply["autonomy"]["plans"][-1]["evidence"]
+
+
+def test_live_research_requires_its_own_mode_and_does_not_mutate_evidence(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import research
+
+    calls = []
+
+    def unavailable(url):
+        calls.append(url)
+        raise ValueError("blocked")
+
+    monkeypatch.setattr(research, "read_page", unavailable)
+    tid = new(client)
+    before = client.get("/api/workspace").json()
+    assert before["research"] == research.QUESTION
+    events(send(client, tid, research.QUESTION))
+    assert not calls
+    op = uuid4()
+    path = f"/api/projects/grind/chats/{tid}/{op}"
+    payload = {"mode": "research", "text": research.QUESTION}
+    first = events(client.post(path, json=payload))
+    assert first[-1]["result"]["report"]["decision"] == "unknown"
+    assert events(client.post(path, json=payload)) == [first[-1]]
+    assert "error" in events(client.post(path, json={**payload, "mode": "autonomous"}))[-1]
+    after = client.get("/api/workspace").json()
+    for field in ("merchant", "decision", "entries", "coverage", "discovery"):
+        assert before[field] == after[field]
+    other = client.post("/api/projects", json={"name": "Other", "brief": "Tea"}).json()["id"]
+    chat = new(client, other)
+    b = f"/api/projects/{other}/chats/{chat}/{uuid4()}"
+    assert client.post(b, json=payload).status_code == 422
+    assert calls == [research.SHARED]

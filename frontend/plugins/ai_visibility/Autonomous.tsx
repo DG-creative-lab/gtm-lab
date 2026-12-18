@@ -8,7 +8,14 @@ type Plan = {
   decision: string;
   evidence: string[];
 };
+export const researchLabels: Record<string, string> = {
+  shared_page: "Shared page",
+  decaf_page: "House Decaf link",
+  regular_page: "Regular House control",
+  repeat_shared: "Repeat shared page",
+};
 export type Autonomy = {
+  mode?: string;
   snapshot: string;
   plans: Plan[];
   budget: number;
@@ -49,7 +56,11 @@ export function AutonomousTrace({
   return (
     <section className="campaignPath" aria-label="Autonomous campaign">
       <div className="evalMeta">
-        <span>AUTONOMOUS CAMPAIGN</span>
+        <span>
+          {data.mode === "research"
+            ? "PUBLIC PRODUCT RESEARCH"
+            : "AUTONOMOUS CAMPAIGN"}
+        </span>
         <span>
           {events.length} of {data.budget} checks · {changes} plan{" "}
           {changes === 1 ? "revision" : "revisions"}
@@ -83,7 +94,9 @@ export function AutonomousTrace({
                     <b>Revised plan</b> · {list(p.remaining)}
                   </p>
                 )}
-                <details open={i === 0 || !!r?.leading || !!r?.copy}>
+                <details
+                  open={i === 0 || !!r?.leading || !!r?.copy || !!r?.target}
+                >
                   <summary>
                     {tools[p.remaining[0]] || p.remaining[0]}
                     {!e ? " · Interrupted" : ""}
@@ -95,6 +108,30 @@ export function AutonomousTrace({
                           ? r.answer.slice(0, 397) + "…"
                           : r.answer)}
                     </p>
+                  )}
+                  {r?.target && r.url && r.at && (
+                    <>
+                      <small>
+                        <a href={r.url} target="_blank" rel="noreferrer">
+                          Open product page ↗
+                        </a>{" "}
+                        · {r.at.slice(0, 19).replace("T", " ")} UTC
+                      </small>
+                      {r.offer && (
+                        <small>
+                          {r.offer.sku} ·{" "}
+                          {r.offer.price
+                            ? r.offer.price + " " + r.offer.currency
+                            : "Price unknown"}{" "}
+                          · {r.offer.stock.replaceAll("_", " ")}
+                        </small>
+                      )}
+                      {r.digest && (
+                        <small title={r.digest}>
+                          HTML SHA-256 · {r.digest.slice(0, 16)}
+                        </small>
+                      )}
+                    </>
                   )}
                   {counts?.map((c) => (
                     <p key={c.surface}>

@@ -23,6 +23,11 @@ def assess_output(events, answer, *, dataset=""):
         )
     for event in events:
         tool, data = event["tool"], event["result"]
+        if tool == "shared_page":
+            suggestions["cause"] = LESSONS["cause"]
+            notes.append(
+                "This research reads static HTML. Verify the visible selection separately before proposing a change."
+            )
         if tool == "orchestrate_campaign":
             review = data["workflow"]
             if review.get("reviewed", 0) < review.get("planned", 0):

@@ -1,4 +1,7 @@
-import { AutonomousTrace } from "./plugins/ai_visibility/Autonomous";
+import {
+  AutonomousTrace,
+  researchLabels,
+} from "./plugins/ai_visibility/Autonomous";
 import { CampaignTrace } from "./plugins/ai_visibility/Orchestration";
 import { Decision } from "./plugins/ai_visibility/Decision";
 import { Interventions } from "./plugins/ai_visibility/Interventions";
@@ -70,7 +73,7 @@ import {
 type WorkspaceView = { project: string; thread: string };
 type TurnRequest = Run["question"] & {
   route: Route;
-  mode: "chat" | "autonomous";
+  mode: "chat" | "autonomous" | "research";
 };
 type FailedQuestion = {
   request: TurnRequest;
@@ -162,7 +165,10 @@ function Answer({
           {r?.route &&
             ["openai", "openrouter"].includes(r.route) &&
             " · " + routeLabels[r.route]}
-          {campaign.profiles[q.case] && " · " + campaign.profiles[q.case].label}
+          {r?.autonomy?.mode === "research"
+            ? " · Public HTML"
+            : campaign.profiles[q.case] &&
+              " · " + campaign.profiles[q.case].label}
         </span>
       </div>
       <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
@@ -384,7 +390,7 @@ function App() {
     [page, setPage] = useState<Page>("Chat"),
     [modal, setModal] = useState<Modal>("None"),
     [thread, setThread] = useState(""),
-    [adaptive, setAdaptive] = useState(false),
+    [adaptive, setAdaptive] = useState<boolean | "research">(false),
     [draft, setDraft] = useState(""),
     [questionInFlight, setQuestionInFlight] = useState<{
       text: string;
@@ -500,14 +506,14 @@ function App() {
     workspaceView.current = { project, thread: id };
     setThread(id);
   }
-  function fresh(text = "", plan = false) {
+  function fresh(text = "", plan: boolean | "research" = false) {
     if (busy) return;
     go("Chat");
     const failed = text
       ? undefined
       : failedQuestions.current.get(chatKey(pid, ""));
     setDraft(failed?.request.text || text);
-    setAdaptive(failed ? failed.request.mode === "autonomous" : plan);
+    setAdaptive(failed ? (failed.request.mode === "research" ? "research" : failed.request.mode === "autonomous") : plan);
     if (failed) {
       setError(failed.error);
       setView(failed.request.view);
@@ -653,7 +659,7 @@ function App() {
       if (saved) failedQuestions.current.delete(key);
       const failed = saved ? undefined : stored;
       setDraft(failed?.request.text || "");
-      setAdaptive(failed?.request.mode === "autonomous");
+      setAdaptive(failed?.request.mode === "research" ? "research" : failed?.request.mode === "autonomous");
       if (failed) {
         setError(failed.error);
         setView(failed.request.view);
@@ -756,7 +762,7 @@ function App() {
       case: selected,
       view,
       route,
-      mode: adaptive ? "autonomous" : "chat",
+      mode: adaptive === "research" ? "research" : adaptive ? "autonomous" : "chat",
     };
     const key = chatKey(pid, thread);
     const retry = failedQuestions.current.get(key);
@@ -907,7 +913,10 @@ function App() {
   const active = project.active;
   const hasResponseView = !!recordSlot || Object.keys(data.tasks).length > 0;
   const start = page === "Chat" && !history.length && !busy;
-  const tools = Object.fromEntries(data.tools.map((t) => [t.id, t.label]));
+  const tools: Record<string, string> = {
+    ...researchLabels,
+    ...Object.fromEntries(data.tools.map((t) => [t.id, t.label])),
+  };
   const { requests, starters: suggested } = suggestions(data.campaign);
   function showSlot(id: string) {
     setSlot(id);
@@ -954,9 +963,20 @@ function App() {
       {adaptive && (
         <div className="planMode">
           <span>
-            <b>Autonomous campaign</b> · Up to 4 read-only checks
+            {adaptive === "research" ? (
+              <>
+                <b>Live product research</b> · Sending this question allows up
+                to 4 public page reads on grind.co.uk
+              </>
+            ) : (
+              <>
+                <b>Autonomous campaign</b> · Up to 4 read-only checks
+              </>
+            )}
             {route === "offline"
-              ? " · Offline policy"
+              ? adaptive === "research"
+                ? " · Local planner"
+                : " · Offline policy"
               : " · Up to 5 model requests"}
           </span>
           <button disabled={busy} onClick={() => setAdaptive(false)}>
@@ -1659,6 +1679,9 @@ function App() {
                   project={pid}
                   data={data.merchant}
                   saved={() => void refreshWorkspace(pid)}
+                  research={
+                    data.research ? () => fresh(data.research!, "research") : undefined
+                  }
                   ask={() => fresh(requests.inspect_merchant_readiness)}
                   simulate={() => {
                     setEvalView("storefront");
@@ -1724,6 +1747,14 @@ function App() {
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
+                  {active && data.research && (
+                    <button
+                      className="primary"
+                      onClick={() => fresh(data.research!, "research")}
+                    >
+                      Research live product links <ArrowUpRight />
+                    </button>
+                  )}
                   {active && (
                     <button
                       className="primary"

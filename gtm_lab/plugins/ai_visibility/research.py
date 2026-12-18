@@ -55,7 +55,7 @@ SKILLS = index_skills(
 GUIDE = """Research the UK Grind House Decaf ten-pack destination. Test the shared page first.
 Plan the smallest useful initial investigation. Reassess after each result. Use only necessary checks.
 The offer is the product described. The buy target is the product behind the static HTML link.
-A request is an observation, never a basket interaction. Cite every material check. Choose one outcome:
+A request is an observation, never a basket interaction. Cite all completed checks, including controls and repeats. Choose one outcome:
 contrast — shared targets regular House and the Decaf link targets House Decaf.
 aligned — both shared and Decaf target House Decaf.
 mismatch — the Decaf link itself targets regular House.
@@ -67,8 +67,12 @@ Never treat shared and variant URLs as independent sellers, or HTML as the rende
 
 def eligible(study):
     item = study.data.brief.get("item", "")
+    sizes = set(re.findall(r"\b(ten|\d+)[ -]?(?:pack|pods?|capsules?)\b", item.casefold()))
     return bool(
-        study.merchant and re.search(r"\b(?:ten|10)[ -]?(?:pack|pods?|capsules?)\b", item, re.IGNORECASE)
+        study.merchant
+        and not re.search(r"\bdark\b", item, re.IGNORECASE)
+        and sizes
+        and sizes <= {"ten", "10"}
     )
 
 
@@ -140,7 +144,7 @@ OUTCOMES = {
 
 
 def outcome(evidence):
-    if not evidence:
+    if not evidence or ("repeat_shared" in evidence and "shared_page" not in evidence):
         return None
     targets = {k: r["target"] for k, r in evidence.items()}
     if "unknown" in targets.values():
@@ -160,6 +164,7 @@ def outcome(evidence):
 
 class DestinationResearch:
     mode = "research"
+    safety_checks = ()  # This fixed product-research mission does not produce campaign handoffs.
     skills = SKILLS
     decisions = frozenset(OUTCOMES)
     handbook = GUIDE
@@ -186,7 +191,7 @@ class DestinationResearch:
 
     def admissible(self, move, seen):
         if not move.remaining:
-            return True
+            return set(move.evidence) == seen.keys()
         order = list(seen) + move.remaining
         return order[0] == "shared_page" and not any(
             r["target"] == "unknown" for r in seen.values()

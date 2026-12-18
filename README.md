@@ -51,6 +51,8 @@ After dependencies are installed, run `make check` and then `make smoke` locally
 
 Choose **Plan and run campaign checks** in a new chat or in **Brief**. Select the shopper and model, then send the request. [Autonomous planning](docs/autonomous-campaigns.md) executes one read at a time and shows how the remaining plan changes. Offline mode uses a local policy. Live mode uses the selected provider. This mode applies to one turn.
 
+For a fresh check of the UK ten-pack, open [Merchant readiness](http://127.0.0.1:8774/?merchant=1) and choose **Research live product links**. Sending the draft starts [one research run](docs/autonomous-research.md) with up to four public Grind page requests, even with the local planner. [Inspect the saved trial](http://127.0.0.1:8774/?evaluation=research) without contacting Grind or a model.
+
 Open **Brief → Review campaign in chat** and send the question to [review the campaign end to end](docs/campaign-orchestration.md). The offline coordinator checks the current evidence, identifies a stopping point and names the next owner. Open the workflow to inspect the checks behind the decision. A new review uses the latest project records.
 
 [Open the UK discovery brief](http://127.0.0.1:8774/?plan=grind) or start a new chat in the bundled project and ask **“How can we improve AI visibility for Grind?”** Guided setup works offline. Supply the market, product, audience and buying behaviour, then choose which experiences to study. Review the digital coverage map and hypotheses before approving the project.
@@ -143,6 +145,7 @@ The reviewer decides which methods to reinforce. The system never promotes a gen
 
 | In the local demo | What to inspect |
 | --- | --- |
+| [Live research](http://127.0.0.1:8774/?evaluation=research) | [Grind ten-pack trial](docs/autonomous-research.md) showing how a conflicting buy link changed the agent’s plan |
 | [Autonomous planning](http://127.0.0.1:8774/?evaluation=autonomous) | [Saved book sleeve trial](docs/autonomous-campaigns.md#what-the-trial-tested) and four offline comparisons with the coordinator |
 | [Campaign review](http://127.0.0.1:8774/?evaluation=orchestration) | [Blind decision trial](docs/campaign-orchestration.md#blind-decision-trial) comparing independent tool choice with the guided workflow |
 | [Project runs](http://127.0.0.1:8774/?evaluation=project) | Recent runs, checks and reviewer decisions for the selected project |
@@ -164,7 +167,7 @@ The [Python application](gtm_lab/server.py) serves a React frontend and stores p
 - **Personal** — `make run` serves the [personal workspace](http://127.0.0.1:8773/) on port 8773. With an owner-only, Git-ignored `.env.local` containing `OPENAI_API_KEY`, live chat can be selected by default and use the owner’s credits. The database is `.local/workspace.sqlite` or the existing `.local/grind.sqlite` on older installations.
 - **Privacy** — Keep both servers private. Anyone with access to a running instance can read stored chats and use enabled connections. Close the personal server before handing over the machine. Keep client data, keys, raw captures and provider exports out of Git.
 
-[Live analysis](gtm_lab/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. In ordinary chat the provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. Autonomous planning sends the question, selected brief and shopper, tool guidance, requested evidence summaries and remaining plan without prior chat turns. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
+[Live analysis](gtm_lab/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. In ordinary chat the provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. Autonomous planning sends the question, selected brief and shopper, tool guidance, requested evidence summaries and remaining plan without prior chat turns. Live product research sends the question, fixed shopper goal and SKU, tool guidance, plan and extracted public facts. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
 
 ### Command line
 
