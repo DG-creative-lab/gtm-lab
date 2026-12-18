@@ -203,6 +203,8 @@ def test_cross_platform_routing_preserves_specialised_campaign_and_capture_workf
         "Generate cross-platform shopper queries for the next capture": "generate_queries",
         "Generate shopper queries for cross-platform recommendations": "generate_queries",
         "Generate queries for cross-platform recommendations": "generate_queries",
+        "Generate a set of shopper queries for cross-platform recommendations": "generate_queries",
+        "Can you create a list of shopper queries for cross-platform recommendations?": "generate_queries",
         "Generate realistic questions to compare recommendations across platforms": "generate_queries",
         "Generate shopper queries to compare recommendations across platforms": "generate_queries",
         "Compare recommendations across platforms for the same shopper queries": "compare_recommendations",
