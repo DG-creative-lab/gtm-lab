@@ -247,3 +247,45 @@ def test_bad_trace(mutation):
         r["reads"] = []
     with pytest.raises(ValueError):
         review.audit(r)
+
+
+def test_campaign_review_links_the_supported_task_to_staging(campaign):
+    from gtm_lab.harness.ports import Question
+    from gtm_lab.plugins.ai_visibility import intent
+    from gtm_lab.plugins.ai_visibility.tools.registry import Tools
+
+    study, rows = campaign
+    evidence = json.loads(intent.REFERENCE.read_text())
+    for row in evidence["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    study.merchant["intent"] = evidence
+    saved = deepcopy(rows)
+    question = Question(text="Review the campaign end to end")
+    flow = Tools(study, question, rows).orchestrate_campaign()["workflow"]
+    assert flow["stage"] == "Draft" and flow["state"] == "review"
+    assert flow["hypothesis"]["tasks"] == [rows[1]["task"]]
+    assert flow["reviewed"] == 0 and flow["baseline_task"]["slot"]
+    assert "PRIVATE MARKER" not in json.dumps(flow)
+    assert [s["tool"] for s in flow["steps"]][-4:] == [
+        "inspect_merchant_readiness",
+        "simulate_interventions",
+        "review_campaign_decision",
+        "next_capture",
+    ]
+    assert rows == saved and not study.decisions
+    rows[1]["revision"] = "stale"
+    rerun = Tools(study, question, rows).orchestrate_campaign()["workflow"]
+    assert "stage" not in rerun and rerun["snapshot"] != flow["snapshot"]
+
+
+def test_orchestration_links_the_qualifying_record_when_task_is_reused(campaign):
+    from gtm_lab.harness.ports import Question
+    from gtm_lab.plugins.ai_visibility.tools.registry import Tools
+
+    study, rows = campaign
+    other = deepcopy(rows[1])
+    other.update(slot="field:unrelated", observed_at="2026-12-17T11:00:00Z")
+    other["matches"] = [other["matches"][0]]
+    flow = Tools(study, Question(text="Review the campaign end to end"), [*rows, other])
+    result = flow.orchestrate_campaign()["workflow"]
+    assert result["hypothesis"]["records"] == [{"task": rows[1]["task"], "slot": rows[1]["slot"]}]

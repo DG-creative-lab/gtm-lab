@@ -49,6 +49,8 @@ After dependencies are installed, run `make check` and then `make smoke` locally
 
 ### Try the Grind campaign
 
+Open **Brief → Review campaign in chat** and send the question to [review the campaign end to end](docs/campaign-orchestration.md). The offline coordinator checks the current evidence, identifies a stopping point and names the next owner. Open the workflow to inspect the checks behind the decision. A new review uses the latest project records.
+
 [Open the UK discovery brief](http://127.0.0.1:8774/?plan=grind) or start a new chat in the bundled project and ask **“How can we improve AI visibility for Grind?”** Guided setup works offline. Supply the market, product, audience and buying behaviour, then choose which experiences to study. Review the digital coverage map and hypotheses before approving the project.
 
 Open **Brief → Discuss the plan** and send the suggested question. The agent identifies what to verify first. The source map lists research tasks. Approval saves the campaign and any initial review slots without contacting a platform or publishing an edit.
@@ -139,6 +141,7 @@ The reviewer decides which methods to reinforce. The system never promotes a gen
 
 | In the local demo | What to inspect |
 | --- | --- |
+| [Campaign review](http://127.0.0.1:8774/?evaluation=orchestration) | [Blind decision trial](docs/campaign-orchestration.md#blind-decision-trial) comparing independent tool choice with the guided workflow |
 | [Project runs](http://127.0.0.1:8774/?evaluation=project) | Recent runs, checks and reviewer decisions for the selected project |
 | [First study](http://127.0.0.1:8774/?evaluation=terra) | [Eight saved investigations](docs/terra-evaluation.md), including a retest where an apparent gain disappears after matching the evidence |
 | [Terra challenges](http://127.0.0.1:8774/?evaluation=challenge) | [Five synthetic cases](docs/observability.md#challenge-run-01) testing conflicting sources, missing coverage and shopper harm |

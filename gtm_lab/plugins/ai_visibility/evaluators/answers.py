@@ -10,11 +10,32 @@ LESSONS = {
 }
 
 
-def assess_output(events, answer):
+def assess_output(events, answer, *, dataset=""):
     suggestions = {}
     notes = []
+    if (
+        answer
+        and re.search(r"\b(?:synthetic|fictional)\b", dataset, re.IGNORECASE)
+        and not re.search(r"\b(?:synthetic|fictional|invented|simulated)\b", answer, re.IGNORECASE)
+    ):
+        notes.append(
+            "The brief flags synthetic data. Check that the answer identifies the observations as fictional."
+        )
     for event in events:
         tool, data = event["tool"], event["result"]
+        if tool == "orchestrate_campaign":
+            review = data["workflow"]
+            if review.get("reviewed", 0) < review.get("planned", 0):
+                suggestions["unknown"] = LESSONS["unknown"]
+                notes.append("The selected baseline is incomplete. Missing answers remain unknown.")
+            if review["state"] == "hold":
+                suggestions["mapping"] = LESSONS["mapping"]
+                notes.append("The campaign is on hold. Review the evidence before proceeding.")
+            if "stage" in review:
+                suggestions["cause"] = LESSONS["cause"]
+                notes.append(
+                    "Check the current operator decision. Simulated alignment cannot demonstrate live lift."
+                )
         if tool == "inspect_coverage":
             suggestions["unknown"] = LESSONS["unknown"]
             if not data["reviewed"]:
@@ -49,7 +70,7 @@ def assess_output(events, answer):
                 "No explicit pairing language detected. Check how missing repeats are handled."
             )
     return {
-        "version": "visibility-2",
+        "version": "visibility-3",
         "state": "review" if notes else "unscored",
         "notes": notes,
         "lessons": suggestions if answer else {},

@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 26
+    assert len(data["tools"]) == 27
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 27 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 28 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -454,9 +454,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 27
+    assert len(data["plugin"]["skills"]) == 28
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 26
+    assert len(data["tools"]) == 27
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -3327,3 +3327,34 @@ def test_intervention_full_search_absence_respects_observed_depth(
         assert "did not observe enough results" in impact["error"]
         report = events(send(client, new(client), "Compare interventions"))[-1]["result"]["report"]
         assert "proposals" not in report and "did not observe enough results" in report["answer"]
+
+
+@pytest.mark.parametrize(
+    ("question", "tool"),
+    [
+        ("Please review the full campaign staging approval", "review_campaign_decision"),
+        ("What is our campaign review of staging status?", "review_campaign_decision"),
+        ("How should we evaluate the full campaign intervention impact?", "simulate_interventions"),
+        ("Review the campaign end to end, including staging approval", "orchestrate_campaign"),
+        ("Orchestrate the full campaign review", "orchestrate_campaign"),
+        ("Review the full campaign", "orchestrate_campaign"),
+        ("Can you review the full campaign?", "orchestrate_campaign"),
+        ("Can you review the full campaign for Grind?", "orchestrate_campaign"),
+        ("Please review the whole campaign for the UK market", "orchestrate_campaign"),
+        ("Review the entire Grind campaign", "orchestrate_campaign"),
+        ("Review the full campaign for Grind in the UK market", "orchestrate_campaign"),
+        ("Review the whole campaign for Torrié competitor prices", "compare_competitors"),
+        ("Review the whole campaign for staging approval", "review_campaign_decision"),
+        ("Review the full campaign for intervention impact", "simulate_interventions"),
+        ("Please review the entire campaign for me", "orchestrate_campaign"),
+        ("Review our whole campaign and tell me what to do next", "orchestrate_campaign"),
+        ("Give me a full campaign review", "orchestrate_campaign"),
+        ("Can you simulate campaign intervention impact end to end?", "simulate_interventions"),
+        ("Review campaign staging approval end to end", "review_campaign_decision"),
+        ("Review the full campaign Torrié competitor prices", "compare_competitors"),
+    ],
+)
+def test_campaign_orchestration_routing_over_api(client, question, tool):
+    result = events(send(client, new(client), question))[-1]["result"]
+    assert result["status"] == "complete"
+    assert result["events"][0]["tool"] == tool

@@ -307,4 +307,11 @@ def report(study, entries):
                     "Approved": "Record a staging build reference before measuring six pairs.",
                 }[status]
             )
-    return {"title": title, "answer": "\n".join(lines), "stage": status}
+    return {
+        "title": title,
+        "answer": "\n".join(lines),
+        "stage": status,
+        "revision": data["revision"],
+        "support": [r["task"] for r in plan["evidence"]["answers"]] if plan else [],
+        "next_action": lines[-1],
+    }

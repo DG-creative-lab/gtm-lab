@@ -25,7 +25,6 @@ from .tools.registry import bind
 
 class Visibility:
     lessons = LESSONS
-    assess_output = staticmethod(assess_output)
     manifest = MANIFEST
     instructions = INSTRUCTIONS
     skills = SKILLS
@@ -46,6 +45,9 @@ class Visibility:
 
     def route(self, question, observations, previous=None):
         return route(self.study, question, observations, previous)
+
+    def assess_output(self, events, answer):
+        return assess_output(events, answer, dataset=self.study.data.brief.get("dataset", ""))
 
     def context(self, question):
         return self.study.context(self.study.case_for(question.case))
