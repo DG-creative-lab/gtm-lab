@@ -210,12 +210,16 @@ def route(study, question, observations, previous=None):
         path = ["compare_competitors"]
     elif not re.search(r"\bucp\b|catalog(?:ue)? (?:discoverability|experiment)", q) and (
         re.search(
-            r"cross[ -]platform|across (?:all |the |three |ai )*(?:platforms|assistants)|compare (?:the |reviewed |platform |ai )*recommendations",
+            r"\b(?:cross[ -]platform (?:recommendations?|shortlists?)|"
+            r"compar(?:e|ing) (?:the |reviewed |platform |ai )*recommendations?)\b",
             q,
         )
         or (
-            sum(name in q for name in ("chatgpt", "muse", "google")) >= 2
-            and re.search(r"recommend|shortlist|picks?|visibility", q)
+            re.search(r"\b(?:recommendations?|shortlists?|picks?)\b", q)
+            and (
+                re.search(r"\bacross (?:all |the |three |ai )*(?:platforms|assistants)\b", q)
+                or sum(name in q for name in ("chatgpt", "muse", "google")) >= 2
+            )
         )
     ):
         path = ["compare_recommendations"]

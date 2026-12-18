@@ -198,6 +198,10 @@ def test_cross_platform_routing_preserves_specialised_campaign_and_capture_workf
         "Compare reviewed AI responses to the same shopper prompts in ChatGPT Search and Google AI Mode.": "inspect_coverage",
         "Compare Grind UCP with ChatGPT for composting": "compare_discoverability",
         "Compare recommendations from ChatGPT Search and Google AI Mode": "compare_recommendations",
+        "Show cross-platform recommendations": "compare_recommendations",
+        "Compare picks across platforms": "compare_recommendations",
+        "Generate cross-platform shopper queries for the next capture": "generate_queries",
+        "Show me cross-platform evidence coverage": "check_sources",
     }
     for text, expected in examples.items():
         assert plugin.route(Question(text=text), []) == expected
