@@ -480,6 +480,10 @@ function App() {
     option: string;
   }>();
   const [scan, setScan] = useState(() => leadLocation());
+  const [refreshState, setRefreshState] = useState<{
+    project: string;
+    status: "pending" | "failed";
+  }>();
   const focusRun = useRef("");
   const focusCheckpoint = useRef(false);
   const [data, setData] = useState<Workspace>(),
@@ -670,6 +674,7 @@ function App() {
   async function refreshWorkspace(p: string) {
     if (p !== workspaceView.current.project) return;
     const ticket = ++latestRefresh.current;
+    setRefreshState({ project: p, status: "pending" });
     while (ticket === latestRefresh.current) {
       const waiters = navigationWaiters.current;
       if (waiters) {
@@ -677,7 +682,10 @@ function App() {
         continue;
       }
       const view = workspaceView.current;
-      if (p !== view.project) return;
+      if (p !== view.project) {
+        setRefreshState(undefined);
+        return;
+      }
       const navigation = latestNavigation.current;
       const next = await fetchWorkspace(p, view.thread).catch(() => null);
       if (ticket !== latestRefresh.current) return;
@@ -689,9 +697,11 @@ function App() {
         continue;
       if (next) {
         setData(next);
+        setRefreshState(undefined);
         setError((current) => (current === workspaceError ? "" : current));
         return next;
       }
+      setRefreshState({ project: p, status: "failed" });
       setError(workspaceError);
       return;
     }
@@ -711,6 +721,11 @@ function App() {
       const next = await fetchWorkspace(p, t);
       if (ticket !== latestNavigation.current) return;
       setData(next);
+      setRefreshState((current) =>
+        current?.project === next.project.id && current.status === "failed"
+          ? undefined
+          : current,
+      );
       if (
         init &&
         next.personal &&
@@ -1900,37 +1915,61 @@ function App() {
                 page === "Visibility scan" ? "ldPage" : "measure sheet"
               }
             >
-              {page === "Visibility scan" && active && (
-                <Lead
-                  key={pid}
-                  data={data}
-                  location={scan}
-                  busy={busy}
-                  change={(next) => {
-                    if (next.step !== scan.step)
-                      scroll.current?.scrollTo({ top: 0, behavior: "instant" });
-                    setScan(next);
-                  }}
-                  askCase={(text) => fresh(text, "guided")}
-                  capture={showSlot}
-                  showRecord={showRecord}
-                  resume={(chat) => {
-                    focusCheckpoint.current = true;
-                    void navigate(pid, chat);
-                  }}
-                  open={(target) => {
-                    if (target === "Campaign decision")
-                      chooseDecision(undefined);
-                    go(target);
-                  }}
-                  discuss={(action, shopper) => {
-                    if (busy) return;
-                    if (action === "priorities")
-                      fresh(data.objectives.question, "objectives");
-                    else fresh(requests.orchestrate_campaign);
-                    setBuyer(shopper);
-                  }}
-                />
+              {page === "Visibility scan" &&
+              active &&
+              refreshState?.project === pid ? (
+                refreshState.status === "pending" ? (
+                  <div role="status" className="lead">
+                    Refreshing the project evidence…
+                  </div>
+                ) : (
+                  <div className="lead">
+                    <p role="alert">
+                      Couldn’t refresh the project evidence. The review is
+                      unavailable until it is refreshed.
+                    </p>
+                    <button onClick={() => void refreshWorkspace(pid)}>
+                      Retry workspace refresh
+                    </button>
+                  </div>
+                )
+              ) : (
+                page === "Visibility scan" &&
+                active && (
+                  <Lead
+                    key={pid}
+                    data={data}
+                    location={scan}
+                    busy={busy}
+                    change={(next) => {
+                      if (next.step !== scan.step)
+                        scroll.current?.scrollTo({
+                          top: 0,
+                          behavior: "instant",
+                        });
+                      setScan(next);
+                    }}
+                    askCase={(text) => fresh(text, "guided")}
+                    capture={showSlot}
+                    showRecord={showRecord}
+                    resume={(chat) => {
+                      focusCheckpoint.current = true;
+                      void navigate(pid, chat);
+                    }}
+                    open={(target) => {
+                      if (target === "Campaign decision")
+                        chooseDecision(undefined);
+                      go(target);
+                    }}
+                    discuss={(action, shopper) => {
+                      if (busy) return;
+                      if (action === "priorities")
+                        fresh(data.objectives.question, "objectives");
+                      else fresh(requests.orchestrate_campaign);
+                      setBuyer(shopper);
+                    }}
+                  />
+                )
               )}
               {page === "Evaluation" && (
                 <Suspense fallback={<p role="status">Loading evaluations…</p>}>

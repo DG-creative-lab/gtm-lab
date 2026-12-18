@@ -837,3 +837,94 @@ test("lead hides an old review while the refreshed review is pending", async (t)
   releaseLead();
   await page.getByRole("heading", { name: "Updated decision" }).waitFor();
 });
+
+test("lead blocks stale actions during workspace refresh and recovers on retry", async (t) => {
+  const { page, allowRefresh } = await setup(t, "draft");
+  let releasePost, releaseWorkspace, postSeen, workspaceSeen;
+  const postGate = new Promise((resolve) => {
+    releasePost = resolve;
+  });
+  const workspaceGate = new Promise((resolve) => {
+    releaseWorkspace = resolve;
+  });
+  const postStarted = new Promise((resolve) => {
+    postSeen = resolve;
+  });
+  const workspaceStarted = new Promise((resolve) => {
+    workspaceSeen = resolve;
+  });
+  t.after(() => {
+    releasePost();
+    releaseWorkspace();
+  });
+  let leadCalls = 0;
+  await page.route("**/api/projects/grind/decision", async (route) => {
+    const response = await route.fetch();
+    postSeen();
+    await postGate;
+    await route.fulfill({ response });
+  });
+  await page.route("**/api/projects/*/lead?*", async (route) => {
+    const q = new URL(route.request().url()).searchParams.get("case");
+    leadCalls++;
+    await route.fulfill({
+      status: 200,
+      json: {
+        project: "grind",
+        case: q,
+        example: null,
+        warning: null,
+        review: {
+          title: leadCalls === 1 ? "Old decision" : "Updated decision",
+          answer: "Review",
+          workflow: {
+            state: "investigate",
+            snapshot: "s",
+            shopper: "Shopper",
+            owner: "Operator",
+            action: leadCalls === 1 ? "Old next action" : "Updated action",
+            steps: [],
+          },
+        },
+      },
+    });
+  });
+  await page.getByLabel("Reviewer", { exact: true }).fill("Reviewer");
+  await page.getByLabel("Execution owner", { exact: true }).fill("Owner");
+  await page.getByLabel("Decision rationale").fill("Offline fixture");
+  await page.getByRole("button", { name: "Approve staging only" }).click();
+  await postStarted;
+  await page
+    .getByRole("button", { name: "Visibility scan", exact: true })
+    .click();
+  await page.getByRole("heading", { name: "Old decision" }).waitFor();
+  let workspaceCalls = 0;
+  await page.route("**/api/workspace?*", async (route) => {
+    if (++workspaceCalls === 1) {
+      workspaceSeen();
+      await workspaceGate;
+      await route.fulfill({ status: 503, json: {} });
+    } else await route.continue();
+  });
+  allowRefresh();
+  releasePost();
+  await workspaceStarted;
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Refreshing the project evidence" })
+    .waitFor();
+  assert.equal(
+    await page.getByRole("heading", { name: "Old decision" }).count(),
+    0,
+  );
+  assert.equal(await page.getByText("Old next action").count(), 0);
+  releaseWorkspace();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "review is unavailable" })
+    .waitFor();
+  assert.equal(await page.getByText("Old next action").count(), 0);
+  await page.getByRole("button", { name: "Retry workspace refresh" }).click();
+  await page.getByRole("heading", { name: "Updated decision" }).waitFor();
+  assert.equal(await page.getByText("Updated action").count(), 1);
+});
