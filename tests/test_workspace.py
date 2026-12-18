@@ -3499,3 +3499,277 @@ def test_autonomous_model_surfaces_incompatible_evidence_before_staging(client, 
     assert "incompatible" in reply["report"]["answer"]
     assert reply["report"]["stage"] == "Review again"
     assert "inspect_coverage" in reply["autonomy"]["plans"][-1]["evidence"]
+
+
+def test_live_research_requires_its_own_mode_and_does_not_mutate_evidence(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import research
+
+    calls = []
+
+    def unavailable(url):
+        calls.append(url)
+        raise ValueError("blocked")
+
+    monkeypatch.setattr(research, "read_page", unavailable)
+    tid = new(client)
+    before = client.get("/api/workspace").json()
+    assert before["research"] == research.QUESTION
+    events(send(client, tid, research.QUESTION))
+    assert not calls
+    op = uuid4()
+    path = f"/api/projects/grind/chats/{tid}/{op}"
+    payload = {"mode": "research", "text": research.QUESTION}
+    first = events(client.post(path, json=payload))
+    assert first[-1]["result"]["report"]["decision"] == "unknown"
+    assert events(client.post(path, json=payload)) == [first[-1]]
+    assert "error" in events(client.post(path, json={**payload, "mode": "autonomous"}))[-1]
+    after = client.get("/api/workspace").json()
+    for field in ("merchant", "decision", "entries", "coverage", "discovery"):
+        assert before[field] == after[field]
+    other = client.post("/api/projects", json={"name": "Other", "brief": "Tea"}).json()["id"]
+    chat = new(client, other)
+    b = f"/api/projects/{other}/chats/{chat}/{uuid4()}"
+    assert client.post(b, json=payload).status_code == 422
+    assert calls == [research.SHARED]
+
+
+def test_research_retry_uses_chat_claim_and_preserves_mode(client, tmp_path, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import research
+
+    calls = []
+
+    def page(url):
+        calls.append(url)
+        return "Synthetic challenge page"
+
+    monkeypatch.setattr(research, "read_page", page)
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"text": "Check this product", "mode": "research", "route": "offline"}
+    result = events(client.post(path, json=turn))[-1]["result"]
+    assert result["status"] == "complete" and calls == [research.SHARED]
+    assert events(client.post(path, json={**turn, "retry": True})) == [{"result": result}]
+    assert calls == [research.SHARED]
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    with store.scoped("grind", thread).claim_turn():
+        assert (
+            "already in progress"
+            in events(client.post(path, json={**turn, "retry": True}))[-1]["error"]
+        )
+    changed = events(client.post(path, json={**turn, "mode": "autonomous", "retry": True}))[-1]
+    assert "different input" in changed["error"]
+    resumed = events(client.post(path, json={**turn, "retry": True}))[-1]["result"]
+    assert resumed["autonomy"]["mode"] == "research" and resumed["status"] == "complete"
+    assert calls == [research.SHARED, research.SHARED]
+
+
+@pytest.mark.parametrize(
+    ("item", "audience", "question", "goal", "eligible"),
+    [
+        (
+            "One decaf ten-pack",
+            "UK Vertuo owners",
+            "I use a Nespresso Vertuo machine.",
+            "Measure visibility",
+            False,
+        ),
+        ("Decaf 2 × 10 pods", "UK shoppers", "Find a decaf bundle", "Measure visibility", False),
+        (
+            "Grind non-decaf 10 pods",
+            "UK shoppers",
+            "Find regular coffee",
+            "Measure visibility",
+            False,
+        ),
+        (
+            "Grind decaf 10 pods",
+            "UK shoppers",
+            "I only want Dark Decaf?",
+            "Measure visibility",
+            False,
+        ),
+        ("One decaf ten-pack", "UK shoppers", "Find decaf pods", "Measure visibility", True),
+        (
+            "10 decaf eco pods",
+            "UK Original owners",
+            "Where can I buy 10 decaf eco pods?",
+            "Measure visibility",
+            True,
+        ),
+        (
+            "10 Nespresso Original decaf pods",
+            "UK Original owners",
+            "Where can I buy 10 decaf eco pods?",
+            "Measure visibility",
+            True,
+        ),
+        (
+            "20 decaf eco pods",
+            "UK Original owners",
+            "Where can I buy 20 decaf eco pods?",
+            "Measure visibility",
+            False,
+        ),
+        (
+            "2 boxes of 10 decaf eco pods",
+            "UK Original owners",
+            "Where can I buy 10 decaf eco pods?",
+            "Measure visibility",
+            False,
+        ),
+        (
+            "10 Nespresso Vertuo decaf pods",
+            "UK shoppers",
+            "Where can I buy 10 decaf eco pods?",
+            "Measure visibility",
+            False,
+        ),
+        (
+            "Grind House Decaf 10 pods",
+            "UK Original owners",
+            "Not Vertuo. Find House Decaf.",
+            "Measure visibility",
+            True,
+        ),
+        (
+            "One decaf ten-pack",
+            "UK Original owners",
+            "Find House Decaf",
+            "Compare House Decaf with Dark Decaf",
+            True,
+        ),
+    ],
+)
+def test_research_scope_matches_approved_campaign(
+    client, monkeypatch, item, audience, question, goal, eligible
+):
+    from gtm_lab.plugins.ai_visibility import research
+
+    calls = []
+    monkeypatch.setattr(
+        research, "read_page", lambda url: calls.append(url) or "Synthetic blocked page"
+    )
+    spec = {
+        "name": "Scope fixture",
+        "intake": {"text": "Review the product."},
+        "scope": {
+            "brand": "Grind",
+            "item": item,
+            "market": "UK",
+            "goal": goal,
+            "audience": audience,
+            "behaviour": "Compare coffee pods",
+            "question": question,
+            "platforms": ["ChatGPT Search"],
+        },
+    }
+    preview = client.post("/api/planning/preview", json=spec)
+    assert preview.status_code == 200
+    approved = client.post(
+        "/api/planning/approve",
+        json={**spec, "revision": preview.json()["revision"], "approved": True},
+    )
+    assert approved.status_code == 200
+    project = approved.json()["id"]
+    workspace = client.get("/api/workspace", params={"project": project}).json()
+    assert bool(workspace["research"]) is eligible
+    path = f"/api/projects/{project}/chats/{new(client, project)}/{uuid4()}"
+    response = client.post(
+        path, json={"mode": "research", "text": "Check the product", "route": "offline"}
+    )
+    assert response.status_code == (200 if eligible else 422)
+    if eligible:
+        assert events(response)[-1]["result"]["report"]["decision"] == "unknown"
+    assert calls == ([research.SHARED] if eligible else [])
+
+
+@pytest.mark.parametrize(
+    ("audience", "question", "eligible"),
+    [
+        ("UK shoppers", "Where can I buy 20 decaf pods?", False),
+        ("UK shoppers", "Where can I buy 20 eco pods?", False),
+        ("UK shoppers", "Where can I buy 20 Nespresso Original pods?", False),
+        ("UK shoppers", "Where can I buy twenty Nespresso compatible pods?", False),
+        ("UK shoppers", "Where can I buy 20 espresso pods?", False),
+        ("UK shoppers", "Where can I buy 20 aluminium capsules?", False),
+        ("UK shoppers", "Where can I buy 10 Nespresso Original pods?", True),
+        ("UK shoppers", "How do 20 shoppers compare coffee pods?", True),
+        ("UK shoppers", "I want 10 Nespresso pods not 20 Nespresso pods?", True),
+        ("UK shoppers", "Instead of 20 Nespresso pods can I get 10 coffee pods?", True),
+        ("UK shoppers", "Where can I buy 20 compostable coffee pods?", False),
+        ("UK shoppers", "Where can I buy 20 home-compostable coffee pods?", False),
+        ("UK shoppers", "For decaf instead of 10 pods can I get 20 pods?", False),
+        ("UK shoppers", "Instead of 10 decaf eco pods can I get 20 coffee pods?", False),
+        ("UK shoppers", "For decaf instead of 20 pods can I get 10 pods?", True),
+        ("UK shoppers", "I want 10 eco pods, not 20 eco pods?", True),
+        ("UK shoppers", "Instead of 20 coffee pods can I get 10 eco pods?", True),
+        ("UK shoppers", "Where can I buy two boxes of ten decaf pods?", False),
+        ("UK shoppers", "Where can I buy 10 caffeinated pods?", False),
+        ("UK shoppers seeking caffeinated coffee", "Where can I buy ten pods?", False),
+        ("UK shoppers", "Find 20 caffeinated pods instead of 10 decaf pods?", False),
+        ("UK shoppers", "Instead of 10 decaf pods I want 20 caffeinated pods?", False),
+        ("UK shoppers", "Instead of 10 decaf pods can I get 20 caffeinated pods?", False),
+        ("UK shoppers", "Instead of 10 decaf pods could I buy 20 caffeinated pods?", False),
+        ("UK shoppers", "Rather than 10 decaf pods please find 20 caffeinated pods?", False),
+        ("UK shoppers", "Instead of 20 caffeinated pods can I get 10 decaf pods?", True),
+        ("UK shoppers", "Rather than regular coffee could I have 10 decaf pods?", True),
+        ("UK shoppers", "Rather than 10 decaf pods I want 20 pods?", False),
+        ("UK shoppers", "Compared with 10 decaf pods I want 20 caffeinated pods?", False),
+        ("UK shoppers", "I want 10 pods, not 20 pods?", True),
+        ("UK shoppers", "I want 20 pods, not 10 pods?", False),
+        ("UK shoppers", "I want decaf, not 10 pods?", False),
+        ("UK shoppers", "I want 10 pods, not two boxes of 10 pods?", True),
+        ("UK shoppers", "Find 10 decaf pods rather than 20 caffeinated pods?", True),
+        ("UK shoppers", "Compare 10 decaf pods with 20 caffeinated pods?", True),
+        ("UK shoppers", "Compare 10 decaf pods vs. 20 caffeinated pods?", True),
+        ("UK shoppers", "Compare prices and find 20 decaf pods?", False),
+        ("UK shoppers", "Find 10 pods that are not caffeinated?", True),
+        ("UK shoppers", "Where can I buy 10 decaf pods?", True),
+    ],
+)
+def test_research_reconciles_shopper_product_requirements(
+    client, monkeypatch, audience, question, eligible
+):
+    from gtm_lab.plugins.ai_visibility import research
+
+    calls = []
+    monkeypatch.setattr(
+        research, "read_page", lambda url: calls.append(url) or "Synthetic blocked page"
+    )
+    spec = {
+        "name": "Shopper fixture",
+        "intake": {"text": "Study the product."},
+        "scope": {
+            "brand": "Grind",
+            "item": "One decaf ten-pack",
+            "market": "UK",
+            "goal": "Measure visibility",
+            "audience": audience,
+            "behaviour": "Compare products",
+            "question": question,
+            "platforms": ["ChatGPT Search"],
+        },
+    }
+    preview = client.post("/api/planning/preview", json=spec)
+    assert preview.status_code == 200
+    approved = client.post(
+        "/api/planning/approve",
+        json={**spec, "revision": preview.json()["revision"], "approved": True},
+    )
+    assert approved.status_code == 200
+    project = approved.json()["id"]
+    assert (
+        bool(client.get("/api/workspace", params={"project": project}).json()["research"])
+        is eligible
+    )
+    path = f"/api/projects/{project}/chats/{new(client, project)}/{uuid4()}"
+    response = client.post(
+        path, json={"mode": "research", "text": "Check the product", "route": "offline"}
+    )
+    assert response.status_code == (200 if eligible else 422)
+    if eligible:
+        assert events(response)[-1]["result"]["report"]["decision"] == "unknown"
+    assert calls == ([research.SHARED] if eligible else [])

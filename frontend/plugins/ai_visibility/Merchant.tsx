@@ -76,6 +76,7 @@ export function Merchant({
   project,
   saved,
   ask,
+  research,
   simulate,
   discuss,
 }: {
@@ -83,6 +84,7 @@ export function Merchant({
   project?: string;
   saved?: (next: MerchantData) => void;
   ask?: () => void;
+  research?: () => void;
   simulate?: () => void;
   discuss?: () => void;
 }) {
@@ -177,6 +179,11 @@ export function Merchant({
         </small>
       </div>
       <h3>Grind purchase links</h3>
+      {research && (
+        <button className="primary" onClick={research} disabled={!!busy}>
+          Research live product links <ArrowUpRight />
+        </button>
+      )}
       <p>{data.summary}</p>
       {(["grind", "variant"] as const).map((k) => (
         <div className="ciPage" key={k}>

@@ -66,8 +66,6 @@ def budget_limit(*texts):
 
 
 def validation_eligible(study, surfaces):
-    from .retrieval import ORIGINAL_FIT_CONFLICT, VERTUO_EXCLUSION
-
     if (
         not study.merchant
         or "ChatGPT Search" not in surfaces
@@ -90,7 +88,17 @@ def validation_eligible(study, surfaces):
         or SUBSCRIPTION_REQUIRED.search(item)
     ):
         return False
-    pack = re.sub(r"\bdecaf(?:feinated)?[ -]+", "", item)
+    return single_original_tenpack(brief)
+
+
+def single_original_tenpack(brief, *, pack_item=None):
+    """Check the requested box and shopper, independent of budget and platform."""
+    from .retrieval import ORIGINAL_FIT_CONFLICT, VERTUO_EXCLUSION
+
+    item = " ".join(brief.get("item", "").casefold().split())
+    # A caller may supply a pack-only normalisation; machine checks below
+    # always use the original approved item and shopper requirements.
+    pack = re.sub(r"\bdecaf(?:feinated)?[ -]+", "", item if pack_item is None else pack_item)
     pack = re.sub(r"\bbox of (?=(?:ten|10)\b)", "pack of ", pack)
     pack = re.sub(r"(?<=\bpack of )ten\b|\bten(?=[ -]+(?:packs?|pods?|capsules?)\b)", "10", pack)
     pack = re.sub(r"\b10[- ]packs\b", "10-pod boxes", pack)

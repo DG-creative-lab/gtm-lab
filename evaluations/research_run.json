@@ -1,0 +1,247 @@
+{
+  "id": "research",
+  "model": "gpt-6.1-terra",
+  "route": "personal",
+  "plugin": "ai_visibility.v22/8f66d4ebecf0d67684e86df8212f7df1d2cdecc2027aa53ba938cfe2e501e8d6/skills-f31fd7467bdb3808cc4d0ea449a2d5e60c51d47870866def3ab9540b0743fbe9/planning-v1/research",
+  "case": "",
+  "origin": "model",
+  "status": "complete",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 3374,
+      "model": "gpt-6.1-terra",
+      "input": 707,
+      "output": 32,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 12000,
+      "model": "gpt-6.1-terra",
+      "input": 1027,
+      "output": 148,
+      "cached": 0,
+      "reasoning": 114
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 17834,
+      "model": "gpt-6.1-terra",
+      "input": 1219,
+      "output": 67,
+      "cached": 0,
+      "reasoning": 37
+    },
+    {
+      "step": 4,
+      "elapsed_ms": 21963,
+      "model": "gpt-6.1-terra",
+      "input": 1395,
+      "output": 62,
+      "cached": 0,
+      "reasoning": 25
+    }
+  ],
+  "events": [
+    {
+      "tool": "shared_page",
+      "result": {
+        "title": "Check the shared ten-pack page",
+        "url": "https://grind.co.uk/products/taster-pack-pods",
+        "at": "2026-12-18T06:43:28.902244+00:00",
+        "target": "regular",
+        "digest": "95a4eaa67b6a427031f427366441d09402203d01b2b0ef426dc8422680b289d2",
+        "offer": {
+          "sku": "PODTRIAL-D",
+          "group": "6925611401273",
+          "link": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+          "price": "4.75",
+          "currency": "GBP",
+          "stock": "in_stock"
+        },
+        "answer": "The offer lists House Decaf · PODTRIAL-D. The HTML buy link points to House · PODTRIAL-H."
+      }
+    },
+    {
+      "tool": "decaf_page",
+      "result": {
+        "title": "Check the House Decaf link",
+        "url": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+        "at": "2026-12-18T06:43:37.529961+00:00",
+        "target": "decaf",
+        "digest": "91c9ba2bc0f9edf6402a4c5361cdaaeabc4dd0de51d3f703697db26242495391",
+        "offer": {
+          "sku": "PODTRIAL-D",
+          "group": "6925611401273",
+          "link": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+          "price": "4.75",
+          "currency": "GBP",
+          "stock": "in_stock"
+        },
+        "answer": "The offer lists House Decaf · PODTRIAL-D. The HTML buy link points to House Decaf · PODTRIAL-D."
+      }
+    },
+    {
+      "tool": "repeat_shared",
+      "result": {
+        "title": "Repeat the shared page",
+        "url": "https://grind.co.uk/products/taster-pack-pods",
+        "at": "2026-12-18T06:43:43.373802+00:00",
+        "target": "regular",
+        "digest": "ea70c8549358e6bc614e4620820bfa0c66b0916da687f6d1fd24b1faac99413a",
+        "offer": {
+          "sku": "PODTRIAL-D",
+          "group": "6925611401273",
+          "link": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+          "price": "4.75",
+          "currency": "GBP",
+          "stock": "in_stock"
+        },
+        "answer": "The offer lists House Decaf · PODTRIAL-D. The HTML buy link points to House · PODTRIAL-H."
+      }
+    }
+  ],
+  "skills": [
+    {
+      "id": "product_research",
+      "label": "Public product research",
+      "tool": "shared_page"
+    }
+  ],
+  "autonomy": {
+    "mode": "research",
+    "plans": [
+      {
+        "remaining": [
+          "shared_page",
+          "decaf_page"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "decaf_page",
+          "repeat_shared"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": true
+      },
+      {
+        "remaining": [
+          "repeat_shared"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [],
+        "decision": "contrast",
+        "evidence": [
+          "shared_page",
+          "decaf_page",
+          "repeat_shared"
+        ],
+        "changed": false
+      }
+    ],
+    "snapshot": "64a003032c4eff319cc67af2cb22b25d7cbb393f142b2f8b7aad4342dd2978ce",
+    "budget": 4,
+    "shopper": "UK shopper seeking ten Grind House Decaf pods",
+    "dataset": null
+  },
+  "report": {
+    "title": "Test the Decaf link in a browser",
+    "answer": "The shared page points to regular House. The Decaf selector points to House Decaf. Verify the visible blend in fresh and returning sessions before proposing a change. Static HTML only. No visible selection, purchase or ranking effect was measured.",
+    "owner": "Ecommerce lead",
+    "decision": "contrast"
+  },
+  "evaluation": {
+    "version": "workflow-1",
+    "workflow": {
+      "completed": true,
+      "evidence": true,
+      "unique_tools": true,
+      "unique_skills": true,
+      "supported_decision": true
+    },
+    "steps": [
+      {
+        "kind": "model",
+        "label": "1",
+        "ms": 3374
+      },
+      {
+        "kind": "plan",
+        "label": "Planned",
+        "ms": 3379
+      },
+      {
+        "kind": "skill",
+        "label": "product_research",
+        "ms": 3379
+      },
+      {
+        "kind": "tool",
+        "label": "shared_page",
+        "ms": 4871
+      },
+      {
+        "kind": "model",
+        "label": "2",
+        "ms": 12000
+      },
+      {
+        "kind": "plan",
+        "label": "Revised",
+        "ms": 12007
+      },
+      {
+        "kind": "tool",
+        "label": "decaf_page",
+        "ms": 13053
+      },
+      {
+        "kind": "model",
+        "label": "3",
+        "ms": 17834
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 17851
+      },
+      {
+        "kind": "tool",
+        "label": "repeat_shared",
+        "ms": 18859
+      },
+      {
+        "kind": "model",
+        "label": "4",
+        "ms": 21963
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 21969
+      },
+      {
+        "kind": "finish",
+        "label": "complete",
+        "ms": 21969
+      }
+    ],
+    "output": {
+      "version": "visibility-3",
+      "state": "unscored",
+      "notes": [],
+      "lessons": {}
+    }
+  }
+}

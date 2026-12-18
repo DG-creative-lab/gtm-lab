@@ -1,3 +1,4 @@
+import { ResearchStudy } from "./plugins/ai_visibility/ResearchStudy";
 import { AutonomousStudy } from "./plugins/ai_visibility/Autonomous";
 import { CampaignStudy } from "./plugins/ai_visibility/Orchestration";
 import { Storefront } from "./plugins/ai_visibility/Storefront";
@@ -152,6 +153,7 @@ export function EvaluationHub({
       <div className="evalViews hubViews" role="group" aria-label="Evaluations">
         {[
           ["project", "Project runs"],
+          ["research", "Live research"],
           ["autonomous", "Autonomous planning"],
           ["orchestration", "Campaign review"],
           ["hypotheses", "Hypothesis design"],
@@ -167,7 +169,9 @@ export function EvaluationHub({
           </button>
         ))}
       </div>
-      {view === "autonomous" ? (
+      {view === "research" ? (
+        <ResearchStudy />
+      ) : view === "autonomous" ? (
         <AutonomousStudy tools={tools} />
       ) : view === "orchestration" ? (
         <CampaignStudy />

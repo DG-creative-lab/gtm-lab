@@ -44,7 +44,9 @@ The [resolver](../gtm_lab/plugins/ai_visibility/identity.py) derives a separate 
 
 ## Autonomous campaign turns
 
-The [planning loop](../gtm_lab/harness/planner.py) runs only when a chat turn selects autonomous mode. The [campaign mission](../gtm_lab/plugins/ai_visibility/autonomous.py) narrows installed tools, projects evidence and validates handoffs. The selected model returns a structured plan. Only the host runs the next read and records its result. [Evaluation and limits](autonomous-campaigns.md) cover the live model and offline policy separately.
+The [planning loop](../gtm_lab/harness/planner.py) runs when a chat turn explicitly selects campaign planning or product research. The [campaign mission](../gtm_lab/plugins/ai_visibility/autonomous.py) narrows installed tools, projects evidence and validates handoffs. The selected model returns a structured plan. Only the host runs the next read and records its result. [Evaluation and limits](autonomous-campaigns.md) cover the live model and offline policy separately.
+
+The [research mission](../gtm_lab/plugins/ai_visibility/research.py) has a separate skill index and four checks over three fixed public URLs. It validates the proposed order before each read, projects HTML into product facts and requires a decision supported by all observed checks. The server validates the project and stores the turn in the selected chat. See [research execution](autonomous-research.md) for network access, replay and the boundary between research and reviewed evidence.
 
 ## Progressive skill discovery in ordinary chat
 

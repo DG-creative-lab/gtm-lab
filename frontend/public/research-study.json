@@ -1,0 +1,124 @@
+{
+  "question": "We think the shared ten-pack link takes a UK shopper to House Decaf. Test that assumption against the live HTML and decide which destination, if any, merits a browser test.",
+  "requests": 4,
+  "checks": {
+    "Completed within budget": true,
+    "Matched plans to dated page reads": true,
+    "Identified both ten-pack targets": true,
+    "Reproduced the cited decision": true
+  },
+  "adapted": [
+    "repeat_shared"
+  ],
+  "model": "gpt-6.1-terra",
+  "events": [
+    {
+      "tool": "shared_page",
+      "result": {
+        "title": "Check the shared ten-pack page",
+        "url": "https://grind.co.uk/products/taster-pack-pods",
+        "at": "2026-12-18T06:43:28.902244+00:00",
+        "target": "regular",
+        "digest": "95a4eaa67b6a427031f427366441d09402203d01b2b0ef426dc8422680b289d2",
+        "offer": {
+          "sku": "PODTRIAL-D",
+          "group": "6925611401273",
+          "link": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+          "price": "4.75",
+          "currency": "GBP",
+          "stock": "in_stock"
+        },
+        "answer": "The offer lists House Decaf · PODTRIAL-D. The HTML buy link points to House · PODTRIAL-H."
+      }
+    },
+    {
+      "tool": "decaf_page",
+      "result": {
+        "title": "Check the House Decaf link",
+        "url": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+        "at": "2026-12-18T06:43:37.529961+00:00",
+        "target": "decaf",
+        "digest": "91c9ba2bc0f9edf6402a4c5361cdaaeabc4dd0de51d3f703697db26242495391",
+        "offer": {
+          "sku": "PODTRIAL-D",
+          "group": "6925611401273",
+          "link": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+          "price": "4.75",
+          "currency": "GBP",
+          "stock": "in_stock"
+        },
+        "answer": "The offer lists House Decaf · PODTRIAL-D. The HTML buy link points to House Decaf · PODTRIAL-D."
+      }
+    },
+    {
+      "tool": "repeat_shared",
+      "result": {
+        "title": "Repeat the shared page",
+        "url": "https://grind.co.uk/products/taster-pack-pods",
+        "at": "2026-12-18T06:43:43.373802+00:00",
+        "target": "regular",
+        "digest": "ea70c8549358e6bc614e4620820bfa0c66b0916da687f6d1fd24b1faac99413a",
+        "offer": {
+          "sku": "PODTRIAL-D",
+          "group": "6925611401273",
+          "link": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+          "price": "4.75",
+          "currency": "GBP",
+          "stock": "in_stock"
+        },
+        "answer": "The offer lists House Decaf · PODTRIAL-D. The HTML buy link points to House · PODTRIAL-H."
+      }
+    }
+  ],
+  "autonomy": {
+    "mode": "research",
+    "plans": [
+      {
+        "remaining": [
+          "shared_page",
+          "decaf_page"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "decaf_page",
+          "repeat_shared"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": true
+      },
+      {
+        "remaining": [
+          "repeat_shared"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [],
+        "decision": "contrast",
+        "evidence": [
+          "shared_page",
+          "decaf_page",
+          "repeat_shared"
+        ],
+        "changed": false
+      }
+    ],
+    "snapshot": "64a003032c4eff319cc67af2cb22b25d7cbb393f142b2f8b7aad4342dd2978ce",
+    "budget": 4,
+    "shopper": "UK shopper seeking ten Grind House Decaf pods",
+    "dataset": null
+  },
+  "report": {
+    "title": "Test the Decaf link in a browser",
+    "answer": "The shared page points to regular House. The Decaf selector points to House Decaf. Verify the visible blend in fresh and returning sessions before proposing a change. Static HTML only. No visible selection, purchase or ranking effect was measured.",
+    "owner": "Ecommerce lead",
+    "decision": "contrast"
+  }
+}

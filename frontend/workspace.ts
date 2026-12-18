@@ -55,6 +55,18 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  url?: string;
+  at?: string;
+  target?: string;
+  digest?: string;
+  offer?: {
+    sku: string;
+    group: string;
+    link: string;
+    stock: string;
+    price: string;
+    currency: string;
+  };
   decision?: string;
   stage?: string;
   leading?: {
@@ -144,6 +156,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  research?: string | null;
   decision: import("./plugins/ai_visibility/Decision").DecisionData | null;
   interventions: import("./plugins/ai_visibility/Interventions").Impact | null;
   candidates: import("./plugins/ai_visibility/Candidates").CandidateData | null;

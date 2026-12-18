@@ -25,7 +25,7 @@ The [frozen protocol](../evaluations/autonomous_protocol.md) at `653b6a5` preced
 
 The published comparison records the offline policy at the time of that trial. Later safety gates require applicable coverage and copy checks before a handoff; a fresh offline replay can therefore use a different sequence while the sealed live transcript remains unchanged.
 
-The model met all six criteria using five requests and four reads. It kept its initial plan. Its performance when fresh evidence forces a revision remains unknown. The local policy and reference coordinator agreed on four of four cases. Both use the same underlying product and coverage tools.
+The model met all six criteria using five requests and four reads. It kept its initial plan. The [separate Grind research trial](autonomous-research.md) tests whether a new observation leads to a revised plan. The local policy and reference coordinator agreed on four of four cases. Both use the same underlying product and coverage tools.
 
 | Offline input | Expected and observed outcome |
 | --- | --- |

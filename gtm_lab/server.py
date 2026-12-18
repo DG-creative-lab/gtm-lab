@@ -20,7 +20,14 @@ from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.planner import execute
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility import collection, decisions, feedback, intent, merchant
+from gtm_lab.plugins.ai_visibility import (
+    collection,
+    decisions,
+    feedback,
+    intent,
+    merchant,
+    research,
+)
 from gtm_lab.plugins.ai_visibility.autonomous import CampaignMission
 from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
@@ -49,7 +56,7 @@ class AnswerReview(Value):
 
 
 class Turn(Question):
-    mode: Literal["chat", "autonomous"] = "chat"
+    mode: Literal["chat", "autonomous", "research"] = "chat"
     route: Literal["offline", "personal", "openai", "openrouter"] = "offline"
     retry: bool = False
 
@@ -116,6 +123,9 @@ def create_app(harness, *, personal=False):
         return {
             **project_context(store, view, spec, thread),
             **plugin.overview(view.captures()),
+            "research": research.QUESTION
+            if spec["active"] and research.eligible(plugin.study)
+            else None,
             "checks": view.overview_checks(),
             "personal": bool(owner),
             "model": {"name": MODEL_LABEL, "openai": MODEL_ID, "openrouter": ROUTER_ID},
@@ -268,6 +278,8 @@ def create_app(harness, *, personal=False):
         spec, plugin = setup(view)
         if not spec["active"]:
             raise Conflict("Activate AI Visibility in this project first.")
+        if turn.mode == "research" and not research.eligible(plugin.study):
+            raise HTTPException(422, "This study requires a UK Grind decaf ten-pack brief.")
         if thread in running:
             raise Conflict("An answer is already in progress.")
         try:
@@ -290,8 +302,12 @@ def create_app(harness, *, personal=False):
         async def run():
             try:
                 with view.claim_turn(retry=turn.retry) as claimed:
-                    if turn.mode == "autonomous":
-                        mission = CampaignMission(plugin, question, claimed.captures())
+                    if turn.mode in {"autonomous", "research"}:
+                        mission = (
+                            research.DestinationResearch(plugin, question)
+                            if turn.mode == "research"
+                            else CampaignMission(plugin, question, claimed.captures())
+                        )
                         answer = await execute(
                             mission,
                             claimed,
