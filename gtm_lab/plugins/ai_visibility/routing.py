@@ -9,7 +9,12 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if compare and (
+    if compare and re.search(
+        r"\bhypothes[ie]s\b|(?:which|what).*?(?:experiments?|tests?) (?:first|next|to run)|(?:prioriti[sz]e|rank) (?:our |the )?(?:experiments?|tests?)|(?:experiment|test) prioriti[sz]ation|what (?:else )?(?:can|should|could) we test[.?!]?$",
+        q,
+    ):
+        path = ["propose_hypotheses"]
+    elif compare and (
         re.search(r"\b(?:retrieval|candidate|panel) coverage\b", q)
         or (
             re.search(
@@ -130,11 +135,6 @@ def route(study, question, observations, previous=None):
         q,
     ):
         path = ["inspect_merchant_readiness"]
-    elif compare and re.search(
-        r"\bhypothes[ie]s\b|(?:which|what).*?(?:experiments?|tests?) (?:first|next|to run)|(?:prioriti[sz]e|rank) (?:our |the )?(?:experiments?|tests?)|(?:experiment|test) prioriti[sz]ation|what (?:else )?(?:can|should|could) we test",
-        q,
-    ):
-        path = ["propose_hypotheses"]
     elif (
         compare
         and re.search(r"\b(?:test(?:s|ing|able)?|hypothes[ie]s|experiments?)\b", q)

@@ -38,9 +38,11 @@ def campaign():
             "note": "Fixture only",
             "checked": "2026-12-16",
             "price": "£4.75",
+            "one_off": True,
+            "one_off_price": "£4.75",
             "variants": variants,
         },
-        check={"at": "2026-12-16", "status": "Checked", "offers": offers},
+        check={"at": "2026-12-16", "status": "Checked", "digest": "a" * 64, "offers": offers},
     )
     s.board = s.board.model_copy(update={"pages": [p]})
     rows = []
@@ -195,7 +197,10 @@ def test_feed_comparison_changes_advice(campaign):
     ],
 )
 def test_routing(question):
-    assert routing.route(None, SimpleNamespace(text=question), []) == "propose_hypotheses"
+    assert (
+        routing.route(default_plugin().study, SimpleNamespace(text=question), [])
+        == "propose_hypotheses"
+    )
 
 
 def test_trace_and_independent_review():

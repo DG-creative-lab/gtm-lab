@@ -7,8 +7,7 @@ from .discovery import supported
 from .feedback import destination, reconcile
 from .hypotheses import prioritise
 from .identity import listings
-from .merchant_pages import HOUSE, TASTER, TORRIE, landing, visible_selection
-from .protocols import link_note, selection_note, snapshot
+from .merchant_pages import TASTER, TORRIE
 from .uk_scan import response_product
 
 REVIEW_DATE = "2026-12-17"

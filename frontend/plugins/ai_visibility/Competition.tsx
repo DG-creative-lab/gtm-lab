@@ -356,7 +356,11 @@ export function Competition({
       {tab === 2 && (
         <>
           <h3>What to test next</h3>
-          <RankedTests tests={tests} observations={observations} showRecord={showRecord} />
+          <RankedTests
+            tests={tests}
+            observations={observations}
+            showRecord={showRecord}
+          />
         </>
       )}
       {ask && (

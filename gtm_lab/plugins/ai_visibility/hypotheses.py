@@ -3,7 +3,7 @@
 import re
 from urllib.parse import urlsplit
 
-from .collection import tasks
+from .collection import offer_destinations, tasks
 from .feedback import destination
 from .identity import listings
 from .merchant_pages import HOUSE, TASTER, landing, visible_selection
@@ -15,11 +15,15 @@ def destinations(study, entries, feedback, rows):
     """A rule must be supported by the specific observation and current, reviewed catalogue."""
     seen = {}
     by_slot = {r["slot"]: r for r in entries}
+    known_tasks = tasks(study)
     items = listings(study.board)
     for row in rows:
         if row["fit"] != "Fits":
             continue
         r = by_slot[row["slot"]]
+        known = known_tasks.get(row["task"])
+        if known and r.get("prompt") != known["prompt"]:
+            continue
         for m, now in zip(r["matches"], feedback["current"][r["slot"]], strict=True):
             if (
                 m["role"] != "Recommended"
@@ -29,17 +33,19 @@ def destinations(study, entries, feedback, rows):
                 continue
             offer = now["candidates"][0]
             url = destination(m)
+            base = offer.get("base_url") or offer["url"]
+            variant = offer["url"] if offer.get("base_url") else offer["variant_url"]
             if (
                 not url
                 or offer["pack"] != 10
                 or not offer["sku"]
-                or url != offer["url"]
+                or url != base
                 or urlsplit(url).query
-                or not offer["variant_url"]
+                or not variant
                 or offer["availability"] != "Order option"
             ):
                 continue
-            if len({i["blend"] for i in items if i["url"] == url}) < 2:
+            if len({i["blend"] for i in items if url in offer_destinations(i)}) < 2:
                 continue
             if not re.search(
                 r"\b" + offer["blend"].split()[0] + r" (?:blend )?decaf\b",
@@ -47,7 +53,8 @@ def destinations(study, entries, feedback, rows):
                 re.IGNORECASE,
             ):
                 continue
-            seen.setdefault(offer["id"], (offer, {}))[1][row["task"]] = row
+            normalized = {**offer, "url": base, "variant_url": variant}
+            seen.setdefault(offer["id"], (normalized, {}))[1][row["task"]] = row
     return seen.values()
 
 
@@ -146,8 +153,8 @@ def catalogue_test(row, probe):
     }
 
 
-def preference_test(study, rows):
-    by_task = tasks(study)
+def preference_test(study, rows, entries):
+    by_slot = {entry["slot"]: entry for entry in entries}
     pair = []
     for prompt in SEARCHES.values():
         hits = [
@@ -156,7 +163,7 @@ def preference_test(study, rows):
             if r["surface"] == "ChatGPT Search"
             and r["track"] == "Exploratory"
             and r["fit"] == "Fits"
-            and by_task[r["task"]]["prompt"] == prompt
+            and by_slot[r["slot"]].get("prompt") == prompt
         ]
         if len(hits) != 1:
             return None
@@ -214,20 +221,24 @@ def prioritise(study, entries, feedback, rows, product):
             and (extra := catalogue_test(next(iter(support.values())), snapshot(study.merchant)))
         ):
             tests.append({**extra, "tasks": sorted(support)})
-    if pair := preference_test(study, rows):
+    if pair := preference_test(study, rows, entries):
         tests.append(pair)
     reasons = [
         r
         for r in rows
         if r["fit"] == "Fits"
         and r["grind"].startswith("#")
+        and r["grind_offer_url"] == r["grind_url"]
         and any("one-off" in reason for reason in r["reasons"])
     ]
-    if reasons and product["delta"] != "Price comparison pending":
+    if reasons and product["one_off"] is True and product["delta"] != "Price comparison pending":
         tests.append({**wording_test(reasons[0]), "tasks": sorted({r["task"] for r in reasons})})
     tests.sort(key=lambda t: (t["order"], -len(t.get("tasks", [])), t.get("variant", "")))
     for i, test in enumerate(tests, 1):
         test.pop("order")
         test["priority"] = i
         test.setdefault("tasks", [test["task"]])
+        supporting = next((r for r in rows if r["task"] == test["task"]), None)
+        if supporting:
+            test["slot"] = supporting["slot"]
     return tests
