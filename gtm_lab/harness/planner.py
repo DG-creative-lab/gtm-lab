@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from inspect import isawaitable
 
 from pydantic import Field
 from pydantic_ai import Agent, UsageLimits
@@ -50,9 +51,13 @@ def validate(move, available, seen):
 async def execute(mission, store, key, model=None, *, route="offline", emit=None):
     plugin = mission.plugin
     name = model.model_name if model is not None else "adaptive-policy-v1"
-    version = revision(plugin.version, plugin.skills) + "/planning-v1"
+    installed = getattr(mission, "skills", plugin.skills)
+    mode = getattr(mission, "mode", "autonomous")
+    version = revision(plugin.version, installed) + "/planning-v1"
+    if mode != "autonomous":
+        version += "/" + mode
     request = {
-        "mode": "autonomous",
+        "mode": mode,
         "question": mission.question.model_dump(),
         "model": name,
         "version": version,
@@ -63,7 +68,7 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
         return prior
     trace = Trace(emit)
     tools = mission.tools
-    skills = {s.spec.id: s for s in plugin.skills}
+    skills = {s.spec.id: s for s in installed}
     calls, events, loads, plans = [], [], [], []
     result = {
         "id": key,
@@ -77,6 +82,7 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
         "events": events,
         "skills": loads,
         "autonomy": {
+            "mode": mode,
             "plans": plans,
             "snapshot": mission.snapshot,
             "budget": READS,
@@ -122,6 +128,10 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
                     )
                     move = response.output
                 validate(move, tools.keys(), observations.keys())
+                if hasattr(mission, "admissible") and not mission.admissible(move, observations):
+                    raise Rejected(
+                        "This step is outside the permitted research sequence. No additional page was read."
+                    )
                 if not move.remaining and move.decision not in mission.decisions:
                     raise Rejected("The requested action is outside this investigation.")
                 # An observed safety risk is already enough to issue a hold.
@@ -171,7 +181,8 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
                     guidance[tool.skill] = skill.read()
                     loads.append({"id": tool.skill, "label": skill.spec.label, "tool": tool.name})
                     trace({"skill": loads[-1]})
-                data = mission.observe(tool.name, tool.call())
+                value = tool.call()
+                data = mission.observe(tool.name, await value if isawaitable(value) else value)
                 observations[tool.name] = data
                 events.append({"tool": tool.name, "result": data})
                 trace({"tool": tool.name})
