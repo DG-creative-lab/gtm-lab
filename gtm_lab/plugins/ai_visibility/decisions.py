@@ -215,6 +215,12 @@ def record(data, request):
         "Stopped": {"reopen"},
         "Measured": {"reopen"},
     }
+    if (
+        status == "Review again"
+        and data["history"]
+        and data["history"][-1]["status"] in {"Approved", "In staging"}
+    ):
+        allowed["Review again"].add("stop")
     if action not in allowed.get(status, set()):
         raise ValueError("This action is unavailable at the current review stage.")
     event = {

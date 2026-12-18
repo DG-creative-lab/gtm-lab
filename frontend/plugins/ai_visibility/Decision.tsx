@@ -371,7 +371,7 @@ export function Decision({
 }: {
   data: DecisionData;
   initial?: string;
-  refresh: (next?: DecisionData) => void;
+  refresh: (saved?: boolean) => Promise<DecisionData | null | undefined>;
   ask: () => void;
   compare: () => void;
 }) {
@@ -380,14 +380,18 @@ export function Decision({
     approval = [...history].reverse().find((h) => h.action === "approve");
   const draft = status === "Draft",
     running = status === "In staging",
-    approved = status === "Approved";
+    approved = status === "Approved",
+    staleActive =
+      status === "Review again" &&
+      (last?.status === "Approved" || last?.status === "In staging");
   const [choice, choose] = useState(initial);
   const [reviewer, review] = useState(""),
     [owner, assign] = useState(""),
     [reason, explain] = useState(""),
     [reference, refer] = useState("");
   const [busy, wait] = useState(false),
-    [error, fail] = useState("");
+    [error, fail] = useState(""),
+    [savedPending, setSavedPending] = useState(false);
   const [pairs, change] = useState<Pair[]>(
     () =>
       b?.protocol.schedule.map((s) => ({
@@ -408,6 +412,18 @@ export function Decision({
             : approval?.option),
     ) ?? b?.options[0];
   const result = status === "Measured" ? last?.result : null;
+  async function sync(saved: boolean) {
+    wait(true);
+    fail("");
+    try {
+      const current = await refresh(saved);
+      if (!current || current.revision === data.revision)
+        throw Error("The current decision could not be refreshed. Try again.");
+    } catch {
+      fail("The current decision could not be refreshed. Try again.");
+      wait(false);
+    }
+  }
   async function save(action: string, fields: object) {
     wait(true);
     fail("");
@@ -416,19 +432,32 @@ export function Decision({
         "/api/projects/" + data.project + "/decision",
         { action, revision: data.revision, ...fields },
       );
-      const next = await response.json();
-      if (!response.ok)
+      if (!response.ok) {
+        const next = await response.json();
         throw Error(
           typeof next.detail === "string"
             ? next.detail
             : "Check each field and paired result.",
         );
-      refresh(next);
+      }
+      setSavedPending(true);
+      await sync(true);
     } catch (e) {
       fail(e instanceof Error ? e.message : "Could not save this decision.");
       wait(false);
     }
   }
+  if (savedPending)
+    return (
+      <section className="competition decision" aria-live="polite">
+        <h1>Campaign decision</h1>
+        <p role="status">Decision saved. Refreshing the current status.</p>
+        {error && <p role="alert">{error}</p>}
+        <button disabled={busy} onClick={() => void sync(false)}>
+          Retry refresh
+        </button>
+      </section>
+    );
   return (
     <section className="competition decision">
       <div className="ciHead">
@@ -590,8 +619,10 @@ export function Decision({
             </>
           )}
           <label>
-            {running || approved
-              ? "Reason to stop"
+            {running || approved || staleActive
+              ? staleActive
+                ? "Reason to stop or reopen"
+                : "Reason to stop"
               : draft
                 ? "Decision rationale"
                 : "Reason to reopen"}
@@ -603,6 +634,14 @@ export function Decision({
             />
           </label>
           <div className="decisionActions">
+            {staleActive && (
+              <button
+                disabled={!reason.trim()}
+                onClick={() => save("stop", { reason })}
+              >
+                Stop staging
+              </button>
+            )}
             {draft && (
               <button
                 className="primary"
@@ -638,7 +677,7 @@ export function Decision({
           </div>
           {error && (
             <p role="alert">
-              {error} <button onClick={() => refresh()}>Reload</button>
+              {error} <button onClick={() => void refresh()}>Reload</button>
             </p>
           )}
         </fieldset>

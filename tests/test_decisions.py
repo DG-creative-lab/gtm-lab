@@ -201,6 +201,36 @@ def test_changed_evidence_invalidates_authority(client):
     assert act(client, stale, "reopen", reason="Read changed inputs").json()["status"] == "Draft"
 
 
+@pytest.mark.parametrize("start_staging", [False, True])
+def test_superseded_active_decision_can_be_stopped(client, start_staging):
+    approved = act(client, get(client), "approve", **APPROVAL).json()
+    previous = (
+        act(client, approved, "start", reference="Staging build").json()
+        if start_staging
+        else approved
+    )
+    merchant = client.get("/api/workspace").json()["merchant"]
+    assert (
+        client.post(
+            "/api/projects/grind/merchant",
+            json={
+                "revision": merchant["revision"],
+                "action": "observe",
+                "selection": {"grind": "House", "variant": "House Decaf"},
+            },
+        ).status_code
+        == 200
+    )
+    stale = get(client)
+    assert stale["status"] == "Review again"
+    assert act(client, previous, "stop", reason="Old revision").status_code == 409
+    stopped = act(client, stale, "stop", reason="Evidence changed; stop staging")
+    assert stopped.status_code == 200
+    assert stopped.json()["status"] == "Stopped"
+    assert stopped.json()["history"][-1]["reason"] == "Evidence changed; stop staging"
+    assert act(client, stopped.json(), "start", reference="Staging build").status_code == 409
+
+
 @pytest.mark.parametrize(
     ("key", "value", "verdict"),
     [

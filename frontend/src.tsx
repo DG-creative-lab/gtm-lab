@@ -1505,10 +1505,10 @@ function App() {
                       ? decisionChoice.option
                       : undefined
                   }
-                  refresh={(next) => {
-                    if (next && workspaceView.current.project === pid)
+                  refresh={async (saved) => {
+                    if (saved && workspaceView.current.project === pid)
                       chooseDecision(undefined);
-                    void refreshWorkspace(pid);
+                    return (await refreshWorkspace(pid))?.decision;
                   }}
                   ask={() => fresh(requests.review_campaign_decision)}
                   compare={() => go("Intervention impact")}

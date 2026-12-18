@@ -1,0 +1,84 @@
+"""Generate offline API snapshots for the decision browser regression."""
+
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from fastapi.testclient import TestClient
+
+from gtm_lab.adapters.models import offline
+from gtm_lab.adapters.sqlite import SQLiteStore
+from gtm_lab.bootstrap import default_plugin
+from gtm_lab.harness import Harness
+from gtm_lab.plugins.ai_visibility import intent
+from gtm_lab.server import create_app
+from gtm_lab.workspace.settings import SEED
+
+
+def main():
+    fixture = json.loads(intent.REFERENCE.read_text())
+    for row in fixture["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    intent.scan = lambda: fixture
+    with TemporaryDirectory() as directory:
+        store = SQLiteStore(Path(directory) / "workspace.db", seed=SEED)
+        with TestClient(
+            create_app(Harness(default_plugin(), store, offline)),
+            base_url="http://localhost",
+            headers={"origin": "http://localhost"},
+        ) as client:
+            before = client.get("/api/workspace").json()
+            saved = client.post(
+                "/api/projects/grind/merchant",
+                json={"action": "intent", "revision": before["merchant"]["revision"]},
+            )
+            assert saved.status_code == 200
+            draft = client.get("/api/workspace").json()
+            approved = client.post(
+                "/api/projects/grind/decision",
+                json={
+                    "action": "approve",
+                    "revision": draft["decision"]["revision"],
+                    "option": "url+priority",
+                    "reviewer": "Fixture reviewer",
+                    "owner": "Fixture owner",
+                    "reason": "Offline browser test",
+                    "scope": "staging",
+                },
+            )
+            assert approved.status_code == 200
+            approved_workspace = client.get("/api/workspace").json()
+            merchant = approved_workspace["merchant"]
+            observed = client.post(
+                "/api/projects/grind/merchant",
+                json={
+                    "action": "observe",
+                    "revision": merchant["revision"],
+                    "selection": {"grind": "House", "variant": "House Decaf"},
+                },
+            )
+            assert observed.status_code == 200
+            stale = client.get("/api/workspace").json()
+            stopped = client.post(
+                "/api/projects/grind/decision",
+                json={
+                    "action": "stop",
+                    "revision": stale["decision"]["revision"],
+                    "reason": "Offline stop",
+                },
+            )
+            assert stopped.status_code == 200
+            print(
+                json.dumps(
+                    {
+                        "draft": draft,
+                        "approved": approved_workspace,
+                        "stale": stale,
+                        "stopped": client.get("/api/workspace").json(),
+                    }
+                )
+            )
+
+
+if __name__ == "__main__":
+    main()

@@ -24,9 +24,9 @@ check-backend:
 	.venv/bin/pytest -q
 
 check-frontend:
-	cd frontend && ./node_modules/.bin/prettier --check index.html EvaluationHub.tsx Investigation.tsx Onboarding.tsx src.tsx campaign.ts workspace.ts plugins style.css landing.mjs landing.test.mjs storefront.mjs
-	cd frontend && node --test landing.test.mjs
+	cd frontend && ./node_modules/.bin/prettier --check index.html EvaluationHub.tsx Investigation.tsx Onboarding.tsx src.tsx campaign.ts workspace.ts plugins style.css landing.mjs landing.test.mjs storefront.mjs decision.test.mjs
 	$(MAKE) build
+	cd frontend && node --test landing.test.mjs decision.test.mjs
 
 smoke:
 	.venv/bin/ruff check tests/smoke_workspace.py
