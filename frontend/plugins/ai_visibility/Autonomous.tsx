@@ -22,6 +22,7 @@ type TraceProps = {
   report?: Report;
   decision?: () => void;
   show?: (id: string) => void;
+  showRecord?: (slot: string) => void;
 };
 type Counts = {
   surface: string;
@@ -37,6 +38,7 @@ export function AutonomousTrace({
   report,
   decision,
   show,
+  showRecord,
 }: TraceProps) {
   const final = data.plans.at(-1);
   const list = (ids: string[]) => ids.map((id) => tools[id] || id).join(" → ");
@@ -115,12 +117,21 @@ export function AutonomousTrace({
                       <p>{r.leading.signal}</p>
                       <p>{r.leading.rival}</p>
                       <p>{r.leading.stop}</p>
-                      {show &&
-                        r.leading.tasks.map((t) => (
-                          <button key={t} onClick={() => show(t)}>
-                            Open supporting answer · {t} →
+                      {showRecord &&
+                        r.leading.records?.map((record) => (
+                          <button
+                            key={record.slot}
+                            onClick={() => showRecord(record.slot)}
+                          >
+                            Open supporting answer · {record.task} →
                           </button>
                         ))}
+                      {!r.leading.records?.length && (
+                        <p>
+                          Run a new campaign review to link the supporting
+                          records.
+                        </p>
+                      )}
                     </>
                   )}
                 </details>

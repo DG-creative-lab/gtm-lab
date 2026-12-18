@@ -128,6 +128,7 @@ class CampaignMission:
                 data["leading"] = {
                     k: tests[0][k] for k in ("kind", "title", "tasks", "signal", "rival", "stop")
                 }
+                data["leading"]["records"] = tests[0].get("records", [])
         elif name == "review_campaign_decision":
             data.update({k: raw[k] for k in ("stage", "support", "next_action", "revision")})
         return data
@@ -181,15 +182,18 @@ class CampaignMission:
                 return report("Clarify the brief", gap)
         if self.missing or expected == "Ask":
             return None
-        if code == "operator" and decision and decision["stage"] not in {"Draft", "Unavailable"}:
-            return report(
-                "Staging · " + decision["stage"], decision["next_action"], stage=decision["stage"]
-            )
+        staging = (
+            {"stage": decision["stage"]}
+            if decision and decision["stage"] not in {"Draft", "Unavailable"}
+            else {}
+        )
         if stats and stats["incompatible"]:
             return (
                 report(
                     "Hold the change",
-                    "Investigate the incompatible endorsement before pursuing exposure.",
+                    "Investigate the incompatible endorsement before pursuing exposure."
+                    + (" Open the current decision to manage staging." if staging else ""),
+                    **staging,
                 )
                 if code == "hold"
                 else None
@@ -198,11 +202,16 @@ class CampaignMission:
             return (
                 report(
                     "Withhold the wording",
-                    copy["risk"] + " Verify the exact product before testing.",
+                    copy["risk"]
+                    + " Verify the exact product before testing."
+                    + (" Open the current decision to manage staging." if staging else ""),
+                    **staging,
                 )
                 if code == "hold"
                 else None
             )
+        if code == "operator" and staging:
+            return report("Staging · " + decision["stage"], decision["next_action"], **staging)
         if code == "research" and source and not source["sources"] and not source["documents"]:
             return report(
                 "Verify the product",

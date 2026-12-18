@@ -61,6 +61,7 @@ export type Report = {
     signal: string;
     title: string;
     tasks: string[];
+    records?: { task: string; slot: string }[];
     rival: string;
     stop: string;
   };

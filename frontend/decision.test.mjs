@@ -86,6 +86,50 @@ async function setup(t, initial, withReview = false) {
       },
     ];
   }
+  if (withReview === "autonomous" || withReview === "autonomous-legacy") {
+    const run = workspace.history[0];
+    const leading = {
+      title: "Check destination",
+      signal: "Shared page",
+      rival: "Alternative",
+      stop: "Stop if unsupported",
+      tasks: ["old-task"],
+      ...(withReview === "autonomous"
+        ? { records: [{ task: "old-task", slot: "field:qualifying" }] }
+        : {}),
+    };
+    run.result.report = {
+      title: "Hold the change",
+      answer: "Investigate the incompatible endorsement.",
+      owner: "Operator",
+      stage: "Review again",
+    };
+    run.result.autonomy = {
+      snapshot: "0123456789abcdef",
+      budget: 4,
+      shopper: "Shopper",
+      plans: [
+        {
+          remaining: ["propose_hypotheses"],
+          changed: false,
+          decision: "continue",
+          evidence: [],
+        },
+        {
+          remaining: [],
+          changed: false,
+          decision: "hold",
+          evidence: ["propose_hypotheses"],
+        },
+      ],
+    };
+    run.result.events = [
+      {
+        tool: "propose_hypotheses",
+        result: { title: "Hypothesis", answer: "Evidence", leading },
+      },
+    ];
+  }
   let blockRefresh = false;
   let lastAction;
   const server = createServer(async (req, res) => {
@@ -211,4 +255,39 @@ test("campaign evidence opens the exact saved record when a task is reused", asy
     await page.locator("details.rcArchive[open]").innerText(),
     /Qualifying saved answer/,
   );
+});
+
+test("autonomous trace opens the qualifying saved answer and retains staging access", async (t) => {
+  const { page } = await setup(t, "draft", "autonomous");
+  await page.getByRole("button", { name: "Open current decision" }).waitFor();
+  await page
+    .getByRole("button", { name: "Open supporting answer · old-task" })
+    .click();
+  await page.locator("details.rcArchive[open]").waitFor();
+  assert.match(
+    await page.locator("details.rcArchive[open]").innerText(),
+    /Qualifying saved answer/,
+  );
+  assert.match(page.url(), /response=field%3Aqualifying/);
+  await page.reload();
+  await page.locator("details.rcArchive[open]").waitFor();
+  assert.match(
+    await page.locator("details.rcArchive[open]").innerText(),
+    /Qualifying saved answer/,
+  );
+});
+
+test("old autonomous trace without record slots offers no incorrect link", async (t) => {
+  const { page } = await setup(t, "draft", "autonomous-legacy");
+  await page
+    .getByText("Run a new campaign review to link the supporting records.")
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Open supporting answer · old-task" })
+      .count(),
+    0,
+  );
+  await page.getByRole("button", { name: "Open current decision" }).click();
+  await page.getByRole("status").filter({ hasText: "Draft" }).waitFor();
 });

@@ -270,6 +270,7 @@ function Answer({
           report={a}
           decision={decision}
           show={show}
+          showRecord={showRecord}
         />
       )}
       <TurnChecks run={run} save={save} />

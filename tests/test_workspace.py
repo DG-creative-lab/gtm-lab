@@ -3418,3 +3418,84 @@ def test_interrupted_autonomous_retry_checks_evidence_and_claim(client, tmp_path
         == "retry_evidence_changed"
     )
     assert store.scoped("grind", thread).history()[0]["result"] is None
+
+
+def test_autonomous_model_surfaces_incompatible_evidence_before_staging(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    evidence = json.loads(intent.REFERENCE.read_text())
+    for row in evidence["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    monkeypatch.setattr(intent, "scan", lambda: evidence)
+    before = client.get("/api/workspace").json()
+    assert (
+        client.post(
+            "/api/projects/grind/merchant",
+            json={"action": "intent", "revision": before["merchant"]["revision"]},
+        ).status_code
+        == 200
+    )
+    workspace = client.get("/api/workspace").json()
+    assert workspace["decision"]["status"] == "Draft"
+    approved = client.post(
+        "/api/projects/grind/decision",
+        json={
+            "action": "approve",
+            "revision": workspace["decision"]["revision"],
+            "option": "url+priority",
+            "reviewer": "Reviewer",
+            "owner": "Shop",
+            "reason": "Fixture",
+            "scope": "staging",
+        },
+    )
+    assert approved.status_code == 200
+    slot = "UK-06"
+    capture = {
+        "slot": slot,
+        "prompt": workspace["plan"][slot]["prompt"],
+        "observed_at": "2026-01-12T09:00:00Z",
+        "setup": "Synthetic session",
+        "text": "Recommended an incompatible product",
+        "review": {
+            "label": "incompatible",
+            "note": "Wrong fit",
+            "source": "https://example.org/spec",
+        },
+    }
+    assert client.post("/api/review", json=capture).status_code == 200
+    moves = iter(
+        [
+            {"remaining": ["inspect_coverage"], "decision": "continue", "evidence": []},
+            {"remaining": ["review_campaign_decision"], "decision": "continue", "evidence": []},
+            {"remaining": [], "decision": "operator", "evidence": ["review_campaign_decision"]},
+        ]
+    )
+
+    def provider(route, *, key):
+        return FunctionModel(
+            lambda messages, info: ModelResponse(
+                parts=[ToolCallPart(info.output_tools[0].name, next(moves))]
+            )
+        )
+
+    monkeypatch.setattr("gtm_lab.server.live", provider)
+    thread = new(client)
+    path = f"/api/projects/grind/chats/{thread}/{uuid4()}"
+    reply = events(
+        client.post(
+            path,
+            headers={"Authorization": "Bearer sk-" + "x" * 30},
+            json={
+                "text": "Review the campaign",
+                "mode": "autonomous",
+                "route": "openai",
+                "case": "B",
+            },
+        )
+    )[-1]["result"]
+    assert reply["status"] == "complete"
+    assert reply["report"]["decision"] == "hold"
+    assert "incompatible" in reply["report"]["answer"]
+    assert reply["report"]["stage"] == "Review again"
+    assert "inspect_coverage" in reply["autonomy"]["plans"][-1]["evidence"]

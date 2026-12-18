@@ -165,7 +165,8 @@ def test_cannot_hide_seen_conflict_by_omitting_its_citation(tmp_path):
         finish("collect", "inspect_coverage", "next_capture"),
     )
     result = asyncio.run(execute(m, store, "x", model))
-    assert result["status"] == "incomplete" and "report" not in result
+    assert result["status"] == "complete" and result["report"]["decision"] == "hold"
+    assert "test_copy" in result["autonomy"]["plans"][-1]["evidence"]
 
 
 def test_scope_fencing_and_replay_do_not_repeat_provider_calls(tmp_path):
