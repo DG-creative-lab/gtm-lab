@@ -99,10 +99,13 @@ def observation(answer, row):
     )
     rank = first[0]["rank"] if first else None
     blend = identity(*first) if first else None
-    if rank and any(p["target"] and p["rank"] is None for p, _ in items):
+    if rank and rank > 1:
+        unranked = [(p, m) for p, m in items if p["target"] and p["rank"] is None]
         occupied = {p["rank"] for p, _ in items}
-        if any(position not in occupied for position in range(1, rank)):
-            rank, blend = None, UNRESOLVED_BLEND
+        if unranked and any(position not in occupied for position in range(1, rank)):
+            rank = None
+            if any(identity(*item) != blend for item in unranked):
+                blend = UNRESOLVED_BLEND
     return {
         "slot": answer["slot"],
         "rank": rank,
@@ -195,7 +198,7 @@ def describe(surface, pairs):
         test = "Resolve the missing positions or collect fresh matched pairs before comparing the shortlist."
     elif change and change[0] > blend_n / 2:
         count, a, b = change
-        signal = f"The first Grind offer moved from {a} to {b} in {count}/{blend_n} pairs."
+        signal = f"The first Grind blend moved from {a} to {b} in {count}/{blend_n} pairs."
         test = f"Test whether {b} leads after dinner on new days. Compare verified roast and intensity descriptions while holding the offer fixed."
     elif before["shortlist"] != after["shortlist"]:
         signal = f"Grind reached the top three in {before['shortlist']} → {after['shortlist']} of {top_n} answers."

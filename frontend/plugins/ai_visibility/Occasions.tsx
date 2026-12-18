@@ -35,8 +35,12 @@ function Outcome({ item: r }: { item: Case }) {
   let position = "Grind outside top three";
   if (r.top_three === null) position = "Grind position unresolved";
   else if (r.rank) position = r.blend + " at #" + r.rank;
-  else if (r.top_three === true)
-    position = "Grind in top three · First blend unresolved";
+  else if (r.top_three === true) {
+    position =
+      r.blend && r.blend !== "Grind unresolved"
+        ? r.blend + " · First position unresolved"
+        : "Grind in top three · First blend unresolved";
+  }
   return (
     <div>
       <strong>{r.pick}</strong>

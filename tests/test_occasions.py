@@ -138,11 +138,17 @@ def test_mixed_ranked_and_unranked_recommendations(rank, unranked, top_three, ro
 
 
 @pytest.mark.parametrize(
-    ("house_rank", "rival_rank", "unranked_rounds", "unresolved"),
-    [(2, None, 4, 4), (2, None, 2, 2), (1, None, 4, 0), (2, 1, 4, 0)],
+    ("house_rank", "rival_rank", "unranked", "unranked_rounds", "unknown_rank", "unknown_blend"),
+    [
+        (2, None, "Dark", 4, 4, 4),
+        (2, None, "Dark", 2, 2, 2),
+        (1, None, "Dark", 4, 0, 0),
+        (2, 1, "Dark", 4, 0, 0),
+        (2, None, "House", 4, 4, 0),
+    ],
 )
 def test_occasion_blend_switch_only_compares_resolved_first_blends(
-    house_rank, rival_rank, unranked_rounds, unresolved
+    house_rank, rival_rank, unranked, unranked_rounds, unknown_rank, unknown_blend
 ):
     study, rows = child()
     house = "Grind House Decaf 10 pods"
@@ -156,7 +162,14 @@ def test_occasion_blend_switch_only_compares_resolved_first_blends(
         else:
             first.update(quote=house, rank=house_rank)
             if row["repeat"] <= unranked_rounds:
-                row["matches"].append({**first, "quote": dark, "rank": None, "pick": False})
+                row["matches"].append(
+                    {
+                        **first,
+                        "quote": f"Grind {unranked} Decaf capsules",
+                        "rank": None,
+                        "pick": False,
+                    }
+                )
             if rival_rank:
                 row["matches"].append(
                     {**first, "quote": "Torrié Decaf 10 pods", "rank": rival_rank, "pick": False}
@@ -171,15 +184,13 @@ def test_occasion_blend_switch_only_compares_resolved_first_blends(
         neutral = pair["neutral"]
         assert neutral["top_three"] is True
         assert neutral["pick"] == "Grind House"
-        if pair["round"] <= unresolved:
-            assert neutral["rank"] is None
-            assert neutral["blend"] == "Grind unresolved"
-        else:
-            assert neutral["rank"] == house_rank
-            assert neutral["blend"] == "Grind House"
-    if unresolved:
-        assert f"excluded {unresolved} of 4" in occasion["signal"]
-    resolved = 4 - unresolved
+        assert neutral["rank"] == (None if pair["round"] <= unknown_rank else house_rank)
+        assert neutral["blend"] == (
+            "Grind unresolved" if pair["round"] <= unknown_blend else "Grind House"
+        )
+    if unknown_blend:
+        assert f"excluded {unknown_blend} of 4" in occasion["signal"]
+    resolved = 4 - unknown_blend
     if resolved:
         assert (
             f"moved from Grind House to Grind Dark in {resolved}/{resolved}" in occasion["signal"]
