@@ -9,6 +9,17 @@ type Plan = {
   evidence: string[];
 };
 export const researchLabels: Record<string, string> = {
+  saved_safety: "Saved safety evidence",
+  saved_scope: "Saved brief",
+  saved_fit: "Saved shopper fit",
+  saved_claims: "Saved product claims",
+  saved_identity: "Saved retail records",
+  saved_baseline: "Saved shopper baseline",
+  saved_schedule: "Saved platform coverage",
+  saved_uncertain: "Saved ambiguous response",
+  saved_diagnosis: "Saved shortlist analysis",
+  saved_destination: "Saved destination check",
+  saved_feed: "Saved feed status",
   scope_audit: "Campaign scope",
   answer_audit: "Shopper evidence",
   source_audit: "Product evidence",
@@ -72,13 +83,15 @@ export function AutonomousTrace({
     <section className="campaignPath" aria-label="Autonomous campaign">
       <div className="evalMeta">
         <span>
-          {data.mode === "objectives"
-            ? "RESEARCH OBJECTIVES"
-            : data.mode === "selection"
-              ? "RETAIL SOURCE SELECTION"
-              : data.mode === "research"
-                ? "PUBLIC PRODUCT RESEARCH"
-                : "AUTONOMOUS CAMPAIGN"}
+          {data.mode === "programme"
+            ? "COMBINED RESEARCH"
+            : data.mode === "objectives"
+              ? "RESEARCH OBJECTIVES"
+              : data.mode === "selection"
+                ? "RETAIL SOURCE SELECTION"
+                : data.mode === "research"
+                  ? "PUBLIC PRODUCT RESEARCH"
+                  : "AUTONOMOUS CAMPAIGN"}
         </span>
         <span>
           {events.length} of {data.budget} checks · {changes} plan{" "}

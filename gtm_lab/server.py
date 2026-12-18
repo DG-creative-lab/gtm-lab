@@ -10,6 +10,7 @@ from uuid import UUID
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from gtm_lab.adapters.google_answers import sample
@@ -18,7 +19,7 @@ from gtm_lab.adapters.sqlite import Conflict, RetryEvidenceChanged
 from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
-from gtm_lab.harness.planner import execute, planning_request
+from gtm_lab.harness.planner import Rejected, execute, planning_request
 from gtm_lab.harness.ports import Question
 from gtm_lab.plugins.ai_visibility import (
     collection,
@@ -27,6 +28,7 @@ from gtm_lab.plugins.ai_visibility import (
     intent,
     merchant,
     objectives,
+    programme,
     research,
     source_selection,
 )
@@ -58,7 +60,9 @@ class AnswerReview(Value):
 
 
 class Turn(Question):
-    mode: Literal["chat", "autonomous", "research", "selection", "objectives"] = "chat"
+    mode: Literal["chat", "autonomous", "research", "selection", "objectives", "programme"] = "chat"
+    agenda_id: UUID | None = None
+    page_limit: int | None = Field(default=None, strict=True, ge=0, le=4)
     route: Literal["offline", "personal", "openai", "openrouter"] = "offline"
     retry: bool = False
 
@@ -128,6 +132,7 @@ def create_app(harness, *, personal=False):
             **plugin.overview(entries),
             "objectives": {
                 "question": objectives.QUESTION,
+                "programme": programme.QUESTION,
                 "snapshot": objectives.snapshot(plugin.study, entries),
             },
             "research": research.QUESTION
@@ -319,6 +324,31 @@ def create_app(harness, *, personal=False):
                 raise HTTPException(
                     422, "Review a unique UK Grind House Decaf ten-pack barcode first."
                 )
+        if turn.mode == "programme":
+            if turn.agenda_id is None or turn.page_limit is None:
+                raise HTTPException(422, "Choose a saved agenda and a public page limit.")
+            programme_request = planning_request(
+                plugin,
+                question,
+                model,
+                route=turn.route,
+                mode="programme",
+                installed=programme.SKILLS,
+            )
+            programme_request["scope"] = {"parent": str(turn.agenda_id), "pages": turn.page_limit}
+            replay = view.completed(str(operation), programme_request, retry=turn.retry)
+            if replay is None:
+                parent = view.follow_up_result(str(turn.agenda_id))
+                if not parent:
+                    raise Conflict("Choose a current research agenda in this chat.")
+                try:
+                    programme.Programme(plugin, question, view.captures(), parent, turn.page_limit)
+                except ValueError as exc:
+                    raise Conflict(
+                        "Refresh the research priorities and check the requested budget."
+                    ) from exc
+        elif turn.agenda_id is not None or turn.page_limit is not None:
+            raise HTTPException(422, "A research budget requires a combined investigation.")
         updates = asyncio.Queue()
 
         async def run():
@@ -327,7 +357,41 @@ def create_app(harness, *, personal=False):
                     if replay is not None:
                         answer = replay
                     elif turn.mode != "chat":
-                        if turn.mode == "objectives":
+                        if turn.mode == "programme":
+                            parent = claimed.follow_up_result(str(turn.agenda_id))
+                            if not parent:
+                                raise Conflict("Choose a current research agenda in this chat.")
+                            current_spec, current_plugin = setup(claimed)
+                            if not current_spec["active"]:
+                                raise Conflict("Activate AI Visibility in this project first.")
+                            try:
+                                mission = programme.Programme(
+                                    current_plugin,
+                                    question,
+                                    claimed.captures(),
+                                    parent,
+                                    turn.page_limit,
+                                )
+                            except ValueError as exc:
+                                raise Conflict(
+                                    "Refresh the research priorities before continuing."
+                                ) from exc
+
+                            def guard_public_read():
+                                latest_spec, latest_plugin = setup(claimed)
+                                latest_parent = claimed.follow_up_result(str(turn.agenda_id))
+                                if (
+                                    not latest_spec["active"]
+                                    or latest_parent != parent
+                                    or objectives.snapshot(latest_plugin.study, claimed.captures())
+                                    != mission.snapshot
+                                ):
+                                    raise Rejected(
+                                        "Project evidence or the saved agenda changed. Refresh research priorities before further public reads."
+                                    )
+
+                            mission.guard_public_read = guard_public_read
+                        elif turn.mode == "objectives":
                             mission = objectives.ObjectiveMission(
                                 plugin, question, claimed.captures()
                             )

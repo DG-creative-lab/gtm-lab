@@ -49,7 +49,9 @@ After dependencies are installed, run `make check` and then `make smoke` locally
 
 ### Try the Grind campaign
 
-Start with **Prioritise research questions** in a new chat or **Brief**. Choose a shopper and send the draft to turn the brief into [ranked research objectives](docs/research-objectives.md). Inspect the evidence behind each question, what would resolve it and which checks can proceed. The plan uses saved evidence only. A retailer or product-link check opens as a separate draft.
+Start with **Prioritise research questions** in a new chat or **Brief**. Choose a shopper and send the draft to turn the brief into [ranked research objectives](docs/research-objectives.md). Inspect the evidence behind each question, what would resolve it and which checks can proceed. The plan uses saved evidence only. Individual checks open as separate drafts.
+
+Choose **Prepare combined run** on a current plan to [investigate multiple questions together](docs/multi-objective-research.md). The follow-up defaults to saved evidence. Up to four checks are shared across all ready questions. A public page allowance lets even the local planner contact eligible sites when you send.
 
 Choose **Plan and run campaign checks** in a new chat or in **Brief**. Select the shopper and model, then send the request. [Autonomous planning](docs/autonomous-campaigns.md) executes one read at a time and shows how the remaining plan changes. Offline mode uses a local policy. Live mode uses the selected provider. This mode applies to one turn.
 
@@ -149,6 +151,7 @@ The reviewer decides which methods to reinforce. The system never promotes a gen
 
 | In the local demo | What to inspect |
 | --- | --- |
+| [Combined research](http://127.0.0.1:8774/?evaluation=programme) | [Grind ten-pack](docs/multi-objective-research.md) showing how a blocked listing and a link mismatch changed the plan twice |
 | [Research objectives](http://127.0.0.1:8774/?evaluation=objectives) | [Fictional campaign](docs/research-objectives.md) showing a rejected first attempt and a separate diagnostic with four ranked questions |
 | [Source selection](http://127.0.0.1:8774/?evaluation=selection) | [Retail barcode trial](docs/source-selection.md) with the model’s source choices and five local scenarios |
 | [Live research](http://127.0.0.1:8774/?evaluation=research) | [Grind ten-pack trial](docs/autonomous-research.md) showing how a conflicting buy link changed the agent’s plan |
@@ -173,7 +176,7 @@ The [Python application](gtm_lab/server.py) serves a React frontend and stores p
 - **Personal** — `make run` serves the [personal workspace](http://127.0.0.1:8773/) on port 8773. With an owner-only, Git-ignored `.env.local` containing `OPENAI_API_KEY`, live chat can be selected by default and use the owner’s credits. The database is `.local/workspace.sqlite` or the existing `.local/grind.sqlite` on older installations.
 - **Privacy** — Keep both servers private. Anyone with access to a running instance can read stored chats and use enabled connections. Close the personal server before handing over the machine. Keep client data, keys, raw captures and provider exports out of Git.
 
-[Live analysis](gtm_lab/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. In ordinary chat the provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. The research objective planner sends the question, selected brief fields and shopper, tool guidance, remaining plan and summaries of evidence gaps. Autonomous planning sends the question, selected brief and shopper, tool guidance, requested evidence summaries and remaining plan without prior chat turns. Live product research sends the question, fixed shopper goal and SKU, tool guidance, plan and extracted public facts. Source selection sends the question, UK shopper goal, reviewed barcode, eligible public listing URLs and review status, tool guidance, plan and extracted facts. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
+[Live analysis](gtm_lab/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. In ordinary chat the provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. The research objective planner sends the question, selected brief fields and shopper, tool guidance, remaining plan and summaries of evidence gaps. Combined research sends the turn text, ready questions, shopper label, tool guidance, plan and compact findings. Autonomous planning sends the question, selected brief and shopper, tool guidance, requested evidence summaries and remaining plan without prior chat turns. Live product research sends the question, fixed shopper goal and SKU, tool guidance, plan and extracted public facts. Source selection sends the question, UK shopper goal, reviewed barcode, eligible public listing URLs and review status, tool guidance, plan and extracted facts. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
 
 ### Command line
 

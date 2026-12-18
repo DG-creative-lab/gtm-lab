@@ -13,7 +13,7 @@ The bundled brief asks whether Grind should ask Ocado to clarify machine compati
 | 3 | Does the recommended link select Decaf? The saved HTML buy targets differ. | [Check the links](autonomous-research.md) and verify the visible blend in an authorised browser test before proposing an edit. |
 | 4 | Does the merchant export describe the intended variant? No export is supplied. | Compare current feed fields in [Merchant readiness](http://127.0.0.1:8774/?merchant=1). |
 
-These priorities represent the initial project snapshot. A different shopper, explicit research focus or new evidence can change them. A ready question can be investigated independently. A waiting question lists its prerequisites. Follow-up buttons open a record or prepare a draft. Sending a separate live research draft can contact public sites, even with the local planner.
+These priorities represent the initial project snapshot. A different shopper, explicit research focus or new evidence can change them. A ready question can be investigated independently. **Prepare combined run** opens a [shared investigation](multi-objective-research.md) across ready questions. A waiting question lists its prerequisites. Follow-up buttons open a record or prepare a draft. Sending a separate live research draft can contact public sites, even with the local planner.
 
 ## Where the decisions come from
 

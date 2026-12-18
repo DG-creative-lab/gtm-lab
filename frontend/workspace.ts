@@ -55,6 +55,7 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  programme?: import("./plugins/ai_visibility/Programme").ProgrammeData;
   agenda?: import("./plugins/ai_visibility/Objectives").Priority[];
   goal?: string;
   catalogue?: string;
@@ -164,7 +165,7 @@ export type Run = {
   };
 };
 export type Workspace = {
-  objectives: { question: string; snapshot: string };
+  objectives: { programme: string; question: string; snapshot: string };
   research?: string | null;
   decision: import("./plugins/ai_visibility/Decision").DecisionData | null;
   interventions: import("./plugins/ai_visibility/Interventions").Impact | null;

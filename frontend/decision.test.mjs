@@ -26,6 +26,7 @@ const snapshots = JSON.parse(
 
 async function setup(t, initial, withReview = false) {
   let workspace = structuredClone(snapshots[initial]);
+  if (withReview === "objectives-fernwick") workspace.chats[0].id = "fixture";
   if (withReview && withReview !== "objectives-fernwick") {
     workspace.entries = [
       {
@@ -461,6 +462,114 @@ for (const { kind, question, slot, saved } of [
         await page.getByLabel("Answer", { exact: true }).inputValue(),
         "Example response",
       );
+    }
+  });
+}
+
+test("interrupted combined research restores its scope and retries the same operation", async (t) => {
+  const { page } = await setup(t, "fernwick-baseline", "objectives-fernwick");
+  const attempts = [];
+  await page.route("**/api/projects/*/chats/*/*", async (route) => {
+    attempts.push({
+      url: route.request().url(),
+      body: route.request().postDataJSON(),
+    });
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+  });
+  await page.getByRole("button", { name: "Prepare combined run" }).click();
+  await page.getByText(/Combined research.*4 checks total/).waitFor();
+  const draft = await page.getByLabel("Message", { exact: true }).inputValue();
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("alert").filter({ hasText: "Request failed" }).waitFor();
+  assert.equal(attempts[0].body.mode, "programme");
+  assert.equal(attempts[0].body.page_limit, 0);
+  assert.ok(attempts[0].body.agenda_id);
+  await page
+    .getByRole("button", { name: "Project brief", exact: true })
+    .click();
+  await page.locator("button.chatlink").filter({ hasText: "Research" }).click();
+  await page.getByText(/Combined research.*4 checks total/).waitFor();
+  assert.equal(
+    await page.getByLabel("Message", { exact: true }).inputValue(),
+    draft,
+  );
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("alert").filter({ hasText: "Request failed" }).waitFor();
+  assert.equal(attempts[1].url, attempts[0].url);
+  assert.equal(attempts[1].body.retry, true);
+  assert.equal(attempts[1].body.agenda_id, attempts[0].body.agenda_id);
+  assert.equal(attempts[1].body.page_limit, attempts[0].body.page_limit);
+});
+
+test("stale combined report labels historical findings and hides next steps", async (t) => {
+  const { page } = await setup(
+    t,
+    "fernwick-programme-stale",
+    "objectives-fernwick",
+  );
+  const report = page.getByRole("region", { name: "Combined research report" });
+  await report.getByText(/findings are historical/).waitFor();
+  const article = page.locator("article").filter({ has: report });
+  assert.equal(
+    await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+    true,
+  );
+  assert.equal(await report.getByText("Next step", { exact: true }).count(), 0);
+  await report.getByRole("button", { name: "Refresh priorities" }).click();
+  await page.getByText(/Research objectives.*4 checks/).waitFor();
+});
+
+test("current combined report keeps its next steps", async (t) => {
+  const { page } = await setup(
+    t,
+    "fernwick-programme-fresh",
+    "objectives-fernwick",
+  );
+  const report = page.getByRole("region", { name: "Combined research report" });
+  await report.waitFor();
+  assert.equal(await report.getByText(/findings are historical/).count(), 0);
+  assert.ok((await report.getByText("Next step", { exact: true }).count()) > 0);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const article = page.locator("article").filter({ has: report });
+  const copy = article.getByRole("button", { name: "Copy answer" });
+  assert.equal(await copy.isEnabled(), true);
+  await copy.click();
+  assert.match(
+    await page.evaluate(() => navigator.clipboard.readText()),
+    /Investigated/,
+  );
+});
+
+for (const { kind, stale } of [
+  { kind: "programme-revised", stale: true },
+  { kind: "programme-restored", stale: false },
+]) {
+  test(`combined report reflects ${kind} agenda status`, async (t) => {
+    const { page } = await setup(t, `fernwick-${kind}`, "objectives-fernwick");
+    const report = page.getByRole("region", {
+      name: "Combined research report",
+    });
+    await report.waitFor();
+    const article = page.locator("article").filter({ has: report });
+    assert.equal(
+      await report.getByText(/findings are historical/).count(),
+      stale ? 1 : 0,
+    );
+    assert.equal(
+      (await report.getByText("Next step", { exact: true }).count()) > 0,
+      !stale,
+    );
+    assert.equal(
+      await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+      stale,
+    );
+    if (stale) {
+      await report.getByRole("button", { name: "Refresh priorities" }).click();
+      await page.getByText(/Research objectives.*4 checks/).waitFor();
     }
   });
 }
