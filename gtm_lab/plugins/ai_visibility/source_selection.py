@@ -16,7 +16,7 @@ from gtm_lab.harness.skills import Skill, index_skills
 
 from . import identity, research, uk_scan
 from .decisions import digest
-from .retail.public_product import objects
+from .retail.shelves import objects
 
 DIRECTORY = uk_scan.INDEXES[1]
 RETAILERS = {"www.waitrose.com": "Waitrose", "www.ocado.com": "Ocado", "peeko.co.uk": "Peeko"}

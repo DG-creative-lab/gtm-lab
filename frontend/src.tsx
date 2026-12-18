@@ -526,7 +526,8 @@ function App() {
     setDraft(failed?.request.text || text);
     setAdaptive(
       failed
-        ? failed.request.mode === "research" || failed.request.mode === "selection"
+        ? failed.request.mode === "research" ||
+          failed.request.mode === "selection"
           ? failed.request.mode
           : failed.request.mode === "autonomous"
         : plan,
@@ -677,7 +678,8 @@ function App() {
       const failed = saved ? undefined : stored;
       setDraft(failed?.request.text || "");
       setAdaptive(
-        failed?.request.mode === "research" || failed?.request.mode === "selection"
+        failed?.request.mode === "research" ||
+          failed?.request.mode === "selection"
           ? failed.request.mode
           : failed?.request.mode === "autonomous",
       );
@@ -786,7 +788,9 @@ function App() {
       mode:
         adaptive === "research" || adaptive === "selection"
           ? adaptive
-          : adaptive ? "autonomous" : "chat",
+          : adaptive
+            ? "autonomous"
+            : "chat",
     };
     const key = chatKey(pid, thread);
     const retry = failedQuestions.current.get(key);

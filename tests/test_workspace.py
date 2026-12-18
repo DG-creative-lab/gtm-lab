@@ -3806,3 +3806,57 @@ def test_source_selection_is_explicit_scoped_and_idempotent(client, monkeypatch)
         client.post(f"/api/projects/{other}/chats/{chat}/{uuid4()}", json=data).status_code == 422
     )
     assert len(calls) == 3
+
+
+def test_selection_retry_uses_claim_and_detects_changed_board(client, tmp_path, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import source_selection
+
+    calls = []
+
+    def blocked(url):
+        calls.append(url)
+        raise OSError("Synthetic blocked page")
+
+    monkeypatch.setattr(source_selection.uk_scan, "fetch", blocked)
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"text": source_selection.QUESTION, "mode": "selection", "route": "offline"}
+    first = events(client.post(path, json=turn))[-1]["result"]
+    assert first["status"] == "complete" and len(calls) == 3
+    assert events(client.post(path, json={**turn, "retry": True})) == [{"result": first}]
+    assert len(calls) == 3
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    with store.scoped("grind", thread).claim_turn():
+        assert (
+            "already in progress"
+            in events(client.post(path, json={**turn, "retry": True}))[-1]["error"]
+        )
+    assert (
+        "different input"
+        in events(client.post(path, json={**turn, "mode": "research", "retry": True}))[-1]["error"]
+    )
+    resumed = events(client.post(path, json={**turn, "retry": True}))[-1]["result"]
+    assert resumed["status"] == "complete" and resumed["autonomy"]["mode"] == "selection"
+    assert len(calls) == 6
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    board = client.get("/api/workspace").json()["discovery"]
+    assert (
+        client.post(
+            "/api/projects/grind/discovery",
+            json={
+                "action": "add",
+                "revision": board["revision"],
+                "urls": ["https://example.org/decaf-pods"],
+            },
+        ).status_code
+        == 200
+    )
+    assert (
+        events(client.post(path, json={**turn, "retry": True}))[-1]["code"]
+        == "retry_evidence_changed"
+    )
+    assert len(calls) == 6
