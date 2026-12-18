@@ -21,6 +21,46 @@ from .retail.shelves import objects
 
 DIRECTORY = uk_scan.INDEXES[1]
 RETAILERS = {"www.waitrose.com": "Waitrose", "www.ocado.com": "Ocado", "peeko.co.uk": "Peeko"}
+PACK_NUMBERS = {
+    name: number
+    for number, name in enumerate(
+        (
+            "zero",
+            "one",
+            "two",
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten",
+            "eleven",
+            "twelve",
+            "thirteen",
+            "fourteen",
+            "fifteen",
+            "sixteen",
+            "seventeen",
+            "eighteen",
+            "nineteen",
+            "twenty",
+        )
+    )
+}
+PACK_NUMBERS.update(
+    {
+        "thirty": 30,
+        "forty": 40,
+        "fifty": 50,
+        "sixty": 60,
+        "seventy": 70,
+        "eighty": 80,
+        "ninety": 90,
+        "hundred": 100,
+    }
+)
 QUESTION = "Can two UK retailer sites corroborate the same Grind House Decaf ten-pack barcode today? Choose which sources to investigate and stop when there is enough evidence for an identity review."
 SKILLS = index_skills(
     Path(__file__).parent / "skills",
@@ -125,7 +165,8 @@ def classify(doc, url, gtin, reviewed):
             quantity,
         )
         sizes, bundle = merchant_pages.pack_evidence(quantity)
-        sizes.update(int(count) for count in re.findall(r"\b(?:pack|box) of (\d{1,4})\b", text))
+        counts = re.findall(r"\b(?:pack|box) of (\d{1,4}|" + "|".join(PACK_NUMBERS) + r")\b", text)
+        sizes.update(int(count) if count.isdigit() else PACK_NUMBERS[count] for count in counts)
         if (
             re.search(r"\bdark\b", text)
             or bundle

@@ -287,6 +287,9 @@ def test_four_read_limit_including_directory_and_no_imputed_match():
     [
         "Grind House Decaf 2 boxes of 10 pods",
         "Grind House Decaf 10 pods pack of 2",
+        "Grind House Decaf 10 pods pack of two",
+        "Grind House Decaf pods box of twenty",
+        "Grind House Decaf pods pack of twelve",
         "Grind House Decaf pods box of 20",
         "Grind House Decaf 2 × 10 pods",
         "Grind House Decaf Two 10-pod boxes",
@@ -306,6 +309,8 @@ def test_contradictory_barcode_never_corroborates(name):
     "name",
     [
         "Grind House Decaf 10 eco pods",
+        "Grind House Decaf pods pack of ten",
+        "Grind House Decaf pods box of ten",
         "Grind House Decaf ten pods",
         "Grind House Decaf 1 × 10 pods",
         "Grind House Decaf 10 pods not caffeinated",
