@@ -1,0 +1,156 @@
+.sf {
+  container-type: inline-size;
+}
+.sfGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px;
+  margin: 24px 0;
+}
+.sfSettings {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+.sf fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.sf legend,
+.sfSettings label {
+  font-size: 14px;
+  font-weight: 550;
+  padding: 0;
+}
+.sf fieldset div {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  margin-top: 6px;
+}
+.sf fieldset button {
+  flex: auto;
+  padding: 7px 4px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.sf fieldset [aria-pressed="true"],
+.sf .ciTable [aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--em);
+  font-weight: 600;
+}
+.sf select {
+  display: block;
+  width: 100%;
+  color: var(--fg);
+  background: var(--nav);
+  border-radius: 10px;
+  padding: 9px;
+  margin-top: 6px;
+  border: 1px solid var(--edge);
+}
+.sf .sfSettings details {
+  margin: 0;
+}
+.sf details label {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-weight: 400;
+  margin: 12px 0;
+  cursor: pointer;
+}
+.sf details input {
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.sfPreview {
+  padding: 16px 18px 18px;
+  border: 1px solid var(--edge);
+  background: var(--nav);
+  border-radius: 16px;
+}
+.sfProduct {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.sfProduct .sfPod {
+  width: 29%;
+  height: auto;
+  max-width: 96px;
+}
+.sfProduct strong {
+  display: block;
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+.sfProduct small {
+  letter-spacing: 0.06em;
+  font-size: 11px;
+  color: var(--quiet);
+}
+.sfProduct span,
+.sfPreview dl,
+.sf .sfPreview p,
+.sfNote {
+  font-size: 13px;
+}
+.sfPreview dl {
+  margin: 14px 0;
+}
+.sfPreview dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.sfPreview dt,
+.sfPreview dd small {
+  color: var(--quiet);
+}
+.sfPreview dd {
+  margin: 0;
+  text-align: right;
+}
+.sfPreview dd small {
+  display: block;
+}
+.sfNote {
+  display: block;
+  font-weight: 550;
+  color: var(--em);
+}
+.sf .ciTable button {
+  justify-content: center;
+  padding: 6px 3px;
+  width: 100%;
+  font-size: 13px;
+  border: 1px solid var(--edge);
+}
+.sf .ciTable th,
+.sf .ciTable td {
+  vertical-align: middle;
+}
+@container (max-width:615px) {
+  .sfGrid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .sf .ciTable td,
+  .sf .ciTable th {
+    padding: 8px 3px;
+    font-size: 12px;
+  }
+  .sf .ciTable button {
+    font-size: 12px;
+  }
+  .sf .ciTable th:first-child {
+    width: 25%;
+  }
+}

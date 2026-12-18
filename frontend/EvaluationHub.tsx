@@ -1,3 +1,4 @@
+import { Storefront } from "./plugins/ai_visibility/Storefront";
 import { LandingStudy } from "./plugins/ai_visibility/LandingStudy";
 import { HypothesisStudy } from "./plugins/ai_visibility/HypothesisStudy";
 import { ReconciliationStudy } from "./plugins/ai_visibility/ReconciliationStudy";
@@ -151,6 +152,7 @@ export function EvaluationHub({
           ["project", "Project runs"],
           ["hypotheses", "Hypothesis design"],
           ["landing", "Landing experiment"],
+          ["storefront", "Storefront simulation"],
           ["reconciliation", "Reconciliation"],
           ["feedback", "Lesson test"],
           ["challenge", "Terra challenges"],
@@ -161,8 +163,10 @@ export function EvaluationHub({
           </button>
         ))}
       </div>
-      {view === "landing" ? (
-        <LandingStudy />
+      {view === "storefront" ? (
+        <Storefront />
+      ) : view === "landing" ? (
+        <LandingStudy simulate={() => choose("storefront")} />
       ) : view === "hypotheses" ? (
         <HypothesisStudy />
       ) : view === "reconciliation" ? (

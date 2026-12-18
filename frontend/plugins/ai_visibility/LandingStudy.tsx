@@ -135,7 +135,7 @@ export function LandingEvidence({ result: r }: { result: LandingResult }) {
   );
 }
 
-export function LandingStudy() {
+export function LandingStudy({ simulate }: { simulate: () => void }) {
   const [result, set] = useState<LandingResult>(),
     [error, fail] = useState(false);
   useEffect(() => {
@@ -168,6 +168,9 @@ export function LandingStudy() {
         at three and five seconds.
       </p>
       <LandingEvidence result={result} />
+      <button className="openStudy" onClick={simulate}>
+        Compare the simulated storefront rules →
+      </button>
       <h3>What changed after this run</h3>
       <p>
         Version 1 attempted all eight visits. Version 2 stops on the first

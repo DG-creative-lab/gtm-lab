@@ -21,6 +21,11 @@ def route(study, question, observations, previous=None):
         )
     ):
         path = ["propose_hypotheses"]
+    elif re.search(
+        r"(?:simulat\w*|model|what if).*?(?:storefront|decaf link|blend select)|(?:storefront|blend selection|decaf link).*?(?:simulat\w*|saved (?:blend|preference)|counterfactual)",
+        q,
+    ):
+        path = ["simulate_storefront"]
     elif compare and (
         re.search(r"\b(?:retrieval|candidate|panel) coverage\b", q)
         or (

@@ -32,6 +32,8 @@ The [browser driver](../frontend/landing.mjs) reads the visible blend label and 
 
 Only the last two cases lower the priority of this project’s matching landing test. Any access restriction pauses further collection. Browser routing limits resources to the assigned document and selected static assets. Scripts, consent state, caching, network location and variant display can differ from a shopper’s browser. The checks cover specific product copy markers, not all page content. This small diagnostic cannot measure visibility lift or sales. A separate approved experiment would need its own sample size, outcome and decision rule.
 
+The [local storefront simulation](storefront-simulation.md) explores three alternative explanations using synthetic saved preferences. It leaves the result of this experiment inconclusive.
+
 ## Project workflow
 
 Open the landing hypothesis, choose **Review landing experiment**, then review the protocol in Merchant readiness. The operator starts the run. The agent may read it using `inspect_merchant_readiness`. Ask **“What did the controlled landing experiment show?”** A new project starts without this result. The latest completed project run replaces the previous result. Export merchant evidence before replacing it or refreshing the product pages. A failed launch leaves saved evidence intact.

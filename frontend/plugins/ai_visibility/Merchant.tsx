@@ -76,11 +76,15 @@ export function Merchant({
   project,
   saved,
   ask,
+  simulate,
+  discuss,
 }: {
   data: MerchantData;
   project?: string;
   saved?: (next: MerchantData) => void;
   ask?: () => void;
+  simulate?: () => void;
+  discuss?: () => void;
 }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -248,6 +252,23 @@ export function Merchant({
             </button>
           </div>
         </details>
+      )}
+      {simulate && (
+        <>
+          <h3>Storefront simulation</h3>
+          <p className="sub">
+            Explore a Decaf link with and without a saved preference. These
+            local checks stay separate from project evidence.
+          </p>
+          <div className="mrControls">
+            <button onClick={simulate}>
+              Open simulation <ArrowUpRight />
+            </button>
+            {discuss && (
+              <button onClick={discuss}>Ask the agent about the rules</button>
+            )}
+          </div>
+        </>
       )}
       <h3>Structured product data</h3>
       <div className="ciTable">
