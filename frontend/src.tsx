@@ -210,11 +210,18 @@ function Answer({
   const r = run.result,
     a = r?.report,
     q = run.question;
-  const comparisonStale =
-    !!a?.comparison &&
-    (!!comparisonRefresh ||
-      !a.comparison.snapshot ||
-      a.comparison.snapshot !== currentComparison?.snapshot);
+  const comparisonEvents =
+    r?.events.filter((event) => event.tool === "compare_recommendations") ?? [];
+  const comparisons = [
+    ...(a?.comparison ? [a.comparison] : []),
+    ...comparisonEvents.map((event) => event.result.comparison),
+  ];
+  const comparisonStale = comparisons.some(
+    (comparison) =>
+      !!comparisonRefresh ||
+      !comparison?.snapshot ||
+      comparison.snapshot !== currentComparison?.snapshot,
+  );
   const workflow =
     a?.workflow ??
     r?.events.find((e) => e.tool === "orchestrate_campaign")?.result.workflow;
@@ -279,6 +286,12 @@ function Answer({
                 <button onClick={refreshComparison}>
                   Run current comparison
                 </button>
+              )}
+              {!a.comparison && (
+                <>
+                  <h2>{a.title}</h2>
+                  <p className="response">{a.answer}</p>
+                </>
               )}
             </div>
           ) : a.comparison ? (
@@ -455,7 +468,11 @@ function Answer({
         {r?.events.map((e, i) => (
           <div key={i} className="source">
             <b>{tools[e.tool] || e.tool}</b>
-            <p>{e.result.answer || JSON.stringify(e.result)}</p>
+            <p>
+              {e.tool === "compare_recommendations" && comparisonStale
+                ? "This comparison is historical or unconfirmed. Refresh it to view current findings."
+                : e.result.answer || JSON.stringify(e.result)}
+            </p>
             {e.result.sources && <Sources items={e.result.sources} />}
           </div>
         ))}

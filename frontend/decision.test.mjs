@@ -178,6 +178,9 @@ async function setup(t, initial, withReview = false) {
       "comparison-stale",
       "comparison-legacy",
       "comparison-pending",
+      "comparison-mixed-current",
+      "comparison-mixed-stale",
+      "comparison-mixed-pending",
     ].includes(withReview)
   ) {
     const comparison = {
@@ -203,14 +206,19 @@ async function setup(t, initial, withReview = false) {
     if (withReview === "comparison-legacy") delete comparison.snapshot;
     workspace.comparison = {
       ...comparison,
-      snapshot: ["comparison-current", "comparison-pending"].includes(
-        withReview,
-      )
+      snapshot: [
+        "comparison-current",
+        "comparison-pending",
+        "comparison-mixed-current",
+        "comparison-mixed-pending",
+      ].includes(withReview)
         ? "snapshot-original"
         : "snapshot-new",
       reviewed: 2,
     };
-    if (withReview === "comparison-pending") {
+    if (
+      ["comparison-pending", "comparison-mixed-pending"].includes(withReview)
+    ) {
       workspace.comparison.platforms = [
         { surface: "ChatGPT Search" },
         { surface: "Meta Muse" },
@@ -234,6 +242,28 @@ async function setup(t, initial, withReview = false) {
       answer: "Old comparison: 0 reviewed",
       comparison,
     };
+    if (withReview.startsWith("comparison-mixed-")) {
+      workspace.history[0].result.report = {
+        title: "Campaign brief",
+        answer: "Retained campaign goal",
+      };
+      workspace.history[0].result.commentary =
+        "Old mixed comparison commentary";
+      workspace.history[0].result.events = [
+        {
+          tool: "compare_recommendations",
+          result: {
+            title: "Comparison",
+            answer: "Old comparison details",
+            comparison,
+          },
+        },
+        {
+          tool: "read_brief",
+          result: { title: "Campaign brief", answer: "Retained campaign goal" },
+        },
+      ];
+    }
   }
   let blockRefresh = false;
   let lastAction;
@@ -1262,6 +1292,88 @@ test("a pending project refresh does not block another project's comparison", as
     await comparison
       .getByRole("button", { name: "Compare in chat" })
       .isEnabled(),
+    true,
+  );
+});
+
+for (const mode of ["comparison-mixed-current", "comparison-mixed-stale"]) {
+  test(`mixed turn ${mode} uses the comparison event for freshness`, async (t) => {
+    const { page } = await setup(t, "draft", mode);
+    const article = page.locator("article#turn-review-run");
+    await article.getByRole("button", { name: "Copy answer" }).waitFor();
+    const stale = mode.endsWith("stale");
+    assert.equal(
+      await article
+        .getByText(/This historical comparison may not reflect/)
+        .count(),
+      Number(stale),
+    );
+    assert.equal(
+      await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+      stale,
+    );
+    assert.equal(
+      await article.getByText("Old mixed comparison commentary").count(),
+      Number(!stale),
+    );
+    if (stale)
+      await article
+        .getByRole("status")
+        .getByText("Retained campaign goal")
+        .waitFor();
+  });
+}
+
+test("mixed comparison remains unavailable throughout a failed refresh and recovers", async (t) => {
+  const { page } = await setup(t, "draft", "comparison-mixed-pending");
+  page.setDefaultTimeout(5000);
+  const article = page.locator(
+    "article#turn-11111111-1111-4111-8111-111111111111",
+  );
+  await article.getByText("Old mixed comparison commentary").waitFor();
+  let release, started;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const pending = new Promise((resolve) => {
+    started = resolve;
+  });
+  t.after(() => release());
+  await page.route("**/reviews/*", (route) =>
+    route.fulfill({ status: 200, json: {} }),
+  );
+  let calls = 0;
+  await page.route("**/api/workspace?*", async (route) => {
+    if (++calls === 1) {
+      started();
+      await gate;
+      await route.fulfill({ status: 503, json: {} });
+    } else await route.continue();
+  });
+  await article.getByText(/Evaluation ·/).click();
+  await article.getByRole("button", { name: "Mark ready" }).click();
+  await pending;
+  await article.getByText(/Checking current project evidence/).waitFor();
+  assert.equal(
+    await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+    true,
+  );
+  await article
+    .getByRole("status")
+    .getByText("Retained campaign goal")
+    .waitFor();
+  release();
+  await article.getByText(/Couldn’t refresh project evidence/).waitFor();
+  assert.equal(
+    await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+    true,
+  );
+  await article
+    .getByRole("button", { name: "Retry workspace refresh" })
+    .click();
+  await article.getByText("Old mixed comparison commentary").waitFor();
+  assert.equal(
+    await article.getByRole("button", { name: "Copy answer" }).isEnabled(),
     true,
   );
 });

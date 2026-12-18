@@ -4,13 +4,13 @@ This is a read-only view of the active project. The Platforms & sources page and
 
 ## What the numbers mean
 
-The plan defines the platforms and required observations. The comparison includes ChatGPT Search, Meta Muse and Google AI Mode when planned. Each group must have the same case, exact question and repeat number on all of those platforms. A partial set remains visible and contributes nothing to any platform's matched totals. The original review and the saved catalogue match remain authoritative at capture time. A later catalogue refresh cannot improve a previous recommendation.
+The plan defines the platforms and required observations. The comparison includes ChatGPT Search, Meta Muse and Google AI Mode when planned. Each group must have the same case, exact question and repeat number on all of those platforms. A partial set remains visible and contributes nothing to any platform's matched totals. The original review, recommendation excerpt and rank remain evidence of what was captured. Current catalogue evidence is reconciled separately when checking whether an offer is verified; a later catalogue refresh cannot change a captured recommendation or its rank.
 
 Only profiles marked Fits contribute to headline metrics. Controls remain available for reviewing conditional answers and incompatible recommendations. Count each suitable answer at most once per measure.
 
 - **Top three** requires an organic recommendation with a recorded rank from 1 to 3 and an explicit brand-and-product title in the reviewed excerpt. A contextual brand mention, merchant byline, citation, brand URL or paid placement cannot establish that rank; unsupported wording remains unresolved.
 - **First pick** requires the reviewed pick flag. A conditional list can have no universal choice.
-- **Verified offer** uses the review label. Legacy reviews can lack excerpts, so a verified offer can have an unresolved recorded position. An unresolved count includes suitable answers with no known brand position unless absence was explicitly reviewed.
+- **Verified offer** requires a verified review, a qualifying attributed brand-and-product recommendation in the top three, and a reviewed source linked to that same offer. Current reviewed listing evidence must still support the product identity and the task’s purchase terms. Legacy observations without enough attribution, source or listing evidence remain unverified; a missing attributable excerpt also leaves the recorded position unresolved. An unresolved count includes suitable answers with no known brand position unless absence was explicitly reviewed.
 
 The operator still classifies excerpts, seller links, ranks, picks and offer suitability. The tool extracts adjacent card bylines and some UK price lines. It flags apparent brand extensions, seller-domain disagreements, unresolved listings and price differences. These are review cues. Card formats vary, and a displayed merchant may differ from the destination. Display order does not reveal a ranking algorithm.
 

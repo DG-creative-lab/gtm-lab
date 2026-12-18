@@ -7,11 +7,15 @@ from hashlib import sha256
 from itertools import pairwise
 from urllib.parse import urlsplit
 
-from .discovery import canonical
+from .collection import Line, eligible, offer_destinations
+from .collection import match as match_offer
+from .discovery import canonical, supported
+from .feedback import destination, reconcile
+from .identity import listings
 from .planning import QUEUE
 
 # Bump whenever the calculation or interpretation of a comparison changes.
-COMPARISON_ALGORITHM = "cross-platform-recommendations-v1"
+COMPARISON_ALGORITHM = "cross-platform-recommendations-v2"
 
 
 def _card(text, quote):
@@ -176,17 +180,49 @@ def _product(line, text, brand):
     }
 
 
-def _answer(key, row, brand):
-    products = [
-        _product(m, row["text"], brand)
-        for m in row.get("matches", [])
-        if m["role"] == "Recommended"
-    ]
-    products.sort(key=lambda p: p["rank"] or 99)
+def _answer(key, row, brand, current, brief, task):
+    matches = row.get("matches", [])
+    attributed = {
+        index: _product(line, row["text"], brand)
+        for index, line in enumerate(matches)
+        if line["role"] == "Recommended"
+    }
+    products = sorted(attributed.values(), key=lambda p: p["rank"] or 99)
     targets = [p for p in products if p["target"]]
     ranks = [p["rank"] for p in targets if p["rank"]]
     label = row["review"]["label"]
     session = _session(row.get("setup", ""))
+    verified = False
+    source = row.get("review", {}).get("source")
+    if (
+        label == "verified"
+        and source
+        and isinstance(current, list)
+        and len(current) == len(matches)
+    ):
+        for index, (line, now) in enumerate(zip(matches, current, strict=True)):
+            if index not in attributed or not line.get("rank") or line["rank"] > 3:
+                continue
+            if not attributed[index]["target"]:
+                continue
+            try:
+                link = destination(line)
+                if not link:
+                    continue
+                # The reviewed source and the destination must describe the
+                # same current offer, including its reviewed variant aliases.
+                candidates = [
+                    offer
+                    for offer in now.get("candidates", [])
+                    if link.rstrip("/") in offer_destinations(offer)
+                ]
+                candidate = {**line, "result": {**now, "candidates": candidates}}
+                if eligible(candidate, brief, task, source):
+                    verified = True
+                    break
+            except (KeyError, TypeError, ValueError, ArithmeticError):
+                # Older records may lack the evidence needed for verification.
+                continue
     return {
         "slot": key,
         "surface": row["surface"],
@@ -196,7 +232,7 @@ def _answer(key, row, brand):
         "rank": min(ranks, default=None),
         "picked": any(p["pick"] for p in targets),
         "products": products,
-        "verified": label == "verified",
+        "verified": verified,
     }
 
 
@@ -279,10 +315,30 @@ def _tests(rows, gaps, unmatched, eligible):
     return tests
 
 
+def _current_matches(study, rows):
+    """Use the shared reconciliation matcher on only the planned comparison rows."""
+    if supported(study.data.brief):
+        return reconcile(study, rows, study.board)["current"]
+    inventory = listings(study.board)
+    current = {}
+    for row in rows:
+        if not row.get("matches"):
+            continue
+        current[row["slot"]] = [
+            match_offer(
+                Line.model_validate({key: item[key] for key in Line.model_fields if key in item}),
+                inventory,
+            )
+            for item in row["matches"]
+        ]
+    return current
+
+
 def compare(study, entries, *, compact=False):
     indexed = study.indexed(entries)
     brand = study.data.brief["brand"]
     plan = {k: t for k, t in study.plan.items() if t["surface"] in QUEUE}
+    current = _current_matches(study, [indexed[k] for k in plan if k in indexed])
     # Bind saved chat comparisons to exactly the plan and reviewed captures used.
     evidence = {
         "algorithm": COMPARISON_ALGORITHM,
@@ -290,6 +346,7 @@ def compare(study, entries, *, compact=False):
         "revision": study.revision,
         "plan": plan,
         "records": {k: indexed[k] for k in plan if k in indexed},
+        "current_matches": {k: current[k] for k in plan if k in current},
     }
     snapshot = sha256(json.dumps(evidence, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     surfaces = list(dict.fromkeys(t["surface"] for t in plan.values()))
@@ -315,7 +372,7 @@ def compare(study, entries, *, compact=False):
             ):
                 pending.append(key)
                 continue
-            a = _answer(key, r, brand)
+            a = _answer(key, r, brand, current.get(key), study.data.brief, t)
             a["fit"] = profile.expected
             a["repeat"] = repeat
             answers.append(a)

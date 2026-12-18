@@ -4762,3 +4762,127 @@ def test_saved_recommendation_comparison_keeps_original_snapshot_after_capture(c
         client.get("/api/workspace", params={"project": "grind"}).json()["comparison"]["snapshot"]
         != saved["snapshot"]
     )
+
+
+def test_comparison_revalidates_verified_offer_after_catalogue_correction(client):
+    data = client.get("/api/workspace").json()
+    url = data["discovery"]["identity"]["items"][0]["url"]
+    for key in ("UK-01", "UK-05"):
+        assert (
+            client.post(
+                "/api/projects/grind/responses/review", json=response_fixture(data, key)
+            ).status_code
+            == 200
+        )
+    before = client.get("/api/workspace").json()
+    assert before["comparison"]["total"]["verified"] == 2
+    assert before["comparison"]["total"]["top3"] == 2
+    thread = new(client)
+    saved = events(send(client, thread, "Compare recommendations across platforms"))[-1]["result"]
+    snapshot = saved["report"]["comparison"]["snapshot"]
+    assert snapshot == before["comparison"]["snapshot"]
+    changed = client.post(
+        "/api/projects/grind/discovery",
+        json={
+            "action": "review",
+            "revision": before["discovery"]["revision"],
+            "urls": [url],
+            "evidence": {
+                "kind": "Retailer",
+                "match": "Different product",
+                "note": "The listing is a different product.",
+            },
+        },
+    )
+    assert changed.status_code == 200
+    after = client.get("/api/workspace", params={"thread": thread}).json()
+    assert after["discovery"]["feedback"]["current"]["UK-01"][0]["state"] == "Candidate"
+    assert after["comparison"]["total"]["verified"] == 0
+    assert after["comparison"]["total"]["top3"] == 2
+    assert after["comparison"]["snapshot"] != snapshot
+    assert after["history"][0]["result"]["report"]["comparison"]["snapshot"] == snapshot
+    assert all(row["review"]["label"] == "verified" for row in after["entries"])
+
+
+@pytest.mark.parametrize("with_target", [False, True])
+def test_comparison_needs_verified_evidence_for_the_attributed_product(client, with_target):
+    data = client.get("/api/workspace").json()
+    for key in ("UK-01", "UK-05"):
+        body = response_fixture(data, key)
+        quote = "I recommend Torrié 10 pods instead of Grind (buy once)"
+        body["text"] = quote
+        body["lines"][0]["quote"] = quote
+        if with_target:
+            body["text"] += "\nGrind House Decaf"
+            body["lines"].append({"quote": "Grind House Decaf", "rank": 2, "role": "Recommended"})
+        response = client.post("/api/projects/grind/responses/review", json=body)
+        assert response.status_code == 200, response.text
+    report = client.get("/api/workspace").json()["comparison"]
+    assert report["total"]["verified"] == 0
+    assert report["total"]["top3"] == (2 if with_target else 0)
+    assert report["total"]["unresolved"] == (0 if with_target else 2)
+
+
+def test_comparison_legacy_verified_without_excerpts_is_unresolved(client, tmp_path):
+    data = client.get("/api/workspace").json()
+    for key in ("UK-01", "UK-05"):
+        assert (
+            client.post(
+                "/api/projects/grind/responses/review", json=response_fixture(data, key)
+            ).status_code
+            == 200
+        )
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        slot = store.scoped("grind").slot_key("UK-01")
+        raw = db.execute("SELECT data FROM captures WHERE slot=?", (slot,)).fetchone()[0]
+        old = json.loads(raw)
+        old.pop("matches")
+        db.execute("UPDATE captures SET data=? WHERE slot=?", (json.dumps(old), slot))
+    result = client.get("/api/workspace").json()["comparison"]
+    assert result["total"]["verified"] == 1
+    assert result["total"]["unresolved"] == 1
+
+
+def test_mixed_comparison_event_keeps_snapshot_after_later_tool(client, monkeypatch):
+    calls = iter(("compare_recommendations", "read_brief"))
+
+    def model(messages, info):
+        tool = next(calls, None)
+        if tool:
+            return ModelResponse(parts=[ToolCallPart(tool, {})])
+        return ModelResponse(parts=[TextPart("Mixed commentary")])
+
+    monkeypatch.setattr("gtm_lab.server.live", lambda *a, **kw: FunctionModel(model))
+    thread = new(client)
+    result = events(
+        send(
+            client,
+            thread,
+            "Compare platform recommendations and read the campaign brief",
+            route="openai",
+            headers={"Authorization": "Bearer sk-" + "x" * 30},
+        )
+    )[-1]["result"]
+    comparison = next(
+        e["result"]["comparison"]
+        for e in result["events"]
+        if e["tool"] == "compare_recommendations"
+    )
+    assert "comparison" not in result["report"]
+    assert result["report"]["title"]
+    data = client.get("/api/workspace").json()
+    assert comparison["snapshot"] == data["comparison"]["snapshot"]
+    assert (
+        client.post(
+            "/api/projects/grind/responses/review", json=response_fixture(data, "UK-01")
+        ).status_code
+        == 200
+    )
+    after = client.get("/api/workspace", params={"thread": thread}).json()
+    saved = after["history"][0]["result"]
+    old = next(
+        e["result"]["comparison"] for e in saved["events"] if e["tool"] == "compare_recommendations"
+    )
+    assert old["snapshot"] == comparison["snapshot"] != after["comparison"]["snapshot"]
+    assert saved["report"] == result["report"]
