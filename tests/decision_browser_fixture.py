@@ -3,9 +3,11 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from evaluations.objectives_trial import fixture as objective_fixture
 from gtm_lab.adapters.models import offline
 from gtm_lab.adapters.sqlite import SQLiteStore
 from gtm_lab.bootstrap import default_plugin
@@ -77,9 +79,56 @@ def main():
                 },
             )
             assert stopped.status_code == 200
+
+            def objectives_workspace(kind):
+                fernwick, rows = objective_fixture()
+                created = client.post(
+                    "/api/projects",
+                    json={
+                        "name": f"Fernwick {kind}",
+                        "campaign": fernwick.study.data.model_dump(mode="json"),
+                    },
+                )
+                project = created.json()["id"]
+                if kind != "baseline":
+                    row = dict(rows[1] if kind == "safety" else rows[0])
+                    if kind == "uncertain":
+                        row["review"] = {**row["review"], "label": "unknown"}
+                    capture = {
+                        key: row[key]
+                        for key in ("slot", "prompt", "text", "observed_at", "setup", "review")
+                    }
+                    assert (
+                        client.post(
+                            "/api/review", params={"project": project}, json=capture
+                        ).status_code
+                        == 200
+                    )
+                chat = client.post(
+                    f"/api/projects/{project}/chats", json={"title": "Research"}
+                ).json()["id"]
+                study = client.get(
+                    "/api/workspace", params={"project": project, "thread": chat}
+                ).json()
+                response = client.post(
+                    f"/api/projects/{project}/chats/{chat}/{uuid4()}",
+                    json={"mode": "objectives", "text": study["objectives"]["question"]},
+                )
+                assert response.status_code == 200
+                return client.get(
+                    "/api/workspace", params={"project": project, "thread": chat}
+                ).json()
+
+            fernwick_workspaces = {
+                kind: objectives_workspace(kind) for kind in ("baseline", "safety", "uncertain")
+            }
             print(
                 json.dumps(
                     {
+                        **{
+                            f"fernwick-{kind}": workspace
+                            for kind, workspace in fernwick_workspaces.items()
+                        },
                         "draft": draft,
                         "approved": approved_workspace,
                         "stale": stale,

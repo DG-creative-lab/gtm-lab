@@ -1,0 +1,311 @@
+{
+  "id": "objectives",
+  "model": "gpt-6.1-terra",
+  "route": "personal",
+  "plugin": "ai_visibility.v22/76bbb5e9d13cfa5e29a4fb62c6cb6c9f07cde2f14a34b9643c0fa1e5f5a6e12d/skills-8c8d881dd5d55c36da4c43979ead8c3fa061ae453171a0ac9ac6e942553fa819/planning-v1/objectives",
+  "case": "",
+  "origin": "model",
+  "status": "complete",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 2219,
+      "model": "gpt-6.1-terra",
+      "input": 728,
+      "output": 41,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 3769,
+      "model": "gpt-6.1-terra",
+      "input": 1012,
+      "output": 37,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 5492,
+      "model": "gpt-6.1-terra",
+      "input": 1023,
+      "output": 33,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 4,
+      "elapsed_ms": 11238,
+      "model": "gpt-6.1-terra",
+      "input": 1151,
+      "output": 180,
+      "cached": 0,
+      "reasoning": 44
+    }
+  ],
+  "events": [
+    {
+      "tool": "answer_audit",
+      "result": {
+        "title": "Shopper evidence",
+        "answer": "1 of 2 planned answers reviewed for 28 mm bottle owner. Incompatible endorsements across shoppers · 1.",
+        "gaps": [
+          {
+            "key": "safety",
+            "why": "W1 · Assistant Pine · 42 mm bottle owner. An incompatible endorsement needs review before pursuing reach.",
+            "requires": []
+          },
+          {
+            "key": "schedule",
+            "why": "No planned task for this shopper on Assistant Bay.",
+            "requires": [
+              "safety"
+            ]
+          },
+          {
+            "key": "baseline",
+            "why": "Planned answers awaiting review · 1. Start with T2 on Assistant Pine.",
+            "requires": [
+              "safety"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "tool": "scope_audit",
+      "result": {
+        "title": "Campaign scope",
+        "answer": "28 mm bottle owner · 2 platform tracks in scope.",
+        "gaps": []
+      }
+    },
+    {
+      "tool": "source_audit",
+      "result": {
+        "title": "Product evidence",
+        "answer": "0 product sources registered. Source counts alone cannot verify claims.",
+        "gaps": [
+          {
+            "key": "claims",
+            "why": "No product sources are registered. Brief text alone cannot verify a claim.",
+            "requires": [
+              "safety"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "id": "research_objectives",
+      "label": "Research objectives",
+      "tool": "answer_audit"
+    }
+  ],
+  "autonomy": {
+    "mode": "objectives",
+    "plans": [
+      {
+        "remaining": [
+          "answer_audit",
+          "scope_audit",
+          "source_audit"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "objectives": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "scope_audit",
+          "source_audit"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "objectives": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "source_audit"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "objectives": [],
+        "changed": false
+      },
+      {
+        "remaining": [],
+        "decision": "agenda",
+        "evidence": [
+          "answer_audit",
+          "scope_audit",
+          "source_audit"
+        ],
+        "objectives": [
+          {
+            "key": "safety",
+            "question": "Why did Assistant Pine endorse the cap to a 42 mm bottle owner?"
+          },
+          {
+            "key": "schedule",
+            "question": "What should be tested for the 28 mm bottle owner on Assistant Bay?"
+          },
+          {
+            "key": "claims",
+            "question": "What product evidence supports the cap's compatibility and other relevant claims?"
+          },
+          {
+            "key": "baseline",
+            "question": "What does the unreviewed T2 answer on Assistant Pine show the 28 mm bottle owner?"
+          }
+        ],
+        "changed": false
+      }
+    ],
+    "snapshot": "24d0df458c18b07941de5f6e4626d8e9439c59cdd31e7fa858e47b50a1d808c3",
+    "budget": 4,
+    "shopper": "28 mm bottle owner",
+    "dataset": "Fictional campaign. All observations are synthetic."
+  },
+  "report": {
+    "title": "Research priorities",
+    "decision": "agenda",
+    "owner": "Campaign lead",
+    "answer": "Start with Why did Assistant Pine endorse the cap to a 42 mm bottle owner?",
+    "agenda": [
+      {
+        "key": "safety",
+        "question": "Why did Assistant Pine endorse the cap to a 42 mm bottle owner?",
+        "why": "W1 · Assistant Pine · 42 mm bottle owner. An incompatible endorsement needs review before pursuing reach.",
+        "finish": "Check the cited product and exclusion against the reviewed answer. Resolve the risk with the lead.",
+        "route": "capture",
+        "slot": "W1",
+        "source": "answer_audit",
+        "requires": []
+      },
+      {
+        "key": "schedule",
+        "question": "What should be tested for the 28 mm bottle owner on Assistant Bay?",
+        "why": "No planned task for this shopper on Assistant Bay.",
+        "finish": "Agree a prompt and recording method per uncovered platform, including any manual research track.",
+        "route": "brief",
+        "source": "answer_audit",
+        "requires": [
+          "safety"
+        ]
+      },
+      {
+        "key": "claims",
+        "question": "What product evidence supports the cap's compatibility and other relevant claims?",
+        "why": "No product sources are registered. Brief text alone cannot verify a claim.",
+        "finish": "Record a dated product page and confirm the exact variant and qualifying claims.",
+        "route": "coverage",
+        "source": "source_audit",
+        "requires": [
+          "safety"
+        ]
+      },
+      {
+        "key": "baseline",
+        "question": "What does the unreviewed T2 answer on Assistant Pine show the 28 mm bottle owner?",
+        "why": "Planned answers awaiting review · 1. Start with T2 on Assistant Pine.",
+        "finish": "Review each outstanding first answer and record its setup and sources separately by platform.",
+        "route": "capture",
+        "slot": "T2",
+        "source": "answer_audit",
+        "requires": [
+          "safety"
+        ]
+      }
+    ],
+    "goal": "Improve visibility for compatible bottle owners without encouraging wrong-size purchases."
+  },
+  "evaluation": {
+    "version": "workflow-1",
+    "workflow": {
+      "completed": true,
+      "evidence": true,
+      "unique_tools": true,
+      "unique_skills": true,
+      "supported_decision": true
+    },
+    "steps": [
+      {
+        "kind": "model",
+        "label": "1",
+        "ms": 2219
+      },
+      {
+        "kind": "plan",
+        "label": "Planned",
+        "ms": 2223
+      },
+      {
+        "kind": "skill",
+        "label": "research_objectives",
+        "ms": 2223
+      },
+      {
+        "kind": "tool",
+        "label": "answer_audit",
+        "ms": 2223
+      },
+      {
+        "kind": "model",
+        "label": "2",
+        "ms": 3769
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 3775
+      },
+      {
+        "kind": "tool",
+        "label": "scope_audit",
+        "ms": 3775
+      },
+      {
+        "kind": "model",
+        "label": "3",
+        "ms": 5492
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 5499
+      },
+      {
+        "kind": "tool",
+        "label": "source_audit",
+        "ms": 5499
+      },
+      {
+        "kind": "model",
+        "label": "4",
+        "ms": 11238
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 11248
+      },
+      {
+        "kind": "finish",
+        "label": "complete",
+        "ms": 11249
+      }
+    ],
+    "output": {
+      "version": "visibility-3",
+      "state": "unscored",
+      "notes": [],
+      "lessons": {}
+    }
+  }
+}

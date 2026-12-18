@@ -9,6 +9,10 @@ type Plan = {
   evidence: string[];
 };
 export const researchLabels: Record<string, string> = {
+  scope_audit: "Campaign scope",
+  answer_audit: "Shopper evidence",
+  source_audit: "Product evidence",
+  destination_audit: "Destination evidence",
   check_waitrose: "Waitrose",
   check_peeko: "Peeko",
   check_ocado: "Ocado",
@@ -68,11 +72,13 @@ export function AutonomousTrace({
     <section className="campaignPath" aria-label="Autonomous campaign">
       <div className="evalMeta">
         <span>
-          {data.mode === "selection"
-            ? "RETAIL SOURCE SELECTION"
-            : data.mode === "research"
-              ? "PUBLIC PRODUCT RESEARCH"
-              : "AUTONOMOUS CAMPAIGN"}
+          {data.mode === "objectives"
+            ? "RESEARCH OBJECTIVES"
+            : data.mode === "selection"
+              ? "RETAIL SOURCE SELECTION"
+              : data.mode === "research"
+                ? "PUBLIC PRODUCT RESEARCH"
+                : "AUTONOMOUS CAMPAIGN"}
         </span>
         <span>
           {events.length} of {data.budget} checks · {changes} plan{" "}

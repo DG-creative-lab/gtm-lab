@@ -44,7 +44,9 @@ The [resolver](../gtm_lab/plugins/ai_visibility/identity.py) derives a separate 
 
 ## Autonomous campaign turns
 
-The [planning loop](../gtm_lab/harness/planner.py) runs when a chat turn explicitly selects campaign planning, product research or source selection. The [campaign mission](../gtm_lab/plugins/ai_visibility/autonomous.py) narrows installed tools, projects evidence and validates handoffs. The selected model returns a structured plan. Only the host runs the next read and records its result. [Evaluation and limits](autonomous-campaigns.md) cover the live model and offline policy separately.
+The [planning loop](../gtm_lab/harness/planner.py) runs when a chat turn explicitly selects research objectives, campaign planning, product research or source selection. The [campaign mission](../gtm_lab/plugins/ai_visibility/autonomous.py) narrows installed tools, projects evidence and validates handoffs. The selected model returns a structured plan. Only the host runs the next read and records its result. [Evaluation and limits](autonomous-campaigns.md) cover the live model and offline policy separately.
+
+The [objective mission](../gtm_lab/plugins/ai_visibility/objectives.py) checks the brief, reviewed platform evidence, product support and any eligible merchant records. It uses a narrower output schema once every area has been read. The model proposes questions and order. The host enforces evidence coverage, prerequisites and follow-up destinations. The saved plan is tied to the project, brief, register, merchant observations and eligible responses. [Research objectives](research-objectives.md) explains the model evaluation and review boundaries.
 
 The [research mission](../gtm_lab/plugins/ai_visibility/research.py) has a separate skill index and four checks over three fixed public URLs. It validates the proposed order before each read, projects HTML into product facts and requires a decision supported by all observed checks. The server validates the project and stores the turn in the selected chat. See [research execution](autonomous-research.md) for network access, replay and the boundary between research and reviewed evidence.
 

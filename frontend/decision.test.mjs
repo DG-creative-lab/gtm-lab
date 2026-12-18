@@ -26,7 +26,7 @@ const snapshots = JSON.parse(
 
 async function setup(t, initial, withReview = false) {
   let workspace = structuredClone(snapshots[initial]);
-  if (withReview) {
+  if (withReview && withReview !== "objectives-fernwick") {
     workspace.entries = [
       {
         slot: "field:unrelated",
@@ -332,6 +332,11 @@ test("an incomplete autonomous handoff still opens the current staging decision"
 
 for (const { mode, button, notice } of [
   {
+    mode: "objectives",
+    button: "Prioritise research questions",
+    notice: /Up to 4 checks of saved evidence/,
+  },
+  {
     mode: "research",
     button: "Research live product links",
     notice: /Sending this question allows up to 4 public page reads/,
@@ -414,5 +419,48 @@ for (const { mode, button, notice } of [
     assert.equal(attempts[1].url, attempts[0].url);
     assert.equal(attempts[1].body.mode, mode);
     assert.equal(attempts[1].body.retry, true);
+  });
+}
+
+for (const { kind, question, slot, saved } of [
+  {
+    kind: "baseline",
+    question: "How often does the platform recommend the product",
+    slot: "T1",
+    saved: false,
+  },
+  {
+    kind: "safety",
+    question: "Why did an unsuitable shopper receive this recommendation",
+    slot: "W1",
+    saved: true,
+  },
+  {
+    kind: "uncertain",
+    question: "Which product did the ambiguous response actually recommend",
+    slot: "T1",
+    saved: true,
+  },
+]) {
+  test(`non-Grind ${kind} opens the planned capture`, async (t) => {
+    const { page } = await setup(t, `fernwick-${kind}`, "objectives-fernwick");
+    const priority = page
+      .locator(".campaignPath .step")
+      .filter({ hasText: question });
+    await priority.getByRole("button", { name: /Open response/ }).click();
+    await page.getByRole("heading", { name: "Review a capture" }).waitFor();
+    assert.equal(
+      await page.getByLabel("Planned observation").inputValue(),
+      slot,
+    );
+    if (saved) {
+      await page.getByText("Synthetic capture", { exact: true }).waitFor();
+    } else {
+      await page.getByLabel("Answer", { exact: true }).fill("Example response");
+      assert.equal(
+        await page.getByLabel("Answer", { exact: true }).inputValue(),
+        "Example response",
+      );
+    }
   });
 }

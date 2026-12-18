@@ -74,6 +74,7 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
     if prior is not None:
         return prior
     trace = Trace(emit)
+    move_type = getattr(mission, "move_type", Move)
     tools = mission.tools
     skills = {s.spec.id: s for s in installed}
     calls, events, loads, plans = [], [], [], []
@@ -103,7 +104,7 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
         agent = (
             Agent(
                 model,
-                output_type=Move,
+                output_type=move_type,
                 instructions=INSTRUCTIONS,
                 retries=0,
                 model_settings={"max_tokens": 650, "parallel_tool_calls": False, "max_retries": 0},
@@ -115,7 +116,7 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
         async with asyncio.timeout(90):
             for _ in range(READS + 1):
                 if agent is None:
-                    move = Move.model_validate(mission.offline(observations))
+                    move = move_type.model_validate(mission.offline(observations))
                 else:
                     packet = {
                         "campaign": mission.context,
@@ -129,15 +130,25 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
                         "procedures": guidance,
                         "prior_plan": plans[-1]["remaining"][1:] if plans else [],
                     }
+                    final_type = (
+                        getattr(mission, "final_type", None) if not packet["available"] else None
+                    )
+                    if final_type:
+                        packet["final_step"] = mission.final_instruction
                     response = await agent.run(
                         json.dumps(packet, ensure_ascii=False),
+                        output_type=final_type,
                         usage_limits=UsageLimits(request_limit=1),
                     )
                     move = response.output
                 validate(move, tools.keys(), observations.keys())
                 if hasattr(mission, "admissible") and not mission.admissible(move, observations):
                     raise Rejected(
-                        "This step is outside the permitted research sequence. No additional page was read."
+                        getattr(
+                            mission,
+                            "rejection",
+                            "This step is outside the permitted research sequence. No additional page was read.",
+                        )
                     )
                 if not move.remaining and move.decision not in mission.decisions:
                     raise Rejected("The requested action is outside this investigation.")

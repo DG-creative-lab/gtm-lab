@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronRight, Activity } from "lucide-react";
-import type { ModelCall, EvaluationRecord } from "./workspace";
+import type { ModelCall, EvaluationRecord, Run, Feedback } from "./workspace";
 
 export function Mark({ play = false }: { play?: boolean }) {
   const [replay, setReplay] = useState(0);
@@ -202,5 +202,127 @@ export function Trace({ record }: { record: EvaluationRecord }) {
         ))}
       </details>
     </div>
+  );
+}
+
+export function TurnChecks({
+  run,
+  save,
+}: {
+  run: Run;
+  save: (verdict: Feedback["verdict"], lesson: string | null) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(false);
+  const [lesson, setLesson] = useState(run.feedback?.lesson || "");
+  const result = run.result,
+    record = result?.evaluation;
+  if (!record || !result) return null;
+  const current = run.feedback?.verdict;
+  const verdict =
+    current === "ready"
+      ? "Marked ready"
+      : current === "revise"
+        ? "Needs revision"
+        : result.status !== "complete"
+          ? "Incomplete"
+          : record.output.notes.length
+            ? "Review suggested"
+            : "Awaiting review";
+  const lessons = Object.entries(record.output.lessons);
+  async function change(v: Feedback["verdict"]) {
+    setBusy(true);
+    setError(false);
+    try {
+      await save(v, v === "clear" ? null : lesson || null);
+      if (v === "clear") setLesson("");
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details className="turnChecks">
+      <summary>Evaluation · {verdict}</summary>
+      <Trace record={record} />
+      <b>Answer checks</b>
+      {record.output.notes.map((note, i) => (
+        <p key={i}>{note}</p>
+      ))}
+      <p className="sub">
+        Local checks highlight risks. Only a reviewer can mark an answer ready.
+      </p>
+      {result.reminders && (
+        <p>
+          Method reminders used · {Object.keys(result.reminders).join(", ")}
+        </p>
+      )}
+      {result.status === "complete" && /^[a-f0-9-]{36}$/i.test(run.id) && (
+        <>
+          {!!lessons.length && (
+            <fieldset disabled={busy}>
+              <legend>Optional reminder for future answers</legend>
+              <label>
+                <input
+                  type="radio"
+                  name={run.id}
+                  checked={!lesson}
+                  onChange={() => setLesson("")}
+                />
+                No reminder
+              </label>
+              {lessons.map(([code, text]) => (
+                <label key={code}>
+                  <input
+                    type="radio"
+                    name={run.id}
+                    checked={lesson === code}
+                    onChange={() => setLesson(code)}
+                  />
+                  {text}
+                </label>
+              ))}
+              <p className="sub">
+                Save with your verdict. Applies to the same chat, shopper,
+                model, connection type and campaign version for up to 30 later
+                turns.
+              </p>
+            </fieldset>
+          )}
+          <div className="filters">
+            <button
+              disabled={busy}
+              aria-pressed={current === "ready"}
+              onClick={() => change("ready")}
+            >
+              Mark ready
+            </button>
+            <button
+              disabled={busy}
+              aria-pressed={current === "revise"}
+              onClick={() => change("revise")}
+            >
+              Needs revision
+            </button>
+            {current && current !== "clear" && (
+              <button disabled={busy} onClick={() => change("clear")}>
+                Clear review
+              </button>
+            )}
+          </div>
+          <p className="sub">
+            Marking for revision excludes this turn from future chat context.
+            Clearing the review restores normal recall and withdraws its
+            reminder.
+          </p>
+          {error && (
+            <p role="alert">
+              Couldn’t save. Refresh to check the latest review.
+            </p>
+          )}
+        </>
+      )}
+    </details>
   );
 }

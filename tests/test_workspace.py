@@ -3920,3 +3920,103 @@ def test_completed_selection_replays_after_its_barcode_anchor_is_withdrawn(clien
     other_path = f"/api/projects/{other_project}/chats/{other_chat}/{operation}"
     assert client.post(other_path, json={**turn, "retry": True}).status_code == 409
     assert len(calls) == 3
+
+
+def test_objective_turn_is_project_scoped_and_read_only(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    def no_fetch(*args, **kwargs):
+        pytest.fail("No external research in objective mode")
+
+    monkeypatch.setattr(uk_scan, "_read_html", no_fetch)
+    before = client.get("/api/workspace").json()
+    data = {"mode": "objectives", "text": before["objectives"]["question"]}
+    tid = new(client)
+    url = f"/api/projects/grind/chats/{tid}/{uuid4()}"
+    first = events(client.post(url, json=data))[-1]
+    result = first["result"]
+    assert result["autonomy"]["snapshot"] == before["objectives"]["snapshot"]
+    assert result["report"]["agenda"][0]["key"] == "identity"
+    assert events(client.post(url, json=data)) == [first]
+    after = client.get("/api/workspace").json()
+    for field in ("objectives", "decision", "entries", "merchant", "discovery"):
+        assert before[field] == after[field]
+    other = client.post("/api/projects", json={"name": "Maple", "brief": "Tea"}).json()["id"]
+    chat = new(client, other)
+    path = f"/api/projects/{other}/chats/{chat}/{uuid4()}"
+    other_result = events(client.post(path, json=data))[-1]["result"]
+    assert other_result["report"]["agenda"][0]["key"] == "scope"
+    assert "Grind" not in json.dumps(other_result)
+    assert other_result["autonomy"]["snapshot"] != result["autonomy"]["snapshot"]
+    assert client.post(path.replace(chat, tid), json=data).status_code in {404, 409}
+
+
+def test_non_grind_objectives_preserve_claims_and_open_planned_baseline(client):
+    from evaluations.objectives_trial import fixture
+
+    plugin, _ = fixture()
+    campaign = plugin.study.data.model_dump(mode="json")
+    campaign["sources"] = [
+        {
+            "id": "shop",
+            "label": "Unreviewed",
+            "claim": "Listing",
+            "url": "https://example.org/other",
+        }
+    ]
+    created = client.post("/api/projects", json={"name": "Fernwick", "campaign": campaign})
+    assert created.status_code == 200
+    project = created.json()["id"]
+    workspace = client.get("/api/workspace", params={"project": project}).json()
+    thread = new(client, project)
+    path = f"/api/projects/{project}/chats/{thread}/{uuid4()}"
+    response = events(
+        client.post(path, json={"mode": "objectives", "text": workspace["objectives"]["question"]})
+    )[-1]["result"]
+    items = {item["key"]: item for item in response["report"]["agenda"]}
+    assert "claims" in items
+    assert items["baseline"]["slot"] == "T1" and items["baseline"]["route"] == "capture"
+    assert not workspace["tasks"] and "T1" in workspace["plan"]
+    assert "Fernwick" not in json.dumps(client.get("/api/workspace").json()["objectives"])
+
+
+@pytest.mark.parametrize("case", ["baseline", "safety", "uncertain"])
+def test_non_grind_objective_opens_own_planned_capture(client, case):
+    from evaluations.objectives_trial import fixture
+
+    plugin, rows = fixture()
+    campaign = plugin.study.data.model_dump(mode="json")
+    project = client.post("/api/projects", json={"name": "Fernwick", "campaign": campaign}).json()[
+        "id"
+    ]
+    if case != "baseline":
+        row = dict(rows[1] if case == "safety" else rows[0])
+        if case == "uncertain":
+            row["review"] = {**row["review"], "label": "unknown"}
+        capture = {
+            key: row[key] for key in ("slot", "prompt", "text", "observed_at", "setup", "review")
+        }
+        assert (
+            client.post("/api/review", params={"project": project}, json=capture).status_code == 200
+        )
+    workspace = client.get("/api/workspace", params={"project": project}).json()
+    chat = new(client, project)
+    path = f"/api/projects/{project}/chats/{chat}/{uuid4()}"
+    result = events(
+        client.post(path, json={"mode": "objectives", "text": workspace["objectives"]["question"]})
+    )[-1]["result"]
+    item = next(item for item in result["report"]["agenda"] if item["key"] == case)
+    assert item["route"] == "capture"
+    assert item["slot"] == ("W1" if case == "safety" else "T1")
+    assert item["slot"] in workspace["plan"] and workspace["tasks"] == {}
+    if case == "baseline":
+        row = rows[0]
+        capture = {
+            key: row[key] for key in ("slot", "prompt", "text", "observed_at", "setup", "review")
+        }
+        assert (
+            client.post("/api/review", params={"project": project}, json=capture).status_code == 200
+        )
+        current = client.get("/api/workspace", params={"project": project}).json()
+        assert current["entries"][0]["slot"] == "T1"
+        assert not client.get("/api/workspace").json()["entries"]
