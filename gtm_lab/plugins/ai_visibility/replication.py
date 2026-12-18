@@ -107,9 +107,12 @@ def _rate(k, n, final):
 
 def top_three(row):
     """Return None when the reviewed answer cannot establish a top-three outcome."""
-    if row["rank"] is None and row["review"] != "absent":
+    rank = row["rank"]
+    if rank is not None and rank <= 3:
+        return True
+    if any(p["target"] and p["rank"] is None for p in row["products"]):
         return None
-    return bool(row["rank"] and row["rank"] <= 3)
+    return False if rank is not None or row["review"] == "absent" else None
 
 
 def _value(row, metric):

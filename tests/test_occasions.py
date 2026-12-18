@@ -111,6 +111,33 @@ def test_occasion_top_three_uses_replication_pairs(review, rank, rounds, hits, s
 
 
 @pytest.mark.parametrize(
+    ("rank", "unranked", "top_three", "rounds", "hits"),
+    [
+        (4, "Grind House Decaf 10 pods", None, [2, 3, 4], [3, 3]),
+        (3, "Grind House Decaf 10 pods", True, [1, 2, 3, 4], [4, 4]),
+        (4, "Torrié Decaf 10 pods", False, [1, 2, 3, 4], [3, 4]),
+    ],
+)
+def test_mixed_ranked_and_unranked_recommendations(rank, unranked, top_three, rounds, hits):
+    study, rows = child()
+    row = next(r for r in rows if r["surface"] == "ChatGPT Search" and r["case"] == "base")
+    ranked = row["matches"][0]
+    ranked.update(quote="Grind Dark Decaf 10 pods", rank=rank)
+    row["matches"].append({**ranked, "quote": unranked, "rank": None, "pick": False})
+    row["text"] = f"{ranked['quote']}\n{unranked}"
+
+    occasion = o.report(study, rows)["occasions"]["platforms"][0]
+    result = replication.report(study, rows)["replication"]["platforms"][0]
+    shortlist, picked, _ = result["metrics"]
+    assert shortlist["rounds"] == occasion["top_three_rounds"] == rounds
+    assert [shortlist[arm]["hits"] for arm in ("baseline", "variant")] == hits
+    assert [c["shortlist"] for c in occasion["counts"]] == hits
+    assert occasion["pairs"][0]["neutral"]["top_three"] is top_three
+    assert picked["rounds"] == [1, 2, 3, 4]
+    assert [c["wins"] for c in occasion["counts"]] == [4, 4]
+
+
+@pytest.mark.parametrize(
     "text,want",
     [
         ("I would pick Grind House Decaf for caramel.\n\nRave is certified.", ["Flavour"]),
