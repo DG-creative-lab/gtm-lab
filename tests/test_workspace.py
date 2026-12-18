@@ -149,6 +149,75 @@ def test_interrupted_retry_detects_new_reviewed_shopper_answers(client, tmp_path
     assert store.scoped("grind", thread).history()[-1]["result"] is None
 
 
+def test_replication_project_scope_and_session_review(client):
+    source = client.get("/api/workspace").json()
+    endpoint = "/api/projects/grind/replication"
+    req = {"revision": source["revision"], "rounds": 2, "session": "signed in", "approved": True}
+    for patch in (
+        {"revision": "old"},
+        {"approved": False},
+        {"rounds": 3},
+        {"rounds": 14},
+        {"session": "unknown"},
+    ):
+        assert client.post(endpoint, json={**req, **patch}).status_code == 422
+    pid = client.post(endpoint, json=req).json()["id"]
+    url = "/api/workspace?project=" + pid
+    data = client.get(url).json()
+    assert data["replication"]["planned"] == 16 and data["entries"] == []
+    key = data["replication"]["next"]["slot"]
+    prompt = data["plan"][key]["prompt"]
+    from datetime import UTC, datetime
+
+    body = {
+        "task": key,
+        "prompt": prompt,
+        "text": "Example decaf",
+        "lines": [],
+        "setup": "UK",
+        "review": {"label": "absent", "note": "Other options only"},
+        "observed_at": datetime.now(UTC).isoformat(),
+        "revision": data["discovery"]["revision"],
+        "confirmed": True,
+    }
+    assert (
+        client.post(
+            "/api/review?project=" + pid,
+            json={
+                "slot": key,
+                **{k: body[k] for k in ("prompt", "text", "setup", "review", "observed_at")},
+            },
+        ).status_code
+        == 409
+    )
+    review = f"/api/projects/{pid}/responses/review"
+    assert client.post(review, json=body).status_code == 422
+    body["conditions"] = {"session": "signed in", "settings": "matched"}
+    assert (
+        client.post(review, json={**body, "observed_at": "2020-01-01T00:00:00Z"}).status_code == 422
+    )
+    assert client.post(review, json=body).json()["inserted"] is True
+    assert client.post(review, json=body).json()["inserted"] is False
+    assert client.post(review, json={**body, "text": "Changed answer"}).status_code == 409
+    restored = client.get(url).json()
+    assert restored["replication"]["next"]["slot"] == "R01-002"
+    assert restored["entries"][0]["conditions"] == body["conditions"]
+    assert client.get("/api/workspace").json()["entries"] == source["entries"]
+    answer = events(send(client, new(client, pid), "Assess replication confidence", project=pid))[
+        -1
+    ]["result"]
+    assert answer["report"]["replication"]["reviewed"] == 1
+    assert [s["id"] for s in answer["skills"]] == ["replication_analysis"]
+    replay = events(
+        send(client, new(client, pid), "Reassess cross-platform evidence", project=pid)
+    )[-1]["result"]
+    assert [skill["id"] for skill in replay["skills"]] == ["catalogue_reassessment"]
+    assert replay["report"]["reassessment"] == restored["reassessment"]
+    assert not replay["report"]["reassessment"]["ideas"]
+    client.post("/api/projects/grind/visibility", json={"active": False})
+    assert client.post(endpoint, json=req).status_code == 409
+
+
 def test_chat_stream_memory_and_replay(client):
     one, two = new(client), new(client)
     op = uuid4()
@@ -185,7 +254,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 28
+    assert len(data["tools"]) == 37
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +461,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 29 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 38 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -454,9 +523,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 29
+    assert len(data["plugin"]["skills"]) == 38
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 28
+    assert len(data["tools"]) == 37
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -4922,3 +4991,229 @@ def test_comparison_catalogue_improvement_is_not_a_capture_conflict(client, tmp_
     assert product["identity"] == "Candidate"
     assert product["current_match"]["state"] == "Listing match"
     assert not product["flags"]
+
+
+def test_variant_probe_approval_and_agent_replay(client, monkeypatch):
+    from datetime import UTC, datetime
+
+    from gtm_lab.plugins.ai_visibility.experiments import variant_probe as probe
+
+    source = client.get("/api/workspace").json()
+    pid = client.post(
+        "/api/projects/grind/replication",
+        json={
+            "revision": source["revision"],
+            "rounds": 2,
+            "session": "signed in",
+            "approved": True,
+        },
+    ).json()["id"]
+    endpoint = "/api/projects/" + pid
+    url = "/api/workspace?project=" + pid
+    data = client.get(url).json()
+    revision = data["discovery"]["revision"]
+    shared = probe.URLS["shared"]
+    markup = grind_markup(shared)
+    for product, (key, (_, sku)) in zip(markup["hasVariant"], probe.TARGETS.items(), strict=True):
+        product.update(sku=sku, url=probe.URLS[key])
+        product["offers"]["url"] = probe.URLS[key]
+    monkeypatch.setattr(
+        "gtm_lab.plugins.ai_visibility.uk_scan.fetch", lambda _: page_fixture(markup)
+    )
+    for key, t in sorted(data["plan"].items()):
+        body = {
+            "task": key,
+            "prompt": t["prompt"],
+            "text": "Other options only",
+            "lines": [],
+            "setup": "UK test",
+            "review": {"label": "absent", "note": "Other options only"},
+            "observed_at": datetime.now(UTC).isoformat(),
+            "conditions": {"session": "signed in", "settings": "matched"},
+            "revision": revision,
+            "confirmed": True,
+        }
+        if key == "R01-001":
+            quote = "Grind House Decaf, 10 pods"
+            body.update(
+                text=quote,
+                lines=[
+                    {"quote": quote, "role": "Recommended", "link": shared, "rank": 1, "pick": True}
+                ],
+                sources=[shared],
+                review={"label": "unknown", "note": "Unconfirmed destination"},
+            )
+        res = client.post(endpoint + "/responses/review", json=body)
+        assert res.status_code == 200, res.text[:300]
+    for action in ("check_response", "confirm_offer"):
+        res = client.post(
+            endpoint + "/discovery", json={"action": action, "urls": [shared], "revision": revision}
+        )
+        assert res.status_code == 200, res.text[:300]
+        revision = res.json()["revision"]
+    plan = client.get(url).json()["probe"]
+    assert plan["state"] == "ready" and plan["arms"] == ["house", "shared"], plan
+    calls = []
+    path = endpoint + "/variant-probe"
+    approval = {"basis": plan["basis"], "approved": True}
+
+    def blocked(selected):
+        calls.append(selected["basis"])
+        assert client.post(path, json=approval).status_code == 409
+        # Deactivation while the browser is running must not discard an access stop.
+        assert client.post(endpoint + "/visibility", json={"active": False}).status_code == 200
+        return {
+            "basis": selected["basis"],
+            "state": "restricted",
+            "advice": "Access restricted.",
+            "rows": [],
+        }
+
+    monkeypatch.setattr(probe, "execute", blocked)
+    for patch in ({"approved": False}, {"basis": "a" * 64}):
+        assert client.post(path, json={**approval, **patch}).status_code == 409
+    assert client.post("/api/projects/grind/variant-probe", json=approval).status_code == 409
+    assert not calls
+    assert client.post(path, json=approval).json()["state"] == "restricted"
+    assert client.post(endpoint + "/visibility", json={"active": True}).status_code == 200
+    assert client.post(path, json=approval).status_code == 409
+    answer = events(
+        send(client, new(client, pid), "Which experiment should we select?", project=pid)
+    )[-1]["result"]
+    assert [s["id"] for s in answer["skills"]] == ["hypothesis_validation"]
+    assert answer["report"]["probe"]["state"] == "restricted"
+    dx = events(send(client, new(client, pid), "Diagnose the storefront", project=pid))[-1][
+        "result"
+    ]["report"]["diagnosis"]
+    assert dx["basis"] == plan["basis"] and dx["restricted"] and not dx["fresh"]
+    remedy = events(send(client, new(client, pid), "Validate the blend repair", project=pid))[-1][
+        "result"
+    ]["report"]["repair"]
+    assert remedy["restricted"] and remedy["basis"] == plan["basis"]
+    question = "How many Grind recommendations would lead to the correct blend before and after the proposed fix?"
+    run = events(send(client, new(client, pid), question, project=pid))[-1]["result"]
+    assert [s["id"] for s in run["skills"]] == ["commercial_impact"]
+    assert [e["tool"] for e in run["events"]] == ["estimate_commercial_impact"]
+    impact = run["report"]["impact"]
+    assert impact["restricted"] and impact["basis"] == plan["basis"]
+    assert impact["total"] == len(data["plan"])
+    assert impact["shared"] == {"cards": 1, "answers": 1, "picks": 1}
+    assert impact["scenarios"][0]["after"]["cards"] == 0
+    assert run["evaluation"]["output"]["state"] == "unscored"
+    assert "impact" not in events(send(client, new(client), question))[-1]["result"]["report"]
+    benchmark = "Why does Torrie always rank top for compostable capsules?"
+    result = events(send(client, new(client, pid), benchmark, project=pid))[-1]["result"]
+    assert [s["id"] for s in result["skills"]] == ["variant_citations"]
+    assert [e["tool"] for e in result["events"]] == ["optimise_variant_citations"]
+    comparison = result["report"]["citations"]
+    assert comparison["restricted"] and comparison["model"]["basis"] == plan["basis"]
+    assert comparison["model"]["scenarios"][-1]["repaired"]["cards"] == 1
+    assert comparison["groups"]["variant"]["counts"]["first"] == 0
+    question = "Build the product content and recommendation experiment"
+    experiment = events(send(client, new(client, pid), question, project=pid))[-1]["result"]
+    assert [e["tool"] for e in experiment["events"]] == ["test_product_content"]
+    assert [s["id"] for s in experiment["skills"]] == ["content_experiments"]
+    content_plan = experiment["report"]["contentExperiment"]
+    assert content_plan["paused"] and len(content_plan["local"]["trials"]) == 4
+    request = {"basis": content_plan["basis"], "approved": True}
+    occasion = endpoint + "/occasion-study"
+    local = endpoint + "/content-review"
+    for patch in ({"approved": False}, {"basis": "a" * 64}):
+        assert client.post(occasion, json={**request, **patch}).status_code == 409
+        assert (
+            client.post(local, json={**request, **patch, "choices": ["Neither"] * 4}).status_code
+            == 409
+        )
+    assert client.post(local, json={**request, "choices": ["Grind"] * 3}).status_code == 422
+    assert client.post(local, json={**request, "choices": ["Grind"] * 5}).status_code == 409
+    before = client.get(url).json()
+    body = {**request, "choices": ["Grind", "Torrié", "Neither", "Grind"]}
+    assert client.post(local, json=body).status_code == 200
+    assert client.post(local, json=body).status_code == 409
+    after = client.get(url).json()
+    assert (
+        after["entries"] == before["entries"]
+        and after["contentReview"]["choices"] == body["choices"]
+    )
+    again = events(send(client, new(client, pid), question, project=pid))[-1]["result"]
+    assert (
+        again["report"]["contentExperiment"]["local"]["result"] == after["contentReview"]["result"]
+    )
+    child = client.post(occasion, json=request).json()["id"]
+    fresh = client.get("/api/workspace?project=" + child).json()
+    assert fresh["entries"] == [] and fresh["contentReview"] is None
+    assert fresh["replication"]["questions"] == content_plan["occasion"]["questions"]
+    assert fresh["replication"]["planned"] == len(data["plan"])
+    assert fresh["campaign"]["replication"]["factor"] == "occasion"
+    pending = events(
+        send(client, new(client, child), "Score the occasion experiment", project=child)
+    )[-1]["result"]
+    assert "contentExperiment" not in pending["report"]
+    assert "Collection in progress" in pending["report"]["answer"]
+    assert result["evaluation"]["output"]["state"] == "unscored"
+    assert calls == [plan["basis"]]
+    merchant = client.get(url).json()["merchant"]
+    for action in ("landing", "scan"):
+        res = client.post(
+            endpoint + "/merchant", json={"revision": merchant["revision"], "action": action}
+        )
+        assert res.status_code == 422 and "paused" in res.text
+
+
+def test_diagnose_storefront_agent_is_scoped_and_read_only(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility.experiments import variant_probe
+
+    monkeypatch.setattr(variant_probe, "execute", lambda _: pytest.fail("unexpected browser call"))
+    before = client.get("/api/workspace").json()
+    question = "Why do both Grind decaf links open regular House?"
+    result = events(send(client, new(client), question))[-1]["result"]
+    assert [s["id"] for s in result["skills"]] == ["storefront_diagnosis"]
+    assert [e["tool"] for e in result["events"]] == ["diagnose_storefront"]
+    assert result["evaluation"]["output"]["state"] == "unscored"
+    dx = result["report"]["diagnosis"]
+    assert dx["origin"] == "simulation" and dx["profile"] == dx["fresh"] == {}
+    assert all(not m["fits"] for m in dx["mechanisms"])
+    after = client.get("/api/workspace").json()
+    for key in ("entries", "coverage", "merchant", "competition", "discovery"):
+        assert before[key] == after[key]
+    pid = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    other = events(send(client, new(client, pid), question, project=pid))[-1]["result"]["report"]
+    assert "diagnosis" not in other and "only" in other["answer"]
+
+
+def test_offline_agent_selects_local_repair_without_changing_project(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility.experiments import variant_probe
+
+    monkeypatch.setattr(variant_probe, "execute", lambda _: pytest.fail("public visit"))
+    before = client.get("/api/workspace").json()
+    q = "Can the agent fix both decaf links in the local reproduction without breaking saved preferences or other blends?"
+    result = events(send(client, new(client), q))[-1]["result"]
+    assert [s["id"] for s in result["skills"]] == ["blend_regression"]
+    assert [e["tool"] for e in result["events"]] == ["validate_blend_repair"]
+    report = result["report"]["repair"]
+    assert report["origin"] == "simulation" and report["winner"] == "render+startup"
+    assert report["fits"] == [] and not report["restricted"]
+    assert result["evaluation"]["output"]["state"] == "unscored"
+    after = client.get("/api/workspace").json()
+    for key in ("entries", "coverage", "merchant", "competition", "discovery", "decision"):
+        assert before[key] == after[key]
+    pid = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    other = events(send(client, new(client, pid), q, project=pid))[-1]["result"]["report"]
+    assert "repair" not in other and "only" in other["answer"]
+
+
+def test_experiment_guard_distinguishes_seed_from_first_saved_catalogue(tmp_path):
+    from gtm_lab.adapters.sqlite import Conflict
+
+    store = SQLiteStore(tmp_path / "guard.sqlite", seed=SEED)
+    store.save_merchant("study", None, "a", {"n": 1}, catalogue_guard=("study", None))
+    store.save_discovery("study", None, "revised", "{}")
+    with pytest.raises(Conflict, match="Catalogue changed"):
+        store.save_merchant("study", "a", "b", {"n": 2}, catalogue_guard=("study", None))
+    assert store.merchant_snapshot("study") == {"n": 1}
+    store.save_merchant("study", "a", "c", {"n": 3}, catalogue_guard=("study", "revised"))
+    assert store.merchant_snapshot("study") == {"n": 3}

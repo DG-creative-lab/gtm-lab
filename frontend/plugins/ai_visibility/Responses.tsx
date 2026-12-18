@@ -94,6 +94,12 @@ function Saved({
         {item.setup ||
           [item.location, item.gl, item.hl].filter(Boolean).join(" · ")}
       </small>
+      {item.conditions && (
+        <small>
+          {" "}
+          · {item.conditions.session} · settings {item.conditions.settings}
+        </small>
+      )}
       <p>{item.prompt}</p>
       {linked && (
         <button onClick={discover}>
@@ -164,6 +170,7 @@ function exportRows(data: Workspace) {
         JSON.stringify(
           {
             project: data.project.name,
+            replication: data.replication,
             tasks: data.tasks,
             observations: data.entries,
             currentCatalogue: data.discovery.revision,
@@ -444,6 +451,10 @@ function Capture({
     [mode, setMode] = useState("Answer");
   const [lines, setLines] = useState<Match[]>(),
     [confirmed, setConfirmed] = useState(false);
+  const protocol =
+    task.track === "Planned" && data.replication?.rounds
+      ? data.replication
+      : null;
   const dot = task.surface === "ChatGPT Dots",
     google = task.surface.startsWith("Google"),
     allowed = !dot || consent;
@@ -539,9 +550,23 @@ function Capture({
       </div>
       {entry ? (
         <Saved item={entry} data={data} discover={discover} />
+      ) : data.pilot ? (
+        <p className="sub">
+          The demo shows planned questions. Live collection and importing
+          answers are disabled.
+        </p>
       ) : (
         <>
           <p className="sub">{task.guidance}</p>
+          {protocol && (
+            <p className="rcNotice">
+              Round {task.repeat} · {protocol.session} · Fresh conversation with
+              fixed settings. Record the actual time, including seconds.{" "}
+              {protocol.next &&
+                protocol.next.slot !== id &&
+                "Next scheduled slot is " + protocol.next.slot + "."}
+            </p>
+          )}
           {dot && (
             <>
               <blockquote>
@@ -698,6 +723,12 @@ function Capture({
                       revision: data.discovery.revision,
                       consent,
                       confirmed: f.has("confirm"),
+                      conditions: protocol
+                        ? {
+                            session: f.get("session"),
+                            settings: f.get("settings"),
+                          }
+                        : undefined,
                       observed_at: new Date(
                         String(f.get("date")),
                       ).toISOString(),
@@ -910,7 +941,12 @@ function Capture({
                     <div className="rcGrid">
                       <label>
                         Observed at · local time
-                        <input type="datetime-local" name="date" required />
+                        <input
+                          type="datetime-local"
+                          name="date"
+                          step={protocol ? 1 : undefined}
+                          required
+                        />
                       </label>
                       <label>
                         Market, model and settings
@@ -922,6 +958,34 @@ function Capture({
                         />
                       </label>
                     </div>
+                    {protocol && (
+                      <div className="rcGrid">
+                        <label>
+                          Actual sign-in state
+                          <select name="session" required defaultValue="">
+                            <option disabled value="">
+                              Choose actual state
+                            </option>
+                            <option value="signed in">Signed in</option>
+                            <option value="signed out">Signed out</option>
+                            <option value="unknown">Unknown</option>
+                          </select>
+                        </label>
+                        <label>
+                          Fresh conversation and same settings
+                          <select name="settings" required defaultValue="">
+                            <option disabled value="">
+                              Check market, model, memory and search
+                            </option>
+                            <option value="matched">Yes, matched</option>
+                            <option value="changed">
+                              No, changed or reused
+                            </option>
+                            <option value="unknown">Unknown</option>
+                          </select>
+                        </label>
+                      </div>
+                    )}
                     <label>
                       Grind in the first three options
                       <select name="label" required defaultValue="">

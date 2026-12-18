@@ -39,8 +39,8 @@ jobs:
           while IFS= read -r -d '' path; do
             case "$path" in
               README.md|docs/*) ;;
-              frontend/public/terra-*.json|frontend/public/storefront-study.json|frontend/storefront.mjs|frontend/landing.mjs) backend=true; workspace=true ;;
-              tests/decision_browser_fixture.py) backend=true; workspace=true ;;
+              evaluations/blend_regression.py|evaluations/programme_run.json|evaluations/chatgpt-holdout-v1-cards.json|frontend/public/terra-*.json|frontend/public/storefront-study.json|frontend/storefront.mjs|frontend/landing.mjs|frontend/variant-probe.mjs|frontend/diagnosis.mjs|frontend/blend-policy.mjs|frontend/blend-regression.mjs) backend=true; workspace=true ;;
+              tests/smoke_pilot.py|tests/test_pilot.py|tests/decision_browser_fixture.py) backend=true; workspace=true ;;
               frontend/*|tests/smoke_workspace.py) workspace=true ;;
               tests/*|evaluations/*) backend=true ;;
               *) backend=true; workspace=true ;;
@@ -90,3 +90,7 @@ jobs:
       - name: Exercise the built workspace and offline review flow
         if: steps.impact.outputs.workspace == 'true'
         run: make smoke
+
+      - name: Verify the isolated private demo archive
+        if: steps.impact.outputs.workspace == 'true'
+        run: make pilot-bundle

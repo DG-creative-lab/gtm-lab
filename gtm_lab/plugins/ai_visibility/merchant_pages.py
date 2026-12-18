@@ -15,6 +15,7 @@ from .identity import validate_gtin
 TORRIE = "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods"
 TASTER = "https://grind.co.uk/products/taster-pack-pods"
 HOUSE = TASTER + "?variant=40922412449849"
+DARK = TASTER + "?variant=41179960999993"
 PAGES = {"grind": TASTER, "variant": HOUSE, "torrie": TORRIE}
 SKUS = {"grind": "PODTRIAL-D", "torrie": "WKB-250767"}
 PACK_CHECK_VERSION = 3
@@ -182,7 +183,7 @@ def torrie_is_single_box(doc, item):
     return counts == {10}
 
 
-def identify(doc, brand):
+def identify(doc, brand, *, sku=None, blend="House"):
     """Reject ambiguous offers, recommendations, wrong blends and foreign destinations."""
     matches = []
     for node in nodes(doc.schemas):
@@ -195,7 +196,7 @@ def identify(doc, brand):
         else:
             products = [node]
         for item in products:
-            if item.get("@type") != "Product" or item.get("sku") != SKUS[brand]:
+            if item.get("@type") != "Product" or item.get("sku") != (sku or SKUS[brand]):
                 continue
             matches.append((node, products, item))
     if len(matches) != 1:
@@ -209,7 +210,9 @@ def identify(doc, brand):
     if brand == "grind":
         if (
             uk_scan.variant_identity(TASTER, node, item, offer).get("pack") != 10
-            or not re.fullmatch(r"10 pods?(?: box)?\s*[-–]\s*house decaf", name)
+            or not re.fullmatch(
+                rf"10 pods?(?: box)?\s*[-–]\s*{re.escape(blend.casefold())} decaf", name
+            )
             or sum(p.get("url") == item["url"] for p in products) != 1
             or ("brand" in item and brand_of(item) != brand)
             or (

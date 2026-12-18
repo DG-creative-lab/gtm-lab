@@ -1,13 +1,14 @@
-"""Single-owner loopback workspace. Only --personal can read the owner's key."""
+"""Operator workspace or an isolated offline visitor inside the protected pilot."""
 
 import asyncio
 import json
 import re
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
@@ -30,6 +31,7 @@ from gtm_lab.plugins.ai_visibility import (
     merchant,
     objectives,
     programme,
+    replication,
     research,
     resumption,
     source_selection,
@@ -37,7 +39,7 @@ from gtm_lab.plugins.ai_visibility import (
 from gtm_lab.plugins.ai_visibility.autonomous import CampaignMission
 from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
-from gtm_lab.plugins.ai_visibility.experiments import storefront
+from gtm_lab.plugins.ai_visibility.experiments import content, storefront, variant_probe
 from gtm_lab.plugins.ai_visibility.identity import Pair, listings, selected_pair
 from gtm_lab.plugins.ai_visibility.planning import (
     PLATFORMS,
@@ -93,9 +95,51 @@ def personal_key():
     return match[1] if match else None
 
 
-def create_app(harness, *, personal=False):
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+class PilotFiles(StaticFiles):
+    """Serve the UI only. Standalone evaluation exports stay with the operator."""
+
+    async def get_response(self, path, scope):
+        if path not in {".", "index.html", "dept.svg"} and not re.fullmatch(
+            r"assets/[\w.-]+\.(?:js|css|woff2?)", path
+        ):
+            raise HTTPException(404)
+        return await super().get_response(path, scope)
+
+
+def create_app(harness, *, personal=False, pilot_origin=None):
+    if pilot_origin and personal:
+        raise ValueError("No personal credentials in a visitor workspace.")
+
+    async def pilot_policy(request: Request):
+        if request.method == "GET":
+            if request.scope["endpoint"] not in {workspace, lead_review, example}:
+                raise HTTPException(404)
+            return
+        if request.scope["endpoint"] not in {
+            chat_new,
+            chat,
+            review_answer,
+            questions,
+            preview,
+            approve,
+            project_new,
+            toggle,
+            decide,
+            replicate,
+            review_content,
+            occasion_study,
+            compare_products,
+        }:
+            raise HTTPException(403, "This action is unavailable in the offline demo.")
+
+    app = FastAPI(
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        dependencies=[Depends(pilot_policy)] if pilot_origin else [],
+    )
+    hosts = [urlsplit(pilot_origin).hostname] if pilot_origin else ["localhost", "127.0.0.1"]
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
     store = harness.store
     owner = personal_key() if personal else None
     tasks = set()
@@ -104,7 +148,7 @@ def create_app(harness, *, personal=False):
     @app.middleware("http")
     async def local(request: Request, call_next):
         if request.method != "GET" and (
-            request.headers.get("origin") != str(request.base_url).rstrip("/")
+            request.headers.get("origin") != (pilot_origin or str(request.base_url).rstrip("/"))
             or request.headers.get("content-type") != "application/json"
         ):
             return JSONResponse({"detail": "Local JSON requests only"}, status_code=403)
@@ -157,10 +201,11 @@ def create_app(harness, *, personal=False):
                 "snapshot": objectives.snapshot(plugin.study, entries),
             },
             "research": research.QUESTION
-            if spec["active"] and research.eligible(plugin.study)
+            if not pilot_origin and spec["active"] and research.eligible(plugin.study)
             else None,
             "checks": view.overview_checks(),
             "personal": bool(owner),
+            "pilot": bool(pilot_origin),
             "model": {"name": MODEL_LABEL, "openai": MODEL_ID, "openrouter": ROUTER_ID},
         }
 
@@ -201,10 +246,59 @@ def create_app(harness, *, personal=False):
 
     @app.post("/api/projects")
     def project_new(spec: NewProject):
+        if spec.campaign and spec.campaign.replication:
+            raise HTTPException(
+                422, "Start a replication from the source project's AI platforms page."
+            )
         try:
             return {"id": create_project(store, spec)}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/projects/{project}/replication")
+    def replicate(project: str, action: replication.Request):
+        spec, plugin = setup(scope(project))
+        if not spec["active"]:
+            raise Conflict("Activate AI Visibility first.")
+        try:
+            campaign = replication.prepare(plugin.study, action)
+            name = spec["name"][:52] + f" · {action.rounds} paired rounds"
+            return {"id": create_project(store, NewProject(name=name, campaign=campaign))}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/projects/{project}/content-review")
+    def review_content(project: str, action: content.Review):
+        view = scope(project)
+        spec, plugin = setup(view)
+        study = plugin.study
+        if not spec["active"]:
+            raise Conflict("Activate AI Visibility first.")
+        try:
+            updated, result = content.record(study, view.captures(), action)
+        except ValueError as exc:
+            raise Conflict(str(exc)) from None
+        view.save_merchant(
+            study.revision,
+            merchant.revision(study.merchant),
+            merchant.revision(updated),
+            updated,
+            catalogue_guard=(study.revision, study.stored_stamp),
+        )
+        return {"result": result}
+
+    @app.post("/api/projects/{project}/occasion-study")
+    def occasion_study(project: str, action: content.Approval):
+        view = scope(project)
+        spec, plugin = setup(view)
+        if not spec["active"]:
+            raise Conflict("Activate AI Visibility first.")
+        try:
+            campaign = content.prepare(plugin.study, view.captures(), action)
+            name = spec["name"][:49] + " · After dinner vs neutral"
+            return {"id": create_project(store, NewProject(name=name, campaign=campaign))}
+        except ValueError as exc:
+            raise Conflict(str(exc)) from None
 
     @app.post("/api/projects/{project}/decision")
     def decide(project: str, action: decisions.Action):
@@ -227,6 +321,70 @@ def create_app(harness, *, personal=False):
             study.decisions.append(event)
             return decisions.overview(study, entries)
 
+    @app.post("/api/projects/{project}/variant-probe/observation")
+    def add_observation(project: str, action: variant_probe.ProfileCheck):
+        view = scope(project)
+        spec, plugin = setup(view)
+        study = plugin.study
+        if not spec["active"] or not study.data.replication:
+            raise Conflict("Select an active replication project.")
+        plan = variant_probe.report(study, view.captures()).get("probe")
+        try:
+            record = variant_probe.record_profile(plan, action)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        updated = {**study.merchant, "profile_check": record}
+        view.save_merchant(
+            study.revision,
+            merchant.revision(study.merchant),
+            merchant.revision(updated),
+            updated,
+            catalogue_guard=(study.revision, study.stored_stamp),
+        )
+        return record
+
+    @app.post("/api/projects/{project}/variant-probe")
+    def validate_landing(project: str, action: variant_probe.Approval):
+        view = scope(project)
+        spec, plugin = setup(view)
+        study = plugin.study
+        if not action.approved or not spec["active"] or not study.data.replication:
+            raise Conflict("Approve the current plan in an active replication study.")
+        plan = variant_probe.report(study, view.captures()).get("probe")
+        if not plan or plan["basis"] != action.basis or plan["state"] != "ready":
+            raise Conflict(
+                "The experiment is unavailable, already attempted or changed. Reload this study."
+            )
+        # Reserve before any traffic. A replay cannot silently spend the same budget again.
+        pending = {
+            **study.merchant,
+            "variant_probe": variant_probe.reservation(plan["basis"]),
+        }
+        view.save_merchant(
+            study.revision,
+            merchant.revision(study.merchant),
+            merchant.revision(pending),
+            pending,
+            catalogue_guard=(study.revision, study.stored_stamp),
+        )
+        result = variant_probe.execute(plan)
+        complete = {**pending, "variant_probe": result}
+
+        def merge_probe(current, completed):
+            if current.get("variant_probe") != pending["variant_probe"]:
+                raise Conflict("The reserved check changed. Review its status before proceeding.")
+            merged = {**current, "variant_probe": completed["variant_probe"]}
+            return merged, merchant.revision(merged)
+
+        view.save_merchant(
+            study.revision,
+            merchant.revision(pending),
+            merchant.revision(complete),
+            complete,
+            merge=merge_probe,
+        )
+        return result
+
     @app.post("/api/projects/{project}/merchant")
     def audit(project: str, action: merchant.Action):
         view = scope(project)
@@ -234,6 +392,8 @@ def create_app(harness, *, personal=False):
         study = plugin.study
         if not spec["active"] or not study.merchant:
             raise Conflict("Select an active UK Grind decaf pod campaign.")
+        if (variant_probe.saved_result(study.merchant) or {}).get("state") == "running":
+            raise Conflict("A storefront check is reserved.")
         if action.revision != merchant.revision(study.merchant):
             raise Conflict("Merchant evidence changed. Reload before saving.")
         try:
@@ -324,6 +484,12 @@ def create_app(harness, *, personal=False):
 
     @app.post("/api/projects/{project}/chats/{thread}/{operation}")
     async def chat(project: str, thread: str, operation: UUID, turn: Turn, request: Request):
+        if pilot_origin and (
+            turn.route != "offline" or turn.mode not in {"chat", "guided", "platform", "objectives"}
+        ):
+            raise HTTPException(
+                403, "Live research and model connections are disabled for the demo."
+            )
         view = scope(project, thread)
         spec, plugin = setup(view)
         if not spec["active"]:
@@ -613,6 +779,8 @@ def create_app(harness, *, personal=False):
         view = scope(project)
         spec, plugin = setup(view)
         study = plugin.study
+        if study.data.replication:
+            raise Conflict("Use the planned review with recorded session conditions.")
         if not study.plan or not spec["active"]:
             raise Conflict("This project has no active capture plan.")
         try:
@@ -622,5 +790,6 @@ def create_app(harness, *, personal=False):
 
     dist = Path(__file__).parents[1] / "frontend" / "dist"
     if dist.is_dir():
-        app.mount("/", StaticFiles(directory=dist, html=True))
+        files = PilotFiles if pilot_origin else StaticFiles
+        app.mount("/", files(directory=dist, html=True))
     return app

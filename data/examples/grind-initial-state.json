@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-17",
+  "pages": {
+    "shared": {
+      "digest": "7df1a2a3df572eeaccbb472d766f760f5509c487cd109e4bf95b10a9c2882622",
+      "buy": "House",
+      "button": "House",
+      "label": "House",
+      "input": "40922412351545",
+      "theme": "40922412351545",
+      "sku": "PODTRIAL-H",
+      "blend": "House"
+    },
+    "house": {
+      "digest": "0b8576c6500ae895ebcad3ca0f8dda4c963ed9c857e38c84e93ccf2a48a04adc",
+      "buy": "House Decaf",
+      "button": "House",
+      "label": "House",
+      "input": "40922412351545",
+      "theme": "40922412351545",
+      "sku": "PODTRIAL-H",
+      "blend": "House"
+    }
+  }
+}

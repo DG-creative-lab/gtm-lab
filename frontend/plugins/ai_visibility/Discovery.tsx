@@ -76,6 +76,7 @@ function group(p: Page) {
 }
 
 export function Discovery({
+  pilot,
   board,
   id,
   subject,
@@ -86,6 +87,7 @@ export function Discovery({
   selectSources,
   ask,
 }: {
+  pilot?: boolean;
   board: Board;
   id: string;
   subject: string;
@@ -248,7 +250,8 @@ export function Discovery({
         ))}
       </div>
       <div className="dcActions">
-        {board.supported && (
+        {pilot && <small>Saved sources · Live checks disabled</small>}
+        {!pilot && board.supported && (
           <button
             className="primary"
             disabled={busy}
@@ -264,11 +267,11 @@ export function Discovery({
             Compare products
           </button>
         )}
-        <button disabled={busy} onClick={() => toggle("add")}>
+        <button disabled={busy || pilot} onClick={() => toggle("add")}>
           <Plus />
           Find & add sources
         </button>
-        {selectSources && (
+        {!pilot && selectSources && (
           <button disabled={busy} onClick={selectSources}>
             <ScanSearch />
             Select research sources

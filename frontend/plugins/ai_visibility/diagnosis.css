@@ -1,0 +1,26 @@
+.dx .dxRule {
+  border-block-start: 1px solid var(--edge);
+  padding: 14px 0;
+}
+.dx .dxStages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 9px 0;
+  border-radius: 10px;
+  background: var(--hover);
+  padding: 12px;
+  font-weight: 560;
+}
+.dx .dxStages small {
+  font-weight: 400;
+}
+.dx .rpRates strong {
+  margin-block: 4px;
+}
+.dx .rpOptions label {
+  min-width: 0;
+}
+.dx .rpOptions select {
+  min-width: 0;
+}

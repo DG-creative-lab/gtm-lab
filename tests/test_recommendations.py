@@ -186,6 +186,9 @@ def test_card_price_and_merchant_differ_from_linked_catalogue():
     d = compare(study, rows)["comparison"]
     p = d["blocks"][0]["answers"][2]["products"][0]
     assert p["displayed"] == "£5.99 · Seller One"
+    r["text"] = "North decaf\n£64.20\n& more prices\nOffice Stationery& more\n4.3"
+    card = compare(study, rows)["comparison"]["blocks"][0]["answers"][2]["products"][0]
+    assert card["displayed"] == "£64.20 · Office Stationery"
     assert any("Seller Two £5.50" in issue for issue in p["flags"])
     assert p["rank"] == 2 and d["total"]["verified"] == 0
 

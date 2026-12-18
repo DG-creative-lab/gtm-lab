@@ -4,6 +4,9 @@ import {
   MessageSquareText,
   ArrowUpRight,
 } from "lucide-react";
+import { VariantProbe } from "./VariantProbe";
+import { Reassessment } from "./Reassessment";
+import { Replication } from "./Replication";
 import { Recommendations } from "./Recommendations";
 import type { Workspace } from "../../workspace";
 
@@ -32,6 +35,17 @@ export function Platforms({
   collect,
   analyse,
   compare,
+  assess,
+  choose,
+  diagnose,
+  repair,
+  impact,
+  citations,
+  content,
+  occasions,
+  reconcile,
+  refresh,
+  created,
   plan,
   busy,
   comparisonRefresh,
@@ -42,6 +56,17 @@ export function Platforms({
   collect: (id: string) => void;
   analyse: (name: string) => void;
   compare: () => void;
+  assess: () => void;
+  choose: () => void;
+  diagnose: () => void;
+  repair: () => void;
+  impact: () => void;
+  citations: () => void;
+  content: () => void;
+  occasions: () => void;
+  reconcile: () => void;
+  refresh: () => Promise<void>;
+  created: (id: string) => Promise<void>;
   plan: (name: string) => void;
   busy: boolean;
   comparisonRefresh?: "pending" | "failed";
@@ -82,16 +107,88 @@ export function Platforms({
           )}
         </div>
       ) : (
-        data.comparison &&
-        data.comparison.platforms.length >= 2 &&
-        (data.comparison.reviewed ? (
-          <Recommendations data={data.comparison} ask={compare} busy={busy} />
-        ) : (
-          <p>
-            Review the same question on each planned platform to compare first
-            picks and verified offers here.
-          </p>
-        ))
+        <>
+          {data.replication && (
+            <Replication
+              key={data.project.id}
+              data={data.replication}
+              workspace={data}
+              created={created}
+              ask={busy ? undefined : assess}
+              collect={collect}
+            />
+          )}
+          {(data.campaign.replication?.factor === "occasion" ||
+            data.project.id === data.default_project) && (
+            <button className="ldText" disabled={busy} onClick={occasions}>
+              <MessageSquareText size={16} /> Compare shopper occasions and
+              blends
+            </button>
+          )}
+          {data.replication?.frozen && (
+            <button className="ldText" disabled={busy} onClick={content}>
+              <MessageSquareText size={16} /> Product content and recommendation
+              experiments
+            </button>
+          )}
+          {data.reassessment && data.replication?.reviewed ? (
+            <Reassessment
+              key={data.project.id}
+              data={data.reassessment}
+              project={data.project.id}
+              refresh={refresh}
+              open={collect}
+              ask={reconcile}
+              busy={busy}
+            />
+          ) : null}
+          {data.probe && data.replication?.reviewed ? (
+            <VariantProbe
+              data={data.probe}
+              project={data.project.id}
+              refresh={refresh}
+              ask={choose}
+              diagnose={diagnose}
+              repair={repair}
+              impact={impact}
+              citations={citations}
+              busy={busy}
+              key={data.probe.basis}
+            />
+          ) : null}
+          {data.comparison &&
+            data.comparison.platforms.length >= 2 &&
+            (data.comparison.reviewed ? (
+              data.replication?.rounds ? (
+                <details>
+                  <summary>
+                    Review all answers, including excluded rounds
+                  </summary>
+                  <p>
+                    The original comparison includes all matched answers
+                    regardless of session or order. Use the replication results
+                    above for estimates.
+                  </p>
+                  <Recommendations
+                    data={data.comparison}
+                    ask={compare}
+                    busy={busy}
+                  />
+                </details>
+              ) : (
+                <Recommendations
+                  data={data.comparison}
+                  ask={compare}
+                  busy={busy}
+                />
+              )
+            ) : (
+              <p>
+                Review the same question on each planned platform to compare
+                first picks and verified offers here.
+              </p>
+            ))}
+        </>
       )}
       <ol className="sourceFlow">
         <li>
@@ -191,7 +288,13 @@ export function Platforms({
                 <button
                   className="ldPrimary"
                   onClick={() =>
-                    collect(next(forShopper.length ? forShopper : planned)[0])
+                    collect(
+                      next(
+                        !data.replication?.rounds && forShopper.length
+                          ? forShopper
+                          : planned,
+                      )[0],
+                    )
                   }
                 >
                   Planned questions <ArrowRight />

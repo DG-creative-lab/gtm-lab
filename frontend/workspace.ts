@@ -30,6 +30,7 @@ type Entry = {
   text: string;
   observed_at: string;
   setup?: string;
+  conditions?: { session: string; settings: string };
   review: { label: string; note: string; source?: string };
   representation?: string;
   location?: string;
@@ -56,6 +57,17 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  occasions?: import("./plugins/ai_visibility/Occasions").OccasionData;
+  contentExperiment?: import("./plugins/ai_visibility/ContentExperiment").ExperimentData;
+  citations?: import("./plugins/ai_visibility/VariantCitations").CitationData;
+  impact?: import("./plugins/ai_visibility/CommercialImpact").ImpactData;
+  repair?: import("./plugins/ai_visibility/BlendRepair").RepairData;
+  diagnosis?: import("./plugins/ai_visibility/Diagnosis").DiagnosisData;
+  probe?: import("./plugins/ai_visibility/VariantProbe").ProbeData | null;
+  reassessment?:
+    import("./plugins/ai_visibility/Reassessment").ReassessmentData | null;
+  replication?:
+    import("./plugins/ai_visibility/Replication").ReplicationData | null;
   comparison?: import("./plugins/ai_visibility/Recommendations").Comparison;
   programme?: import("./plugins/ai_visibility/Programme").ProgrammeData;
   agenda?: import("./plugins/ai_visibility/Objectives").Priority[];
@@ -109,6 +121,7 @@ export type Report = {
   slot?: string;
   prompt?: string;
   setup?: string;
+  conditions?: { session: string; settings: string };
   currency?: string;
   offers?: {
     id: string;
@@ -168,6 +181,13 @@ export type Run = {
   };
 };
 export type Workspace = {
+  contentReview?:
+    import("./plugins/ai_visibility/ContentExperiment").SavedReview | null;
+  probe?: import("./plugins/ai_visibility/VariantProbe").ProbeData | null;
+  reassessment?:
+    import("./plugins/ai_visibility/Reassessment").ReassessmentData | null;
+  replication?:
+    import("./plugins/ai_visibility/Replication").ReplicationData | null;
   comparison?: import("./plugins/ai_visibility/Recommendations").Comparison;
   platforms: string[];
   recent_research: string | null;
@@ -211,6 +231,7 @@ export type Workspace = {
   project: Project;
   chats: Chat[];
   personal: boolean;
+  pilot?: boolean;
   default_project: string;
   templates: Record<string, string>;
   model: { name: string; openai: string; openrouter: string };

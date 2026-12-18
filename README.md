@@ -10,7 +10,7 @@ The platform brings together agents, domain-specific skills, research tools, con
 
 **Current scope** — One local owner, multiple projects and one installed plugin. This interview prototype explores how an agency such as DEPT® could deliver services across brands. The project is independent of both DEPT® and Grind.
 
-[Delivery checkpoint](docs/implementation-plan.md#delivery-checkpoint--18-december-2026) · [Run the demo](#run-the-demo) · [Add a campaign](docs/onboarding.md) · [Architecture](docs/architecture.md) · [Evaluation and memory](docs/observability.md) · [Original research](docs/research.pdf)
+[Private demo and release plan](docs/mvp-demo.md) · [Delivery checkpoint](docs/implementation-plan.md#delivery-checkpoint--18-december-2026) · [Run the demo](#run-the-demo) · [Add a campaign](docs/onboarding.md) · [Architecture](docs/architecture.md) · [Evaluation and memory](docs/observability.md) · [Original research](docs/research.pdf)
 
 ## Plan a visibility campaign
 
@@ -24,7 +24,7 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | --- | --- | --- |
 | [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
 | [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Twenty-eight skills, twenty-seven read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | 38 skills, 37 read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
 **Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
@@ -43,9 +43,15 @@ Open [the local demo](http://127.0.0.1:8774/). It starts offline with its own da
 
 ### Pull request checks
 
-The [PR workflow](.github/workflows/pr-checks.yml) checks the candidate merge into main when a PR opens, updates, reopens or is edited. This includes retargeting to main. Documentation-only changes skip dependency installation. Python test and evaluation changes run the Python suite. Frontend changes build and smoke-test the workspace. Public evaluation snapshots, backend runtime, Python dependencies and shared configuration run both sets of checks.
+The [PR workflow](.github/workflows/pr-checks.yml) checks the candidate merge into main when a PR opens, updates, reopens or is edited. This includes retargeting to main. Documentation-only changes skip dependency installation. Python test and evaluation changes run the Python suite. Frontend changes build and smoke-test the workspace and verify the extracted visitor package. Public evaluation snapshots, backend runtime, Python dependencies and shared configuration run both sets of checks.
 
 After dependencies are installed, run `make check` and then `make smoke` locally. The smoke test serves the compiled frontend from FastAPI, records and reopens a reviewed answer in temporary SQLite, and checks that the offline agent can find it. It uses synthetic data and needs no provider credentials.
+
+### Private visitor demo
+
+For a guest, set a generated `GTM_DEMO_PASSWORD` and run `make pilot` after setup. Open [the local sign-in page](http://127.0.0.1:8780/). Each sign-in starts an isolated offline workspace that resets on sign-out or after two hours. The shared password is for a small invited trial with public data. Run `make pilot-bundle` to build and test `.local/gtm-lab-pilot.tar.gz` separately from the operator checkout. The [MVP release checklist](docs/mvp-demo.md) covers the package contents, release review, hosting and user test.
+
+Choose **Explore shopper occasions · Recorded study**, then **Send message**. Switch between ChatGPT Search, Meta Muse and Google AI Mode. Compare the first Grind blend with the explicit pick in each round. This replay uses a separate 48-response experiment. The morning comparison is a proposal. A completed occasion project uses its own reviews.
 
 ### Walk through the ecommerce decision
 
@@ -76,6 +82,24 @@ The header follows the displayed case, project or collection task. **Resume a ch
 Open **Platforms & sources** in a project with questions planned on at least two consumer platforms. Expand a shopper question to check the wording. Expand a platform row to inspect the product names, seller links and review flags. **Compare in chat** prepares an evidence question for the current project. The agent can use this tool offline.
 
 Only complete sets with the same shopper, wording and repeat number enter the comparison. The summary counts recorded top-three appearances, explicit picks and verified offers among suitable shoppers. The controls have their own filter. [Evidence rules and pilot evaluation](docs/cross-platform-recommendations.md)
+
+### Repeat the experiment
+
+In **Platforms & sources**, open **Plan a replication**. Check the two questions, choose an even number of rounds and set one sign-in condition. Creating the study opens a separate project with an ordered queue. Use **Ask about confidence** to interpret the paired results. The default four rounds for the three-platform Grind pilot require 48 fresh answers, including the machine controls. [Replication protocol and confidence estimates](docs/cross-platform-replication.md)
+
+After collection, use **Which recommendations match a listing?** to check new merchant variants and replay the original recommendations. **Ask about these matches** connects conflicting cards and variant links to prioritised experiments. [Catalogue reassessment and hypotheses](docs/catalogue-reassessment.md)
+
+In the replication project, open **Experiment selection** or ask **Do Grind’s links open the right decaf blend?** The agent ranks supported links, explains which tests it deferred and reports any saved checks. Public visits require separate approval. [Variant landing protocol and first results](docs/hypothesis-validation.md)
+
+After a landing check, choose **Diagnose the storefront locally** and send the question. Compare the initial product fields with simulated startup and final selections. Switch the incoming link and saved blend to explore [why a decaf link might display House](docs/storefront-diagnosis.md). This replay uses local evidence only.
+
+Choose **Test a local repair** in the diagnosis or under **Experiment selection**. Try Dark Decaf with House Decaf saved, then open the shared page. Compare partial changes and inspect [regression checks for all 21 ten-pack blends](docs/blend-repair.md). The preview leaves the live storefront and project evidence unchanged.
+
+Choose **Estimate commercial impact** to [replay a frozen study against the proposed repair](docs/commercial-impact.md). Compare correct blends by platform, change the saved preference and inspect each excluded recommendation before choosing a campaign test.
+
+Choose **Compare Torrié and optimise citations** to [check rank, preference and citation evidence](docs/variant-citations.md). Inspect both decaf product drafts and simulate what would happen if each platform adopted exact variant links.
+
+Choose **Product content and recommendation experiments** to [compare certification placement and purchase clarity](docs/product-content-experiments.md) in a local review or prepare a separate study of the after-dinner wording.
 
 ### Try the Grind campaign
 

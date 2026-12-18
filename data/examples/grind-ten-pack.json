@@ -1,0 +1,134 @@
+{
+  "sources": [
+    "7df1a2a3df572eeaccbb472d766f760f5509c487cd109e4bf95b10a9c2882622",
+    "0b8576c6500ae895ebcad3ca0f8dda4c963ed9c857e38c84e93ccf2a48a04adc"
+  ],
+  "variants": [
+    {
+      "name": "House",
+      "id": "40922412351545",
+      "sku": "PODTRIAL-H",
+      "available": true
+    },
+    {
+      "name": "Light",
+      "id": "40922412384313",
+      "sku": "PODTRIAL-B",
+      "available": true
+    },
+    {
+      "name": "Dark",
+      "id": "40922412417081",
+      "sku": "PODTRIAL-R",
+      "available": true
+    },
+    {
+      "name": "Long",
+      "id": "40922412482617",
+      "sku": "PODTRIAL-L",
+      "available": true
+    },
+    {
+      "name": "Edition Dark",
+      "id": "40922412515385",
+      "sku": "PODTRIAL-1",
+      "available": true
+    },
+    {
+      "name": "Edition Light",
+      "id": "40922412548153",
+      "sku": "PODTRIAL-2",
+      "available": true
+    },
+    {
+      "name": "Extra Dark",
+      "id": "41207449387065",
+      "sku": "PODTRIAL-K",
+      "available": true
+    },
+    {
+      "name": "House Decaf",
+      "id": "40922412449849",
+      "sku": "PODTRIAL-D",
+      "available": true
+    },
+    {
+      "name": "Dark Decaf",
+      "id": "41179960999993",
+      "sku": "PODTRIAL-E",
+      "available": true
+    },
+    {
+      "name": "Caramel",
+      "id": "41572621353017",
+      "sku": "PODTRIAL-C",
+      "available": true
+    },
+    {
+      "name": "Hazelnut",
+      "id": "41572621385785",
+      "sku": "PODTRIAL-Z",
+      "available": true
+    },
+    {
+      "name": "Vanilla",
+      "id": "41572621418553",
+      "sku": "PODTRIAL-V",
+      "available": true
+    },
+    {
+      "name": "Pumpkin Spice",
+      "id": "53581367771509",
+      "sku": "PODTRIAL-S",
+      "available": true
+    },
+    {
+      "name": "Mocha",
+      "id": "53581369606517",
+      "sku": "PODTRIAL-M",
+      "available": true
+    },
+    {
+      "name": "Christmas",
+      "id": "41697453277241",
+      "sku": "PODTRIAL-X",
+      "available": true
+    },
+    {
+      "name": "Baileys",
+      "id": "54857891479925",
+      "sku": "PODTRIAL-Y",
+      "available": true
+    },
+    {
+      "name": "Pistachio",
+      "id": "55485577691509",
+      "sku": "PODTRIAL-P",
+      "available": true
+    },
+    {
+      "name": "Coconut",
+      "id": "55485577724277",
+      "sku": "PODTRIAL-N",
+      "available": false
+    },
+    {
+      "name": "Honey Nut",
+      "id": "57247820022133",
+      "sku": "PODTRIAL-T",
+      "available": true
+    },
+    {
+      "name": "Sweet Miso",
+      "id": "57247838863733",
+      "sku": "PODTRIAL-O",
+      "available": true
+    },
+    {
+      "name": "Chocolate Orange",
+      "id": "57635365060981",
+      "sku": "PODTRIAL-G",
+      "available": true
+    }
+  ]
+}

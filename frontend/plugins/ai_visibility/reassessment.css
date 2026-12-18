@@ -1,0 +1,72 @@
+.ra a,
+.ra button.raSlot {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: inherit;
+}
+.ra button.raSlot {
+  margin-right: 6px;
+  padding: 0;
+  display: inline;
+}
+.raSource {
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  margin: 16px 0;
+}
+.raSource > a,
+.raRows b {
+  display: block;
+  margin: 6px 0;
+}
+.raVariant,
+.raHistory,
+.raRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 8px;
+  margin: 10px 0;
+  align-items: baseline;
+}
+.raHistory,
+.raVariant {
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+}
+.raRows > div {
+  padding: 12px;
+  background: var(--hover);
+  border-radius: 10px;
+}
+.raRows b {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.raRows small {
+  margin: 6px 0;
+}
+.ra label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ra label select {
+  width: auto;
+  max-width: 100%;
+}
+.ra h3,
+.lead .ra h3 {
+  margin-top: 18px;
+  font-size: 17px;
+}
+.ra details {
+  border-top: 1px solid var(--edge);
+  padding-top: 6px;
+}
+.ra .ldPrimary {
+  margin: 10px 0 0;
+}

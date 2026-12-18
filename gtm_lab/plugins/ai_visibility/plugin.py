@@ -2,7 +2,7 @@
 
 from hashlib import sha256
 
-from . import decisions
+from . import decisions, reassessment, replication
 from .candidate_coverage import overview as candidates_overview
 from .catalogue import INSTRUCTIONS, MANIFEST, SKILLS
 from .collection import tasks
@@ -11,6 +11,7 @@ from .discoverability import overview as experiment_overview
 from .domain.study import Study
 from .evaluators.answers import LESSONS, assess_output
 from .evaluators.coverage import coverage
+from .experiments import variant_probe
 from .experiments.interventions import overview as intervention_overview
 from .feedback import workspace_board
 from .holdout import overview as validation_overview
@@ -65,6 +66,15 @@ class Visibility:
         comparison = intelligence(self.study, entries, board["feedback"])
         evidence = intent_overview(self.study)
         impact = intervention_overview(self.study, evidence)
+        matched = compare(self.study, entries)["comparison"]
+        protocol = replication.report(self.study, entries, comparison=matched).get("replication")
+        review = (
+            reassessment.report(
+                self.study, entries, comparison=matched, protocol=protocol, replay=board["feedback"]
+            )
+            if protocol and protocol.get("rounds")
+            else {}
+        )
         return {
             "candidates": candidates_overview(self.study, entries),
             "validation": validation_overview(self.study, entries),
@@ -86,7 +96,13 @@ class Visibility:
             "knowledge": self.study.knowledge,
             "revision": self.study.revision,
             "coverage": self.coverage(entries),
-            "comparison": compare(self.study, entries)["comparison"],
+            "comparison": matched,
+            "replication": protocol,
+            "contentReview": (self.study.merchant or {}).get("content_review"),
+            "reassessment": review.get("reassessment"),
+            "probe": variant_probe.select(self.study, review["reassessment"])
+            if review.get("reassessment")
+            else None,
             "strategy": execution_plan(self.study.data)
             if self.study.data.brief.get("platforms")
             else None,

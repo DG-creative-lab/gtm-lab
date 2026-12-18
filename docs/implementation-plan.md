@@ -2,6 +2,8 @@
 
 15 December 2026 · Independent interview prototype · UK pilot for Grind
 
+**Current demo scope** — See the [private demo release plan](mvp-demo.md) for the recorded shopper occasion study, password-protected visitor workspace and remaining release checks. The counts and integration status below describe the earlier build.
+
 ## Delivery checkpoint · 18 December 2026
 
 **The guided Grind case is available locally.** A lead can follow the recorded shortlists to the buying link, challenge the proposed decision in chat and download the case brief. [My project](http://127.0.0.1:8774/?lead=project) connects the current shopper to campaign review and [research resumption](multi-objective-research.md#resume-a-saved-investigation). The next milestone is an unaided five-minute walkthrough backed by a short commercial presentation.

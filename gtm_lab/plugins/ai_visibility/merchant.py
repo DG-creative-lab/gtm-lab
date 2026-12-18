@@ -230,6 +230,11 @@ def compare_feed(content, brand, state):
 
 
 def update(state, action):
+    if (
+        action.action in {"landing", "scan"}
+        and (state.get("variant_probe") or {}).get("state") == "restricted"
+    ):
+        raise ValueError("Public storefront checks paused. Arrange validation with the merchant.")
     if action.action in {"intent", "review_intent"}:
         if action.brand or action.content or action.selection:
             raise ValueError("Intent checks use only fixed research questions.")
@@ -373,7 +378,9 @@ def readiness(study):
         "revision": revision(state),
         "catalogue": study.board.stamp,
         "summary": landing(state),
-        "inspection": pages.visible_selection(state),
+        "inspection": "Public checks paused. Review Experiment selection in Platforms & sources."
+        if (state.get("variant_probe") or {}).get("state") == "restricted"
+        else pages.visible_selection(state),
         "warnings": warnings,
     }
 
@@ -387,7 +394,9 @@ def report(study):
             "answer": "Select a UK Grind decaf pod campaign for this comparison.",
         }
     lines = [data["checked"][:10] + " · " + data["summary"], data["inspection"]]
-    if result := data.get("landing_result"):
+    if probe := data.get("variant_probe"):
+        lines.append("Variant landing check · " + probe["advice"])
+    elif result := data.get("landing_result"):
         lines.append(experiment.summary(result))
     else:
         lines.append(

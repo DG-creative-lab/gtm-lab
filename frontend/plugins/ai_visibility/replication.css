@@ -1,0 +1,204 @@
+.rp {
+  margin: 26px 0;
+  border-block: 1px solid var(--edge);
+  padding: 20px 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rp h2 {
+  margin: 5px 0;
+  font-size: 22px;
+  letter-spacing: -0.035em;
+}
+.rp p,
+.lead .rp p {
+  font-size: 14px;
+  margin: 8px 0 14px;
+  line-height: 1.55;
+  color: var(--quiet);
+}
+.rp details {
+  margin: 10px 0;
+  padding: 0;
+  border: 0;
+}
+.rp summary {
+  cursor: pointer;
+  font-weight: 550;
+  font-size: 14px;
+  min-height: 32px;
+  padding: 6px 0;
+}
+.rp .rpPlan > summary {
+  color: var(--accent);
+}
+.rp .rpPrompt {
+  border-left: 2px solid var(--edge);
+  padding-left: 14px;
+  margin-top: 16px;
+}
+.rp .rpOptions,
+.rp .rpRates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.rp .rpOptions label {
+  display: grid;
+  gap: 6px;
+}
+.rp select {
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 9px;
+  color: var(--fg);
+  background: var(--hover);
+  font: inherit;
+}
+.rp .rpCheck {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 16px 0;
+}
+.rp .rpCheck input {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.rp small {
+  display: block;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.rp .rpMetric {
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+}
+.rp .rpRates strong {
+  display: block;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.rp .rpRates span {
+  color: var(--quiet);
+}
+.rp button.rpTask {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1.5fr;
+  width: 100%;
+  gap: 8px;
+  text-align: left;
+  padding: 9px 0;
+  border-top: 1px solid var(--edge);
+  font-size: 13px;
+}
+.rp .rpTask:hover {
+  color: var(--accent);
+}
+.rp .ldPrimary {
+  white-space: normal;
+}
+
+.rp details > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  list-style: none;
+}
+.rp details > summary::before {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-top: 1.5px solid;
+  border-right: 1.5px solid;
+  transform: rotate(45deg);
+  margin: 0 4px;
+}
+.rp details[open] > summary::before {
+  transform: rotate(135deg);
+}
+.rp .rpChart {
+  padding: 16px 2px;
+  border-block: 1px solid var(--edge);
+  margin: 16px 0;
+  font-variant-numeric: tabular-nums;
+}
+.rp .rpChart label,
+.rpSeries > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-weight: 550;
+}
+.rp .rpChart select {
+  width: auto;
+  max-width: 100%;
+  font-size: 14px;
+}
+.rp .rpSeries {
+  margin: 18px 4px 0;
+}
+.rpSeries span {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.rp .rpAxis {
+  height: 20px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 5px 0;
+}
+.rpAxis::before {
+  content: "";
+  background: var(--edge);
+  width: 100%;
+  height: 1px;
+}
+.rpAxis::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  height: 100%;
+  background: var(--quiet);
+}
+.rpAxis i {
+  position: absolute;
+  background: var(--quiet);
+  height: 4px;
+  border-radius: 2px;
+}
+.rpAxis b {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  transform: translateX(-50%);
+  background: var(--accent);
+  border-radius: 50%;
+  z-index: 1;
+}
+.rp .rpKey {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  font-size: 12px;
+  margin: 12px 0;
+  color: var(--quiet);
+}
+.rpKey span:nth-child(2) {
+  text-align: center;
+}
+.rpKey span:last-child {
+  text-align: right;
+}
