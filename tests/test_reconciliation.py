@@ -91,6 +91,8 @@ def test_brand_transfers_exact_claim_only(cohort):
         "Cru Kafe Organic Dark Decaf 10 pods",
         "Cru Kafe Organic Vanilla Decaf 10 pods",
         "Cru Kafe Organic Espresso Decaf 10 pods",
+        "Cru Kafe Organic Colombia Decaf 10 pods",
+        "Cru Kafe Organic Brunch Blend Decaf 10 pods",
     ],
 )
 def test_brand_guidance_does_not_transfer_to_conflicting_variant(cohort, name):
@@ -119,6 +121,8 @@ def test_brand_guidance_does_not_transfer_to_conflicting_variant(cohort, name):
         "Cru Kafe Organic Dark Decaf 10 pods",
         "Cru Kafe Organic Vanilla Decaf 10 pods",
         "Cru Kafe Organic Espresso Decaf 10 pods",
+        "Cru Kafe Organic Colombia Decaf 10 pods",
+        "Cru Kafe Organic Brunch Blend Decaf 10 pods",
     ],
 )
 def test_direct_guidance_does_not_clear_a_conflicting_variant(cohort, name):
@@ -128,6 +132,24 @@ def test_direct_guidance_does_not_clear_a_conflicting_variant(cohort, name):
     assert result["action"] == "hold"
     assert result["machineSources"] == []
     assert "C1" not in result["references"]
+
+
+def test_machine_description_does_not_create_variant_conflict(cohort):
+    page = cohort.listings["B02"]
+    other = change(
+        page,
+        key="other",
+        url="https://other.co.uk/products/cru",
+        digest="1" * 64,
+        name="Cru Kafe Organic Decaf Pods for Nespresso Original Espresso Machines 10s",
+    )
+    evidence = Evidence([page, other], [cohort.references["C1"]], cohort.at)
+    for key in ("B02", "other"):
+        result = evidence.reconcile(key)
+        assert result["action"] == "include"
+        assert result["machineSources"] == ["C1"]
+    assert evidence.reconcile("B02")["peers"] == ["other"]
+    assert evidence.reconcile("other")["peers"] == ["B02"]
 
 
 @pytest.mark.parametrize(

@@ -119,13 +119,50 @@ def check_route(ref, item):
         raise ValueError("No approved unconditional manufacturer statement")
 
 
-def variant_descriptors(name):
-    """Return explicit roast and flavour descriptors from a listing name."""
-    return set(
-        re.findall(
-            r"\b(?:dark|light|medium|blonde|vanilla|caramel|hazelnut|espresso)\b", name.casefold()
-        )
+def variant_terms(name, brand):
+    """Extract product-specific terms while excluding pack and machine wording."""
+    text = name.casefold()
+    text = re.sub(
+        r"\b(?:for|fits?|compatible with)\s+(?:use with\s+)?"
+        r"(?:nespresso[®*™\s-]+)?original(?:line)?"
+        r"(?:\s+espresso)?(?:\s+machines?)?\b",
+        " ",
+        text,
     )
+    text = re.sub(r"\bnespresso[®*™\s-]+original(?:line)?(?:\s+compatible)?\b", " ", text)
+    words = set(re.findall(r"[^\W\d_]+", text, re.UNICODE))
+    brand_words = set(re.findall(r"[^\W\d_]+", brand.casefold(), re.UNICODE))
+    generic = {
+        "a",
+        "and",
+        "box",
+        "boxes",
+        "capsule",
+        "capsules",
+        "coffee",
+        "compatible",
+        "decaf",
+        "decaffeinated",
+        "decaffeinato",
+        "fairtrade",
+        "for",
+        "machine",
+        "machines",
+        "nespresso",
+        "of",
+        "original",
+        "pack",
+        "pcs",
+        "pod",
+        "pods",
+        "roast",
+        "s",
+        "sleeve",
+        "the",
+        "with",
+        "x",
+    }
+    return words - brand_words - generic
 
 
 def transferable(ref, item):
@@ -134,11 +171,10 @@ def transferable(ref, item):
         check_route(ref, item)
     except ValueError:
         return False
-    route = compatibility.ROUTES[item.gtin]
-    descriptors = variant_descriptors(item.name)
     if ref.support != "confirmed":
-        descriptors.discard("espresso")
-    return not (descriptors - variant_descriptors(route.term))
+        return True
+    route = compatibility.ROUTES[item.gtin]
+    return variant_terms(item.name, item.brand) == variant_terms(route.term, item.brand)
 
 
 def current(observed, at):
@@ -179,7 +215,7 @@ class Evidence:
             if (
                 other.packs != item.packs
                 or other.brand.casefold() != item.brand.casefold()
-                or variant_descriptors(item.name) != variant_descriptors(other.name)
+                or variant_terms(item.name, item.brand) != variant_terms(other.name, other.brand)
             ):
                 issues.append("Check conflicting brand, variant or pack for this barcode")
                 conflict = True
