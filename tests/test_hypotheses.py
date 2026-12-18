@@ -251,9 +251,14 @@ def test_bad_trace(mutation):
 
 def test_campaign_review_links_the_supported_task_to_staging(campaign):
     from gtm_lab.harness.ports import Question
+    from gtm_lab.plugins.ai_visibility import intent
     from gtm_lab.plugins.ai_visibility.tools.registry import Tools
 
     study, rows = campaign
+    evidence = json.loads(intent.REFERENCE.read_text())
+    for row in evidence["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    study.merchant["intent"] = evidence
     saved = deepcopy(rows)
     question = Question(text="Review the campaign end to end")
     flow = Tools(study, question, rows).orchestrate_campaign()["workflow"]

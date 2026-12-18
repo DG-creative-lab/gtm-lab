@@ -12,7 +12,7 @@ from evaluations.campaign_trial import QUESTION, RUN, exercise, fixture
 from gtm_lab.bootstrap import default_plugin
 from gtm_lab.campaigns.brief import Campaign, from_brief
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility import decisions
+from gtm_lab.plugins.ai_visibility import decisions, intent
 from gtm_lab.plugins.ai_visibility.domain.study import Study
 from gtm_lab.plugins.ai_visibility.plugin import Visibility
 from gtm_lab.plugins.ai_visibility.tools.registry import Tools
@@ -129,6 +129,10 @@ def test_draft_without_reviewed_links_never_advances():
 
 def test_deferred_and_stale_gates_are_read_only():
     study = default_plugin().study
+    evidence = json.loads(intent.REFERENCE.read_text())
+    for row in evidence["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    study.merchant["intent"] = evidence
     draft = decisions.overview(study, [])
     study.decisions.append(
         decisions.record(
