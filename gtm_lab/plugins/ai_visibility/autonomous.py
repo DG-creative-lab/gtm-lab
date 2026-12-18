@@ -332,11 +332,14 @@ class CampaignMission:
                 return stop("collect") if "next_capture" in seen else plan("next_capture")
             if self.plugin.study.decisions and "review_campaign_decision" not in seen:
                 return plan("review_campaign_decision")
-            if self.plugin.study.decisions and seen["review_campaign_decision"]["stage"] not in {
-                "Draft",
-                "Unavailable",
-            }:
-                return stop("operator")
+            if self.plugin.study.decisions:
+                stage = seen["review_campaign_decision"]["stage"]
+                if stage not in {"Draft", "Unavailable"}:
+                    return stop("operator")
+                # A reopened draft still needs a pending baseline answer. Preserve
+                # the fourth read for that task after the safety and decision checks.
+                if self.cfg.current and stats["reviewed"] < stats["planned"]:
+                    return stop("collect") if "next_capture" in seen else plan("next_capture")
             if "propose_hypotheses" not in seen:
                 return plan("propose_hypotheses", "review_campaign_decision")
             if "review_campaign_decision" not in seen:

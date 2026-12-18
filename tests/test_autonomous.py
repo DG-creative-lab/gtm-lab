@@ -450,3 +450,49 @@ def test_non_applicable_safety_checks_do_not_block_handoff(tmp_path):
     )
     assert out["status"] == "complete" and out["report"]["decision"] == "research"
     assert len(out["events"]) == 1
+
+
+def test_reopened_draft_collects_pending_baseline_within_budget(tmp_path):
+    plugin = default_plugin()
+    study = plugin.study
+    evidence = json.loads(intent.REFERENCE.read_text())
+    for row in evidence["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    study.merchant["intent"] = evidence
+    current = decisions.overview(study, [])
+    study.decisions.append(
+        decisions.record(
+            current,
+            decisions.Approve(
+                action="approve",
+                revision=current["revision"],
+                option="url+priority",
+                reviewer="Reviewer",
+                owner="Shop",
+                reason="Fixture",
+                scope="staging",
+            ),
+        )
+    )
+    for action in ("stop", "reopen"):
+        current = decisions.overview(study, [])
+        study.decisions.append(
+            decisions.record(
+                current,
+                decisions.Hold(action=action, revision=current["revision"], reason="Fixture"),
+            )
+        )
+    assert decisions.overview(study, [])["status"] == "Draft"
+    db = SQLiteStore(tmp_path / "reopened.db", seed=ProjectSeed("sample", "Study", "brief"))
+    store = db.scoped("sample", db.create_chat("test"))
+    mission = CampaignMission(plugin, Question(text="Review campaign", case="B"), [])
+    result = asyncio.run(execute(mission, store, "reopened"))
+    assert result["status"] == "complete" and result["report"]["decision"] == "collect"
+    assert result["report"]["slot"] in study.plan
+    assert [event["tool"] for event in result["events"]] == [
+        "inspect_coverage",
+        "test_copy",
+        "review_campaign_decision",
+        "next_capture",
+    ]
+    assert len(result["events"]) == result["autonomy"]["budget"] == 4
