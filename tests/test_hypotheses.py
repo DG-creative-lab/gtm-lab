@@ -194,6 +194,8 @@ def test_feed_comparison_changes_advice(campaign):
         "Prioritise the experiments",
         "Rank our tests",
         "Which hypothesis about merchant feeds is supported?",
+        "Which tests should we run first?",
+        "Which hypothesis about the retrieval replay should we test first?",
     ],
 )
 def test_routing(question):
@@ -201,6 +203,20 @@ def test_routing(question):
         routing.route(default_plugin().study, SimpleNamespace(text=question), [])
         == "propose_hypotheses"
     )
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("What hypothesis explains the retrieval replay?", "simulate_retrieval"),
+        ("Which hypothesis explains the UCP catalogue search?", "inspect_commerce_protocols"),
+        ("Which tests first for the merchant feed?", "inspect_merchant_readiness"),
+        ("What should we test about the clearer wording?", "check_sources"),
+        ("What should we test next for the shopper copy?", "inspect_coverage"),
+    ],
+)
+def test_hypothesis_routing_preserves_other_workflows(question, expected):
+    assert routing.route(default_plugin().study, SimpleNamespace(text=question), []) == expected
 
 
 def test_trace_and_independent_review():

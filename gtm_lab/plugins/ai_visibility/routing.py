@@ -9,9 +9,13 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if compare and re.search(
-        r"\bhypothes[ie]s\b|(?:which|what).*?(?:experiments?|tests?) (?:first|next|to run)|(?:prioriti[sz]e|rank) (?:our |the )?(?:experiments?|tests?)|(?:experiment|test) prioriti[sz]ation|what (?:else )?(?:can|should|could) we test[.?!]?$",
-        q,
+    if (
+        compare
+        and re.search(r"\bhypothes[ie]s\b", q)
+        and re.search(
+            r"\b(?:prioriti[sz]\w*|rank\w*|test\w*|experiment\w*|first|next|supported|follow from)\b",
+            q,
+        )
     ):
         path = ["propose_hypotheses"]
     elif compare and (
@@ -135,13 +139,22 @@ def route(study, question, observations, previous=None):
         q,
     ):
         path = ["inspect_merchant_readiness"]
-    elif (
-        compare
-        and re.search(r"\b(?:test(?:s|ing|able)?|hypothes[ie]s|experiments?)\b", q)
-        and re.search(
-            r"\b(?:torri[eé]|competitors?|reviewed product links|"
-            r"variant[- ](?:specific|links?|landings?)|wrong[- ]blend)\b",
+    elif compare and (
+        re.search(
+            r"^(?:which|what).*?(?:experiments?|tests?) (?:first|next|to run)[.?!]?$|"
+            r"^(?:which|what) (?:experiments?|tests?) should we run (?:first|next)[.?!]?$|"
+            r"^(?:prioriti[sz]e|rank) (?:our |the )?(?:experiments?|tests?)[.?!]?$|"
+            r"^(?:experiment|test) prioriti[sz]ation[.?!]?$|"
+            r"what (?:else )?(?:can|should|could) we test[.?!]?$",
             q,
+        )
+        or (
+            re.search(r"\b(?:test(?:s|ing|able)?|hypothes[ie]s|experiments?)\b", q)
+            and re.search(
+                r"\b(?:torri[eé]|competitors?|reviewed product links|"
+                r"variant[- ](?:specific|links?|landings?)|wrong[- ]blend)\b",
+                q,
+            )
         )
     ):
         path = ["propose_hypotheses"]
