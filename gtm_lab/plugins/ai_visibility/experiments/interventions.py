@@ -84,6 +84,10 @@ HOUSE_DARK_COMPARISON = re.compile(
 )
 
 
+class UnobservedDepth(ValueError):
+    """The returned page does not establish exclusion at every modelled depth."""
+
+
 def dark_requested(brief):
     # Guardrails can name a negative control; only inspect the requested scope.
     for field in ("item", "goal", "audience", "question"):
@@ -177,15 +181,42 @@ def validate_inputs(study, evidence, panel):
             and (arm != "composting" or row.get("compost_affirmed") is True)
         )
 
+    def absent(row):
+        if not isinstance(row, dict):
+            return False
+        ids = row.get("ids")
+        more = row.get("more")
+        return bool(
+            row.get("status") == "Group outside this page"
+            and row.get("position") is None
+            and row.get("sku") is None
+            and isinstance(ids, list)
+            and all(isinstance(value, str) for value in ids)
+            and len(ids) == len(set(ids))
+            and PLAN["offer"]["group"] not in ids
+            and (more is None or type(more) is bool)
+        )
+
     inputs = {}
     for arm in SEARCHES:
         for key in ("full", "category"):
             row = pairs.get(key, {}).get(arm)
-            if not usable(row, arm) and key == "full":
+            if key == "full" and absent(row):
+                if any(
+                    retrieval.gate(row, depth) == retrieval.DEPTH_UNKNOWN for depth in (3, 5, 10)
+                ):
+                    raise UnobservedDepth(
+                        "The target's exclusion is unknown at an unobserved depth."
+                    )
+                inputs[arm, key] = row
+            elif usable(row, arm):
+                inputs[arm, key] = row
+            elif key == "full":
                 raise ValueError(
                     "Unexpected baseline. Recheck the fixed SKU, offer and destination."
                 )
-            inputs[arm, key] = row if usable(row, arm) else None
+            else:
+                inputs[arm, key] = None
     return inputs
 
 
@@ -341,6 +372,11 @@ def overview(study, evidence=None):
         inputs = validate_inputs(study, evidence, panel)
         model = storefront.verified()
         result = simulate(inputs, panel, model)
+    except UnobservedDepth:
+        return {
+            "origin": "simulation",
+            "error": "Comparison withheld. The full search did not observe enough results to establish exclusion at every modelled depth.",
+        }
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
         return {
             "origin": "simulation",

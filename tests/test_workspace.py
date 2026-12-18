@@ -3274,3 +3274,56 @@ def test_intervention_search_evidence_scopes_proposals(client, monkeypatch, faul
         assert all("fallback" not in option["changes"] for option in impact["options"]) is (
             fault == "fallback_claim"
         )
+
+
+@pytest.mark.parametrize(
+    ("count", "more", "known"),
+    [(1, False, True), (10, True, True), (1, True, False), (1, None, False)],
+)
+def test_intervention_full_search_absence_respects_observed_depth(
+    client, monkeypatch, count, more, known
+):
+    from test_ucp import mock_fetch, page, response, target
+
+    from gtm_lab.plugins.ai_visibility import ucp
+
+    def fetch(step):
+        if step in ("profile", "list"):
+            return mock_fetch(step)
+        if step == "full_composting":
+            products = [{"id": f"gid://shopify/Product/{100 + i}"} for i in range(count)]
+            return response(
+                products=products,
+                **({"pagination": {"has_next_page": more}} if more is not None else {}),
+            )
+        product = target()
+        product["variants"][0]["description"]["html"] = (
+            "Compatible with Original-style Nespresso machines. Home-compostable."
+        )
+        return page(product)
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    before = client.get("/api/workspace").json()
+    response_ = client.post(
+        "/api/projects/grind/merchant",
+        json={"action": "intent", "revision": before["merchant"]["revision"]},
+    )
+    assert response_.status_code == 200
+    workspace = client.get("/api/workspace").json()
+    row = workspace["intent"]["pairs"][0]["composting"]
+    assert row["status"] == "Group outside this page" and row["more"] is more
+    impact = workspace["interventions"]
+    if known:
+        assert impact["fallback_available"]
+        options = {option["id"]: option for option in impact["options"]}
+        assert (
+            options["fallback"]["counts"]["all"]["retrieved"]
+            > options["baseline"]["counts"]["all"]["retrieved"]
+        )
+        assert any(query["position"] is None for query in impact["queries"])
+        report = events(send(client, new(client), "Compare interventions"))[-1]["result"]["report"]
+        assert "proposals" in report
+    else:
+        assert "did not observe enough results" in impact["error"]
+        report = events(send(client, new(client), "Compare interventions"))[-1]["result"]["report"]
+        assert "proposals" not in report and "did not observe enough results" in report["answer"]

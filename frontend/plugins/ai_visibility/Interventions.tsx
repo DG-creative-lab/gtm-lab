@@ -49,7 +49,12 @@ type Data = {
   panel: string;
   storefront: string;
   policies: string[];
-  queries: { query: string; position: number; at: string; plan: string }[];
+  queries: {
+    query: string;
+    position: number | null;
+    at: string;
+    plan: string;
+  }[];
 };
 export type Impact = Data | { origin: "simulation"; error: string };
 
@@ -340,8 +345,11 @@ export function Interventions({
         {data.queries.map((q) => (
           <div key={q.query} className="impactTest">
             <small>
-              {q.at.slice(0, 10)} · Position {q.position} · Subscription{" "}
-              {q.plan.toLowerCase()}
+              {q.at.slice(0, 10)} ·{" "}
+              {q.position === null
+                ? "Not on observed page"
+                : "Position " + q.position}{" "}
+              · Subscription {q.plan.toLowerCase()}
             </small>
             {q.query}
           </div>
