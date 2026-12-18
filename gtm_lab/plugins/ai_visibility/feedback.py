@@ -156,7 +156,13 @@ def reconcile(study, entries, board):
 
 
 def workspace_board(study, entries, board):
-    return {**overview(board, study.data.brief), "feedback": reconcile(study, entries, board)}
+    from .source_selection import QUESTION, reference
+
+    return {
+        **overview(board, study.data.brief),
+        "feedback": reconcile(study, entries, board),
+        "selection": QUESTION if reference(study, board) else None,
+    }
 
 
 def from_response(study, entries, action):

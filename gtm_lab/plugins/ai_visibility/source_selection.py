@@ -45,7 +45,7 @@ HANDOFF = {
         "Check the conflicting listing against packaging or the supplier record before grouping products.",
     ),
     "partial": (
-        "Find a second barcode",
+        "Find a second source",
         "Ask another retailer for the exact blend, count and barcode before grouping the listings.",
     ),
     "unknown": (
@@ -59,18 +59,21 @@ def retailer(url):
     if not uk_scan.permitted(url):
         return None
     path = urlsplit(url).path
-    if not all(word in path for word in ("grind", "decaf", "pod")):
+    if not all(
+        re.search(pattern, path)
+        for pattern in (r"\bgrind\b", r"\bdecaf(?:feinated)?\b", r"\bpods?\b")
+    ):
         return None
     return RETAILERS.get(urlsplit(url).netloc)
 
 
-def reference(study):
+def reference(study, board=None):
     """Only reviewed retail identity may anchor the comparison. Never accept a model's GTIN."""
     if not research.eligible(study):
         return ""
     rows = [
         r
-        for r in identity.listings(study.board)
+        for r in identity.listings(board if board is not None else study.board)
         if retailer(r["url"])
         and r["kind"] == "Retailer"
         and r["blend"] == "House decaf"
@@ -110,9 +113,8 @@ def classify(doc, url, gtin, reviewed):
         return "conflict", "Multiple barcodes were attached to this listing."
     code = next(iter(keys))
     if code != identity.gtin_key(gtin):
-        return (
-            "conflict" if reviewed else "different"
-        ), f"The listing gives a different barcode ({code})."
+        state = "conflict" if reviewed else "different"
+        return state, f"The listing gives a different barcode ({code})."
     # The reviewed barcode anchors the pack mapping. Reject contradictory wording.
     if any(
         re.search(r"\bdark\b", text)
@@ -179,6 +181,7 @@ def status(rows):
 
 class SourceSelection:
     mode = "selection"
+    safety_checks = ()  # This source identity mission does not issue campaign handoffs.
     skills = SKILLS
     decisions = frozenset(HANDOFF)
     handbook = GUIDE

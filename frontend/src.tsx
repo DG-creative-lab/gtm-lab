@@ -73,7 +73,7 @@ import {
 type WorkspaceView = { project: string; thread: string };
 type TurnRequest = Run["question"] & {
   route: Route;
-  mode: "chat" | "autonomous" | "research";
+  mode: "chat" | "autonomous" | "research" | "selection";
 };
 type FailedQuestion = {
   request: TurnRequest;
@@ -127,6 +127,7 @@ function Answer({
   showRecord,
   campaign,
   decision,
+  matchProducts,
   model,
 }: {
   tools: Record<string, string>;
@@ -136,6 +137,7 @@ function Answer({
   showRecord: (slot: string) => void;
   campaign: Campaign;
   decision?: () => void;
+  matchProducts?: () => void;
   model: Workspace["model"];
 }) {
   const [copied, setCopied] = useState(false);
@@ -165,10 +167,12 @@ function Answer({
           {r?.route &&
             ["openai", "openrouter"].includes(r.route) &&
             " · " + routeLabels[r.route]}
-          {r?.autonomy?.mode === "research"
-            ? " · Public HTML"
-            : campaign.profiles[q.case] &&
-              " · " + campaign.profiles[q.case].label}
+          {r?.autonomy?.mode === "selection"
+            ? " · Retail identity"
+            : r?.autonomy?.mode === "research"
+              ? " · Public HTML"
+              : campaign.profiles[q.case] &&
+                " · " + campaign.profiles[q.case].label}
         </span>
       </div>
       <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
@@ -278,6 +282,11 @@ function Answer({
           show={show}
           showRecord={showRecord}
         />
+      )}
+      {r?.autonomy?.mode === "selection" && a && matchProducts && (
+        <button onClick={matchProducts}>
+          Review in Product matching <ArrowUpRight />
+        </button>
       )}
       <TurnChecks run={run} save={save} />
       <details className="activity" open={q.view === "analyst"}>
@@ -390,7 +399,9 @@ function App() {
     [page, setPage] = useState<Page>("Chat"),
     [modal, setModal] = useState<Modal>("None"),
     [thread, setThread] = useState(""),
-    [adaptive, setAdaptive] = useState<boolean | "research">(false),
+    [adaptive, setAdaptive] = useState<boolean | "research" | "selection">(
+      false,
+    ),
     [draft, setDraft] = useState(""),
     [questionInFlight, setQuestionInFlight] = useState<{
       text: string;
@@ -506,7 +517,7 @@ function App() {
     workspaceView.current = { project, thread: id };
     setThread(id);
   }
-  function fresh(text = "", plan: boolean | "research" = false) {
+  function fresh(text = "", plan: boolean | "research" | "selection" = false) {
     if (busy) return;
     go("Chat");
     const failed = text
@@ -515,8 +526,8 @@ function App() {
     setDraft(failed?.request.text || text);
     setAdaptive(
       failed
-        ? failed.request.mode === "research"
-          ? "research"
+        ? failed.request.mode === "research" || failed.request.mode === "selection"
+          ? failed.request.mode
           : failed.request.mode === "autonomous"
         : plan,
     );
@@ -666,8 +677,8 @@ function App() {
       const failed = saved ? undefined : stored;
       setDraft(failed?.request.text || "");
       setAdaptive(
-        failed?.request.mode === "research"
-          ? "research"
+        failed?.request.mode === "research" || failed?.request.mode === "selection"
+          ? failed.request.mode
           : failed?.request.mode === "autonomous",
       );
       if (failed) {
@@ -773,7 +784,9 @@ function App() {
       view,
       route,
       mode:
-        adaptive === "research" ? "research" : adaptive ? "autonomous" : "chat",
+        adaptive === "research" || adaptive === "selection"
+          ? adaptive
+          : adaptive ? "autonomous" : "chat",
     };
     const key = chatKey(pid, thread);
     const retry = failedQuestions.current.get(key);
@@ -974,7 +987,12 @@ function App() {
       {adaptive && (
         <div className="planMode">
           <span>
-            {adaptive === "research" ? (
+            {adaptive === "selection" ? (
+              <>
+                <b>Retail source selection</b> · Sending allows up to 4 public
+                page reads across Waitrose, Peeko, Ocado and All Decaf
+              </>
+            ) : adaptive === "research" ? (
               <>
                 <b>Live product research</b> · Sending this question allows up
                 to 4 public page reads on grind.co.uk
@@ -985,7 +1003,7 @@ function App() {
               </>
             )}
             {route === "offline"
-              ? adaptive === "research"
+              ? typeof adaptive === "string"
                 ? " · Local planner"
                 : " · Offline policy"
               : " · Up to 5 model requests"}
@@ -1431,6 +1449,11 @@ function App() {
                     await refreshWorkspace(pid);
                   }}
                   run={r}
+                  matchProducts={
+                    active && data.discovery.identity
+                      ? () => go("Product matching")
+                      : undefined
+                  }
                   decision={
                     data.decision ? () => go("Campaign decision") : undefined
                   }
@@ -1560,6 +1583,11 @@ function App() {
                     ]
                       .filter(Boolean)
                       .join(" · ")}
+                    selectSources={
+                      data.discovery.selection
+                        ? () => fresh(data.discovery.selection!, "selection")
+                        : undefined
+                    }
                     board={data.discovery}
                     changed={(next) =>
                       setData((prev) =>
@@ -1760,6 +1788,16 @@ function App() {
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
+                  {active && data.discovery.selection && (
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        fresh(data.discovery.selection!, "selection")
+                      }
+                    >
+                      Select research sources <ArrowUpRight />
+                    </button>
+                  )}
                   {active && data.research && (
                     <button
                       className="primary"

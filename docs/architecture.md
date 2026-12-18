@@ -19,7 +19,7 @@ GTM Lab is a local modular monolith. One installed plugin, AI Visibility, runs i
 ## Inside AI Visibility
 
 - [manifest.yaml](../gtm_lab/plugins/ai_visibility/manifest.yaml) declares the plugin version, ordered skill list, tool descriptions and display labels. [Catalogue validation](../gtm_lab/plugins/ai_visibility/catalogue.py) checks tool IDs against the installed Python functions and validates the installed files at startup. The Plugins screen receives public metadata.
-- [skills](../gtm_lab/plugins/ai_visibility/skills) contains shared instructions and twenty-eight short procedures. The model initially sees the directory and common rules. The harness adds selected procedures during the turn. Offline turns use [routing rules](../gtm_lab/plugins/ai_visibility/routing.py).
+- [skills](../gtm_lab/plugins/ai_visibility/skills) contains shared instructions, ordinary chat procedures and separately scoped research skills. The model initially sees the directory and common rules. The harness adds selected procedures during the turn. Offline turns use [routing rules](../gtm_lab/plugins/ai_visibility/routing.py).
 - [tools](../gtm_lab/plugins/ai_visibility/tools) binds twenty-seven read-only operations to the selected shopper and evidence. Only the host can write a reviewed capture or run a separate paid trial.
 - [domain](../gtm_lab/plugins/ai_visibility/domain) validates captures, matches observation slots and prepares the evidence shown to a shopper.
 - [experiments](../gtm_lab/plugins/ai_visibility/experiments) owns annotated wording comparisons, retest proposals and isolated shopper trials. [Evaluators](../gtm_lab/plugins/ai_visibility/evaluators) calculate fit, eligibility and reviewed coverage.
@@ -44,9 +44,11 @@ The [resolver](../gtm_lab/plugins/ai_visibility/identity.py) derives a separate 
 
 ## Autonomous campaign turns
 
-The [planning loop](../gtm_lab/harness/planner.py) runs when a chat turn explicitly selects campaign planning or product research. The [campaign mission](../gtm_lab/plugins/ai_visibility/autonomous.py) narrows installed tools, projects evidence and validates handoffs. The selected model returns a structured plan. Only the host runs the next read and records its result. [Evaluation and limits](autonomous-campaigns.md) cover the live model and offline policy separately.
+The [planning loop](../gtm_lab/harness/planner.py) runs when a chat turn explicitly selects campaign planning, product research or source selection. The [campaign mission](../gtm_lab/plugins/ai_visibility/autonomous.py) narrows installed tools, projects evidence and validates handoffs. The selected model returns a structured plan. Only the host runs the next read and records its result. [Evaluation and limits](autonomous-campaigns.md) cover the live model and offline policy separately.
 
 The [research mission](../gtm_lab/plugins/ai_visibility/research.py) has a separate skill index and four checks over three fixed public URLs. It validates the proposed order before each read, projects HTML into product facts and requires a decision supported by all observed checks. The server validates the project and stores the turn in the selected chat. See [research execution](autonomous-research.md) for network access, replay and the boundary between research and reviewed evidence.
+
+The [source selection mission](../gtm_lab/plugins/ai_visibility/source_selection.py) computes a reference identifier from the project’s reviewed retailer records. It builds a fresh set of tools for each turn. Directory results can introduce additional approved retailer paths. Each observation removes every path for the site just checked. A conflict or a second corroborating site ends page access. [Evaluation and evidence limits](source-selection.md) describe the difference between selecting, verifying and approving sources.
 
 ## Progressive skill discovery in ordinary chat
 

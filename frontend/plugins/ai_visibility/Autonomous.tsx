@@ -9,6 +9,10 @@ type Plan = {
   evidence: string[];
 };
 export const researchLabels: Record<string, string> = {
+  check_waitrose: "Waitrose",
+  check_peeko: "Peeko",
+  check_ocado: "Ocado",
+  directory: "All Decaf directory",
   shared_page: "Shared page",
   decaf_page: "House Decaf link",
   regular_page: "Regular House control",
@@ -48,7 +52,14 @@ export function AutonomousTrace({
   showRecord,
 }: TraceProps) {
   const final = data.plans.at(-1);
-  const list = (ids: string[]) => ids.map((id) => tools[id] || id).join(" → ");
+  const label = (id: string) =>
+    tools[id] ||
+    id.replace(
+      /^check_(waitrose|ocado|peeko)_(\d+)$/,
+      (_, site: string, n: string) =>
+        site[0].toUpperCase() + site.slice(1) + " listing " + n,
+    );
+  const list = (ids: string[]) => ids.map(label).join(" → ");
   const changes = data.plans.filter((p) => p.changed).length;
   const checkedStage = events.find(
     (event) => event.tool === "review_campaign_decision",
@@ -57,9 +68,11 @@ export function AutonomousTrace({
     <section className="campaignPath" aria-label="Autonomous campaign">
       <div className="evalMeta">
         <span>
-          {data.mode === "research"
-            ? "PUBLIC PRODUCT RESEARCH"
-            : "AUTONOMOUS CAMPAIGN"}
+          {data.mode === "selection"
+            ? "RETAIL SOURCE SELECTION"
+            : data.mode === "research"
+              ? "PUBLIC PRODUCT RESEARCH"
+              : "AUTONOMOUS CAMPAIGN"}
         </span>
         <span>
           {events.length} of {data.budget} checks · {changes} plan{" "}
@@ -95,12 +108,23 @@ export function AutonomousTrace({
                   </p>
                 )}
                 <details
-                  open={i === 0 || !!r?.leading || !!r?.copy || !!r?.target}
+                  open={
+                    i === 0 ||
+                    !!r?.leading ||
+                    !!r?.copy ||
+                    !!r?.target ||
+                    !!r?.site
+                  }
                 >
                   <summary>
-                    {tools[p.remaining[0]] || p.remaining[0]}
+                    {label(p.remaining[0])}
                     {!e ? " · Interrupted" : ""}
                   </summary>
+                  {r?.site && (
+                    <small>
+                      {r.objective} · {r.basis}
+                    </small>
+                  )}
                   {r && (
                     <p>
                       {r.leading?.title ||
@@ -109,11 +133,21 @@ export function AutonomousTrace({
                           : r.answer)}
                     </p>
                   )}
-                  {r?.target && r.url && r.at && (
+                  {r?.gap !== undefined && (
+                    <small>{2 - r.gap} of 2 retailer matches</small>
+                  )}
+                  {Object.entries(r?.added || {}).map(([id, url]) => (
+                    <small key={id}>
+                      <a href={url} target="_blank" rel="noreferrer">
+                        {label(id)} · new lead ↗
+                      </a>
+                    </small>
+                  ))}
+                  {(r?.target || r?.site) && r.url && r.at && (
                     <>
                       <small>
                         <a href={r.url} target="_blank" rel="noreferrer">
-                          Open product page ↗
+                          {r.site ? "Open source ↗" : "Open product page ↗"}
                         </a>{" "}
                         · {r.at.slice(0, 19).replace("T", " ")} UTC
                       </small>

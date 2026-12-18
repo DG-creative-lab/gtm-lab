@@ -3773,3 +3773,36 @@ def test_research_reconciles_shopper_product_requirements(
     if eligible:
         assert events(response)[-1]["result"]["report"]["decision"] == "unknown"
     assert calls == ([research.SHARED] if eligible else [])
+
+
+def test_source_selection_is_explicit_scoped_and_idempotent(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import source_selection as selection
+
+    calls = []
+
+    def deny(url):
+        calls.append(url)
+        raise OSError("PRIVATE")
+
+    monkeypatch.setattr(selection.uk_scan, "fetch", deny)
+    tid = new(client)
+    before = client.get("/api/workspace").json()
+    assert before["discovery"]["selection"] == selection.QUESTION
+    events(send(client, tid, selection.QUESTION))
+    assert not calls
+    path = f"/api/projects/grind/chats/{tid}/{uuid4()}"
+    data = {"mode": "selection", "text": selection.QUESTION}
+    result = events(client.post(path, json=data))[-1]
+    assert result["result"]["report"]["decision"] == "unknown"
+    assert result["result"]["autonomy"]["mode"] == "selection"
+    assert events(client.post(path, json=data)) == [result]
+    assert set(map(selection.retailer, calls)) == {"Waitrose", "Peeko", "Ocado"}
+    after = client.get("/api/workspace").json()
+    for field in ("discovery", "decision", "merchant", "entries", "coverage"):
+        assert before[field] == after[field]
+    other = client.post("/api/projects", json={"name": "Other", "brief": "Tea"}).json()["id"]
+    chat = new(client, other)
+    assert (
+        client.post(f"/api/projects/{other}/chats/{chat}/{uuid4()}", json=data).status_code == 422
+    )
+    assert len(calls) == 3

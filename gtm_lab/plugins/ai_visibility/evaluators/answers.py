@@ -23,6 +23,11 @@ def assess_output(events, answer, *, dataset=""):
         )
     for event in events:
         tool, data = event["tool"], event["result"]
+        if data.get("objective") and "gap" in data and "mapping" not in suggestions:
+            suggestions["mapping"] = LESSONS["mapping"]
+            notes.append(
+                "Matching retailer barcodes support an identity review. Check stock and suitability separately."
+            )
         if tool == "shared_page":
             suggestions["cause"] = LESSONS["cause"]
             notes.append(

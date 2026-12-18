@@ -63,6 +63,8 @@ Open **Brief → Discuss the plan** and send the suggested question. The agent i
 
 Open [Digital coverage](http://127.0.0.1:8774/?discovery=1) in the bundled project or use **Explore digital coverage** from a new UK Grind decaf campaign. Review the dated evidence, run **Check public pages**, then ask where the pods are sold and discussed. Public checks use a bounded list of websites. **Find & add sources** supports manual search, results files and an optional single SerpApi query with your own key.
 
+Choose **Select research sources** in Digital coverage or Brief to check the House Decaf ten-pack barcode across retailers. Review the draft before sending. Even the local planner can request up to four public pages across Waitrose, Peeko, Ocado and All Decaf. [Review the saved evaluation](http://127.0.0.1:8774/?evaluation=selection) without external traffic.
+
 [How discovery works](docs/digital-coverage.md) · [First UK scan](data/pilots/grind-uk-coverage-v1.json)
 
 ### Compare listings
@@ -145,6 +147,7 @@ The reviewer decides which methods to reinforce. The system never promotes a gen
 
 | In the local demo | What to inspect |
 | --- | --- |
+| [Source selection](http://127.0.0.1:8774/?evaluation=selection) | [Retail barcode trial](docs/source-selection.md) with the model’s source choices and five local scenarios |
 | [Live research](http://127.0.0.1:8774/?evaluation=research) | [Grind ten-pack trial](docs/autonomous-research.md) showing how a conflicting buy link changed the agent’s plan |
 | [Autonomous planning](http://127.0.0.1:8774/?evaluation=autonomous) | [Saved book sleeve trial](docs/autonomous-campaigns.md#what-the-trial-tested) and four offline comparisons with the coordinator |
 | [Campaign review](http://127.0.0.1:8774/?evaluation=orchestration) | [Blind decision trial](docs/campaign-orchestration.md#blind-decision-trial) comparing independent tool choice with the guided workflow |
@@ -167,7 +170,7 @@ The [Python application](gtm_lab/server.py) serves a React frontend and stores p
 - **Personal** — `make run` serves the [personal workspace](http://127.0.0.1:8773/) on port 8773. With an owner-only, Git-ignored `.env.local` containing `OPENAI_API_KEY`, live chat can be selected by default and use the owner’s credits. The database is `.local/workspace.sqlite` or the existing `.local/grind.sqlite` on older installations.
 - **Privacy** — Keep both servers private. Anyone with access to a running instance can read stored chats and use enabled connections. Close the personal server before handing over the machine. Keep client data, keys, raw captures and provider exports out of Git.
 
-[Live analysis](gtm_lab/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. In ordinary chat the provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. Autonomous planning sends the question, selected brief and shopper, tool guidance, requested evidence summaries and remaining plan without prior chat turns. Live product research sends the question, fixed shopper goal and SKU, tool guidance, plan and extracted public facts. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
+[Live analysis](gtm_lab/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. In ordinary chat the provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. Autonomous planning sends the question, selected brief and shopper, tool guidance, requested evidence summaries and remaining plan without prior chat turns. Live product research sends the question, fixed shopper goal and SKU, tool guidance, plan and extracted public facts. Source selection sends the question, UK shopper goal, reviewed barcode, eligible public listing URLs and review status, tool guidance, plan and extracted facts. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
 
 ### Command line
 

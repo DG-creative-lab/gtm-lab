@@ -27,6 +27,7 @@ from gtm_lab.plugins.ai_visibility import (
     intent,
     merchant,
     research,
+    source_selection,
 )
 from gtm_lab.plugins.ai_visibility.autonomous import CampaignMission
 from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
@@ -56,7 +57,7 @@ class AnswerReview(Value):
 
 
 class Turn(Question):
-    mode: Literal["chat", "autonomous", "research"] = "chat"
+    mode: Literal["chat", "autonomous", "research", "selection"] = "chat"
     route: Literal["offline", "personal", "openai", "openrouter"] = "offline"
     retry: bool = False
 
@@ -280,6 +281,8 @@ def create_app(harness, *, personal=False):
             raise Conflict("Activate AI Visibility in this project first.")
         if turn.mode == "research" and not research.eligible(plugin.study):
             raise HTTPException(422, "This study requires a UK Grind decaf ten-pack brief.")
+        if turn.mode == "selection" and not source_selection.reference(plugin.study):
+            raise HTTPException(422, "Review a unique UK Grind House Decaf ten-pack barcode first.")
         if thread in running:
             raise Conflict("An answer is already in progress.")
         try:
@@ -302,28 +305,21 @@ def create_app(harness, *, personal=False):
         async def run():
             try:
                 with view.claim_turn(retry=turn.retry) as claimed:
-                    if turn.mode in {"autonomous", "research"}:
-                        mission = (
-                            research.DestinationResearch(plugin, question)
-                            if turn.mode == "research"
-                            else CampaignMission(plugin, question, claimed.captures())
-                        )
+                    if turn.mode != "chat":
+                        if turn.mode == "selection":
+                            mission = source_selection.SourceSelection(plugin, question)
+                        elif turn.mode == "research":
+                            mission = research.DestinationResearch(plugin, question)
+                        else:
+                            mission = CampaignMission(plugin, question, claimed.captures())
                         answer = await execute(
-                            mission,
-                            claimed,
-                            str(operation),
-                            model,
-                            emit=updates.put_nowait,
-                            route=turn.route,
+                            mission, claimed, str(operation), model,
+                            emit=updates.put_nowait, route=turn.route,
                         )
                     else:
                         engine = Harness(plugin, claimed, harness.offline_model)
                         answer = await engine.ask(
-                            str(operation),
-                            question,
-                            model,
-                            emit=updates.put_nowait,
-                            route=turn.route,
+                            str(operation), question, model, emit=updates.put_nowait, route=turn.route
                         )
                 updates.put_nowait({"result": answer})
             except RetryEvidenceChanged as exc:
