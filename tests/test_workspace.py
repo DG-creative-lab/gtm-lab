@@ -3177,6 +3177,11 @@ def test_intervention_tool_is_read_only(client, monkeypatch):
             False,
         ),
         (
+            "One Dark Blend ten-pack of decaf, under £6 before delivery, no subscription",
+            "UK Original owners",
+            False,
+        ),
+        (
             "One House decaf ten-pack, under £6 before delivery, no subscription",
             "UK Original owners",
             True,

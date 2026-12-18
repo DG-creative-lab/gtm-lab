@@ -65,9 +65,7 @@ LIMITS = (
     "Only Grind has a catalogue cutoff. The panel was assembled after the original answers. Purchase terms need independent confirmation."
 )
 
-DARK_VARIANT = (
-    r"(?:dark(?:[ -]+blend)?[ -]+decaf(?:feinated)?|decaf(?:feinated)?[ -]+dark[ -]+blend)"
-)
+DARK_VARIANT = r"(?:dark(?:[ -]+blend)?[ -]+decaf(?:feinated)?|dark[ -]+blend|decaf(?:feinated)?[ -]+dark[ -]+blend)"
 DARK_EXCLUSION = re.compile(
     rf"\b(?:not|without|excluding|exclude|except(?: for)?)\s+(?:the\s+)?{DARK_VARIANT}\b",
     re.IGNORECASE,

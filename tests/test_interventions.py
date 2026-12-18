@@ -142,10 +142,12 @@ def test_requires_matching_storefront(study, monkeypatch):
         ("question", "I use a Nespresso Vertuo machine. Which decaf pods can I buy?"),
         ("item", "One Dark decaf ten-pack, under £6 before delivery, no subscription"),
         ("item", "One Dark Blend Decaf ten-pack, under £6 before delivery, no subscription"),
+        ("item", "One Dark Blend ten-pack of decaf, under £6 before delivery, no subscription"),
         ("item", "One Decaf Dark Blend ten-pack, under £6 before delivery, no subscription"),
         ("audience", "UK shoppers seeking Dark Decaf"),
         ("goal", "Measure visibility for Dark Decaf"),
         ("question", "Where can I buy Grind Dark Decaf pods?"),
+        ("question", "Where can I buy Grind Dark Blend in decaf pods?"),
     ],
 )
 def test_incompatible_campaign_does_not_rank(study, field, value):
@@ -182,6 +184,7 @@ def test_general_and_house_decaf_remain_supported(study, item):
         "Improve House Decaf visibility vs. Dark Decaf",
         "Compare House Decaf with Dark Decaf",
         "Compare House Decaf and Dark Decaf",
+        "Compare House Decaf with Dark Blend",
         "Compare Grind House Decaf to Grind Dark Decaf",
     ],
 )
