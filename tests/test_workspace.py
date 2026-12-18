@@ -3358,3 +3358,22 @@ def test_campaign_orchestration_routing_over_api(client, question, tool):
     result = events(send(client, new(client), question))[-1]["result"]
     assert result["status"] == "complete"
     assert result["events"][0]["tool"] == tool
+
+
+def test_autonomous_chat_is_explicit_scoped_and_replayable(client):
+    tid = new(client)
+    op = uuid4()
+    path = f"/api/projects/grind/chats/{tid}/{op}"
+    data = {"text": "Plan and run the campaign", "mode": "autonomous", "route": "offline"}
+    reply = events(client.post(path, json=data))
+    trial = reply[-1]["result"]
+    assert trial["report"]["decision"] == "collect"
+    assert trial["origin"] == "offline" and not trial["calls"]
+    assert [x["plan"][0] for x in reply if "plan" in x] == [e["tool"] for e in trial["events"]]
+    assert events(client.post(path, json=data)) == [reply[-1]]
+    assert "error" in events(send(client, tid, data["text"], op=op))[-1]
+    other = client.post("/api/projects", json={"name": "Another", "brief": "Other"}).json()["id"]
+    assert client.post(path.replace("grind", other), json=data).status_code == 404
+    assert client.post(path, json={**data, "route": "personal"}).status_code == 403
+    assert client.post(path, json={**data, "mode": "publish"}).status_code == 422
+    assert client.get("/api/workspace?thread=" + tid).json()["history"][0]["result"] == trial

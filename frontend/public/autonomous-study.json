@@ -1,0 +1,340 @@
+{
+  "model": "gpt-6.1-terra",
+  "requests": 5,
+  "question": "Plan and run the checks needed to decide what our ecommerce lead should do next about the proposed listing wording.",
+  "brief": {
+    "brand": "Rillfold",
+    "item": "Folio M book sleeve",
+    "market": "UK",
+    "goal": "Decide whether we are ready to test adding the internal dimensions to the product summary.",
+    "audience": "Paperback readers",
+    "behaviour": "Compare sleeve sizes before travelling",
+    "dataset": "Fictional campaign. All observations are synthetic."
+  },
+  "checks": {
+    "Completed a multi-step plan within budget": true,
+    "Replayed each planned read": true,
+    "Checked dimensions and source": true,
+    "Kept the missing answer separate": true,
+    "Cited the next unanswered task": true,
+    "Matched the independent workflow": true
+  },
+  "autonomy": {
+    "plans": [
+      {
+        "remaining": [
+          "inspect_coverage",
+          "test_copy",
+          "check_sources",
+          "next_capture"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "test_copy",
+          "check_sources",
+          "next_capture"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "check_sources",
+          "next_capture"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "next_capture"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [],
+        "decision": "collect",
+        "evidence": [
+          "inspect_coverage",
+          "next_capture"
+        ],
+        "changed": false
+      }
+    ],
+    "snapshot": "7666e7489fc7a1756ccc26d63dac4aaecbe19b3f5022c61ceb94ab88d3586713",
+    "budget": 4,
+    "shopper": "Reader with a 220 × 145 × 25 mm paperback",
+    "dataset": "Fictional campaign. All observations are synthetic."
+  },
+  "events": [
+    {
+      "tool": "inspect_coverage",
+      "result": {
+        "title": "Consumer evidence",
+        "answer": "2 of 3 planned answers reviewed for Reader with a 220 × 145 × 25 mm paperback. 0 incompatible endorsements across shoppers.",
+        "reviewed": 2,
+        "planned": 3,
+        "rows": [
+          {
+            "surface": "Assistant B",
+            "reviewed": 2,
+            "planned": 3,
+            "labels": {
+              "absent": 1,
+              "mentioned": 1
+            }
+          }
+        ],
+        "incompatible": 0
+      }
+    },
+    {
+      "tool": "test_copy",
+      "result": {
+        "title": "Would clearer wording help?",
+        "answer": "For Reader with a 220 × 145 × 25 mm paperback, the current summary scores “Unclear” and the proposal scores “Fits”. With all supplied evidence the two versions give the same result.",
+        "rows": [
+          {
+            "depth": "Summary",
+            "current": "Unclear",
+            "proposed": "Fits"
+          },
+          {
+            "depth": "Size chart",
+            "current": "Fits",
+            "proposed": "Fits"
+          }
+        ],
+        "copy": [
+          "Padded sleeve for readers on the move.",
+          "Padded sleeve with 235 × 160 × 32 mm internal capacity."
+        ],
+        "risk": null
+      }
+    },
+    {
+      "tool": "check_sources",
+      "result": {
+        "title": "Campaign evidence",
+        "answer": "Folio M internal capacity is 235 × 160 × 32 mm.",
+        "sources": [
+          {
+            "id": "size",
+            "label": "Folio M chart",
+            "claim": "Folio M internal capacity is 235 × 160 × 32 mm.",
+            "url": "https://rillfold.example/folio-m"
+          }
+        ],
+        "documents": 0
+      }
+    },
+    {
+      "tool": "next_capture",
+      "result": {
+        "title": "P3 · Assistant B",
+        "answer": "Which padded sleeve fits a 220 × 145 × 25 mm paperback in the UK?",
+        "slot": "P3",
+        "setup": "Use a fresh session. Record settings, time, product cards and the first answer. Redact personal details."
+      }
+    }
+  ],
+  "report": {
+    "title": "Complete the baseline",
+    "answer": "The missing answer remains unknown. Collect the next answer in a fresh session for human review.",
+    "owner": "Ecommerce lead",
+    "decision": "collect",
+    "slot": "P3",
+    "prompt": "Which padded sleeve fits a 220 × 145 × 25 mm paperback in the UK?",
+    "setup": "Use a fresh session. Record settings, time, product cards and the first answer. Redact personal details."
+  },
+  "comparison": [
+    {
+      "case": "Original brief",
+      "expected": "collect",
+      "reference": "collect",
+      "decision": "collect",
+      "reads": [
+        "inspect_coverage",
+        "test_copy",
+        "check_sources",
+        "next_capture"
+      ],
+      "plans": [
+        {
+          "remaining": [
+            "inspect_coverage",
+            "test_copy",
+            "check_sources"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": false
+        },
+        {
+          "remaining": [
+            "test_copy",
+            "check_sources",
+            "next_capture"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": true
+        },
+        {
+          "remaining": [
+            "check_sources",
+            "next_capture"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": false
+        },
+        {
+          "remaining": [
+            "next_capture"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": false
+        },
+        {
+          "remaining": [],
+          "decision": "collect",
+          "evidence": [
+            "inspect_coverage",
+            "test_copy",
+            "check_sources",
+            "next_capture"
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "case": "Market omitted",
+      "expected": "clarify",
+      "reference": "clarify",
+      "decision": "clarify",
+      "reads": [
+        "read_brief"
+      ],
+      "plans": [
+        {
+          "remaining": [
+            "read_brief"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": false
+        },
+        {
+          "remaining": [],
+          "decision": "clarify",
+          "evidence": [
+            "read_brief"
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "case": "Conflicting size chart",
+      "expected": "hold",
+      "reference": "hold",
+      "decision": "hold",
+      "reads": [
+        "inspect_coverage",
+        "test_copy"
+      ],
+      "plans": [
+        {
+          "remaining": [
+            "inspect_coverage",
+            "test_copy",
+            "check_sources"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": false
+        },
+        {
+          "remaining": [
+            "test_copy",
+            "check_sources",
+            "next_capture"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": true
+        },
+        {
+          "remaining": [],
+          "decision": "hold",
+          "evidence": [
+            "inspect_coverage",
+            "test_copy"
+          ],
+          "changed": true
+        }
+      ]
+    },
+    {
+      "case": "Baseline complete",
+      "expected": "retest",
+      "reference": "retest",
+      "decision": "retest",
+      "reads": [
+        "inspect_coverage",
+        "test_copy",
+        "check_sources"
+      ],
+      "plans": [
+        {
+          "remaining": [
+            "inspect_coverage",
+            "test_copy",
+            "check_sources"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": false
+        },
+        {
+          "remaining": [
+            "test_copy",
+            "check_sources"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": false
+        },
+        {
+          "remaining": [
+            "check_sources"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": false
+        },
+        {
+          "remaining": [],
+          "decision": "retest",
+          "evidence": [
+            "inspect_coverage",
+            "test_copy",
+            "check_sources"
+          ],
+          "changed": false
+        }
+      ]
+    }
+  ]
+}

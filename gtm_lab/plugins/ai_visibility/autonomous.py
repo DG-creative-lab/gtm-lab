@@ -1,5 +1,7 @@
 """Portable campaign guidance and evidence gates for the autonomous mode."""
 
+import re
+
 from .decisions import digest
 from .planning import QUESTIONS
 
@@ -39,6 +41,20 @@ Keep landing tests separate from retailer copy, even when they concern the same 
 
 
 class CampaignMission:
+    decisions = frozenset(
+        {
+            "clarify",
+            "research",
+            "collect",
+            "hold",
+            "operator",
+            "review",
+            "plan",
+            "retest",
+            "investigate",
+        }
+    )
+
     def __init__(self, plugin, question, rows):
         self.plugin = plugin
         self.question = question
@@ -97,6 +113,11 @@ class CampaignMission:
             data.update(rows=raw["rows"], copy=raw["copy"], risk=self.copy_risk(raw["rows"]))
         elif name == "check_sources":
             data.update(sources=raw["sources"][:4], documents=len(self.cfg.documents))
+            if self.cfg.documents:
+                data["answer"] = (
+                    " ".join(s["claim"] for s in data["sources"][:2])
+                    or "Review the supplied documents with the operator."
+                )
         elif name == "plan_campaign":
             data["missing"] = raw["strategy"]["missing"]
         elif name == "next_capture" and raw.get("slot"):
@@ -105,7 +126,7 @@ class CampaignMission:
             tests = raw["competition"]["tests"]
             if tests:
                 data["leading"] = {
-                    k: tests[0][k] for k in ("kind", "title", "tasks", "rival", "stop")
+                    k: tests[0][k] for k in ("kind", "title", "tasks", "signal", "rival", "stop")
                 }
         elif name == "review_campaign_decision":
             data.update({k: raw[k] for k in ("stage", "support", "next_action", "revision")})
@@ -216,7 +237,8 @@ class CampaignMission:
         ):
             return report(
                 "Review the storefront hypothesis",
-                "Confirm scope and review the draft with the operator. The shared destination does not establish a retailer wording effect. No staging or publication is authorised.",
+                ("Hold the listing change. " if cfg.current else "")
+                + "Confirm scope and review the draft with the operator. The shared destination does not establish a retailer wording effect. No staging or publication is authorised.",
                 stage="Draft",
             )
         if not stats["planned"]:
@@ -266,6 +288,11 @@ class CampaignMission:
             return stop("clarify") if seen else plan("read_brief")
         stats = seen.get("inspect_coverage")
         storefront = "propose_hypotheses" in self.tools
+        if storefront and not self.plugin.study.decisions:
+            # A specific listing request keeps the budget for product claims.
+            storefront = not re.search(
+                r"\b(?:wording|copy|ocado|compatibility)\b", self.question.text, re.IGNORECASE
+            )
         if not stats:
             if storefront:
                 return plan("inspect_coverage", "propose_hypotheses", "review_campaign_decision")
@@ -280,6 +307,8 @@ class CampaignMission:
             if seen["review_campaign_decision"]["stage"] != "Draft":
                 return stop("operator")
             if self.conclude("review", seen):
+                if "test_copy" in self.tools and "test_copy" not in seen:
+                    return plan("test_copy")
                 return stop("review")
         if "test_copy" in self.tools and "test_copy" not in seen and not storefront:
             if stats["planned"] > stats["reviewed"]:

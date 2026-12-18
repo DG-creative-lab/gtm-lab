@@ -1,0 +1,305 @@
+import { useEffect, useState } from "react";
+import type { Report } from "../../workspace";
+import { labels } from "./study";
+
+type Plan = {
+  remaining: string[];
+  changed: boolean;
+  decision: string;
+  evidence: string[];
+};
+export type Autonomy = {
+  snapshot: string;
+  plans: Plan[];
+  budget: number;
+  shopper: string;
+  dataset?: string;
+};
+type TraceProps = {
+  data: Autonomy;
+  tools: Record<string, string>;
+  events: { tool: string; result: Report }[];
+  report?: Report;
+  decision?: () => void;
+  show?: (id: string) => void;
+};
+type Counts = {
+  surface: string;
+  reviewed: number;
+  planned: number;
+  labels: Record<string, number>;
+};
+
+export function AutonomousTrace({
+  data,
+  events,
+  tools,
+  report,
+  decision,
+  show,
+}: TraceProps) {
+  const final = data.plans.at(-1);
+  const list = (ids: string[]) => ids.map((id) => tools[id] || id).join(" → ");
+  const changes = data.plans.filter((p) => p.changed).length;
+  return (
+    <section className="campaignPath" aria-label="Autonomous campaign">
+      <div className="evalMeta">
+        <span>AUTONOMOUS CAMPAIGN</span>
+        <span>
+          {events.length} of {data.budget} checks · {changes} plan{" "}
+          {changes === 1 ? "revision" : "revisions"}
+        </span>
+      </div>
+      {data.dataset && (
+        <p>
+          <strong>{data.dataset}</strong>
+        </p>
+      )}
+      {data.plans.length > 0 && (
+        <>
+          <h3>Initial plan</h3>
+          <p>{list(data.plans[0].remaining)}</p>
+        </>
+      )}
+      <ol className="planHistory">
+        {data.plans.map((p, i) => {
+          if (!p.remaining.length) return null;
+          const e = events[i],
+            r = e?.result;
+          const counts =
+            e?.tool === "inspect_coverage"
+              ? (r?.rows as unknown as Counts[])
+              : undefined;
+          return (
+            <li key={i}>
+              <div>
+                {p.changed && (
+                  <p>
+                    <b>Revised plan</b> · {list(p.remaining)}
+                  </p>
+                )}
+                <details open={i === 0 || !!r?.leading || !!r?.copy}>
+                  <summary>
+                    {tools[p.remaining[0]] || p.remaining[0]}
+                    {!e ? " · Interrupted" : ""}
+                  </summary>
+                  {r && (
+                    <p>
+                      {r.leading?.title ||
+                        (r.answer.length > 400
+                          ? r.answer.slice(0, 397) + "…"
+                          : r.answer)}
+                    </p>
+                  )}
+                  {counts?.map((c) => (
+                    <p key={c.surface}>
+                      {c.surface} · {c.reviewed}/{c.planned} reviewed ·{" "}
+                      {c.planned - c.reviewed} pending
+                      {Object.entries(c.labels).map(([k, v]) => (
+                        <span key={k}>
+                          {" "}
+                          · {v} {labels[k] || k}
+                        </span>
+                      ))}
+                    </p>
+                  ))}
+                  {r?.copy && (
+                    <p>
+                      Current · {r.copy[0]}
+                      <br />
+                      Proposed · {r.copy[1]}
+                    </p>
+                  )}
+                  {r?.leading && (
+                    <>
+                      <p>{r.leading.signal}</p>
+                      <p>{r.leading.rival}</p>
+                      <p>{r.leading.stop}</p>
+                      {show &&
+                        r.leading.tasks.map((t) => (
+                          <button key={t} onClick={() => show(t)}>
+                            Open supporting answer · {t} →
+                          </button>
+                        ))}
+                    </>
+                  )}
+                </details>
+                {r && (
+                  <small>
+                    {final?.evidence.includes(e.tool) && report
+                      ? "Cited in decision"
+                      : "Checked"}
+                    {p.remaining.length > 1
+                      ? " · Then " + list(p.remaining.slice(1))
+                      : ""}
+                  </small>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {report && (
+        <div className="handoff">
+          <strong>
+            {report.owner} · {report.title}
+          </strong>
+          {final?.changed && <p>Stopped before the remaining checks.</p>}
+          {report.stage && <p>Staging at review · {report.stage}</p>}
+          {decision && report.stage && (
+            <button onClick={decision}>Open current decision →</button>
+          )}
+          <small>Read-only · Snapshot {data.snapshot.slice(0, 12)}</small>
+        </div>
+      )}
+    </section>
+  );
+}
+
+type Trial = {
+  model: string;
+  requests: number;
+  question: string;
+  checks: Record<string, boolean>;
+  autonomy: Autonomy;
+  events: TraceProps["events"];
+  report: Report;
+  comparison: {
+    case: string;
+    decision: string;
+    reference: string;
+    expected: string;
+    reads: string[];
+    plans: Plan[];
+  }[];
+};
+
+export function AutonomousStudy({ tools }: { tools: Record<string, string> }) {
+  const [data, set] = useState<Trial>(),
+    [error, fail] = useState(false),
+    [tab, select] = useState("Live trial");
+  useEffect(() => {
+    fetch("/autonomous-study.json")
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then(set)
+      .catch(() => fail(true));
+  }, []);
+  if (!data)
+    return (
+      <p role="status">
+        {error ? "Couldn’t load this trial." : "Loading campaign…"}
+      </p>
+    );
+  const checks = Object.entries(data.checks);
+  return (
+    <section className="evaluation campaignPath">
+      <div className="evalMeta">
+        <span>RILLFOLD · UK</span>
+        <span>{data.model} · Saved trial</span>
+      </div>
+      <h1>Is it time to test a clearer listing?</h1>
+      <p>
+        The book sleeve’s dimensions check out. Two of three synthetic answers
+        have been reviewed. The agent asked the ecommerce lead to collect the
+        third before testing the change.
+      </p>
+      <div className="evalTotals">
+        {[
+          [data.requests + " / 5", "Model requests"],
+          [data.events.length + " / 4", "Tools used"],
+          [
+            checks.filter(([, v]) => v).length + " / " + checks.length,
+            "Checks passed",
+          ],
+          [
+            data.autonomy.plans.filter((p) => p.changed).length,
+            "Plan revisions",
+          ],
+        ].map(([v, k]) => (
+          <div key={k}>
+            <b>{v}</b>
+            <small>{k}</small>
+          </div>
+        ))}
+      </div>
+      <div className="filters" role="group" aria-label="Planning trial">
+        {["Live trial", "Changed evidence", "Scoring"].map((t) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => select(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {tab === "Live trial" ? (
+        <>
+          <div className="handoff">
+            <strong>Operator request</strong>
+            <p>{data.question}</p>
+          </div>
+          <p className="sub">
+            The model chose the checks, decision and supporting evidence. The
+            app validated the decision and supplied the wording. It kept the
+            original sequence in this single trial.
+          </p>
+          <AutonomousTrace
+            data={data.autonomy}
+            events={data.events}
+            tools={tools}
+            report={data.report}
+          />
+          <p>{data.report.answer}</p>
+          <p>
+            {data.report.slot} · {data.report.prompt}
+          </p>
+        </>
+      ) : tab === "Changed evidence" ? (
+        <>
+          <h3>How the offline policy adapted</h3>
+          <p>
+            Each case changes one condition of the same fictional campaign. The
+            offline planner and the existing coordinator ran separately. These
+            comparisons use no model requests.
+          </p>
+          {data.comparison.map((r) => (
+            <div key={r.case} className="step">
+              <span>
+                {r.decision === r.reference && r.decision === r.expected
+                  ? "Agreed"
+                  : "Review"}
+              </span>
+              <div>
+                <b>
+                  {r.case} · {r.decision}
+                </b>
+                <p>{r.reads.map((k) => tools[k] || k).join(" → ")}</p>
+                <small>
+                  Coordinator · {r.reference} · Expected · {r.expected}
+                </small>
+              </div>
+            </div>
+          ))}
+        </>
+      ) : (
+        <>
+          <p>
+            The criteria were recorded before the model ran. The coordinator was
+            withheld from the agent. Both workflows use the same underlying
+            tools, so agreement alone cannot establish accuracy.
+          </p>
+          {checks.map(([name, ok]) => (
+            <div key={name} className="step">
+              <span>{ok ? "Pass" : "Miss"}</span>
+              <b>{name}</b>
+            </div>
+          ))}
+          <p className="sub">
+            The live trial tested independent selection. Only the offline
+            comparisons demonstrate a change of plan under different evidence.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

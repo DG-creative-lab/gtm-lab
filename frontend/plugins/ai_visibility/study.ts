@@ -73,6 +73,8 @@ export function suggestions(campaign: Campaign) {
       "Compare the paired UCP searches with our ChatGPT answers. How did the composting preference change discovery of Grind House Decaf?",
     inspect_commerce_protocols:
       "What did Grind’s UCP catalogue return for House Decaf? Compare the default, explicit selection and lookup with the website.",
+    autonomous:
+      "Plan and run the most useful checks for this campaign. Adapt to the evidence and identify the next action for the ecommerce lead.",
     orchestrate_campaign:
       "Review the campaign end to end, from brief to decision. What does the evidence support and what should we do next?",
     review_campaign_decision:

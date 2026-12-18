@@ -24,7 +24,7 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | --- | --- | --- |
 | [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
 | [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Twenty-five skills, twenty-three read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | Twenty-eight skills, twenty-seven read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
 **Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
@@ -48,6 +48,8 @@ The [PR workflow](.github/workflows/pr-checks.yml) checks the candidate merge in
 After dependencies are installed, run `make check` and then `make smoke` locally. The smoke test serves the compiled frontend from FastAPI, records and reopens a reviewed answer in temporary SQLite, and checks that the offline agent can find it. It uses synthetic data and needs no provider credentials.
 
 ### Try the Grind campaign
+
+Choose **Plan and run campaign checks** in a new chat or in **Brief**. Select the shopper and model, then send the request. [Autonomous planning](docs/autonomous-campaigns.md) executes one read at a time and shows how the remaining plan changes. Offline mode uses a local policy. Live mode uses the selected provider. This mode applies to one turn.
 
 Open **Brief → Review campaign in chat** and send the question to [review the campaign end to end](docs/campaign-orchestration.md). The offline coordinator checks the current evidence, identifies a stopping point and names the next owner. Open the workflow to inspect the checks behind the decision. A new review uses the latest project records.
 
@@ -141,6 +143,7 @@ The reviewer decides which methods to reinforce. The system never promotes a gen
 
 | In the local demo | What to inspect |
 | --- | --- |
+| [Autonomous planning](http://127.0.0.1:8774/?evaluation=autonomous) | [Saved book sleeve trial](docs/autonomous-campaigns.md#what-the-trial-tested) and four offline comparisons with the coordinator |
 | [Campaign review](http://127.0.0.1:8774/?evaluation=orchestration) | [Blind decision trial](docs/campaign-orchestration.md#blind-decision-trial) comparing independent tool choice with the guided workflow |
 | [Project runs](http://127.0.0.1:8774/?evaluation=project) | Recent runs, checks and reviewer decisions for the selected project |
 | [First study](http://127.0.0.1:8774/?evaluation=terra) | [Eight saved investigations](docs/terra-evaluation.md), including a retest where an apparent gain disappears after matching the evidence |
@@ -161,7 +164,7 @@ The [Python application](gtm_lab/server.py) serves a React frontend and stores p
 - **Personal** — `make run` serves the [personal workspace](http://127.0.0.1:8773/) on port 8773. With an owner-only, Git-ignored `.env.local` containing `OPENAI_API_KEY`, live chat can be selected by default and use the owner’s credits. The database is `.local/workspace.sqlite` or the existing `.local/grind.sqlite` on older installations.
 - **Privacy** — Keep both servers private. Anyone with access to a running instance can read stored chats and use enabled connections. Close the personal server before handing over the machine. Keep client data, keys, raw captures and provider exports out of Git.
 
-[Live analysis](gtm_lab/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. The provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
+[Live analysis](gtm_lab/adapters/models.py) uses GPT-6.1 Terra via OpenAI or OpenRouter. In ordinary chat the provider receives the question, up to four matching prior turns, campaign context including reference documents, the selected shopper, instructions, relevant skills, approved reminders and tool results. Autonomous planning sends the question, selected brief and shopper, tool guidance, requested evidence summaries and remaining plan without prior chat turns. Use only material approved for that provider. Each turn allows five requests and four tool calls, including explicit skill loads. There is no monetary cap. Set a provider-side budget.
 
 ### Command line
 

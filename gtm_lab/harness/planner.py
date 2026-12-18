@@ -58,7 +58,7 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
         "version": version,
         "route": route,
     }
-    prior = store.start(key, request)
+    prior = store.start(key, request, evidence_digest=mission.snapshot)
     if prior is not None:
         return prior
     trace = Trace(emit)
@@ -122,8 +122,12 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
                     )
                     move = response.output
                 validate(move, tools.keys(), observations.keys())
+                if not move.remaining and move.decision not in mission.decisions:
+                    raise Rejected("The requested action is outside this investigation.")
                 changed = bool(plans and plans[-1]["remaining"][1:] != move.remaining)
                 plans.append({**move.model_dump(), "changed": changed})
+                if emit and move.remaining:
+                    emit({"plan": move.remaining, "changed": changed})
                 trace.mark(
                     "plan", "Revised" if changed else "Planned" if len(plans) == 1 else "Continued"
                 )
