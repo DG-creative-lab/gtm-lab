@@ -26,7 +26,7 @@ const snapshots = JSON.parse(
 
 async function setup(t, initial, withReview = false) {
   let workspace = structuredClone(snapshots[initial]);
-  if (withReview) {
+  if (withReview && withReview !== "objectives-fernwick") {
     workspace.entries = [
       {
         slot: "field:unrelated",
@@ -421,3 +421,19 @@ for (const { mode, button, notice } of [
     assert.equal(attempts[1].body.retry, true);
   });
 }
+
+test("non-Grind baseline directs the lead to a manual plan", async (t) => {
+  const { page } = await setup(t, "fernwick", "objectives-fernwick");
+  const priority = page
+    .locator(".campaignPath .step")
+    .filter({ hasText: "How often does the platform recommend the product" });
+  await priority
+    .getByText(/capture queue does not support this campaign/)
+    .waitFor();
+  assert.equal(
+    await priority.getByRole("button", { name: /Open response/ }).count(),
+    0,
+  );
+  await priority.getByRole("button", { name: /Review brief/ }).click();
+  await page.getByRole("heading", { name: "Fernwick" }).waitFor();
+});

@@ -3949,3 +3949,33 @@ def test_objective_turn_is_project_scoped_and_read_only(client, monkeypatch):
     assert "Grind" not in json.dumps(other_result)
     assert other_result["autonomy"]["snapshot"] != result["autonomy"]["snapshot"]
     assert client.post(path.replace(chat, tid), json=data).status_code in {404, 409}
+
+
+def test_non_grind_objectives_preserve_claims_and_offer_manual_baseline(client):
+    from evaluations.objectives_trial import fixture
+
+    plugin, _ = fixture()
+    campaign = plugin.study.data.model_dump(mode="json")
+    campaign["sources"] = [
+        {
+            "id": "shop",
+            "label": "Unreviewed",
+            "claim": "Listing",
+            "url": "https://example.org/other",
+        }
+    ]
+    created = client.post("/api/projects", json={"name": "Fernwick", "campaign": campaign})
+    assert created.status_code == 200
+    project = created.json()["id"]
+    workspace = client.get("/api/workspace", params={"project": project}).json()
+    thread = new(client, project)
+    path = f"/api/projects/{project}/chats/{thread}/{uuid4()}"
+    response = events(
+        client.post(path, json={"mode": "objectives", "text": workspace["objectives"]["question"]})
+    )[-1]["result"]
+    items = {item["key"]: item for item in response["report"]["agenda"]}
+    assert "claims" in items
+    assert items["baseline"]["slot"] == "T1" and items["baseline"]["route"] == "brief"
+    assert "capture queue does not support" in items["baseline"]["finish"]
+    assert not workspace["tasks"] and "T1" in workspace["plan"]
+    assert "Fernwick" not in json.dumps(client.get("/api/workspace").json()["objectives"])

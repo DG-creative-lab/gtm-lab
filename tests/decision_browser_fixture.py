@@ -3,9 +3,11 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from evaluations.objectives_trial import fixture as objective_fixture
 from gtm_lab.adapters.models import offline
 from gtm_lab.adapters.sqlite import SQLiteStore
 from gtm_lab.bootstrap import default_plugin
@@ -77,9 +79,28 @@ def main():
                 },
             )
             assert stopped.status_code == 200
+            fernwick, _ = objective_fixture()
+            created = client.post(
+                "/api/projects",
+                json={"name": "Fernwick", "campaign": fernwick.study.data.model_dump(mode="json")},
+            )
+            project = created.json()["id"]
+            chat = client.post(f"/api/projects/{project}/chats", json={"title": "Research"}).json()[
+                "id"
+            ]
+            study = client.get("/api/workspace", params={"project": project, "thread": chat}).json()
+            response = client.post(
+                f"/api/projects/{project}/chats/{chat}/{uuid4()}",
+                json={"mode": "objectives", "text": study["objectives"]["question"]},
+            )
+            assert response.status_code == 200
+            fernwick_workspace = client.get(
+                "/api/workspace", params={"project": project, "thread": chat}
+            ).json()
             print(
                 json.dumps(
                     {
+                        "fernwick": fernwick_workspace,
                         "draft": draft,
                         "approved": approved_workspace,
                         "stale": stale,

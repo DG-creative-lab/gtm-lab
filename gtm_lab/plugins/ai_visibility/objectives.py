@@ -11,7 +11,7 @@ from gtm_lab.harness.planner import Move
 from gtm_lab.harness.ports import Capability
 from gtm_lab.harness.skills import Skill, index_skills
 
-from . import identity, merchant, research, source_selection
+from . import collection, identity, merchant, research, source_selection
 from .decisions import digest
 from .evaluators.coverage import coverage
 from .planning import QUESTIONS, execution_plan
@@ -230,6 +230,7 @@ class ObjectiveMission:
         if pending:
             first = pending[0]
             surf = self.study.plan[first]["surface"]
+            available = first in collection.tasks(self.study)
             gaps.append(
                 {
                     **gap(
@@ -238,8 +239,10 @@ class ObjectiveMission:
                         if self.profile.expected == "No fit"
                         else "How often does the platform recommend the product for this shopper?",
                         f"Planned answers awaiting review · {len(pending)}. Start with {first} on {surf}.",
-                        "Review each outstanding first answer and record its setup and sources separately by platform.",
-                        "capture",
+                        "Review each outstanding first answer and record its setup and sources separately by platform."
+                        if available
+                        else "The capture queue does not support this campaign yet. Plan manual collection and review in the project brief, keeping the task and setup with each answer.",
+                        "capture" if available else "brief",
                     ),
                     "slot": first,
                 }
@@ -280,12 +283,14 @@ class ObjectiveMission:
     def sources(self):
         cfg = self.cfg
         gaps = []
-        if not cfg.sources:
+        if not cfg.sources or not cfg.current:
             gaps.append(
                 gap(
                     "claims",
                     "Which primary product source supports the shopper requirements?",
-                    "No product sources are registered. Brief text alone cannot verify a claim.",
+                    "No product sources are registered. Brief text alone cannot verify a claim."
+                    if not cfg.sources
+                    else "Registered sources alone do not establish that shopper requirements are supported.",
                     "Record a dated product page and confirm the exact variant and qualifying claims.",
                     "coverage",
                 )

@@ -213,3 +213,40 @@ def test_snapshot_updates_only_for_eligible_answers():
         == original
     )
     assert snapshot(p.study, rows[:1]) != original
+
+
+def test_registered_source_without_claim_evidence_still_needs_research():
+    from gtm_lab.campaigns.brief import Campaign
+
+    plugin, _ = fixture()
+    raw = plugin.study.data.model_dump(mode="json")
+    raw["sources"] = [
+        {
+            "id": "shop",
+            "label": "Unreviewed link",
+            "claim": "A product listing",
+            "url": "https://example.org/other",
+        }
+    ]
+    study = Study(Campaign.model_validate(raw))
+    items = agenda((Visibility(study), []))
+    assert "claims" in items
+    assert "sources alone" in items["claims"]["why"]
+
+    raw.update(
+        current={"text": "Cap fits", "supports": ["trail"]},
+        proposed={"text": "Cap fits", "supports": ["trail"]},
+        evidence=[{"label": "Reviewed specification", "text": "28 mm", "supports": ["trail"]}],
+    )
+    items = agenda((Visibility(Study(Campaign.model_validate(raw))), []))
+    assert "claims" not in items
+
+
+def test_non_grind_baseline_offers_accurate_manual_action():
+    plugin, _ = fixture()
+    baseline = agenda((plugin, []))["baseline"]
+    assert baseline["slot"] == "T1"
+    assert baseline["route"] == "brief"
+    assert "capture queue does not support" in baseline["finish"]
+    grind = agenda((default_plugin(), []))["baseline"]
+    assert grind["route"] == "capture"
