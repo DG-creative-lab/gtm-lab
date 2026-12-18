@@ -3116,7 +3116,21 @@ def test_storefront_routing_preserves_landing_copy_workflow(client, question):
     assert [event["tool"] for event in reply if "tool" in event] == ["check_sources", "test_copy"]
 
 
-def test_intervention_tool_is_read_only(client):
+def test_intervention_tool_is_read_only(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    fixture = json.loads(intent.REFERENCE.read_text())
+    for row in fixture["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    monkeypatch.setattr(intent, "scan", lambda: fixture)
+    current = client.get("/api/workspace").json()
+    assert (
+        client.post(
+            "/api/projects/grind/merchant",
+            json={"action": "intent", "revision": current["merchant"]["revision"]},
+        ).status_code
+        == 200
+    )
     before = client.get("/api/workspace").json()
     study = before["interventions"]
     assert study["origin"] == "simulation"
@@ -3151,3 +3165,39 @@ def test_intervention_tool_is_read_only(client):
         "result"
     ]
     assert "proposals" not in result["report"]
+
+
+@pytest.mark.parametrize(
+    ("item", "audience", "eligible"),
+    [
+        ("Decaf pods under £5 for a Nespresso Vertuo machine", "UK Vertuo owners", False),
+        (
+            "One decaf ten-pack, under £6 before delivery, no subscription",
+            "UK Original owners",
+            True,
+        ),
+    ],
+)
+def test_intervention_project_brief_gates_fixed_scenario(
+    client, monkeypatch, item, audience, eligible
+):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    campaign = client.get("/api/workspace").json()["campaign"]
+    campaign["brief"].update(item=item, audience=audience)
+    project = client.post("/api/projects", json={"name": "Brief", "campaign": campaign}).json()[
+        "id"
+    ]
+    fixture = json.loads(intent.REFERENCE.read_text())
+    for row in fixture["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    monkeypatch.setattr(intent, "scan", lambda: fixture)
+    revision = client.get("/api/workspace", params={"project": project}).json()["merchant"][
+        "revision"
+    ]
+    saved = client.post(
+        f"/api/projects/{project}/merchant", json={"action": "intent", "revision": revision}
+    )
+    assert saved.status_code == 200
+    result = client.get("/api/workspace", params={"project": project}).json()["interventions"]
+    assert ("options" in result) is eligible

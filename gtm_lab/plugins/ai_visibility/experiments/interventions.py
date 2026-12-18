@@ -139,6 +139,8 @@ def validate_inputs(study, evidence, panel):
                 or row["price"] != PLAN["offer"]["price"]
                 or row["stock"] != "in_stock"
                 or row["plan"] not in {"Unknown", "Not required", "Required"}
+                or row.get("original_affirmed") is not True
+                or (arm == "composting" and row.get("compost_affirmed") is not True)
             ):
                 raise ValueError(
                     "Unexpected baseline. Recheck the fixed SKU, offer and destination."
@@ -158,8 +160,8 @@ def routes(inputs, offers):
                 row = inputs[arm, key]
                 eligible.append(
                     retrieval.gate(row, depth) == "Included"
-                    and row["original_claim"]
-                    and (arm != "composting" or row["compost_claim"])
+                    and row.get("original_affirmed") is True
+                    and (arm != "composting" or row.get("compost_affirmed") is True)
                     and (not strict or row["plan"] == "Not required")
                 )
             table[arm, strict, eligible[0], eligible[1], "grind" in order[:3]] += 1
@@ -276,6 +278,11 @@ def simulate(inputs, panel, model):
 def overview(study, evidence=None):
     if not study.merchant or not supported(study.data.brief):
         return None
+    if not collection.validation_eligible(study, ["ChatGPT Search"]):
+        return {
+            "origin": "simulation",
+            "error": "Comparison withheld. This fixed scenario requires an Original-compatible decaf ten-pack under £6 before delivery, available without a subscription.",
+        }
     try:
         evidence = intent.overview(study) if evidence is None else evidence
         panel = json.loads(retrieval.PANEL.read_text())
@@ -285,7 +292,7 @@ def overview(study, evidence=None):
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
         return {
             "origin": "simulation",
-            "error": "Comparison withheld. Verify the UK ten-pack, shared links, paired search results, ranking panel and local storefront study before replaying.",
+            "error": "Comparison withheld. Verify the UK ten-pack, Original compatibility and home-composting claims, shared links, paired search results, ranking panel and local storefront study before replaying. Earlier records without affirmative claim evidence need a new check.",
         }
     landing = study.merchant.get("landing_result")
     return {

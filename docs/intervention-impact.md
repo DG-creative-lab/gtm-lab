@@ -2,11 +2,11 @@
 
 [Open Intervention impact](http://127.0.0.1:8774/?impact=1) · [Compare storefront rules](storefront-simulation.md) · [Review the live experiment](controlled-experiments.md)
 
-**Start with a staging comparison of the House Decaf link and the rule that honours it.** Keep price, stock, the ten-pack and the prompts fixed. The first live browser experiment was rate limited. It supplied no evidence about which rule Grind uses.
+**The current archived search records do not establish affirmative compatibility or composting claims.** The live comparison is withheld until a new compatible paired search confirms them. Keep price, stock, the ten-pack and the prompts fixed. The first live browser experiment was rate limited. It supplied no evidence about which rule Grind uses.
 
 ## Read the demo
 
-The shared-link baseline produces 108 top-three cards in 1,296 synthetic cases. The HTML buy target on the shared page identifies regular House, so none of these cases meets every check. Requiring alignment is deliberately conservative. An HTML link alone cannot tell us what a basket would contain.
+The following is an illustrative replay using synthetic affirmative claim controls, not a current verified recommendation. Its shared-link baseline produces 108 top-three cards in 1,296 synthetic cases. The HTML buy target on the shared page identifies regular House, so none of these cases meets every check. Requiring alignment is deliberately conservative. An HTML link alone cannot tell us what a basket would contain.
 
 | Proposal | Top three | Unique match | All checks agree | New mismatches |
 | --- | ---: | ---: | ---: | ---: |
@@ -37,7 +37,7 @@ A proposal costs the sum of its relative planning points. Naming costs one, supp
 
 In a merchant-approved test environment, compare the [shared page](https://grind.co.uk/products/taster-pack-pods) and [Decaf selector](https://grind.co.uk/products/taster-pack-pods?variant=40922412449849) under both the current and proposed selection rules. Include fresh sessions, deliberately saved preferences and another blend. Reject a change that misroutes a previously correct visit. Confirm one-off eligibility and inspect the submitted feed first. If the exact URL was already supplied, trace where it disappeared. Require permission and verified ingestion before an external test.
 
-Ask the agent **“Which intervention should we test first for Grind House Decaf?”** The read-only `simulate_interventions` tool uses the same comparison as the dashboard. Exporting JSON records the selected proposal, assumptions, designs, counts and alternatives. Neither action changes merchant data, campaign answers or hypothesis priorities.
+Ask the agent **“Which intervention should we test first for Grind House Decaf?”** The read-only `simulate_interventions` tool uses the same comparison as the dashboard. It requires a compatible Original-machine, decaf ten-pack, under-£6 and one-off brief, plus affirmative Original compatibility and home-compostability evidence in the relevant paired results. Older mention-only results are unconfirmed. Exporting JSON records the selected proposal, assumptions, designs, counts and alternatives. Neither action changes merchant data, campaign answers or hypothesis priorities.
 
 ## Offline checks
 

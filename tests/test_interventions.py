@@ -1,5 +1,6 @@
 """Independent checks of paired outcomes, isolation, abstention and intervention order."""
 
+import json
 from copy import deepcopy
 from itertools import product
 
@@ -12,7 +13,13 @@ from gtm_lab.plugins.ai_visibility.experiments import interventions as impact
 
 @pytest.fixture
 def study():
-    return default_plugin().study
+    study = default_plugin().study
+    # Synthetic affirmative controls; the archived reference contains mentions only.
+    run = json.loads(intent.REFERENCE.read_text())
+    for row in run["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    study.merchant["intent"] = run
+    return study
 
 
 @pytest.fixture
@@ -124,6 +131,61 @@ def test_requires_matching_storefront(study, monkeypatch):
     monkeypatch.setattr(impact.storefront, "verified", stale)
     assert "error" in impact.overview(study)
     assert "proposals" not in impact.report(study)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("item", "Decaf ten-pack under £5 before delivery, no subscription"),
+        ("item", "Decaf 20 pods under £6 before delivery, no subscription"),
+        ("audience", "UK shoppers with a Nespresso Vertuo machine"),
+        ("question", "I use a Nespresso Vertuo machine. Which decaf pods can I buy?"),
+    ],
+)
+def test_incompatible_campaign_does_not_rank(study, field, value):
+    study.data.brief[field] = value
+    assert "error" in impact.overview(study)
+    assert "proposals" not in impact.report(study)
+
+
+def test_compatible_original_and_excluded_vertuo_remain_supported(study):
+    study.data.brief["audience"] = "UK shoppers with Nespresso Original machines (not Vertuo)"
+    study.data.brief["question"] = "I use Nespresso Original. Which decaf pods should I buy?"
+    assert impact.overview(study)["order"]["all"]
+
+
+@pytest.mark.parametrize("field", ["original_affirmed", "compost_affirmed"])
+def test_negative_or_missing_claims_withhold_comparison(study, field):
+    evidence = intent.overview(study)
+    row = evidence["pairs"][0]["composting"]
+    assert row["original_claim"] and row["compost_claim"]
+    row[field] = False
+    assert "error" in impact.overview(study, evidence)
+    del row[field]
+    assert "error" in impact.overview(study, evidence)
+
+
+def test_archived_mention_only_reference_is_not_treated_as_affirmed():
+    study = default_plugin().study
+    assert "error" in impact.overview(study)
+    assert "proposals" not in impact.report(study)
+
+
+def test_negated_search_description_cannot_supply_claims(study):
+    from test_ucp import page, target
+
+    product = target()
+    product["variants"][0]["description"]["html"] = (
+        "Not home-compostable. Not compatible with Original-style Nespresso machines."
+    )
+    parsed = intent.measure("full_composting", "2026-12-17T00:00:00Z", page(product))
+    assert parsed["original_claim"] and parsed["compost_claim"]
+    assert not parsed["original_affirmed"] and not parsed["compost_affirmed"]
+    evidence = intent.overview(study)
+    row = evidence["pairs"][0]["composting"]
+    for field in ("original_claim", "compost_claim", "original_affirmed", "compost_affirmed"):
+        row[field] = parsed[field]
+    assert "error" in impact.overview(study, evidence)
 
 
 def test_strict_is_a_real_gate(study):
