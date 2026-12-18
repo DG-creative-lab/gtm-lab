@@ -10,7 +10,7 @@ def route(study, question, observations, previous=None):
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
     if re.search(
-        r"orchestrat\w*.*campaign|campaign orchestration|campaign.*end.to.end|brief to (?:a |the )?decision",
+        r"orchestrat\w*.*campaign|campaign orchestration|\bcampaign\s+end.to.end\b|brief to (?:a |the )?decision",
         q,
     ):
         path = ["orchestrate_campaign"]
@@ -46,8 +46,11 @@ def route(study, question, observations, previous=None):
     ):
         path = ["simulate_storefront"]
     elif re.fullmatch(
-        r"(?:(?:please )?(?:review|assess|analyse|analyze|run|show) (?:the |our )?)?"
-        r"(?:(?:full|whole|entire) campaign(?: review)?|campaign (?:review|workflow))[.?!]?",
+        r"(?:(?:(?:can|could|would) you |please )?"
+        r"(?:review|assess|analyse|analyze|run|show) (?:the |our )?"
+        r"|(?:give|show) me (?:a |the )?)?"
+        r"(?:(?:full|whole|entire) campaign(?: review)?|campaign (?:review|workflow))"
+        r"(?: for me| and (?:tell me|explain) what (?:to do|comes) next)?[.?!]?",
         q.strip(),
     ):
         path = ["orchestrate_campaign"]

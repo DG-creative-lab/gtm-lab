@@ -3338,6 +3338,12 @@ def test_intervention_full_search_absence_respects_observed_depth(
         ("Review the campaign end to end, including staging approval", "orchestrate_campaign"),
         ("Orchestrate the full campaign review", "orchestrate_campaign"),
         ("Review the full campaign", "orchestrate_campaign"),
+        ("Can you review the full campaign?", "orchestrate_campaign"),
+        ("Please review the entire campaign for me", "orchestrate_campaign"),
+        ("Review our whole campaign and tell me what to do next", "orchestrate_campaign"),
+        ("Give me a full campaign review", "orchestrate_campaign"),
+        ("Can you simulate campaign intervention impact end to end?", "simulate_interventions"),
+        ("Review campaign staging approval end to end", "review_campaign_decision"),
         ("Review the full campaign Torrié competitor prices", "compare_competitors"),
     ],
 )
