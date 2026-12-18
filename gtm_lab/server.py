@@ -492,6 +492,15 @@ def create_app(harness, *, personal=False):
         task.add_done_callback(tasks.discard)
         return StreamingResponse(stream(), media_type="application/x-ndjson")
 
+    @app.post("/api/projects/{project}/chats/{thread}/resume/{operation}/abandon")
+    def abandon_resume(project: str, thread: str, operation: UUID):
+        view = scope(project, thread)
+        if thread in running:
+            raise Conflict("Wait for the active turn before discarding it.")
+        with view.claim_turn() as claimed:
+            claimed.abandon_resume(str(operation))
+        return {"abandoned": True}
+
     @app.post("/api/projects/{project}/chats/{thread}/reviews/{operation}")
     async def review_answer(project: str, thread: str, operation: UUID, review: AnswerReview):
         view = scope(project, thread)

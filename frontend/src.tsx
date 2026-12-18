@@ -168,6 +168,8 @@ function Answer({
   follow,
   prepare,
   checkpoint,
+  recover,
+  discard,
   stale,
   model,
 }: {
@@ -182,6 +184,8 @@ function Answer({
   follow?: FollowUp;
   prepare?: (pages: number, snapshot?: string) => void;
   checkpoint?: Workspace["continuation"];
+  recover?: () => void;
+  discard?: () => Promise<void>;
   stale: boolean;
   model: Workspace["model"];
 }) {
@@ -221,7 +225,14 @@ function Answer({
         </span>
       </div>
       <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
-      {checkpoint && <ResearchCheckpoint data={checkpoint} prepare={prepare} />}
+      {checkpoint && (
+        <ResearchCheckpoint
+          data={checkpoint}
+          prepare={prepare}
+          recover={recover}
+          discard={discard}
+        />
+      )}
       {a ? (
         <>
           {r?.commentary ? (
@@ -1627,6 +1638,73 @@ function App() {
                   run={r}
                   checkpoint={
                     data.continuation?.id === r.id ? data.continuation : null
+                  }
+                  recover={
+                    active &&
+                    !busy &&
+                    data.continuation?.id === r.id &&
+                    data.continuation.recovery
+                      ? () => {
+                          const saved = data.continuation!.recovery!;
+                          const request: TurnRequest = {
+                            ...saved.question,
+                            route: saved.route,
+                            mode: "resume",
+                            agenda_id: saved.parent,
+                            evidence_snapshot: saved.snapshot,
+                          };
+                          failedQuestions.current.set(chatKey(pid, thread), {
+                            request,
+                            operation: saved.operation,
+                            error: "",
+                            needsFreshRun: false,
+                          });
+                          setAdaptive({
+                            parent: saved.parent,
+                            pages: 0,
+                            snapshot: saved.snapshot,
+                            shopper: saved.question.case,
+                          });
+                          setDraft(saved.question.text);
+                          setBuyer(saved.question.case);
+                          setView(saved.question.view);
+                          setRoute(saved.route);
+                          setError("");
+                          setTimeout(() => input.current?.focus(), 30);
+                        }
+                      : undefined
+                  }
+                  discard={
+                    active &&
+                    !busy &&
+                    data.continuation?.id === r.id &&
+                    data.continuation.discardable
+                      ? async () => {
+                          const response = await post(
+                            `/api/projects/${pid}/chats/${thread}/resume/${r.id}/abandon`,
+                            {},
+                          );
+                          if (!response.ok) throw Error();
+                          const key = chatKey(pid, thread);
+                          const restored = failedQuestions.current.get(key);
+                          if (restored?.operation === r.id) {
+                            failedQuestions.current.delete(key);
+                            if (
+                              workspaceView.current.project === pid &&
+                              workspaceView.current.thread === thread
+                            ) {
+                              setDraft((current) =>
+                                current === restored.request.text
+                                  ? ""
+                                  : current,
+                              );
+                              setAdaptive(false);
+                              setError("");
+                            }
+                          }
+                          await refreshWorkspace(pid);
+                        }
+                      : undefined
                   }
                   prepare={
                     active && !busy

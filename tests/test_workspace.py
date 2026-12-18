@@ -4386,3 +4386,185 @@ def test_resume_reloads_evidence_after_claim(client, tmp_path, monkeypatch):
         row["id"] == path.rsplit("/", 1)[-1]
         for row in client.get("/api/workspace", params={"thread": thread}).json()["history"]
     )
+
+
+def pending_resume_fixture(client, tmp_path):
+    from gtm_lab.bootstrap import load_plugin
+    from gtm_lab.harness.planner import planning_request
+    from gtm_lab.harness.ports import Question
+    from gtm_lab.plugins.ai_visibility import programme, resumption
+
+    thread = new(client)
+    base = f"/api/projects/grind/chats/{thread}/"
+    initial = client.get("/api/workspace").json()
+    agenda = events(
+        client.post(
+            base + str(uuid4()),
+            json={"mode": "objectives", "text": initial["objectives"]["question"]},
+        )
+    )[-1]["result"]
+    parent = events(
+        client.post(
+            base + str(uuid4()),
+            json={
+                "mode": "programme",
+                "agenda_id": agenda["id"],
+                "page_limit": 0,
+                "text": initial["objectives"]["programme"],
+            },
+        )
+    )[-1]["result"]
+    capture = {
+        "slot": "UK-01",
+        "prompt": initial["plan"]["UK-01"]["prompt"],
+        "text": "Saved answer",
+        "setup": "Offline",
+        "observed_at": "2026-01-10T00:00:00Z",
+        "review": {"label": "unknown", "note": "Review"},
+    }
+    assert client.post("/api/review", json=capture).status_code == 200
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    view = store.scoped("grind", thread)
+    question = Question(text="Continue the saved study", case="B", view="analyst")
+    mission = resumption.Resume(load_plugin(view), question, view.captures(), view.research_head())
+    request = planning_request(
+        mission.plugin, question, None, route="offline", mode="resume", installed=programme.SKILLS
+    )
+    request["scope"] = mission.run_scope
+    operation = str(uuid4())
+    view.start(operation, request, evidence_digest=mission.snapshot)
+    body = {
+        "mode": "resume",
+        "text": question.text,
+        "case": question.case,
+        "view": question.view,
+        "route": "offline",
+        "agenda_id": parent["id"],
+        "evidence_snapshot": mission.snapshot,
+    }
+    return thread, operation, parent, body, store, initial
+
+
+def test_pending_resume_recovery_after_server_restart(client, tmp_path):
+    thread, operation, parent, body, store, _ = pending_resume_fixture(client, tmp_path)
+    reopened = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with TestClient(
+        create_app(Harness(default_plugin(), reopened, offline)),
+        base_url="http://localhost",
+        headers={"origin": "http://localhost"},
+    ) as restarted:
+        workspace = restarted.get(
+            "/api/workspace", params={"project": "grind", "thread": thread}
+        ).json()
+        recovery = workspace["continuation"]["recovery"]
+        assert recovery == {
+            "operation": operation,
+            "parent": parent["id"],
+            "snapshot": body["evidence_snapshot"],
+            "question": {"text": body["text"], "case": "B", "view": "analyst"},
+            "route": "offline",
+        }
+        assert workspace["continuation"]["discardable"]
+        assert "key" not in json.dumps(recovery).lower()
+        other = new(restarted)
+        assert (
+            restarted.post(
+                f"/api/projects/grind/chats/{other}/resume/{operation}/abandon", json={}
+            ).status_code
+            == 409
+        )
+        other_project = restarted.post(
+            "/api/projects", json={"name": "Other", "template": "grind"}
+        ).json()["id"]
+        other_chat = new(restarted, other_project)
+        assert (
+            restarted.post(
+                f"/api/projects/{other_project}/chats/{other_chat}/resume/{operation}/abandon",
+                json={},
+            ).status_code
+            == 409
+        )
+        with store.scoped("grind", thread).claim_turn():
+            assert (
+                restarted.post(
+                    f"/api/projects/grind/chats/{thread}/resume/{operation}/abandon", json={}
+                ).status_code
+                == 409
+            )
+        path = f"/api/projects/grind/chats/{thread}/{operation}"
+        assert (
+            restarted.post(path, json={**body, "text": "Changed", "retry": True}).status_code == 409
+        )
+        result = events(restarted.post(path, json={**body, "retry": True}))[-1]["result"]
+        assert result["status"] == "complete" and result["id"] == operation
+        assert (
+            restarted.post(
+                f"/api/projects/grind/chats/{thread}/resume/{operation}/abandon", json={}
+            ).status_code
+            == 409
+        )
+
+
+def test_discard_stale_pending_resume_retains_history_and_unblocks_parent(client, tmp_path):
+    thread, operation, parent, body, _, initial = pending_resume_fixture(client, tmp_path)
+    capture = {
+        "slot": "UK-02",
+        "prompt": initial["plan"]["UK-02"]["prompt"],
+        "text": "Another answer",
+        "setup": "Offline",
+        "observed_at": "2026-01-10T00:00:00Z",
+        "review": {"label": "unknown", "note": "Review"},
+    }
+    assert client.post("/api/review", json=capture).status_code == 200
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    assert client.post(path, json={**body, "retry": True}).status_code == 409
+    assert (
+        client.post(
+            f"/api/projects/grind/chats/{thread}/resume/{operation}/abandon", json={}
+        ).status_code
+        == 200
+    )
+    workspace = client.get("/api/workspace", params={"thread": thread}).json()
+    assert workspace["continuation"]["id"] == parent["id"] and workspace["continuation"]["ready"]
+    assert (
+        next(row for row in workspace["history"] if row["id"] == operation)["result"]["status"]
+        == "abandoned"
+    )
+    assert client.post(path, json={**body, "retry": True}).status_code == 409
+    assert (
+        client.post(
+            f"/api/projects/grind/chats/{thread}/resume/{parent['id']}/abandon", json={}
+        ).status_code
+        == 409
+    )
+    fresh = {**body, "evidence_snapshot": workspace["continuation"]["snapshot"]}
+    assert (
+        events(client.post(f"/api/projects/grind/chats/{thread}/{uuid4()}", json=fresh))[-1][
+            "result"
+        ]["status"]
+        == "complete"
+    )
+
+
+def test_pending_public_programme_cannot_be_discarded_as_a_resume(client, tmp_path):
+    thread = new(client)
+    operation = str(uuid4())
+    view = SQLiteStore(tmp_path / "work.db", seed=SEED).scoped("grind", thread)
+    view.start(
+        operation,
+        {
+            "mode": "programme",
+            "scope": {"parent": str(uuid4()), "pages": 4},
+            "question": {"text": "Test", "case": "B", "view": "lead"},
+        },
+    )
+    view.reserve_selection_read(operation, 4)
+    response = client.post(
+        f"/api/projects/grind/chats/{thread}/resume/{operation}/abandon", json={}
+    )
+    assert response.status_code == 409
+    with view.db() as db:
+        result, reads = db.execute(
+            "SELECT result, selection_reads FROM runs WHERE id=?", (operation,)
+        ).fetchone()
+    assert result is None and reads == 1

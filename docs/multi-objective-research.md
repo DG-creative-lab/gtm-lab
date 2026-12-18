@@ -59,7 +59,7 @@ Earlier findings link to the run that produced them. They remain historical even
 
 - The [SQLite adapter](../gtm_lab/adapters/sqlite.py) stores versioned per-question digests in the existing run result. The continuation references the previous operation and the evidence snapshot. A write transaction checks the latest investigation in the same project and chat, including revision feedback on its ancestors.
 - A changed campaign requires new priorities. A pre-checkpoint report can resume only if its full snapshot still matches. A stale draft, wrong shopper or superseded parent cannot start a new continuation.
-- A handled interruption saves observed checks for human review and leaves unattempted work available. A process loss before the final database write can leave a pending operation. Inspect it before retrying. There is no background worker or automatic repeat of an uncertain request.
+- A handled interruption saves observed checks for human review and leaves unattempted work available. A process loss before the final database write can leave a pending operation. For a local-only resume, the checkpoint can restore the original retry draft or discard the unfinished operation while retaining its history. A stale retry may require discarding it and preparing a new continuation. Public-read operations are not discardable through this control. There is no background worker or automatic repeat of an uncertain request.
 - The app evaluates changes on workspace load and again when sending. Changes during a turn appear on the next refresh. Reopening an unchanged report starts no new work.
 
 ### Restart trial · 18 December 2026

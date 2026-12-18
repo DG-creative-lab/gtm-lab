@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Report } from "../../workspace";
+import type { Report, Route } from "../../workspace";
 import { AutonomousTrace, researchLabels, type Autonomy } from "./Autonomous";
 
 export type Checkpoint = {
@@ -12,15 +12,29 @@ export type Checkpoint = {
   retired?: string[];
   snapshot?: string;
   question?: string;
+  discardable?: boolean;
+  recovery?: {
+    operation: string;
+    parent: string;
+    snapshot: string;
+    question: { text: string; case: string; view: string };
+    route: Route;
+  };
 };
 
 export function ResearchCheckpoint({
   data,
   prepare,
+  recover,
+  discard,
 }: {
   data: Checkpoint;
   prepare?: (pages: number, snapshot?: string) => void;
+  recover?: () => void;
+  discard?: () => Promise<void>;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
   return (
     <section className="campaignPath" aria-label="Research checkpoint">
       <div className="handoff">
@@ -41,6 +55,34 @@ export function ResearchCheckpoint({
           <p>
             No longer flagged in the current evidence ·{" "}
             {data.retired.join(", ")}
+          </p>
+        )}
+        {data.recovery && recover && (
+          <button disabled={busy} onClick={recover}>
+            Restore retry draft
+          </button>
+        )}
+        {data.discardable && discard && (
+          <button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setError(false);
+              try {
+                await discard();
+              } catch {
+                setError(true);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Discard interrupted resume
+          </button>
+        )}
+        {error && (
+          <p role="alert">
+            Couldn’t discard this continuation. Refresh and try again.
           </p>
         )}
         {data.ready.length > 0 && data.snapshot && prepare && (

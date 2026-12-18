@@ -10,9 +10,11 @@ from fastapi.testclient import TestClient
 from evaluations.objectives_trial import fixture as objective_fixture
 from gtm_lab.adapters.models import offline
 from gtm_lab.adapters.sqlite import SQLiteStore
-from gtm_lab.bootstrap import default_plugin
+from gtm_lab.bootstrap import default_plugin, load_plugin
 from gtm_lab.harness import Harness
-from gtm_lab.plugins.ai_visibility import intent
+from gtm_lab.harness.planner import planning_request
+from gtm_lab.harness.ports import Question
+from gtm_lab.plugins.ai_visibility import intent, programme, resumption
 from gtm_lab.server import create_app
 from gtm_lab.workspace.settings import SEED
 
@@ -209,6 +211,32 @@ def main():
             ).json()
             assert resume_workspace["continuation"]["ready"]
             checkpoint = resume_workspace["continuation"]
+            view = store.scoped(project, chat)
+            question = Question(text=checkpoint["question"], case="B", view="analyst")
+            mission = resumption.Resume(
+                load_plugin(view), question, view.captures(), view.research_head()
+            )
+            request = planning_request(
+                mission.plugin,
+                question,
+                None,
+                route="offline",
+                mode="resume",
+                installed=programme.SKILLS,
+            )
+            request["scope"] = mission.run_scope
+            interrupted = str(uuid4())
+            view.start(interrupted, request, evidence_digest=mission.snapshot)
+            pending_workspace = client.get(
+                "/api/workspace", params={"project": project, "thread": chat}
+            ).json()
+            assert pending_workspace["continuation"]["recovery"]["operation"] == interrupted
+            assert (
+                client.post(
+                    f"/api/projects/{project}/chats/{chat}/resume/{interrupted}/abandon", json={}
+                ).status_code
+                == 200
+            )
             resumed = client.post(
                 f"/api/projects/{project}/chats/{chat}/{uuid4()}",
                 json={
@@ -249,6 +277,7 @@ def main():
                             for kind, workspace in fernwick_workspaces.items()
                         },
                         "resume": resume_workspace,
+                        "resume-pending": pending_workspace,
                         "resume-stale": resumed_stale,
                         "draft": draft,
                         "approved": approved_workspace,

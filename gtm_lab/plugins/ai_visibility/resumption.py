@@ -20,7 +20,12 @@ def inspect_head(plugin, rows, head):
             if not head["result"]
             else "Review the earlier plan or report marked for revision before continuing."
         )
-        return {**summary, "message": message}
+        return {
+            **summary,
+            "message": message,
+            **({"recovery": head["recovery"]} if head.get("recovery") else {}),
+            **({"discardable": True} if head.get("discardable") else {}),
+        }
     try:
         mission = Resume(plugin, Question(text=QUESTION, case=head["result"]["case"]), rows, head)
     except ValueError:

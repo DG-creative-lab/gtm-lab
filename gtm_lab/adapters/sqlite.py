@@ -318,7 +318,12 @@ class SQLiteStore:
             return None
         stored_request, result, chat = row
         self._check_operation(stored_request, request, chat, retry=retry)
-        return json.loads(result) if result is not None else None
+        if result is not None:
+            saved = json.loads(result)
+            if saved.get("status") == "abandoned":
+                raise Conflict("This interrupted continuation was discarded.")
+            return saved
+        return None
 
     def start(self, key, request, *, evidence_digest=None):
         resume = request.get("scope", {}).get("parent") if request.get("mode") == "resume" else None
@@ -342,7 +347,10 @@ class SQLiteStore:
                 changed_version = stored_request != encoded
                 self._check_operation(stored_request, request, chat, retry=self._retry_interrupted)
                 if result is not None:
-                    return json.loads(result)
+                    saved = json.loads(result)
+                    if saved.get("status") == "abandoned":
+                        raise Conflict("This interrupted continuation was discarded.")
+                    return saved
                 if not self._retry_interrupted:
                     raise Conflict("Pending or interrupted request. Inspect before repeating.")
                 if changed_version or stored_digest != evidence_digest:
@@ -472,6 +480,7 @@ class SQLiteStore:
             row = db.execute(
                 """SELECT r.chat FROM runs r JOIN chats c ON c.id=r.chat
               WHERE c.project=? AND json_extract(r.request,'$.mode') IN ('programme','resume')
+              AND COALESCE(json_extract(r.result,'$.status'),'') != 'abandoned'
               ORDER BY r.rowid DESC LIMIT 1""",
                 (self.project,),
             ).fetchone()
@@ -483,6 +492,7 @@ class SQLiteStore:
             """SELECT r.id,r.created,r.result,r.request FROM runs r
             JOIN chats c ON c.id=r.chat WHERE c.project=? AND r.chat=?
             AND json_extract(r.request,'$.mode') IN ('programme','resume')
+            AND COALESCE(json_extract(r.result,'$.status'),'') != 'abandoned'
             ORDER BY r.rowid DESC LIMIT 1""",
             (self.project, self.thread),
         ).fetchone()
@@ -495,7 +505,7 @@ class SQLiteStore:
             ).fetchone()
             if not row:
                 return None
-        key, created, raw, _ = row
+        key, created, raw, stored_request = row
         # Every link ends at a completed agenda in this chat. An ancestor can be
         # marked for revision even after its observations have been carried forward.
         blocked = db.execute(
@@ -513,12 +523,58 @@ class SQLiteStore:
         """,
             (key, self.thread, self.thread),
         ).fetchone()[0]
-        return {
+        result = {
             "id": key,
             "created": created,
             "result": json.loads(raw) if raw else None,
             "blocked": bool(blocked),
         }
+        request = json.loads(stored_request)
+        if raw is None and request.get("mode") == "resume":
+            scope = request.get("scope", {})
+            result["discardable"] = scope.get("pages") == 0
+            if (
+                result["discardable"]
+                and scope.get("parent")
+                and scope.get("snapshot")
+                and isinstance(request.get("question"), dict)
+                and request.get("route") in {"offline", "personal", "openai", "openrouter"}
+            ):
+                result["recovery"] = {
+                    "operation": key,
+                    "parent": scope["parent"],
+                    "snapshot": scope["snapshot"],
+                    "question": request["question"],
+                    "route": request["route"],
+                }
+        return result
+
+    def abandon_resume(self, key):
+        """Record a deliberate discard of the latest unfinished local-only continuation."""
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            head = self._research_head(db)
+            if (
+                not head
+                or head["id"] != key
+                or head["result"] is not None
+                or not head.get("discardable")
+            ):
+                raise Conflict("This interrupted continuation is no longer available to discard.")
+            result = {
+                "status": "abandoned",
+                "origin": "interrupted",
+                "events": [],
+                "message": "Interrupted continuation discarded. No public pages were requested.",
+            }
+            if (
+                db.execute(
+                    "UPDATE runs SET result=? WHERE id=? AND chat=? AND result IS NULL",
+                    (encode(result), key, self.thread),
+                ).rowcount
+                != 1
+            ):
+                raise Conflict("This interrupted continuation is no longer available to discard.")
 
     def research_head(self, replay=None):
         with self.db() as db:
