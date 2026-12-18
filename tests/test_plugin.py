@@ -33,6 +33,7 @@ def test_installed_analyst():
         "interpret_shopper_intent",
         "compare_discoverability",
         "inspect_commerce_protocols",
+        "simulate_interventions",
         "simulate_storefront",
         "inspect_merchant_readiness",
         "compare_competitors",

@@ -10,6 +10,7 @@ from .discoverability import overview as experiment_overview
 from .domain.study import Study
 from .evaluators.answers import LESSONS, assess_output
 from .evaluators.coverage import coverage
+from .experiments.interventions import overview as intervention_overview
 from .feedback import workspace_board
 from .holdout import overview as validation_overview
 from .intent import overview as intent_overview
@@ -61,6 +62,7 @@ class Visibility:
         return {
             "candidates": candidates_overview(self.study, entries),
             "validation": validation_overview(self.study, entries),
+            "interventions": intervention_overview(self.study, evidence),
             "simulation": retrieval_overview(self.study, entries, evidence),
             "intent": evidence,
             "experiment": experiment_overview(

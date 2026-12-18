@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 19
+version: 20
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -74,7 +74,7 @@ skills:
     description: Eligible competitors and price comparisons.
   - id: intervention_design
     label: Intervention design
-    description: Proposed changes and matched retests.
+    description: Compare interventions under paired assumptions, check wrong-blend risk, and design a staged retest.
   - id: visibility_measurement
     label: Visibility measurement
     description: Recommendation frequency and denominators.
@@ -146,6 +146,10 @@ tools:
     label: Inspect commerce protocols
     description: Read the dated Grind UCP profile and four GB catalogue checks. Compare search, default product, blend selection and exact variant lookup against the website. Distinguish platform attribution.
     skill: commerce_protocols
+  - id: simulate_interventions
+    label: Compare intervention impact
+    description: Compare UK Grind catalogue retrieval, product matching and landing changes in paired synthetic conditions. Prioritise staging tests by benefit, risk and effort.
+    skill: intervention_design
   - id: simulate_storefront
     label: Simulate storefront selection
     description: Compare UK ten-pack display, HTML buy target and structured offer under alternative saved preference and URL rules. Local assumptions only.

@@ -171,6 +171,7 @@ function RankedTests({
 }
 
 export function Competition({
+  impact,
   merchant,
   data,
   showRecord,
@@ -180,6 +181,7 @@ export function Competition({
   onTab,
 }: {
   data: CompetitionData;
+  impact?: () => void;
   merchant?: () => void;
   showRecord: (slot: string) => void;
   ask?: (ideas: boolean) => void;
@@ -367,6 +369,11 @@ export function Competition({
       {tab === 2 && (
         <>
           <h3>What to test next</h3>
+          {impact && (
+            <button onClick={impact}>
+              Compare intervention impact <ArrowUpRight />
+            </button>
+          )}
           <RankedTests
             merchant={merchant}
             tests={tests}

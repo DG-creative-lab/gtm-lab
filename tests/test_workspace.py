@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 24
+    assert len(data["tools"]) == 25
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 25 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 26 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -456,7 +456,7 @@ def test_public_catalogue(client):
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
     assert len(data["plugin"]["skills"]) == 26
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 24
+    assert len(data["tools"]) == 25
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -3114,3 +3114,216 @@ def test_storefront_view_rejects_stale_replay(client, tmp_path, monkeypatch):
 def test_storefront_routing_preserves_landing_copy_workflow(client, question):
     reply = events(send(client, new(client), question))
     assert [event["tool"] for event in reply if "tool" in event] == ["check_sources", "test_copy"]
+
+
+def test_intervention_tool_is_read_only(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    fixture = json.loads(intent.REFERENCE.read_text())
+    for row in fixture["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    monkeypatch.setattr(intent, "scan", lambda: fixture)
+    current = client.get("/api/workspace").json()
+    assert (
+        client.post(
+            "/api/projects/grind/merchant",
+            json={"action": "intent", "revision": current["merchant"]["revision"]},
+        ).status_code
+        == 200
+    )
+    before = client.get("/api/workspace").json()
+    study = before["interventions"]
+    assert study["origin"] == "simulation"
+    response = events(
+        send(
+            client,
+            new(client),
+            "Which intervention should we test first? Simulate the impact on Grind.",
+        )
+    )[-1]["result"]
+    assert [s["id"] for s in response["skills"]] == ["intervention_design"]
+    assert response["events"][0]["tool"] == "simulate_interventions"
+    assert response["report"]["origin"] == "simulation"
+    best = study["order"]["all"][0]
+    assert any(p["id"] == best for p in response["report"]["proposals"])
+    after = client.get("/api/workspace").json()
+    for key in (
+        "merchant",
+        "interventions",
+        "entries",
+        "competition",
+        "coverage",
+        "intent",
+        "simulation",
+    ):
+        assert before[key] == after[key]
+    pid = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    assert client.get("/api/workspace?project=" + pid).json()["interventions"] is None
+    result = events(send(client, new(client, pid), "Compare interventions", project=pid))[-1][
+        "result"
+    ]
+    assert "proposals" not in result["report"]
+
+
+@pytest.mark.parametrize(
+    ("item", "audience", "eligible"),
+    [
+        ("Decaf pods under £5 for a Nespresso Vertuo machine", "UK Vertuo owners", False),
+        (
+            "One Dark decaf ten-pack, under £6 before delivery, no subscription",
+            "UK Original owners",
+            False,
+        ),
+        (
+            "One Dark Blend ten-pack of decaf, under £6 before delivery, no subscription",
+            "UK Original owners",
+            False,
+        ),
+        (
+            "One Grind Dark ten-pack of decaf pods, under £6 before delivery, no subscription",
+            "UK Original owners",
+            False,
+        ),
+        (
+            "One Dark ten-pack of decaf pods, under £6 before delivery, no subscription",
+            "UK Original owners",
+            False,
+        ),
+        (
+            "One Grind dark roast ten-pack of decaf, under £6 before delivery, no subscription",
+            "UK Original owners",
+            True,
+        ),
+        (
+            "One House decaf ten-pack, under £6 before delivery, no subscription",
+            "UK Original owners",
+            True,
+        ),
+        (
+            "One decaf dark roast ten-pack, under £6 before delivery, no subscription",
+            "UK Original owners",
+            True,
+        ),
+        (
+            "One decaf ten-pack, under £6 before delivery, no subscription",
+            "UK Original owners",
+            True,
+        ),
+    ],
+)
+def test_intervention_project_brief_gates_fixed_scenario(
+    client, monkeypatch, item, audience, eligible
+):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    campaign = client.get("/api/workspace").json()["campaign"]
+    campaign["brief"].update(item=item, audience=audience)
+    project = client.post("/api/projects", json={"name": "Brief", "campaign": campaign}).json()[
+        "id"
+    ]
+    fixture = json.loads(intent.REFERENCE.read_text())
+    for row in fixture["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    monkeypatch.setattr(intent, "scan", lambda: fixture)
+    revision = client.get("/api/workspace", params={"project": project}).json()["merchant"][
+        "revision"
+    ]
+    saved = client.post(
+        f"/api/projects/{project}/merchant", json={"action": "intent", "revision": revision}
+    )
+    assert saved.status_code == 200
+    result = client.get("/api/workspace", params={"project": project}).json()["interventions"]
+    assert ("options" in result) is eligible
+
+
+@pytest.mark.parametrize("fault", ["none", "fallback_claim", "foreign_destination"])
+def test_intervention_search_evidence_scopes_proposals(client, monkeypatch, fault):
+    from test_ucp import mock_fetch, page, target
+
+    from gtm_lab.plugins.ai_visibility import ucp
+
+    def fetch(step):
+        if step in ("profile", "list"):
+            return mock_fetch(step)
+        product = target()
+        description = "Compatible with Original-style Nespresso machines. Home-compostable."
+        if fault == "fallback_claim" and step == "category_composting":
+            description = "Compatible with Original-style Nespresso machines. Not home-compostable."
+        product["variants"][0]["description"]["html"] = description
+        if fault == "foreign_destination" and step == "full_composting":
+            product["variants"][0]["url"] = "https://elsewhere.example/other-product"
+        return page(product)
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    initial = client.get("/api/workspace").json()
+    response = client.post(
+        "/api/projects/grind/merchant",
+        json={"action": "intent", "revision": initial["merchant"]["revision"]},
+    )
+    assert response.status_code == 200
+    workspace = client.get("/api/workspace").json()
+    impact = workspace["interventions"]
+    if fault == "foreign_destination":
+        assert workspace["intent"]["pairs"][0]["composting"]["variant_destination"] == "unconfirmed"
+        assert "error" in impact
+    else:
+        assert len(impact["options"]) == (16 if fault == "none" else 8)
+        assert impact["fallback_available"] is (fault == "none")
+        assert all("fallback" not in option["changes"] for option in impact["options"]) is (
+            fault == "fallback_claim"
+        )
+
+
+@pytest.mark.parametrize(
+    ("count", "more", "known"),
+    [(1, False, True), (10, True, True), (1, True, False), (1, None, False)],
+)
+def test_intervention_full_search_absence_respects_observed_depth(
+    client, monkeypatch, count, more, known
+):
+    from test_ucp import mock_fetch, page, response, target
+
+    from gtm_lab.plugins.ai_visibility import ucp
+
+    def fetch(step):
+        if step in ("profile", "list"):
+            return mock_fetch(step)
+        if step == "full_composting":
+            products = [{"id": f"gid://shopify/Product/{100 + i}"} for i in range(count)]
+            return response(
+                products=products,
+                **({"pagination": {"has_next_page": more}} if more is not None else {}),
+            )
+        product = target()
+        product["variants"][0]["description"]["html"] = (
+            "Compatible with Original-style Nespresso machines. Home-compostable."
+        )
+        return page(product)
+
+    monkeypatch.setattr(ucp, "fetch", fetch)
+    before = client.get("/api/workspace").json()
+    response_ = client.post(
+        "/api/projects/grind/merchant",
+        json={"action": "intent", "revision": before["merchant"]["revision"]},
+    )
+    assert response_.status_code == 200
+    workspace = client.get("/api/workspace").json()
+    row = workspace["intent"]["pairs"][0]["composting"]
+    assert row["status"] == "Group outside this page" and row["more"] is more
+    impact = workspace["interventions"]
+    if known:
+        assert impact["fallback_available"]
+        options = {option["id"]: option for option in impact["options"]}
+        assert (
+            options["fallback"]["counts"]["all"]["retrieved"]
+            > options["baseline"]["counts"]["all"]["retrieved"]
+        )
+        assert any(query["position"] is None for query in impact["queries"])
+        report = events(send(client, new(client), "Compare interventions"))[-1]["result"]["report"]
+        assert "proposals" in report
+    else:
+        assert "did not observe enough results" in impact["error"]
+        report = events(send(client, new(client), "Compare interventions"))[-1]["result"]["report"]
+        assert "proposals" not in report and "did not observe enough results" in report["answer"]

@@ -14,6 +14,8 @@ For unbranded shopping tasks use generate_queries. Use inspect_responses for rev
 
 Use compare_competitors for Torrié versus Grind, including why ChatGPT preferred a product. Use propose_hypotheses to generate and prioritise tests. Explain the strongest supported next check, its rival explanation and the evidence that would change the order. Do not infer a hidden ranking rule from a stated reason.
 
+Use simulate_interventions to prioritise candidate changes by simulated impact, effort and risk. Only the operator can decide on a staged test. Never treat a projection as campaign evidence.
+
 Use simulate_storefront for local storefront counterfactuals. Keep hypothetical blend selection separate from project observations.
 
 Use inspect_merchant_readiness for product representation, variant URLs and feed questions. Keep HTML, rendered selection, export agreement and platform ingestion separate.
