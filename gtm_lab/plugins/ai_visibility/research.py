@@ -70,27 +70,55 @@ def shopper_product_conflict(text):
     from .merchant_pages import pack_evidence
     from .retail.offer_terms import decaf_conflict
 
+    def pack_details(value):
+        value = re.sub(r"\bdecaf(?:feinated)?[ -]+", "", value)
+        value = re.sub(r"\bbox of (?=(?:ten|10)\b)", "pack of ", value)
+        value = re.sub(
+            r"(?<=\bpack of )ten\b|\bten(?=[ -]+(?:packs?|pods?|capsules?)\b)", "10", value
+        )
+        value = re.sub(r"\btwenty(?=[ -]+(?:packs?|pods?|capsules?)\b)", "20", value)
+        value = re.sub(r"\bthirty(?=[ -]+(?:packs?|pods?|capsules?)\b)", "30", value)
+        value = re.sub(r"\b10[- ]packs\b", "10-pod boxes", value)
+        value = re.sub(r"\bpacks(?=\s+of\b)", "boxes", value)
+        return pack_evidence(value)
+
     text = text.casefold()
-    # A comparison's alternative is not the requested product. Stop at clause
-    # punctuation so a later, independently stated requirement remains visible.
+    alternative = r"\b(?:rather than|instead of|compared (?:with|to)|versus|vs|against)\b\.?"
+    # When the alternative comes first, retain the following stated request.
     text = re.sub(
-        r"\b(?:rather than|instead of|compared (?:with|to)|versus|vs|against)\b\.?[^,;.!?]*",
+        alternative
+        + r"[^,;.!?]*?(?=\b(?:i|we)\s+(?:want|need|prefer|would like|am looking for|are looking for)\b)",
         " ",
         text,
     )
+    # A trailing alternative ends at punctuation, preserving any later clause.
+    text = re.sub(alternative + r"[^,;.!?]*", " ", text)
     comparison = re.search(r"\bcompar(?:e|ing|ison)\b([^,;.!?]*?)\b(?:with|and)\b[^,;.!?]*", text)
     if comparison and re.search(r"\b(?:\d+|ten|twenty|thirty|decaf\w*)\b", comparison[1]):
         text = text[: comparison.start()] + comparison[1] + text[comparison.end() :]
+
+    # Ignore an explicitly excluded alternative pack, but never ignore an
+    # exclusion of the actual single ten-pack under investigation.
+    excluded_target = False
+
+    def exclude(match):
+        nonlocal excluded_target
+        sizes, multipack = pack_details(match.group())
+        if 10 in sizes and not multipack:
+            excluded_target = True
+        return " "
+
+    text = re.sub(
+        r"\b(?:not|avoid|exclude|excluding|without)\s+(?:the\s+)?"
+        r"(?:\d+|one|two|ten|twenty|thirty)(?:\s*[×x]\s*\d+)?"
+        r"[ -]+(?:decaf(?:feinated)?[ -]+)?(?:pods?|capsules?|packs?|boxes?)\b"
+        r"(?:\s+of\s+(?:\d+|ten|twenty|thirty)(?:\s+(?:decaf\s+)?(?:pods?|capsules?))?)?",
+        exclude,
+        text,
+    )
     caffeine_conflict = bool(decaf_conflict(text, ""))
-    text = re.sub(r"\bdecaf(?:feinated)?[ -]+", "", text)
-    text = re.sub(r"\bbox of (?=(?:ten|10)\b)", "pack of ", text)
-    text = re.sub(r"(?<=\bpack of )ten\b|\bten(?=[ -]+(?:packs?|pods?|capsules?)\b)", "10", text)
-    text = re.sub(r"\btwenty(?=[ -]+(?:packs?|pods?|capsules?)\b)", "20", text)
-    text = re.sub(r"\bthirty(?=[ -]+(?:packs?|pods?|capsules?)\b)", "30", text)
-    text = re.sub(r"\b10[- ]packs\b", "10-pod boxes", text)
-    text = re.sub(r"\bpacks(?=\s+of\b)", "boxes", text)
-    sizes, multipack = pack_evidence(text)
-    return multipack or bool(sizes - {10}) or caffeine_conflict
+    sizes, multipack = pack_details(text)
+    return excluded_target or multipack or bool(sizes - {10}) or caffeine_conflict
 
 
 def eligible(study):
