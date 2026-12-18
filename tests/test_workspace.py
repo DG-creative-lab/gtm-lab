@@ -3182,6 +3182,16 @@ def test_intervention_tool_is_read_only(client, monkeypatch):
             False,
         ),
         (
+            "One Grind Dark ten-pack of decaf pods, under £6 before delivery, no subscription",
+            "UK Original owners",
+            False,
+        ),
+        (
+            "One Grind dark roast ten-pack of decaf, under £6 before delivery, no subscription",
+            "UK Original owners",
+            True,
+        ),
+        (
             "One House decaf ten-pack, under £6 before delivery, no subscription",
             "UK Original owners",
             True,
