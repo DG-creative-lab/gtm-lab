@@ -422,18 +422,45 @@ for (const { mode, button, notice } of [
   });
 }
 
-test("non-Grind baseline directs the lead to a manual plan", async (t) => {
-  const { page } = await setup(t, "fernwick", "objectives-fernwick");
-  const priority = page
-    .locator(".campaignPath .step")
-    .filter({ hasText: "How often does the platform recommend the product" });
-  await priority
-    .getByText(/capture queue does not support this campaign/)
-    .waitFor();
-  assert.equal(
-    await priority.getByRole("button", { name: /Open response/ }).count(),
-    0,
-  );
-  await priority.getByRole("button", { name: /Review brief/ }).click();
-  await page.getByRole("heading", { name: "Fernwick" }).waitFor();
-});
+for (const { kind, question, slot, saved } of [
+  {
+    kind: "baseline",
+    question: "How often does the platform recommend the product",
+    slot: "T1",
+    saved: false,
+  },
+  {
+    kind: "safety",
+    question: "Why did an unsuitable shopper receive this recommendation",
+    slot: "W1",
+    saved: true,
+  },
+  {
+    kind: "uncertain",
+    question: "Which product did the ambiguous response actually recommend",
+    slot: "T1",
+    saved: true,
+  },
+]) {
+  test(`non-Grind ${kind} opens the planned capture`, async (t) => {
+    const { page } = await setup(t, `fernwick-${kind}`, "objectives-fernwick");
+    const priority = page
+      .locator(".campaignPath .step")
+      .filter({ hasText: question });
+    await priority.getByRole("button", { name: /Open response/ }).click();
+    await page.getByRole("heading", { name: "Review a capture" }).waitFor();
+    assert.equal(
+      await page.getByLabel("Planned observation").inputValue(),
+      slot,
+    );
+    if (saved) {
+      await page.getByText("Synthetic capture", { exact: true }).waitFor();
+    } else {
+      await page.getByLabel("Answer", { exact: true }).fill("Example response");
+      assert.equal(
+        await page.getByLabel("Answer", { exact: true }).inputValue(),
+        "Example response",
+      );
+    }
+  });
+}

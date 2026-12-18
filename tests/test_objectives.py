@@ -242,11 +242,10 @@ def test_registered_source_without_claim_evidence_still_needs_research():
     assert "claims" not in items
 
 
-def test_non_grind_baseline_offers_accurate_manual_action():
+def test_non_grind_baseline_opens_planned_capture():
     plugin, _ = fixture()
     baseline = agenda((plugin, []))["baseline"]
     assert baseline["slot"] == "T1"
-    assert baseline["route"] == "brief"
-    assert "capture queue does not support" in baseline["finish"]
+    assert baseline["route"] == "capture"
     grind = agenda((default_plugin(), []))["baseline"]
     assert grind["route"] == "capture"
