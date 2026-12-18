@@ -138,6 +138,58 @@ def test_mixed_ranked_and_unranked_recommendations(rank, unranked, top_three, ro
 
 
 @pytest.mark.parametrize(
+    ("house_rank", "rival_rank", "unranked_rounds", "unresolved"),
+    [(2, None, 4, 4), (2, None, 2, 2), (1, None, 4, 0), (2, 1, 4, 0)],
+)
+def test_occasion_blend_switch_only_compares_resolved_first_blends(
+    house_rank, rival_rank, unranked_rounds, unresolved
+):
+    study, rows = child()
+    house = "Grind House Decaf 10 pods"
+    dark = "Grind Dark Decaf 10 pods"
+    for row in rows:
+        if row["surface"] != "ChatGPT Search" or row["case"] not in ("base", "cue"):
+            continue
+        first = row["matches"][0]
+        if row["case"] == "cue":
+            first.update(quote=dark, rank=1)
+        else:
+            first.update(quote=house, rank=house_rank)
+            if row["repeat"] <= unranked_rounds:
+                row["matches"].append({**first, "quote": dark, "rank": None, "pick": False})
+            if rival_rank:
+                row["matches"].append(
+                    {**first, "quote": "Torrié Decaf 10 pods", "rank": rival_rank, "pick": False}
+                )
+        row["text"] = "\n".join(card["quote"] for card in row["matches"])
+
+    occasion = o.report(study, rows)["occasions"]["platforms"][0]
+    assert occasion["top_three_rounds"] == [1, 2, 3, 4]
+    assert [c["shortlist"] for c in occasion["counts"]] == [4, 4]
+    assert [c["wins"] for c in occasion["counts"]] == [4, 4]
+    for pair in occasion["pairs"]:
+        neutral = pair["neutral"]
+        assert neutral["top_three"] is True
+        assert neutral["pick"] == "Grind House"
+        if pair["round"] <= unresolved:
+            assert neutral["rank"] is None
+            assert neutral["blend"] == "Grind unresolved"
+        else:
+            assert neutral["rank"] == house_rank
+            assert neutral["blend"] == "Grind House"
+    if unresolved:
+        assert f"excluded {unresolved} of 4" in occasion["signal"]
+    resolved = 4 - unresolved
+    if resolved:
+        assert (
+            f"moved from Grind House to Grind Dark in {resolved}/{resolved}" in occasion["signal"]
+        )
+    else:
+        assert "moved from" not in occasion["signal"]
+        assert "Grind Dark" not in occasion["test"]
+
+
+@pytest.mark.parametrize(
     "text,want",
     [
         ("I would pick Grind House Decaf for caramel.\n\nRave is certified.", ["Flavour"]),

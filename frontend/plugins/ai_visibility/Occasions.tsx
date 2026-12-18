@@ -32,16 +32,15 @@ export type OccasionData = {
 };
 
 function Outcome({ item: r }: { item: Case }) {
+  let position = "Grind outside top three";
+  if (r.top_three === null) position = "Grind position unresolved";
+  else if (r.rank) position = r.blend + " at #" + r.rank;
+  else if (r.top_three === true)
+    position = "Grind in top three · First blend unresolved";
   return (
     <div>
       <strong>{r.pick}</strong>
-      <span>
-        {r.top_three === null
-          ? "Grind position unresolved"
-          : r.rank
-            ? r.blend + " at #" + r.rank
-            : "Grind outside top three"}
-      </span>
+      <span>{position}</span>
       <small>
         {r.slot}
         {r.flagged && " · Review card"}

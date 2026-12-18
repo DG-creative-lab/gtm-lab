@@ -14,6 +14,7 @@ from . import commercial, content
 TITLE = "Shopper occasions and product attributes"
 REPLAY = DATA / "pilots" / "grind-occasions.json"
 REPLAY_SHA256 = "ac264338b71e6d163a82f6254424a69693b1c7673b2a3da2e35d9320eab96925"
+UNRESOLVED_BLEND = "Grind unresolved"
 CUES = {
     "Flavour": r"\b(?:flavou?r|chocolate|cacao|caramel|hazelnut|walnut|treacle|raisins?|cocoa|biscuity)\b",
     "Intensity": r"\b(?:intensity|stronger|strong|bold|dark roast)\b",
@@ -29,7 +30,7 @@ def identity(product, match):
         names = re.findall(r"\b(house|dark)(?: blend)?[\s-]+decaf(?:feinated)?\b", title)
         if len(set(names)) == 1 and not product["flags"]:
             return "Grind " + names[0].title()
-        return "Grind unresolved"
+        return UNRESOLVED_BLEND
     if competitors.names_torrie(match):
         return "Torrié"
     if re.search(r"\brave\b", match["quote"] + " " + product["byline"], re.IGNORECASE) or re.match(
@@ -96,10 +97,16 @@ def observation(answer, row):
         if top_three
         else None
     )
+    rank = first[0]["rank"] if first else None
+    blend = identity(*first) if first else None
+    if rank and any(p["target"] and p["rank"] is None for p, _ in items):
+        occupied = {p["rank"] for p, _ in items}
+        if any(position not in occupied for position in range(1, rank)):
+            rank, blend = None, UNRESOLVED_BLEND
     return {
         "slot": answer["slot"],
-        "rank": first[0]["rank"] if first else None,
-        "blend": identity(*first) if first else None,
+        "rank": rank,
+        "blend": blend,
         "top_three": top_three,
         "pick": pick,
         "cues": cues(row["text"], pick, picks[0][1]) if picks else [],
@@ -173,28 +180,27 @@ def describe(surface, pairs):
                 ),
             }
         )
-    switches = Counter((p["neutral"]["blend"], p["dinner"]["blend"]) for p in eligible)
-    shifts = [
-        (count, a, b)
-        for (a, b), count in switches.items()
-        if a and b and a != b and "unresolved" not in (a + b)
-    ]
+    blend_pairs = [p for p in eligible if all(p[arm]["blend"] != UNRESOLVED_BLEND for arm in arms)]
+    blend_n = len(blend_pairs)
+    switches = Counter((p["neutral"]["blend"], p["dinner"]["blend"]) for p in blend_pairs)
+    shifts = [(count, a, b) for (a, b), count in switches.items() if a and b and a != b]
     change = max(shifts, default=None)
     reasons = Counter(
         (p[arm]["pick"], cue) for p in pairs for arm in arms for cue in p[arm]["cues"]
     )
     before, after = counts
+    complete_grind_wins = before["wins"] == after["wins"] == n == top_n == blend_n
     if not top_n:
         signal = "No pairs have resolved top-three outcomes for both questions."
         test = "Resolve the missing positions or collect fresh matched pairs before comparing the shortlist."
-    elif change and change[0] > top_n / 2:
+    elif change and change[0] > blend_n / 2:
         count, a, b = change
-        signal = f"The first Grind offer moved from {a} to {b} in {count}/{top_n} pairs."
+        signal = f"The first Grind offer moved from {a} to {b} in {count}/{blend_n} pairs."
         test = f"Test whether {b} leads after dinner on new days. Compare verified roast and intensity descriptions while holding the offer fixed."
     elif before["shortlist"] != after["shortlist"]:
         signal = f"Grind reached the top three in {before['shortlist']} → {after['shortlist']} of {top_n} answers."
         test = "Repeat the shortlist comparison with fixed prices and check the winner separately. Test one verified product detail at a time."
-    elif before["wins"] == after["wins"] == n and top_n == n:
+    elif complete_grind_wins:
         signal = f"Grind won all {2 * n} choices."
         test = "Check whether each winning link opens the named blend before changing copy."
     else:
@@ -206,7 +212,9 @@ def describe(surface, pairs):
         signal += (
             f" Top-three comparison excluded {n - top_n} of {n} pairs with unresolved positions."
         )
-    if not (before["wins"] == after["wins"] == n and top_n == n):
+    if blend_n < top_n:
+        signal += f" The first-blend comparison excluded {top_n - blend_n} of {top_n} top-three pairs with unresolved first blends."
+    if not complete_grind_wins:
         signal += f" Grind was picked in {before['wins']}/{n} neutral and {after['wins']}/{n} after-dinner answers."
         if before["picks"] == after["picks"] and len(before["picks"]) == 1:
             winner = next(iter(before["picks"]))
