@@ -199,6 +199,8 @@ def test_cross_platform_routing_preserves_specialised_campaign_and_capture_workf
         "Compare Grind UCP with ChatGPT for composting": "compare_discoverability",
         "Compare recommendations from ChatGPT Search and Google AI Mode": "compare_recommendations",
         "Show cross-platform recommendations": "compare_recommendations",
+        "Create a comparison of cross-platform recommendations for the same shopper queries": "compare_recommendations",
+        "Write a report on cross-platform recommendations for the same questions": "compare_recommendations",
         "Compare picks across platforms": "compare_recommendations",
         "Generate cross-platform shopper queries for the next capture": "generate_queries",
         "Generate shopper queries for cross-platform recommendations": "generate_queries",

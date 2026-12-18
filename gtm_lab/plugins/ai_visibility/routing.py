@@ -210,9 +210,13 @@ def route(study, question, observations, previous=None):
         path = ["compare_competitors"]
     elif re.match(
         r"(?:(?:please|can you|could you|would you|will you|help me)\s+)*"
-        r"(?:generate|draft|write|create|suggest|prepare)\b",
+        r"(?:generate|draft|write|create|suggest|prepare)\s+"
+        r"(?:(?:a|an|the|some|few|several|new|short|small|\d+)\s+)*"
+        r"(?:(?:list|set|batch|series|handful|pair)\s+of\s+)?"
+        r"(?:(?:realistic|sample|unbranded|cross[ -]platform|shopper|shopping|new)\s+)*"
+        r"(?:queries|questions|prompts)\b",
         q.strip(),
-    ) and re.search(r"\b(?:queries|questions|prompts)\b", q):
+    ):
         path = ["generate_queries"]
     elif not re.search(r"\bucp\b|catalog(?:ue)? (?:discoverability|experiment)", q) and (
         re.search(
