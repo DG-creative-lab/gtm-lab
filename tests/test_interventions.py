@@ -180,6 +180,9 @@ def test_general_and_house_decaf_remain_supported(study, item):
         "Improve House Decaf visibility compared with Dark Decaf",
         "Improve House Decaf visibility versus Dark Decaf",
         "Improve House Decaf visibility vs. Dark Decaf",
+        "Compare House Decaf with Dark Decaf",
+        "Compare House Decaf and Dark Decaf",
+        "Compare Grind House Decaf to Grind Dark Decaf",
     ],
 )
 def test_house_target_can_compare_against_dark_decaf(study, goal):
@@ -188,8 +191,16 @@ def test_house_target_can_compare_against_dark_decaf(study, goal):
     assert impact.overview(study)["order"]["all"]
 
 
-def test_dark_target_compared_against_house_is_still_withheld(study):
-    study.data.brief["goal"] = "Improve Dark Decaf visibility compared with House Decaf"
+@pytest.mark.parametrize(
+    "goal",
+    [
+        "Improve Dark Decaf visibility compared with House Decaf",
+        "Compare Dark Decaf with House Decaf",
+        "Compare House Decaf with Dark Decaf, then improve Dark Decaf",
+    ],
+)
+def test_dark_target_compared_against_house_is_still_withheld(study, goal):
+    study.data.brief["goal"] = goal
     assert "error" in impact.overview(study)
 
 

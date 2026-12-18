@@ -76,6 +76,10 @@ DARK_COMPARISON = re.compile(
     rf"\b(?:compared\s+(?:with|to)|versus|vs\.?|against|rather\s+than|relative\s+to)\s+(?:the\s+)?{DARK_VARIANT}\b",
     re.IGNORECASE,
 )
+HOUSE_DARK_COMPARISON = re.compile(
+    rf"\bcompar(?:e|ing)\s+(?:the\s+)?(?:grind\s+)?house(?:[ -]+blend)?[ -]+decaf(?:feinated)?\s+(?:with|and|to)\s+(?:the\s+)?(?:grind\s+)?{DARK_VARIANT}\b",
+    re.IGNORECASE,
+)
 
 
 def dark_requested(brief):
@@ -83,6 +87,7 @@ def dark_requested(brief):
     for field in ("item", "goal", "audience", "question"):
         text = DARK_EXCLUSION.sub("", brief.get(field, ""))
         if field != "item":
+            text = HOUSE_DARK_COMPARISON.sub("", text)
             text = DARK_COMPARISON.sub("", text)
         if re.search(rf"\b{DARK_VARIANT}\b", text, re.IGNORECASE):
             return True
