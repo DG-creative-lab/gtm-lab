@@ -1,6 +1,7 @@
 """Operator-started public research on one UK ten-pack. No caller-supplied URLs."""
 
 import asyncio
+import re
 from datetime import UTC, datetime
 from functools import partial
 from hashlib import sha256
@@ -64,6 +65,34 @@ A resolved comparison needs shared_page and decaf_page. An optional repeat_share
 Never treat shared and variant URLs as independent sellers, or HTML as the rendered selection."""
 
 
+def shopper_product_conflict(text):
+    """Check explicit shopper requirements, ignoring named comparison alternatives."""
+    from .merchant_pages import pack_evidence
+    from .retail.offer_terms import decaf_conflict
+
+    text = text.casefold()
+    # A comparison's alternative is not the requested product. Stop at clause
+    # punctuation so a later, independently stated requirement remains visible.
+    text = re.sub(
+        r"\b(?:rather than|instead of|compared (?:with|to)|versus|vs|against)\b\.?[^,;.!?]*",
+        " ",
+        text,
+    )
+    comparison = re.search(r"\bcompar(?:e|ing|ison)\b([^,;.!?]*?)\b(?:with|and)\b[^,;.!?]*", text)
+    if comparison and re.search(r"\b(?:\d+|ten|twenty|thirty|decaf\w*)\b", comparison[1]):
+        text = text[: comparison.start()] + comparison[1] + text[comparison.end() :]
+    caffeine_conflict = bool(decaf_conflict(text, ""))
+    text = re.sub(r"\bdecaf(?:feinated)?[ -]+", "", text)
+    text = re.sub(r"\bbox of (?=(?:ten|10)\b)", "pack of ", text)
+    text = re.sub(r"(?<=\bpack of )ten\b|\bten(?=[ -]+(?:packs?|pods?|capsules?)\b)", "10", text)
+    text = re.sub(r"\btwenty(?=[ -]+(?:packs?|pods?|capsules?)\b)", "20", text)
+    text = re.sub(r"\bthirty(?=[ -]+(?:packs?|pods?|capsules?)\b)", "30", text)
+    text = re.sub(r"\b10[- ]packs\b", "10-pod boxes", text)
+    text = re.sub(r"\bpacks(?=\s+of\b)", "boxes", text)
+    sizes, multipack = pack_evidence(text)
+    return multipack or bool(sizes - {10}) or caffeine_conflict
+
+
 def eligible(study):
     from .collection import single_original_tenpack
     from .experiments.interventions import dark_requested
@@ -76,6 +105,9 @@ def eligible(study):
         and single_original_tenpack(brief)
         and not dark_requested(brief)
         and not decaf_conflict(item, "")
+        and not any(
+            shopper_product_conflict(brief.get(field, "")) for field in ("question", "audience")
+        )
     )
 
 

@@ -3649,3 +3649,64 @@ def test_research_scope_matches_approved_campaign(
     if eligible:
         assert events(response)[-1]["result"]["report"]["decision"] == "unknown"
     assert calls == ([research.SHARED] if eligible else [])
+
+
+@pytest.mark.parametrize(
+    ("audience", "question", "eligible"),
+    [
+        ("UK shoppers", "Where can I buy 20 decaf pods?", False),
+        ("UK shoppers", "Where can I buy two boxes of ten decaf pods?", False),
+        ("UK shoppers", "Where can I buy 10 caffeinated pods?", False),
+        ("UK shoppers seeking caffeinated coffee", "Where can I buy ten pods?", False),
+        ("UK shoppers", "Find 20 caffeinated pods instead of 10 decaf pods?", False),
+        ("UK shoppers", "Find 10 decaf pods rather than 20 caffeinated pods?", True),
+        ("UK shoppers", "Compare 10 decaf pods with 20 caffeinated pods?", True),
+        ("UK shoppers", "Compare 10 decaf pods vs. 20 caffeinated pods?", True),
+        ("UK shoppers", "Compare prices and find 20 decaf pods?", False),
+        ("UK shoppers", "Find 10 pods that are not caffeinated?", True),
+        ("UK shoppers", "Where can I buy 10 decaf pods?", True),
+    ],
+)
+def test_research_reconciles_shopper_product_requirements(
+    client, monkeypatch, audience, question, eligible
+):
+    from gtm_lab.plugins.ai_visibility import research
+
+    calls = []
+    monkeypatch.setattr(
+        research, "read_page", lambda url: calls.append(url) or "Synthetic blocked page"
+    )
+    spec = {
+        "name": "Shopper fixture",
+        "intake": {"text": "Study the product."},
+        "scope": {
+            "brand": "Grind",
+            "item": "One decaf ten-pack",
+            "market": "UK",
+            "goal": "Measure visibility",
+            "audience": audience,
+            "behaviour": "Compare products",
+            "question": question,
+            "platforms": ["ChatGPT Search"],
+        },
+    }
+    preview = client.post("/api/planning/preview", json=spec)
+    assert preview.status_code == 200
+    approved = client.post(
+        "/api/planning/approve",
+        json={**spec, "revision": preview.json()["revision"], "approved": True},
+    )
+    assert approved.status_code == 200
+    project = approved.json()["id"]
+    assert (
+        bool(client.get("/api/workspace", params={"project": project}).json()["research"])
+        is eligible
+    )
+    path = f"/api/projects/{project}/chats/{new(client, project)}/{uuid4()}"
+    response = client.post(
+        path, json={"mode": "research", "text": "Check the product", "route": "offline"}
+    )
+    assert response.status_code == (200 if eligible else 422)
+    if eligible:
+        assert events(response)[-1]["result"]["report"]["decision"] == "unknown"
+    assert calls == ([research.SHARED] if eligible else [])
