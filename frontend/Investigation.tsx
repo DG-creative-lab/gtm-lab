@@ -177,6 +177,7 @@ export function Prose({ text }: { text: string }) {
 
 const checkNames: Record<string, string> = {
   completed: "Completed",
+  supported_decision: "Decision supported",
   evidence: "Evidence retrieved",
   unique_skills: "No repeated skills",
   unique_tools: "No repeated tools",

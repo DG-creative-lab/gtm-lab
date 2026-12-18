@@ -1,0 +1,329 @@
+{
+  "id": "campaign",
+  "model": "gpt-6.1-terra",
+  "route": "personal",
+  "plugin": "ai_visibility.v22/ff0e5b5e15594c6bf0684eab110cea64fadacfc0871e0d62a2e3c4022d3af1e7/skills-d7b49d53aebdafcddfc66ed51f3e432db35bc52c4f9047b80e5762a29d75a9a3/planning-v1",
+  "case": "reader",
+  "origin": "model",
+  "status": "complete",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 5152,
+      "model": "gpt-6.1-terra",
+      "input": 826,
+      "output": 73,
+      "cached": 0,
+      "reasoning": 33
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 9623,
+      "model": "gpt-6.1-terra",
+      "input": 979,
+      "output": 71,
+      "cached": 0,
+      "reasoning": 35
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 12406,
+      "model": "gpt-6.1-terra",
+      "input": 1154,
+      "output": 68,
+      "cached": 0,
+      "reasoning": 35
+    },
+    {
+      "step": 4,
+      "elapsed_ms": 14345,
+      "model": "gpt-6.1-terra",
+      "input": 1269,
+      "output": 54,
+      "cached": 0,
+      "reasoning": 24
+    },
+    {
+      "step": 5,
+      "elapsed_ms": 16525,
+      "model": "gpt-6.1-terra",
+      "input": 1370,
+      "output": 62,
+      "cached": 0,
+      "reasoning": 28
+    }
+  ],
+  "events": [
+    {
+      "tool": "inspect_coverage",
+      "result": {
+        "title": "Consumer evidence",
+        "answer": "2 of 3 planned answers reviewed for Reader with a 220 × 145 × 25 mm paperback. 0 incompatible endorsements across shoppers.",
+        "reviewed": 2,
+        "planned": 3,
+        "rows": [
+          {
+            "surface": "Assistant B",
+            "reviewed": 2,
+            "planned": 3,
+            "labels": {
+              "absent": 1,
+              "mentioned": 1
+            }
+          }
+        ],
+        "incompatible": 0
+      }
+    },
+    {
+      "tool": "test_copy",
+      "result": {
+        "title": "Would clearer wording help?",
+        "answer": "For Reader with a 220 × 145 × 25 mm paperback, the current summary scores “Unclear” and the proposal scores “Fits”. With all supplied evidence the two versions give the same result.",
+        "rows": [
+          {
+            "depth": "Summary",
+            "current": "Unclear",
+            "proposed": "Fits"
+          },
+          {
+            "depth": "Size chart",
+            "current": "Fits",
+            "proposed": "Fits"
+          }
+        ],
+        "copy": [
+          "Padded sleeve for readers on the move.",
+          "Padded sleeve with 235 × 160 × 32 mm internal capacity."
+        ],
+        "risk": null
+      }
+    },
+    {
+      "tool": "check_sources",
+      "result": {
+        "title": "Campaign evidence",
+        "answer": "Folio M internal capacity is 235 × 160 × 32 mm.",
+        "sources": [
+          {
+            "id": "size",
+            "label": "Folio M chart",
+            "claim": "Folio M internal capacity is 235 × 160 × 32 mm.",
+            "url": "https://rillfold.example/folio-m"
+          }
+        ],
+        "documents": 0
+      }
+    },
+    {
+      "tool": "next_capture",
+      "result": {
+        "title": "P3 · Assistant B",
+        "answer": "Which padded sleeve fits a 220 × 145 × 25 mm paperback in the UK?",
+        "slot": "P3",
+        "setup": "Use a fresh session. Record settings, time, product cards and the first answer. Redact personal details."
+      }
+    }
+  ],
+  "skills": [
+    {
+      "id": "visibility_measurement",
+      "label": "Visibility measurement",
+      "tool": "inspect_coverage"
+    },
+    {
+      "id": "shopper_simulation",
+      "label": "Shopper simulation",
+      "tool": "test_copy"
+    },
+    {
+      "id": "representation_analysis",
+      "label": "Representation analysis",
+      "tool": "check_sources"
+    },
+    {
+      "id": "product_discovery",
+      "label": "Product discovery",
+      "tool": "next_capture"
+    }
+  ],
+  "autonomy": {
+    "plans": [
+      {
+        "remaining": [
+          "inspect_coverage",
+          "test_copy",
+          "check_sources",
+          "next_capture"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "test_copy",
+          "check_sources",
+          "next_capture"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "check_sources",
+          "next_capture"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "next_capture"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [],
+        "decision": "collect",
+        "evidence": [
+          "inspect_coverage",
+          "next_capture"
+        ],
+        "changed": false
+      }
+    ],
+    "snapshot": "7666e7489fc7a1756ccc26d63dac4aaecbe19b3f5022c61ceb94ab88d3586713",
+    "budget": 4,
+    "shopper": "Reader with a 220 × 145 × 25 mm paperback",
+    "dataset": "Fictional campaign. All observations are synthetic."
+  },
+  "report": {
+    "title": "Complete the baseline",
+    "answer": "The missing answer remains unknown. Collect the next answer in a fresh session for human review.",
+    "owner": "Ecommerce lead",
+    "decision": "collect",
+    "slot": "P3",
+    "prompt": "Which padded sleeve fits a 220 × 145 × 25 mm paperback in the UK?",
+    "setup": "Use a fresh session. Record settings, time, product cards and the first answer. Redact personal details."
+  },
+  "evaluation": {
+    "version": "workflow-1",
+    "workflow": {
+      "completed": true,
+      "evidence": true,
+      "unique_tools": true,
+      "unique_skills": true,
+      "supported_decision": true
+    },
+    "steps": [
+      {
+        "kind": "model",
+        "label": "1",
+        "ms": 5152
+      },
+      {
+        "kind": "plan",
+        "label": "Planned",
+        "ms": 5166
+      },
+      {
+        "kind": "skill",
+        "label": "visibility_measurement",
+        "ms": 5166
+      },
+      {
+        "kind": "tool",
+        "label": "inspect_coverage",
+        "ms": 5166
+      },
+      {
+        "kind": "model",
+        "label": "2",
+        "ms": 9624
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 9636
+      },
+      {
+        "kind": "skill",
+        "label": "shopper_simulation",
+        "ms": 9637
+      },
+      {
+        "kind": "tool",
+        "label": "test_copy",
+        "ms": 9638
+      },
+      {
+        "kind": "model",
+        "label": "3",
+        "ms": 12406
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 12409
+      },
+      {
+        "kind": "skill",
+        "label": "representation_analysis",
+        "ms": 12410
+      },
+      {
+        "kind": "tool",
+        "label": "check_sources",
+        "ms": 12410
+      },
+      {
+        "kind": "model",
+        "label": "4",
+        "ms": 14345
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 14346
+      },
+      {
+        "kind": "skill",
+        "label": "product_discovery",
+        "ms": 14347
+      },
+      {
+        "kind": "tool",
+        "label": "next_capture",
+        "ms": 14347
+      },
+      {
+        "kind": "model",
+        "label": "5",
+        "ms": 16525
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 16527
+      },
+      {
+        "kind": "finish",
+        "label": "complete",
+        "ms": 16527
+      }
+    ],
+    "output": {
+      "version": "visibility-3",
+      "state": "review",
+      "notes": [
+        "Coverage is incomplete. Check the denominator for each shopper."
+      ],
+      "lessons": {}
+    }
+  }
+}

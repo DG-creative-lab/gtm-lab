@@ -1,3 +1,4 @@
+import { AutonomousTrace } from "./plugins/ai_visibility/Autonomous";
 import { CampaignTrace } from "./plugins/ai_visibility/Orchestration";
 import { Decision } from "./plugins/ai_visibility/Decision";
 import { Interventions } from "./plugins/ai_visibility/Interventions";
@@ -67,7 +68,10 @@ import {
   FlaskConical,
 } from "lucide-react";
 type WorkspaceView = { project: string; thread: string };
-type TurnRequest = Run["question"] & { route: Route };
+type TurnRequest = Run["question"] & {
+  route: Route;
+  mode: "chat" | "autonomous";
+};
 type FailedQuestion = {
   request: TurnRequest;
   operation: string;
@@ -258,6 +262,17 @@ function Answer({
             "This operation is unfinished. Refresh to check its status."}
         </p>
       )}
+      {r?.autonomy && (
+        <AutonomousTrace
+          data={r.autonomy}
+          events={r.events}
+          tools={tools}
+          report={a}
+          decision={decision}
+          show={show}
+          showRecord={showRecord}
+        />
+      )}
       <TurnChecks run={run} save={save} />
       <details className="activity" open={q.view === "analyst"}>
         <summary>
@@ -275,7 +290,9 @@ function Answer({
                 <span>{s.label}</span>
                 <span>
                   {s.tool
-                    ? "After “" + (tools[s.tool] || s.tool) + "”"
+                    ? (r.autonomy ? "For “" : "After “") +
+                      (tools[s.tool] || s.tool) +
+                      "”"
                     : "Requested by the model"}
                 </span>
               </div>
@@ -367,6 +384,7 @@ function App() {
     [page, setPage] = useState<Page>("Chat"),
     [modal, setModal] = useState<Modal>("None"),
     [thread, setThread] = useState(""),
+    [adaptive, setAdaptive] = useState(false),
     [draft, setDraft] = useState(""),
     [questionInFlight, setQuestionInFlight] = useState<{
       text: string;
@@ -482,13 +500,14 @@ function App() {
     workspaceView.current = { project, thread: id };
     setThread(id);
   }
-  function fresh(text = "") {
+  function fresh(text = "", plan = false) {
     if (busy) return;
     go("Chat");
     const failed = text
       ? undefined
       : failedQuestions.current.get(chatKey(pid, ""));
     setDraft(failed?.request.text || text);
+    setAdaptive(failed ? failed.request.mode === "autonomous" : plan);
     if (failed) {
       setError(failed.error);
       setView(failed.request.view);
@@ -634,6 +653,7 @@ function App() {
       if (saved) failedQuestions.current.delete(key);
       const failed = saved ? undefined : stored;
       setDraft(failed?.request.text || "");
+      setAdaptive(failed?.request.mode === "autonomous");
       if (failed) {
         setError(failed.error);
         setView(failed.request.view);
@@ -713,6 +733,7 @@ function App() {
       return;
     }
     if (
+      !adaptive &&
       !thread &&
       !data?.strategy &&
       /\b(?:improve|increase|measure|assess|explore|boost)\b.{0,45}\b(?:ai )?visibility\b/i.test(
@@ -730,7 +751,13 @@ function App() {
       return;
     }
     const selected = shopperFor(text, buyer, data!.campaign);
-    const request: TurnRequest = { text, case: selected, view, route };
+    const request: TurnRequest = {
+      text,
+      case: selected,
+      view,
+      route,
+      mode: adaptive ? "autonomous" : "chat",
+    };
     const key = chatKey(pid, thread);
     const retry = failedQuestions.current.get(key);
     const unchanged =
@@ -739,7 +766,8 @@ function App() {
       retry.request.text === request.text &&
       retry.request.case === request.case &&
       retry.request.view === request.view &&
-      retry.request.route === request.route;
+      retry.request.route === request.route &&
+      retry.request.mode === request.mode;
     const operation = unchanged ? retry.operation : crypto.randomUUID();
     failedQuestions.current.delete(key);
     let origin = workspaceView.current;
@@ -815,6 +843,12 @@ function App() {
           if (event.result) completed = true;
           if (origin !== workspaceView.current) continue;
           if (event.call) setCalls((prev) => [...prev, event.call]);
+          if (event.plan)
+            setSteps((prev) => [
+              ...prev,
+              (event.changed ? "Revised plan · " : "Plan · ") +
+                event.plan.map((k: string) => tools[k] || k).join(" → "),
+            ]);
           if (event.tool)
             setSteps((prev) => [...prev, tools[event.tool] || event.tool]);
           if (event.skill)
@@ -849,6 +883,7 @@ function App() {
         }
       }
       setQuestionInFlight(undefined);
+      if (!failure && origin === workspaceView.current) setAdaptive(false);
       setCalls([]);
       setSteps([]);
       setTimeout(() => {
@@ -916,6 +951,19 @@ function App() {
     : "Send message";
   const composer = active ? (
     <div className="composer">
+      {adaptive && (
+        <div className="planMode">
+          <span>
+            <b>Autonomous campaign</b> · Up to 4 read-only checks
+            {route === "offline"
+              ? " · Offline policy"
+              : " · Up to 5 model requests"}
+          </span>
+          <button disabled={busy} onClick={() => setAdaptive(false)}>
+            Use chat
+          </button>
+        </div>
+      )}
       <textarea
         autoFocus={window.innerWidth > 760}
         ref={input}
@@ -1288,8 +1336,13 @@ function App() {
               <Mark play />
               <h1>What should we explore?</h1>
               {composer}
-              {active && (
+              {active && !adaptive && (
                 <div className="starters">
+                  <button onClick={() => fresh(requests.autonomous, true)}>
+                    <ScanSearch />
+                    <span>Plan and run campaign checks</span>
+                    <ArrowUpRight />
+                  </button>
                   {pid === data.default_project && !data.strategy && (
                     <button onClick={() => startCampaign("", true)}>
                       <ClipboardList />
@@ -1671,6 +1724,14 @@ function App() {
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
+                  {active && (
+                    <button
+                      className="primary"
+                      onClick={() => fresh(requests.autonomous, true)}
+                    >
+                      Plan and run campaign checks <ArrowUpRight />
+                    </button>
+                  )}
                   {active && (
                     <button
                       className="primary"

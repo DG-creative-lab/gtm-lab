@@ -3358,3 +3358,144 @@ def test_campaign_orchestration_routing_over_api(client, question, tool):
     result = events(send(client, new(client), question))[-1]["result"]
     assert result["status"] == "complete"
     assert result["events"][0]["tool"] == tool
+
+
+def test_autonomous_chat_is_explicit_scoped_and_replayable(client):
+    tid = new(client)
+    op = uuid4()
+    path = f"/api/projects/grind/chats/{tid}/{op}"
+    data = {"text": "Plan and run the campaign", "mode": "autonomous", "route": "offline"}
+    reply = events(client.post(path, json=data))
+    trial = reply[-1]["result"]
+    assert trial["report"]["decision"] == "collect"
+    assert trial["origin"] == "offline" and not trial["calls"]
+    assert [x["plan"][0] for x in reply if "plan" in x] == [e["tool"] for e in trial["events"]]
+    assert events(client.post(path, json=data)) == [reply[-1]]
+    assert "error" in events(send(client, tid, data["text"], op=op))[-1]
+    other = client.post("/api/projects", json={"name": "Another", "brief": "Other"}).json()["id"]
+    assert client.post(path.replace("grind", other), json=data).status_code == 404
+    assert client.post(path, json={**data, "route": "personal"}).status_code == 403
+    assert client.post(path, json={**data, "mode": "publish"}).status_code == 422
+    assert client.get("/api/workspace?thread=" + tid).json()["history"][0]["result"] == trial
+
+
+def test_interrupted_autonomous_retry_checks_evidence_and_claim(client, tmp_path):
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"text": "Plan and run the campaign", "mode": "autonomous", "route": "offline"}
+    first = events(client.post(path, json=turn))[-1]["result"]
+    assert first["status"] == "complete"
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    with store.scoped("grind", thread).claim_turn():
+        assert (
+            "already in progress"
+            in events(client.post(path, json={**turn, "retry": True}))[-1]["error"]
+        )
+    assert (
+        "different input"
+        in events(client.post(path, json={**turn, "mode": "chat", "retry": True}))[-1]["error"]
+    )
+    resumed = events(client.post(path, json={**turn, "retry": True}))[-1]["result"]
+    assert resumed["status"] == "complete"
+    assert events(client.post(path, json={**turn, "retry": True})) == [{"result": resumed}]
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    revision = client.get("/api/workspace").json()["merchant"]["revision"]
+    changed = client.post(
+        "/api/projects/grind/merchant",
+        json={
+            "action": "observe",
+            "revision": revision,
+            "selection": {"grind": "House", "variant": "House Decaf"},
+        },
+    )
+    assert changed.status_code == 200
+    assert (
+        events(client.post(path, json={**turn, "retry": True}))[-1]["code"]
+        == "retry_evidence_changed"
+    )
+    assert store.scoped("grind", thread).history()[0]["result"] is None
+
+
+def test_autonomous_model_surfaces_incompatible_evidence_before_staging(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import intent
+
+    evidence = json.loads(intent.REFERENCE.read_text())
+    for row in evidence["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    monkeypatch.setattr(intent, "scan", lambda: evidence)
+    before = client.get("/api/workspace").json()
+    assert (
+        client.post(
+            "/api/projects/grind/merchant",
+            json={"action": "intent", "revision": before["merchant"]["revision"]},
+        ).status_code
+        == 200
+    )
+    workspace = client.get("/api/workspace").json()
+    assert workspace["decision"]["status"] == "Draft"
+    approved = client.post(
+        "/api/projects/grind/decision",
+        json={
+            "action": "approve",
+            "revision": workspace["decision"]["revision"],
+            "option": "url+priority",
+            "reviewer": "Reviewer",
+            "owner": "Shop",
+            "reason": "Fixture",
+            "scope": "staging",
+        },
+    )
+    assert approved.status_code == 200
+    slot = "UK-06"
+    capture = {
+        "slot": slot,
+        "prompt": workspace["plan"][slot]["prompt"],
+        "observed_at": "2026-01-12T09:00:00Z",
+        "setup": "Synthetic session",
+        "text": "Recommended an incompatible product",
+        "review": {
+            "label": "incompatible",
+            "note": "Wrong fit",
+            "source": "https://example.org/spec",
+        },
+    }
+    assert client.post("/api/review", json=capture).status_code == 200
+    moves = iter(
+        [
+            {"remaining": ["inspect_coverage"], "decision": "continue", "evidence": []},
+            {"remaining": ["review_campaign_decision"], "decision": "continue", "evidence": []},
+            {"remaining": [], "decision": "operator", "evidence": ["review_campaign_decision"]},
+        ]
+    )
+
+    def provider(route, *, key):
+        return FunctionModel(
+            lambda messages, info: ModelResponse(
+                parts=[ToolCallPart(info.output_tools[0].name, next(moves))]
+            )
+        )
+
+    monkeypatch.setattr("gtm_lab.server.live", provider)
+    thread = new(client)
+    path = f"/api/projects/grind/chats/{thread}/{uuid4()}"
+    reply = events(
+        client.post(
+            path,
+            headers={"Authorization": "Bearer sk-" + "x" * 30},
+            json={
+                "text": "Review the campaign",
+                "mode": "autonomous",
+                "route": "openai",
+                "case": "B",
+            },
+        )
+    )[-1]["result"]
+    assert reply["status"] == "complete"
+    assert reply["report"]["decision"] == "hold"
+    assert "incompatible" in reply["report"]["answer"]
+    assert reply["report"]["stage"] == "Review again"
+    assert "inspect_coverage" in reply["autonomy"]["plans"][-1]["evidence"]

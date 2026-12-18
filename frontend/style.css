@@ -2933,3 +2933,66 @@ dialog:has(.planner) {
     gap: 4px;
   }
 }
+
+.planMode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--quiet);
+  margin: 0 8px 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--edge);
+}
+.planMode b,
+.planMode button {
+  color: var(--fg);
+}
+.planMode button {
+  white-space: nowrap;
+  text-decoration: underline;
+}
+.planHistory {
+  padding: 0;
+  margin: 16px 0;
+  list-style: none;
+}
+.planHistory li {
+  padding-left: 20px;
+  position: relative;
+  border-left: 1px solid var(--edge);
+}
+.planHistory li:last-child {
+  border-left-color: transparent;
+}
+.planHistory li:before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--em);
+}
+.planHistory li > div {
+  padding: 0 0 20px;
+}
+.planHistory summary {
+  font-size: 14px;
+}
+.planHistory small {
+  display: block;
+  margin-top: 4px;
+}
+.campaignPath .planHistory details {
+  margin: 0;
+}
+.campaignPath .planHistory p {
+  font-size: 14px;
+  margin: 8px 0;
+}
+.planHistory .sub {
+  font-size: 13px;
+}

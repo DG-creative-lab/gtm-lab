@@ -55,6 +55,16 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  decision?: string;
+  stage?: string;
+  leading?: {
+    signal: string;
+    title: string;
+    tasks: string[];
+    records?: { task: string; slot: string }[];
+    rival: string;
+    stop: string;
+  };
   workflow?: import("./plugins/ai_visibility/Orchestration").Workflow;
   candidates?: import("./plugins/ai_visibility/Candidates").CandidateData;
   validation?: import("./plugins/ai_visibility/Validation").ValidationData;
@@ -118,6 +128,7 @@ export type Run = {
   id: string;
   question: { text: string; case: string; view: string };
   result?: {
+    autonomy?: import("./plugins/ai_visibility/Autonomous").Autonomy;
     evaluation?: EvaluationRecord;
     reminders?: Record<string, string>;
     commentary?: string;
