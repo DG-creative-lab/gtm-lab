@@ -210,8 +210,9 @@ def route(study, question, observations, previous=None):
         path = ["compare_competitors"]
     elif re.match(
         r"(?:(?:please|can you|could you|would you)\s+)*"
-        r"(?:generate|draft|write|create|suggest)\b.{0,50}"
-        r"\b(?:shopper|shopping) (?:queries|questions|prompts)\b",
+        r"(?:generate|draft|write|create|suggest)\s+"
+        r"(?:(?:realistic|some|unbranded|cross[ -]platform|shopper|shopping)\s+)*"
+        r"(?:queries|questions|prompts)\b",
         q.strip(),
     ):
         path = ["generate_queries"]
