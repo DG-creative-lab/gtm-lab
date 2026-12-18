@@ -3377,3 +3377,44 @@ def test_autonomous_chat_is_explicit_scoped_and_replayable(client):
     assert client.post(path, json={**data, "route": "personal"}).status_code == 403
     assert client.post(path, json={**data, "mode": "publish"}).status_code == 422
     assert client.get("/api/workspace?thread=" + tid).json()["history"][0]["result"] == trial
+
+
+def test_interrupted_autonomous_retry_checks_evidence_and_claim(client, tmp_path):
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"text": "Plan and run the campaign", "mode": "autonomous", "route": "offline"}
+    first = events(client.post(path, json=turn))[-1]["result"]
+    assert first["status"] == "complete"
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    with store.scoped("grind", thread).claim_turn():
+        assert (
+            "already in progress"
+            in events(client.post(path, json={**turn, "retry": True}))[-1]["error"]
+        )
+    assert (
+        "different input"
+        in events(client.post(path, json={**turn, "mode": "chat", "retry": True}))[-1]["error"]
+    )
+    resumed = events(client.post(path, json={**turn, "retry": True}))[-1]["result"]
+    assert resumed["status"] == "complete"
+    assert events(client.post(path, json={**turn, "retry": True})) == [{"result": resumed}]
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    revision = client.get("/api/workspace").json()["merchant"]["revision"]
+    changed = client.post(
+        "/api/projects/grind/merchant",
+        json={
+            "action": "observe",
+            "revision": revision,
+            "selection": {"grind": "House", "variant": "House Decaf"},
+        },
+    )
+    assert changed.status_code == 200
+    assert (
+        events(client.post(path, json={**turn, "retry": True}))[-1]["code"]
+        == "retry_evidence_changed"
+    )
+    assert store.scoped("grind", thread).history()[0]["result"] is None

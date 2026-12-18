@@ -181,7 +181,7 @@ class CampaignMission:
                 return report("Clarify the brief", gap)
         if self.missing or expected == "Ask":
             return None
-        if code == "operator" and decision and decision["stage"] != "Draft":
+        if code == "operator" and decision and decision["stage"] not in {"Draft", "Unavailable"}:
             return report(
                 "Staging · " + decision["stage"], decision["next_action"], stage=decision["stage"]
             )
@@ -304,7 +304,7 @@ class CampaignMission:
                 return plan("propose_hypotheses", "review_campaign_decision")
             if "review_campaign_decision" not in seen:
                 return plan("review_campaign_decision")
-            if seen["review_campaign_decision"]["stage"] != "Draft":
+            if seen["review_campaign_decision"]["stage"] not in {"Draft", "Unavailable"}:
                 return stop("operator")
             if self.conclude("review", seen):
                 if "test_copy" in self.tools and "test_copy" not in seen:

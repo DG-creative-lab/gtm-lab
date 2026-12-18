@@ -293,13 +293,21 @@ def create_app(harness, *, personal=False):
                     if turn.mode == "autonomous":
                         mission = CampaignMission(plugin, question, claimed.captures())
                         answer = await execute(
-                            mission, claimed, str(operation), model,
-                            emit=updates.put_nowait, route=turn.route,
+                            mission,
+                            claimed,
+                            str(operation),
+                            model,
+                            emit=updates.put_nowait,
+                            route=turn.route,
                         )
                     else:
                         engine = Harness(plugin, claimed, harness.offline_model)
                         answer = await engine.ask(
-                            str(operation), question, model, emit=updates.put_nowait, route=turn.route
+                            str(operation),
+                            question,
+                            model,
+                            emit=updates.put_nowait,
+                            route=turn.route,
                         )
                 updates.put_nowait({"result": answer})
             except RetryEvidenceChanged as exc:

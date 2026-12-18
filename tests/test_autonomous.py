@@ -14,7 +14,7 @@ from gtm_lab.adapters.sqlite import Conflict, SQLiteStore
 from gtm_lab.bootstrap import default_plugin
 from gtm_lab.harness.planner import execute
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility import decisions
+from gtm_lab.plugins.ai_visibility import decisions, intent
 from gtm_lab.plugins.ai_visibility.autonomous import CampaignMission
 from gtm_lab.plugins.ai_visibility.plugin import Visibility
 from gtm_lab.plugins.ai_visibility.tools.registry import HANDLERS
@@ -190,6 +190,10 @@ def test_scope_fencing_and_replay_do_not_repeat_provider_calls(tmp_path):
 def test_authority_is_only_operator_side(tmp_path):
     plugin = default_plugin()
     s = plugin.study
+    evidence = json.loads(intent.REFERENCE.read_text())
+    for row in evidence["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    s.merchant["intent"] = evidence
     initial = decisions.overview(s, [])
     s.decisions.append(
         decisions.record(

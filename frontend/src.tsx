@@ -68,7 +68,10 @@ import {
   FlaskConical,
 } from "lucide-react";
 type WorkspaceView = { project: string; thread: string };
-type TurnRequest = Run["question"] & { route: Route; mode: "chat" | "autonomous" };
+type TurnRequest = Run["question"] & {
+  route: Route;
+  mode: "chat" | "autonomous";
+};
 type FailedQuestion = {
   request: TurnRequest;
   operation: string;
@@ -748,7 +751,11 @@ function App() {
     }
     const selected = shopperFor(text, buyer, data!.campaign);
     const request: TurnRequest = {
-      text, case: selected, view, route, mode: adaptive ? "autonomous" : "chat",
+      text,
+      case: selected,
+      view,
+      route,
+      mode: adaptive ? "autonomous" : "chat",
     };
     const key = chatKey(pid, thread);
     const retry = failedQuestions.current.get(key);
