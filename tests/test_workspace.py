@@ -4798,6 +4798,14 @@ def test_comparison_revalidates_verified_offer_after_catalogue_correction(client
     after = client.get("/api/workspace", params={"thread": thread}).json()
     assert after["discovery"]["feedback"]["current"]["UK-01"][0]["state"] == "Candidate"
     assert after["comparison"]["total"]["verified"] == 0
+    product = next(
+        answer["products"][0]
+        for block in after["comparison"]["blocks"]
+        for answer in block["answers"]
+        if answer["slot"] == "UK-01"
+    )
+    assert product["identity"] == "Listing match"
+    assert any("Current catalogue match: Candidate" in flag for flag in product["flags"])
     assert after["comparison"]["total"]["top3"] == 2
     assert after["comparison"]["snapshot"] != snapshot
     assert after["history"][0]["result"]["report"]["comparison"]["snapshot"] == snapshot

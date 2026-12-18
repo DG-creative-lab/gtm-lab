@@ -115,7 +115,11 @@ function Products({ row }: { row: Observation }) {
               <b>{p.name}</b>
               {p.pick && " · First pick"}
               <small>
-                {[p.byline, p.displayed, p.identity]
+                {[
+                  p.byline,
+                  p.displayed,
+                  p.identity && `At capture: ${p.identity}`,
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </small>

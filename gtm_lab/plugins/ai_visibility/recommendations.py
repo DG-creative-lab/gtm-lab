@@ -15,7 +15,7 @@ from .identity import listings
 from .planning import QUEUE
 
 # Bump whenever the calculation or interpretation of a comparison changes.
-COMPARISON_ALGORITHM = "cross-platform-recommendations-v2"
+COMPARISON_ALGORITHM = "cross-platform-recommendations-v3"
 
 
 def _card(text, quote):
@@ -187,6 +187,13 @@ def _answer(key, row, brand, current, brief, task):
         for index, line in enumerate(matches)
         if line["role"] == "Recommended"
     }
+    if isinstance(current, list) and len(current) == len(matches):
+        for index, product in attributed.items():
+            now = current[index]
+            if now.get("state") and now["state"] != product["identity"]:
+                product["flags"].append(
+                    f"Current catalogue match: {now['state']}. {now.get('reason', '')}".strip()
+                )
     products = sorted(attributed.values(), key=lambda p: p["rank"] or 99)
     targets = [p for p in products if p["target"]]
     ranks = [p["rank"] for p in targets if p["rank"]]
@@ -372,7 +379,7 @@ def compare(study, entries, *, compact=False):
             ):
                 pending.append(key)
                 continue
-            a = _answer(key, r, brand, current.get(key), study.data.brief, t)
+            a = _answer(key, r, brand, current.get(key), study.data.brief, plan[key])
             a["fit"] = profile.expected
             a["repeat"] = repeat
             answers.append(a)

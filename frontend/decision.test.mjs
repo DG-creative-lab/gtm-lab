@@ -175,6 +175,7 @@ async function setup(t, initial, withReview = false) {
   if (
     [
       "comparison-current",
+      "comparison-reconciled",
       "comparison-stale",
       "comparison-legacy",
       "comparison-pending",
@@ -203,11 +204,56 @@ async function setup(t, initial, withReview = false) {
         },
       ],
     };
+    if (withReview === "comparison-reconciled") {
+      comparison.platforms = [
+        { surface: "ChatGPT Search" },
+        { surface: "Meta Muse" },
+      ];
+      comparison.blocks = [
+        {
+          case: "base",
+          shopper: "UK shopper",
+          repeat: 1,
+          prompt: "Which decaf?",
+          fit: "Fits",
+          aligned: true,
+          pending: [],
+          answers: [
+            {
+              slot: "UK-01",
+              surface: "ChatGPT Search",
+              review: "verified",
+              rank: 1,
+              picked: true,
+              observed: "2026-10-01T00:00:00Z",
+              session: "signed out",
+              verified: false,
+              products: [
+                {
+                  name: "Grind House Decaf",
+                  byline: "",
+                  displayed: "",
+                  rank: 1,
+                  pick: true,
+                  identity: "Listing match",
+                  target: true,
+                  url: "",
+                  flags: [
+                    "Current catalogue match: Candidate. The listing is a different product.",
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ];
+    }
     if (withReview === "comparison-legacy") delete comparison.snapshot;
     workspace.comparison = {
       ...comparison,
       snapshot: [
         "comparison-current",
+        "comparison-reconciled",
         "comparison-pending",
         "comparison-mixed-current",
         "comparison-mixed-pending",
@@ -1375,5 +1421,25 @@ test("mixed comparison remains unavailable throughout a failed refresh and recov
   assert.equal(
     await article.getByRole("button", { name: "Copy answer" }).isEnabled(),
     true,
+  );
+});
+
+test("comparison labels the captured match and shows a changed catalogue finding", async (t) => {
+  const { page } = await setup(t, "draft", "comparison-reconciled");
+  async function check(region) {
+    await region.locator("details.recRow > summary").click();
+    await region.getByText("At capture: Listing match").waitFor();
+    await region.getByText(/Current catalogue match: Candidate/).waitFor();
+  }
+  await check(
+    page
+      .locator("article#turn-review-run")
+      .getByRole("region", { name: "Cross-platform recommendations" }),
+  );
+  await page
+    .getByRole("button", { name: "Platforms & sources", exact: true })
+    .click();
+  await check(
+    page.getByRole("region", { name: "Cross-platform recommendations" }),
   );
 });

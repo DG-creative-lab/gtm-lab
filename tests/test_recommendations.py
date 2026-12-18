@@ -370,6 +370,19 @@ def test_non_grind_verified_barcode_rechecks_current_listing():
     )
     before = compare(study, rows)["comparison"]
     assert before["total"]["verified"] == 1
+    # A different matched group's £4 budget must not affect this £5 offer.
+    for key in ("0-other", "1-other", "2-other"):
+        study.plan[key]["prompt"] = "Which pack? other under £4"
+        next(r for r in rows if r["slot"] == key)["prompt"] = study.plan[key]["prompt"]
+    assert compare(study, rows)["comparison"]["total"]["verified"] == 1
+    # The reviewed answer's own budget does apply.
+    for key in ("0-eco", "1-eco", "2-eco"):
+        study.plan[key]["prompt"] = "Which pack? eco under £4"
+        next(r for r in rows if r["slot"] == key)["prompt"] = study.plan[key]["prompt"]
+    assert compare(study, rows)["comparison"]["total"]["verified"] == 0
+    for key in ("0-eco", "1-eco", "2-eco"):
+        study.plan[key]["prompt"] = "Which pack? eco"
+        next(r for r in rows if r["slot"] == key)["prompt"] = study.plan[key]["prompt"]
     rejected = finding.model_copy(
         update={
             "match": "Different product",
