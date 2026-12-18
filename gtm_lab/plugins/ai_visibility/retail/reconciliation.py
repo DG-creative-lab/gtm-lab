@@ -121,7 +121,7 @@ def check_route(ref, item):
 
 def variant_terms(name, brand):
     """Extract product-specific terms while excluding pack and machine wording."""
-    text = name.casefold()
+    text = re.sub(r"\bfair[\s-]+trade\b", "fairtrade", name.casefold())
     text = re.sub(
         r"\b(?:for|fits?|compatible with)\s+(?:use with\s+)?"
         r"(?:nespresso[®*™\s-]+)?original(?:line)?"
@@ -157,6 +157,7 @@ def variant_terms(name, brand):
         "pcs",
         "pod",
         "pods",
+        "recyclable",
         "roast",
         "s",
         "sleeve",

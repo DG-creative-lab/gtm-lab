@@ -157,6 +157,9 @@ def test_machine_description_does_not_create_variant_conflict(cohort):
     [
         "Cru Kafe Organic Decaf Aluminium Coffee Pods 10",
         "Cru Kafe Organic Decaf Coffee Pods 10 Count",
+        "Cru Kafe Organic Decaf Recyclable Aluminium Coffee Pods 10",
+        "Cru Kafe Organic Fair Trade Decaf Coffee Pods 10",
+        "Cru Kafe Organic Fair-Trade Decaf Coffee Pods 10",
     ],
 )
 def test_packaging_wording_preserves_identity_and_guidance(cohort, name):
