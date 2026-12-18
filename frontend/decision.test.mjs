@@ -329,3 +329,72 @@ test("an incomplete autonomous handoff still opens the current staging decision"
   await page.getByRole("button", { name: "Open current decision" }).click();
   await page.getByRole("status").filter({ hasText: "Draft" }).waitFor();
 });
+
+test("interrupted research restores its consent mode and retries the same operation", async (t) => {
+  const { page } = await setup(t, "draft");
+  const attempts = [];
+  await page.route("**/api/workspace?*", async (route) => {
+    const response = await route.fetch();
+    const workspace = await response.json();
+    if (attempts.length)
+      workspace.chats = [
+        { id: "test-chat", title: attempts[0].body.text.slice(0, 68) },
+      ];
+    await route.fulfill({ response, json: workspace });
+  });
+  await page.route("**/api/projects/grind/chats", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ id: "test-chat" }),
+    });
+  });
+  await page.route("**/api/projects/grind/chats/test-chat/*", async (route) => {
+    attempts.push({
+      url: route.request().url(),
+      body: route.request().postDataJSON(),
+    });
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+  });
+  await page
+    .getByRole("button", { name: "Project brief", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Research live product links" })
+    .click();
+  await page
+    .getByText(/Sending this question allows up to 4 public page reads/)
+    .waitFor();
+  const draft = await page.getByLabel("Message", { exact: true }).inputValue();
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("alert").filter({ hasText: "Request failed" }).waitFor();
+  assert.equal(attempts[0].body.mode, "research");
+  assert.equal(
+    await page.getByLabel("Message", { exact: true }).inputValue(),
+    draft,
+  );
+  await page
+    .getByRole("button", { name: "Project brief", exact: true })
+    .click();
+  await page
+    .locator("button.chatlink")
+    .filter({ hasText: draft.slice(0, 30) })
+    .click();
+  await page
+    .getByText(/Sending this question allows up to 4 public page reads/)
+    .waitFor();
+  assert.equal(
+    await page.getByLabel("Message", { exact: true }).inputValue(),
+    draft,
+  );
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("alert").filter({ hasText: "Request failed" }).waitFor();
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[1].url, attempts[0].url);
+  assert.equal(attempts[1].body.mode, "research");
+  assert.equal(attempts[1].body.retry, true);
+});

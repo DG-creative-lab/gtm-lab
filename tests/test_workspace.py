@@ -3531,3 +3531,36 @@ def test_live_research_requires_its_own_mode_and_does_not_mutate_evidence(client
     b = f"/api/projects/{other}/chats/{chat}/{uuid4()}"
     assert client.post(b, json=payload).status_code == 422
     assert calls == [research.SHARED]
+
+
+def test_research_retry_uses_chat_claim_and_preserves_mode(client, tmp_path, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import research
+
+    calls = []
+
+    def page(url):
+        calls.append(url)
+        return "Synthetic challenge page"
+
+    monkeypatch.setattr(research, "read_page", page)
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"text": "Check this product", "mode": "research", "route": "offline"}
+    result = events(client.post(path, json=turn))[-1]["result"]
+    assert result["status"] == "complete" and calls == [research.SHARED]
+    assert events(client.post(path, json={**turn, "retry": True})) == [{"result": result}]
+    assert calls == [research.SHARED]
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    with store.scoped("grind", thread).claim_turn():
+        assert (
+            "already in progress"
+            in events(client.post(path, json={**turn, "retry": True}))[-1]["error"]
+        )
+    changed = events(client.post(path, json={**turn, "mode": "autonomous", "retry": True}))[-1]
+    assert "different input" in changed["error"]
+    resumed = events(client.post(path, json={**turn, "retry": True}))[-1]["result"]
+    assert resumed["autonomy"]["mode"] == "research" and resumed["status"] == "complete"
+    assert calls == [research.SHARED, research.SHARED]

@@ -513,7 +513,13 @@ function App() {
       ? undefined
       : failedQuestions.current.get(chatKey(pid, ""));
     setDraft(failed?.request.text || text);
-    setAdaptive(failed ? (failed.request.mode === "research" ? "research" : failed.request.mode === "autonomous") : plan);
+    setAdaptive(
+      failed
+        ? failed.request.mode === "research"
+          ? "research"
+          : failed.request.mode === "autonomous"
+        : plan,
+    );
     if (failed) {
       setError(failed.error);
       setView(failed.request.view);
@@ -659,7 +665,11 @@ function App() {
       if (saved) failedQuestions.current.delete(key);
       const failed = saved ? undefined : stored;
       setDraft(failed?.request.text || "");
-      setAdaptive(failed?.request.mode === "research" ? "research" : failed?.request.mode === "autonomous");
+      setAdaptive(
+        failed?.request.mode === "research"
+          ? "research"
+          : failed?.request.mode === "autonomous",
+      );
       if (failed) {
         setError(failed.error);
         setView(failed.request.view);
@@ -762,7 +772,8 @@ function App() {
       case: selected,
       view,
       route,
-      mode: adaptive === "research" ? "research" : adaptive ? "autonomous" : "chat",
+      mode:
+        adaptive === "research" ? "research" : adaptive ? "autonomous" : "chat",
     };
     const key = chatKey(pid, thread);
     const retry = failedQuestions.current.get(key);
@@ -1680,7 +1691,9 @@ function App() {
                   data={data.merchant}
                   saved={() => void refreshWorkspace(pid)}
                   research={
-                    data.research ? () => fresh(data.research!, "research") : undefined
+                    data.research
+                      ? () => fresh(data.research!, "research")
+                      : undefined
                   }
                   ask={() => fresh(requests.inspect_merchant_readiness)}
                   simulate={() => {

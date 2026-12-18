@@ -20,7 +20,14 @@ from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.planner import execute
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility import collection, decisions, feedback, intent, merchant, research
+from gtm_lab.plugins.ai_visibility import (
+    collection,
+    decisions,
+    feedback,
+    intent,
+    merchant,
+    research,
+)
 from gtm_lab.plugins.ai_visibility.autonomous import CampaignMission
 from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
@@ -302,13 +309,21 @@ def create_app(harness, *, personal=False):
                             else CampaignMission(plugin, question, claimed.captures())
                         )
                         answer = await execute(
-                            mission, claimed, str(operation), model,
-                            emit=updates.put_nowait, route=turn.route,
+                            mission,
+                            claimed,
+                            str(operation),
+                            model,
+                            emit=updates.put_nowait,
+                            route=turn.route,
                         )
                     else:
                         engine = Harness(plugin, claimed, harness.offline_model)
                         answer = await engine.ask(
-                            str(operation), question, model, emit=updates.put_nowait, route=turn.route
+                            str(operation),
+                            question,
+                            model,
+                            emit=updates.put_nowait,
+                            route=turn.route,
                         )
                 updates.put_nowait({"result": answer})
             except RetryEvidenceChanged as exc:
