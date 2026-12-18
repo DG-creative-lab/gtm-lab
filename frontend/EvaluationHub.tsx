@@ -32,6 +32,7 @@ export default function EvaluationHub({
       <div className="evalViews hubViews" role="group" aria-label="Evaluations">
         {[
           ["project", "Project runs"],
+          ["resume", "Research restart"],
           ["programme", "Combined research"],
           ["objectives", "Research objectives"],
           ["selection", "Source selection"],
@@ -51,8 +52,8 @@ export default function EvaluationHub({
           </button>
         ))}
       </div>
-      {view === "programme" ? (
-        <ProgrammeStudy />
+      {view === "programme" || view === "resume" ? (
+        <ProgrammeStudy key={view} resume={view === "resume"} />
       ) : view === "objectives" ? (
         <ObjectivesStudy />
       ) : view === "selection" ? (

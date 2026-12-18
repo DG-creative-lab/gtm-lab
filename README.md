@@ -10,7 +10,7 @@ The platform brings together agents, domain-specific skills, research tools, con
 
 **Current scope** — One local owner, multiple projects and one installed plugin. This interview prototype explores how an agency such as DEPT® could deliver services across brands. The project is independent of both DEPT® and Grind.
 
-[Run the demo](#run-the-demo) · [Add a campaign](docs/onboarding.md) · [Architecture](docs/architecture.md) · [Evaluation and memory](docs/observability.md) · [Original research](docs/research.pdf)
+[Delivery checkpoint](docs/implementation-plan.md#delivery-checkpoint--18-december-2026) · [Run the demo](#run-the-demo) · [Add a campaign](docs/onboarding.md) · [Architecture](docs/architecture.md) · [Evaluation and memory](docs/observability.md) · [Original research](docs/research.pdf)
 
 ## Plan a visibility campaign
 
@@ -52,6 +52,8 @@ After dependencies are installed, run `make check` and then `make smoke` locally
 Start with **Prioritise research questions** in a new chat or **Brief**. Choose a shopper and send the draft to turn the brief into [ranked research objectives](docs/research-objectives.md). Inspect the evidence behind each question, what would resolve it and which checks can proceed. The plan uses saved evidence only. Individual checks open as separate drafts.
 
 Choose **Prepare combined run** on a current plan to [investigate multiple questions together](docs/multi-objective-research.md). The follow-up defaults to saved evidence. Up to four checks are shared across all ready questions. A public page allowance lets even the local planner contact eligible sites when you send.
+
+To continue later, open **Return to saved research** or reopen the chat. The [research checkpoint](docs/multi-objective-research.md#resume-a-saved-investigation) identifies new, changed and deferred questions. **Resume research** drafts a saved-evidence turn. Earlier checks stay linked to their original report. No public page requests run on resumption.
 
 Choose **Plan and run campaign checks** in a new chat or in **Brief**. Select the shopper and model, then send the request. [Autonomous planning](docs/autonomous-campaigns.md) executes one read at a time and shows how the remaining plan changes. Offline mode uses a local policy. Live mode uses the selected provider. This mode applies to one turn.
 
@@ -151,6 +153,7 @@ The reviewer decides which methods to reinforce. The system never promotes a gen
 
 | In the local demo | What to inspect |
 | --- | --- |
+| [Research restart](http://127.0.0.1:8774/?evaluation=resume) | [Saved investigation](docs/multi-objective-research.md#resume-a-saved-investigation) with a synthetic feed update and a deferred baseline check |
 | [Combined research](http://127.0.0.1:8774/?evaluation=programme) | [Grind ten-pack](docs/multi-objective-research.md) showing how a blocked listing and a link mismatch changed the plan twice |
 | [Research objectives](http://127.0.0.1:8774/?evaluation=objectives) | [Fictional campaign](docs/research-objectives.md) showing a rejected first attempt and a separate diagnostic with four ranked questions |
 | [Source selection](http://127.0.0.1:8774/?evaluation=selection) | [Retail barcode trial](docs/source-selection.md) with the model’s source choices and five local scenarios |

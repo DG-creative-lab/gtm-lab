@@ -1,0 +1,158 @@
+{
+  "events": [
+    {
+      "tool": "saved_baseline",
+      "result": {
+        "title": "Shopper baseline",
+        "answer": "UK-01 · ChatGPT Search · no reviewed response. Planned answers awaiting review · 6. Start with UK-01 on ChatGPT Search.",
+        "area": "baseline",
+        "public": false,
+        "remaining_pages": 0,
+        "next_areas": [
+          "feed"
+        ]
+      }
+    },
+    {
+      "tool": "saved_feed",
+      "result": {
+        "title": "Merchant feed",
+        "answer": "2026-12-18 · Grind export · Differences found · Shared link omits House Decaf",
+        "area": "feed",
+        "public": false,
+        "remaining_pages": 0,
+        "next_areas": []
+      }
+    }
+  ],
+  "report": {
+    "title": "Research update",
+    "decision": "report",
+    "owner": "Retail account lead",
+    "answer": "New checks · 2. Earlier findings kept for context · 2. No public page requests or campaign changes.",
+    "programme": {
+      "items": [
+        {
+          "action": "Check the unresolved listing against packaging or the supplier record. Keep unmatched offers separate.",
+          "checks": [
+            "check_ocado"
+          ],
+          "finding": "Ocado remains unconfirmed. Other stores cannot establish its identity.",
+          "key": "identity",
+          "label": "Retail identity",
+          "question": "Which retailers list the exact same House Decaf ten-pack?",
+          "requires": [],
+          "status": "Open",
+          "source": "programme",
+          "saved_at": "2026-12-18 07:48:25"
+        },
+        {
+          "key": "baseline",
+          "label": "Shopper baseline",
+          "question": "How often does the platform recommend the product for this shopper?",
+          "status": "Open",
+          "finding": "UK-01 · ChatGPT Search · no reviewed response. Planned answers awaiting review · 6. Start with UK-01 on ChatGPT Search.",
+          "action": "Review each outstanding first answer and record its setup and sources separately by platform.",
+          "checks": [
+            "saved_baseline"
+          ],
+          "requires": [],
+          "reason": "Previously deferred"
+        },
+        {
+          "action": "Verify the visible selection in authorised fresh and returning sessions. HTML alone is insufficient.",
+          "checks": [
+            "shared_page",
+            "decaf_page"
+          ],
+          "finding": "The shared page points to regular House. The Decaf selector points to House Decaf. Verify the visible blend in fresh and returning sessions before proposing a change.",
+          "key": "destination",
+          "label": "Decaf destination",
+          "question": "Which link reliably opens House Decaf for a shopper?",
+          "requires": [],
+          "status": "Review",
+          "source": "programme",
+          "saved_at": "2026-12-18 07:48:25"
+        },
+        {
+          "key": "feed",
+          "label": "Merchant feed",
+          "question": "Does the merchant export identify the intended blend and destination?",
+          "status": "Open",
+          "finding": "2026-12-18 · Grind export · Differences found · Shared link omits House Decaf",
+          "action": "Compare the current export with the matching product page and resolve field discrepancies.",
+          "checks": [
+            "saved_feed"
+          ],
+          "requires": [],
+          "reason": "Evidence changed"
+        }
+      ],
+      "checked": 2,
+      "pages": 0,
+      "limit": 0,
+      "parent": "programme",
+      "hold": false,
+      "retired": [],
+      "retained": 2
+    },
+    "catalogue": "d8c3a151821fe8b4bbfcc39922a617be9f3a24499d9f7625b30f631d39ed186a"
+  },
+  "autonomy": {
+    "mode": "resume",
+    "plans": [
+      {
+        "remaining": [
+          "saved_baseline",
+          "saved_feed"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "saved_feed"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [],
+        "decision": "report",
+        "evidence": [
+          "saved_baseline",
+          "saved_feed"
+        ],
+        "changed": false
+      }
+    ],
+    "snapshot": "3f309efb9ea5bf01f06ca9f4a055fb6c73dc928bb72b482eea9c2ddd7f5e1fd2",
+    "budget": 4,
+    "shopper": "Original",
+    "dataset": null,
+    "scope": {
+      "parent": "programme",
+      "pages": 0,
+      "snapshot": "3f309efb9ea5bf01f06ca9f4a055fb6c73dc928bb72b482eea9c2ddd7f5e1fd2"
+    }
+  },
+  "model": "gpt-6.1-terra",
+  "requests": 3,
+  "checks": {
+    "Completed within the local research allowance": true,
+    "Checked only the changed feed and deferred baseline": true,
+    "Preserved the original retailer and HTML findings": true,
+    "Cited only checks performed on resumption": true,
+    "Found no duplicate work on the next restart": true
+  },
+  "after": {
+    "ready": [],
+    "carried": 4,
+    "retired": [],
+    "waiting": [],
+    "message": "No new local checks. Review open findings or add evidence to continue."
+  },
+  "fixture": "Recorded public Grind investigation with a synthetic merchant export. No real export was supplied."
+}

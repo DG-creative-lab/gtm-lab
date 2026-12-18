@@ -4229,3 +4229,160 @@ def test_programme_stops_public_reads_when_evidence_changes_mid_run(client, tmp_
     assert result["status"] == "incomplete" and "report" not in result
     assert "changed" in result["message"]
     assert len(calls) == 1 and len(result["events"]) == 1
+
+
+def test_resume_scoped_saved_checks_and_replay(client, monkeypatch, tmp_path):
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    monkeypatch.setattr(uk_scan, "_read_html", lambda url: pytest.fail("Unexpected live request"))
+    thread = new(client)
+    base = f"/api/projects/grind/chats/{thread}/"
+
+    def post(**kwargs):
+        return events(client.post(base + str(uuid4()), json={"text": "Research", **kwargs}))[-1][
+            "result"
+        ]
+
+    def current():
+        return client.get("/api/workspace?thread=" + thread).json()["continuation"]
+
+    prior = post(mode="objectives")
+    root = post(mode="programme", agenda_id=prior["id"], page_limit=0)
+    assert not current()["ready"]
+    assert client.get("/api/workspace").json()["recent_research"] == thread
+    path = base + str(uuid4())
+    body = {
+        "text": "Continue",
+        "mode": "resume",
+        "agenda_id": root["id"],
+        "case": "B",
+        "evidence_snapshot": current()["snapshot"],
+    }
+    assert client.post(path, json=body).status_code == 409
+    before = client.get("/api/workspace").json()
+    assert (
+        client.post(
+            "/api/review",
+            json={
+                "slot": "UK-01",
+                "prompt": before["plan"]["UK-01"]["prompt"],
+                "text": "Sample",
+                "setup": "fixture",
+                "observed_at": "2026-01-10T00:00:00Z",
+                "review": {"label": "unknown", "note": "test"},
+            },
+        ).status_code
+        == 200
+    )
+    preview = current()
+    assert {i["label"] for i in preview["ready"]} == {"Shopper baseline", "Ambiguous response"}
+    assert client.post(path, json=body).status_code == 409
+    body["evidence_snapshot"] = preview["snapshot"]
+    for patch in [{"page_limit": 0}, {"page_limit": 4}, {"agenda_id": None}, {"mode": "programme"}]:
+        assert client.post(path, json={**body, **patch}).status_code == 422
+    for patch in [{"case": "C"}, {"agenda_id": prior["id"]}]:
+        assert client.post(path, json={**body, **patch}).status_code == 409
+    assert client.post(path.replace(thread, new(client)), json=body).status_code == 409
+    other = client.post("/api/projects", json={"name": "Independent", "template": "grind"}).json()[
+        "id"
+    ]
+    assert not client.get("/api/workspace?project=" + other).json()["recent_research"]
+    assert (
+        client.post(
+            f"/api/projects/{other}/chats/{new(client, other)}/{uuid4()}", json=body
+        ).status_code
+        == 409
+    )
+    first = events(client.post(path, json=body))[-1]
+    assert {e["tool"] for e in first["result"]["events"]} == {"saved_baseline", "saved_uncertain"}
+    assert current()["ready"] == []
+    assert events(client.post(path, json=body)) == [first]
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (first["result"]["id"],))
+    recovered = events(client.post(path, json={**body, "retry": True}))[-1]
+    assert recovered["result"]["status"] == "complete"
+    assert recovered["result"]["id"] == first["result"]["id"]
+    first = recovered
+    assert client.post(base + str(uuid4()), json=body).status_code == 409
+    assert (
+        client.post(
+            base + "reviews/" + prior["id"], json={"verdict": "revise", "expected_seq": 0}
+        ).status_code
+        == 200
+    )
+    assert "revision" in current()["message"]
+    assert events(client.post(path, json={**body, "retry": True})) == [first]
+
+
+def test_resume_reloads_evidence_after_claim(client, tmp_path, monkeypatch):
+    from gtm_lab.bootstrap import load_plugin
+    from gtm_lab.plugins.ai_visibility import resumption
+    from gtm_lab.plugins.ai_visibility.domain.observation import Capture
+
+    thread = new(client)
+    base = f"/api/projects/grind/chats/{thread}/"
+    workspace = client.get("/api/workspace").json()
+    agenda = events(
+        client.post(
+            base + str(uuid4()),
+            json={"mode": "objectives", "text": workspace["objectives"]["question"]},
+        )
+    )[-1]["result"]
+    parent = events(
+        client.post(
+            base + str(uuid4()),
+            json={
+                "mode": "programme",
+                "agenda_id": agenda["id"],
+                "page_limit": 0,
+                "text": workspace["objectives"]["programme"],
+            },
+        )
+    )[-1]["result"]
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    view = store.scoped("grind", thread)
+
+    def save(slot):
+        study = load_plugin(view).study
+        capture = Capture.model_validate(
+            {
+                "slot": slot,
+                "prompt": study.plan[slot]["prompt"],
+                "text": "Sample",
+                "setup": "offline",
+                "observed_at": "2026-01-10T00:00:00Z",
+                "review": {"label": "unknown", "note": "fixture"},
+            }
+        )
+        view.add(study.review(capture))
+
+    save("UK-01")
+    preview = client.get("/api/workspace", params={"thread": thread}).json()["continuation"]
+    original = resumption.Resume
+
+    def interleave(*args, **kwargs):
+        candidate = original(*args, **kwargs)
+        save("UK-02")
+        monkeypatch.setattr(resumption, "Resume", original)
+        return candidate
+
+    monkeypatch.setattr(resumption, "Resume", interleave)
+    path = base + str(uuid4())
+    response = events(
+        client.post(
+            path,
+            json={
+                "mode": "resume",
+                "agenda_id": parent["id"],
+                "evidence_snapshot": preview["snapshot"],
+                "text": "Continue",
+                "case": "B",
+            },
+        )
+    )[-1]
+    assert "evidence changed" in response["error"]
+    assert not any(
+        row["id"] == path.rsplit("/", 1)[-1]
+        for row in client.get("/api/workspace", params={"thread": thread}).json()["history"]
+    )

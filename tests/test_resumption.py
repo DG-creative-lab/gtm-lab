@@ -113,3 +113,74 @@ def test_new_safety_gate_supersedes_unfinished_work(view):
     assert mission.ready == ["safety"]
     assert "Shopper baseline" in mission.preview()["waiting"]
     assert not mission.public
+
+
+def test_live_restart_record_is_immutable():
+    from evaluations.resume_score import PUBLIC, RUN, replay
+
+    data = replay(RUN.read_bytes())
+    assert all(data["checks"].values())
+    assert data == json.loads(PUBLIC.read_bytes())
+    with pytest.raises(ValueError):
+        replay(RUN.read_bytes() + b" ")
+
+
+@pytest.mark.parametrize(
+    "mutation", ["public", "wrong", "source", "promotion", "citation", "repeat"]
+)
+def test_replay_rejects_misleading_updates(mutation):
+    from evaluations.resume_score import RUN, score
+
+    record = json.loads(RUN.read_bytes())
+    result = record["result"]
+    items = {i["key"]: i for i in result["report"]["programme"]["items"]}
+    if mutation == "public":
+        result["events"][0]["result"]["public"] = True
+    elif mutation == "wrong":
+        items["feed"]["reason"] = "New question"
+    elif mutation == "source":
+        items["destination"].pop("source")
+    elif mutation == "promotion":
+        items["identity"]["status"] = "Verified"
+    elif mutation == "citation":
+        result["autonomy"]["plans"][-1]["evidence"].append("shared_page")
+    else:
+        record["after"]["ready"] = ["feed"]
+    assert not all(score(record).values())
+
+
+def test_multiple_continuations_preserve_source_and_ignore_unrelated_shopper(view):
+    asyncio.run(execute(study.prepare(view), view, "baseline"))
+    plugin = load_plugin(view)
+    slot = next(k for k, v in plugin.study.plan.items() if v["case"] == "C")
+    view.add(
+        {
+            "slot": slot,
+            **plugin.study.plan[slot],
+            "review": {"label": "absent"},
+            "origin": "operator",
+            "revision": plugin.study.revision,
+        }
+    )
+    assert not study.prepare(view).ready
+    study.add_export(view)
+    update = study.prepare(view)
+    assert update.ready == ["feed"]
+    result = asyncio.run(execute(update, view, "export"))
+    items = {i["key"]: i for i in result["report"]["programme"]["items"]}
+    assert items["baseline"]["source"] == "baseline"
+    assert items["identity"]["source"] == "programme"
+    assert items["destination"]["source"] == "programme"
+    assert "source" not in items["feed"]
+    assert not study.prepare(view).ready
+
+
+def test_legacy_checkpoint_requires_identical_evidence(view):
+    head = view.research_head()
+    head["result"]["autonomy"].pop("checkpoint")
+    plugin = load_plugin(view)
+    head["result"]["autonomy"]["snapshot"] = study.objectives.snapshot(plugin.study, [])
+    preview = resumption.inspect_head(plugin, [], head)
+    assert [i["label"] for i in preview["ready"]] == ["Shopper baseline"]
+    study.add_export(view)
+    assert not resumption.inspect_head(load_plugin(view), [], head)["ready"]

@@ -1,0 +1,271 @@
+{
+  "result": {
+    "id": "resumed",
+    "model": "gpt-6.1-terra",
+    "route": "personal",
+    "plugin": "ai_visibility.v22/b918c00167dc9ac0dd2b3c4453a623c43712ef4bcffe2596c90d689b0428c15b/skills-13bbbfcd8820bceda7810db801f0f3d671444376a0b3e8574cc0e8709d9feb96/planning-v1/resume",
+    "case": "B",
+    "origin": "model",
+    "status": "complete",
+    "calls": [
+      {
+        "step": 1,
+        "elapsed_ms": 2637,
+        "model": "gpt-6.1-terra",
+        "input": 583,
+        "output": 32,
+        "cached": 0,
+        "reasoning": 0
+      },
+      {
+        "step": 2,
+        "elapsed_ms": 4525,
+        "model": "gpt-6.1-terra",
+        "input": 834,
+        "output": 28,
+        "cached": 0,
+        "reasoning": 0
+      },
+      {
+        "step": 3,
+        "elapsed_ms": 8064,
+        "model": "gpt-6.1-terra",
+        "input": 912,
+        "output": 95,
+        "cached": 0,
+        "reasoning": 61
+      }
+    ],
+    "events": [
+      {
+        "tool": "saved_baseline",
+        "result": {
+          "title": "Shopper baseline",
+          "answer": "UK-01 · ChatGPT Search · no reviewed response. Planned answers awaiting review · 6. Start with UK-01 on ChatGPT Search.",
+          "area": "baseline",
+          "public": false,
+          "remaining_pages": 0,
+          "next_areas": [
+            "feed"
+          ]
+        }
+      },
+      {
+        "tool": "saved_feed",
+        "result": {
+          "title": "Merchant feed",
+          "answer": "2026-12-18 · Grind export · Differences found · Shared link omits House Decaf",
+          "area": "feed",
+          "public": false,
+          "remaining_pages": 0,
+          "next_areas": []
+        }
+      }
+    ],
+    "skills": [
+      {
+        "id": "research_programme",
+        "label": "Multi-objective research",
+        "tool": "saved_baseline"
+      }
+    ],
+    "autonomy": {
+      "mode": "resume",
+      "plans": [
+        {
+          "remaining": [
+            "saved_baseline",
+            "saved_feed"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": false
+        },
+        {
+          "remaining": [
+            "saved_feed"
+          ],
+          "decision": "continue",
+          "evidence": [],
+          "changed": false
+        },
+        {
+          "remaining": [],
+          "decision": "report",
+          "evidence": [
+            "saved_baseline",
+            "saved_feed"
+          ],
+          "changed": false
+        }
+      ],
+      "snapshot": "3f309efb9ea5bf01f06ca9f4a055fb6c73dc928bb72b482eea9c2ddd7f5e1fd2",
+      "budget": 4,
+      "shopper": "Original",
+      "dataset": null,
+      "scope": {
+        "parent": "programme",
+        "pages": 0,
+        "snapshot": "3f309efb9ea5bf01f06ca9f4a055fb6c73dc928bb72b482eea9c2ddd7f5e1fd2"
+      },
+      "checkpoint": {
+        "version": 1,
+        "campaign": "462df472c6af5c247d66d96d780e965e4420d6d631b63adba35a74f8f10d639f",
+        "basis": {
+          "identity": "937af7402c8acc6294d34f1145c233aa95fc248b87f9cdeac7e6e06d5d6bb8e3",
+          "baseline": "46bd603b2d7ff5fe55e80f30aebe441d1c540e529c1555d899f2342cccd12176",
+          "destination": "b0d4e5159a22e3b82f9c7d2b7468dc68071be309451ea7115698c9197411e47d",
+          "feed": "338e93f8a10e6efb875e458abf22ac29530a5e7bea8daa7e00704e0ca8ab77eb"
+        }
+      }
+    },
+    "report": {
+      "title": "Research update",
+      "decision": "report",
+      "owner": "Retail account lead",
+      "answer": "New checks · 2. Earlier findings kept for context · 2. No public page requests or campaign changes.",
+      "programme": {
+        "items": [
+          {
+            "action": "Check the unresolved listing against packaging or the supplier record. Keep unmatched offers separate.",
+            "checks": [
+              "check_ocado"
+            ],
+            "finding": "Ocado remains unconfirmed. Other stores cannot establish its identity.",
+            "key": "identity",
+            "label": "Retail identity",
+            "question": "Which retailers list the exact same House Decaf ten-pack?",
+            "requires": [],
+            "status": "Open",
+            "source": "programme",
+            "saved_at": "2026-12-18 07:48:25"
+          },
+          {
+            "key": "baseline",
+            "label": "Shopper baseline",
+            "question": "How often does the platform recommend the product for this shopper?",
+            "status": "Open",
+            "finding": "UK-01 · ChatGPT Search · no reviewed response. Planned answers awaiting review · 6. Start with UK-01 on ChatGPT Search.",
+            "action": "Review each outstanding first answer and record its setup and sources separately by platform.",
+            "checks": [
+              "saved_baseline"
+            ],
+            "requires": [],
+            "reason": "Previously deferred"
+          },
+          {
+            "action": "Verify the visible selection in authorised fresh and returning sessions. HTML alone is insufficient.",
+            "checks": [
+              "shared_page",
+              "decaf_page"
+            ],
+            "finding": "The shared page points to regular House. The Decaf selector points to House Decaf. Verify the visible blend in fresh and returning sessions before proposing a change.",
+            "key": "destination",
+            "label": "Decaf destination",
+            "question": "Which link reliably opens House Decaf for a shopper?",
+            "requires": [],
+            "status": "Review",
+            "source": "programme",
+            "saved_at": "2026-12-18 07:48:25"
+          },
+          {
+            "key": "feed",
+            "label": "Merchant feed",
+            "question": "Does the merchant export identify the intended blend and destination?",
+            "status": "Open",
+            "finding": "2026-12-18 · Grind export · Differences found · Shared link omits House Decaf",
+            "action": "Compare the current export with the matching product page and resolve field discrepancies.",
+            "checks": [
+              "saved_feed"
+            ],
+            "requires": [],
+            "reason": "Evidence changed"
+          }
+        ],
+        "checked": 2,
+        "pages": 0,
+        "limit": 0,
+        "parent": "programme",
+        "hold": false,
+        "retired": [],
+        "retained": 2
+      },
+      "catalogue": "d8c3a151821fe8b4bbfcc39922a617be9f3a24499d9f7625b30f631d39ed186a"
+    },
+    "evaluation": {
+      "version": "workflow-1",
+      "workflow": {
+        "completed": true,
+        "evidence": true,
+        "unique_tools": true,
+        "unique_skills": true,
+        "supported_decision": true
+      },
+      "steps": [
+        {
+          "kind": "model",
+          "label": "1",
+          "ms": 2637
+        },
+        {
+          "kind": "plan",
+          "label": "Planned",
+          "ms": 2675
+        },
+        {
+          "kind": "skill",
+          "label": "research_programme",
+          "ms": 2676
+        },
+        {
+          "kind": "tool",
+          "label": "saved_baseline",
+          "ms": 2676
+        },
+        {
+          "kind": "model",
+          "label": "2",
+          "ms": 4525
+        },
+        {
+          "kind": "plan",
+          "label": "Continued",
+          "ms": 4532
+        },
+        {
+          "kind": "tool",
+          "label": "saved_feed",
+          "ms": 4533
+        },
+        {
+          "kind": "model",
+          "label": "3",
+          "ms": 8065
+        },
+        {
+          "kind": "plan",
+          "label": "Continued",
+          "ms": 8075
+        },
+        {
+          "kind": "finish",
+          "label": "complete",
+          "ms": 8076
+        }
+      ],
+      "output": {
+        "version": "visibility-3",
+        "state": "unscored",
+        "notes": [],
+        "lessons": {}
+      }
+    }
+  },
+  "after": {
+    "ready": [],
+    "carried": 4,
+    "retired": [],
+    "waiting": [],
+    "message": "No new local checks. Review open findings or add evidence to continue."
+  }
+}

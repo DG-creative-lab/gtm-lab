@@ -1,4 +1,8 @@
-import { ProgrammeReport, RunOptions } from "./plugins/ai_visibility/Programme";
+import {
+  ProgrammeReport,
+  RunOptions,
+  ResearchCheckpoint,
+} from "./plugins/ai_visibility/Programme";
 import { Agenda, type FollowUp } from "./plugins/ai_visibility/Objectives";
 import {
   AutonomousTrace,
@@ -80,9 +84,11 @@ type TurnRequest = Run["question"] & {
     | "research"
     | "selection"
     | "objectives"
-    | "programme";
+    | "programme"
+    | "resume";
   agenda_id?: string;
   page_limit?: number;
+  evidence_snapshot?: string;
 };
 type FailedQuestion = {
   request: TurnRequest;
@@ -96,10 +102,24 @@ function chatKey(project: string, thread: string) {
 }
 
 function agendaUnavailable(run: Run, history: Run[]) {
-  const parent = run.result?.report?.programme?.parent;
+  let parent = run.result?.report?.programme?.parent;
   if (!parent) return !!run.result?.report?.programme;
-  const agenda = history.find((candidate) => candidate.id === parent);
-  return !agenda || agenda.feedback?.verdict === "revise";
+  const seen = new Set<string>();
+  while (parent) {
+    if (seen.has(parent)) return true;
+    seen.add(parent);
+    const ancestor = history.find((candidate) => candidate.id === parent);
+    if (
+      !ancestor ||
+      ancestor.feedback?.verdict === "revise" ||
+      !ancestor.result
+    )
+      return true;
+    if (ancestor.result.autonomy?.mode === "objectives") return false;
+    parent = ancestor.result.autonomy?.scope?.parent;
+    if (!parent) return true;
+  }
+  return true;
 }
 
 const EvaluationHub = lazy(() => import("./EvaluationHub"));
@@ -147,6 +167,7 @@ function Answer({
   matchProducts,
   follow,
   prepare,
+  checkpoint,
   stale,
   model,
 }: {
@@ -159,7 +180,8 @@ function Answer({
   decision?: () => void;
   matchProducts?: () => void;
   follow?: FollowUp;
-  prepare?: (pages: number) => void;
+  prepare?: (pages: number, snapshot?: string) => void;
+  checkpoint?: Workspace["continuation"];
   stale: boolean;
   model: Workspace["model"];
 }) {
@@ -199,6 +221,7 @@ function Answer({
         </span>
       </div>
       <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
+      {checkpoint && <ResearchCheckpoint data={checkpoint} prepare={prepare} />}
       {a ? (
         <>
           {r?.commentary ? (
@@ -441,6 +464,7 @@ function App() {
     option: string;
   }>();
   const focusRun = useRef("");
+  const focusCheckpoint = useRef(false);
   const [data, setData] = useState<Workspace>(),
     [page, setPage] = useState<Page>("Chat"),
     [modal, setModal] = useState<Modal>("None"),
@@ -450,7 +474,7 @@ function App() {
       | "research"
       | "selection"
       | "objectives"
-      | { parent: string; pages: number; shopper: string }
+      | { parent: string; pages: number; shopper: string; snapshot?: string }
     >(false),
     [draft, setDraft] = useState(""),
     [questionInFlight, setQuestionInFlight] = useState<{
@@ -579,12 +603,15 @@ function App() {
     setDraft(failed?.request.text || text);
     setAdaptive(
       failed
-        ? failed.request.mode === "programme" &&
+        ? (failed.request.mode === "programme" ||
+            failed.request.mode === "resume") &&
           failed.request.agenda_id &&
-          failed.request.page_limit !== undefined
+          (failed.request.page_limit !== undefined ||
+            !!failed.request.evidence_snapshot)
           ? {
               parent: failed.request.agenda_id,
-              pages: failed.request.page_limit,
+              pages: failed.request.page_limit ?? 0,
+              snapshot: failed.request.evidence_snapshot,
               shopper: failed.request.case,
             }
           : failed.request.mode === "research" ||
@@ -740,12 +767,15 @@ function App() {
       const failed = saved ? undefined : stored;
       setDraft(failed?.request.text || "");
       setAdaptive(
-        failed?.request.mode === "programme" &&
+        (failed?.request.mode === "programme" ||
+          failed?.request.mode === "resume") &&
           failed.request.agenda_id &&
-          failed.request.page_limit !== undefined
+          (failed.request.page_limit !== undefined ||
+            !!failed.request.evidence_snapshot)
           ? {
               parent: failed.request.agenda_id,
-              pages: failed.request.page_limit,
+              pages: failed.request.page_limit ?? 0,
+              snapshot: failed.request.evidence_snapshot,
               shopper: failed.request.case,
             }
           : failed?.request.mode === "research" ||
@@ -789,6 +819,16 @@ function App() {
       requestAnimationFrame(() => {
         const area = scroll.current;
         if (!area) return;
+        if (focusCheckpoint.current) {
+          focusCheckpoint.current = false;
+          const checkpoint = area.querySelector(
+            '[aria-label="Research checkpoint"]',
+          );
+          if (checkpoint) {
+            checkpoint.scrollIntoView({ block: "start" });
+            return;
+          }
+        }
         const target =
           focusRun.current &&
           document.getElementById("turn-" + focusRun.current);
@@ -860,11 +900,15 @@ function App() {
       view,
       route,
       ...(typeof adaptive === "object"
-        ? { agenda_id: adaptive.parent, page_limit: adaptive.pages }
+        ? adaptive.snapshot
+          ? { agenda_id: adaptive.parent, evidence_snapshot: adaptive.snapshot }
+          : { agenda_id: adaptive.parent, page_limit: adaptive.pages }
         : {}),
       mode:
         typeof adaptive === "object"
-          ? "programme"
+          ? adaptive.snapshot
+            ? "resume"
+            : "programme"
           : adaptive === "research" ||
               adaptive === "selection" ||
               adaptive === "objectives"
@@ -884,7 +928,8 @@ function App() {
       retry.request.route === request.route &&
       retry.request.mode === request.mode &&
       retry.request.agenda_id === request.agenda_id &&
-      retry.request.page_limit === request.page_limit;
+      retry.request.page_limit === request.page_limit &&
+      retry.request.evidence_snapshot === request.evidence_snapshot;
     const operation = unchanged ? retry.operation : crypto.randomUUID();
     failedQuestions.current.delete(key);
     let origin = workspaceView.current;
@@ -938,7 +983,9 @@ function App() {
         throw Error(
           res.status === 409
             ? typeof adaptive === "object"
-              ? "Check the saved plan and page limit. Refresh research priorities if the evidence has changed."
+              ? adaptive.snapshot
+                ? "This checkpoint has changed. Check the latest saved research before resuming."
+                : "Check the saved plan and page limit. Refresh research priorities if the evidence has changed."
               : "Chat unavailable. Check the plugin and any pending answer."
             : res.status === 401
               ? "Check the key in the model menu."
@@ -1078,7 +1125,10 @@ function App() {
           <span>
             {typeof adaptive === "object" ? (
               <>
-                <b>Combined research</b> · 4 checks total ·{" "}
+                <b>
+                  {adaptive.snapshot ? "Resume research" : "Combined research"}
+                </b>{" "}
+                · 4 checks total ·{" "}
                 {adaptive.pages
                   ? "Sending allows up to " +
                     adaptive.pages +
@@ -1492,6 +1542,18 @@ function App() {
               {composer}
               {active && !adaptive && (
                 <div className="starters">
+                  {data.recent_research && (
+                    <button
+                      onClick={() => {
+                        focusCheckpoint.current = true;
+                        void navigate(pid, data.recent_research!);
+                      }}
+                    >
+                      <ScanSearch />
+                      <span>Return to saved research</span>
+                      <ArrowUpRight />
+                    </button>
+                  )}
                   <button
                     onClick={() =>
                       fresh(data.objectives.question, "objectives")
@@ -1563,16 +1625,24 @@ function App() {
                     await refreshWorkspace(pid);
                   }}
                   run={r}
+                  checkpoint={
+                    data.continuation?.id === r.id ? data.continuation : null
+                  }
                   prepare={
                     active && !busy
-                      ? (pages) => {
+                      ? (pages, snapshot) => {
                           setAdaptive({
                             parent: r.id,
                             pages,
+                            snapshot,
                             shopper: r.question.case,
                           });
                           setBuyer(r.question.case);
-                          setDraft(data.objectives.programme);
+                          setDraft(
+                            snapshot && data.continuation?.question
+                              ? data.continuation.question
+                              : data.objectives.programme,
+                          );
                           setTimeout(() => input.current?.focus(), 30);
                         }
                       : undefined
