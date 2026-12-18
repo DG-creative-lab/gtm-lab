@@ -150,7 +150,18 @@ def create_app(harness, *, personal=False):
             raise Conflict(str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-        view.save_merchant(study.revision, action.revision, merchant.revision(state), state)
+
+        def merge_landing(current, completed):
+            merged = {**current, "landing_result": completed["landing_result"]}
+            return merged, merchant.revision(merged)
+
+        state = view.save_merchant(
+            study.revision,
+            action.revision,
+            merchant.revision(state),
+            state,
+            merge=merge_landing if action.action == "landing" else None,
+        )
         study.merchant = state
         return merchant.readiness(study)
 

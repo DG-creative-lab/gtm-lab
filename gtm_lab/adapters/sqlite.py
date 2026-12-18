@@ -125,23 +125,32 @@ class SQLiteStore:
             ).fetchone()
             return json.loads(row[0]) if row else None
 
-    def save_merchant(self, campaign, previous, stamp, state):
+    def save_merchant(self, campaign, previous, stamp, state, *, merge=None):
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             if not db.execute("SELECT active FROM projects WHERE id=?", (self.project,)).fetchone()[
                 0
             ]:
                 raise Conflict("Activate AI Visibility first.")
+            if merge:
+                current = db.execute(
+                    "SELECT snapshot FROM merchant_audits WHERE project=? AND campaign=?",
+                    (self.project, campaign),
+                ).fetchone()
+                if current:
+                    state, stamp = merge(json.loads(current[0]), state)
+                    previous = None  # The selected current row is protected by this transaction.
             changed = db.execute(
                 """
                 INSERT INTO merchant_audits VALUES(?,?,?,?)
                 ON CONFLICT(project,campaign) DO UPDATE SET stamp=excluded.stamp,
-                    snapshot=excluded.snapshot WHERE merchant_audits.stamp=?
+                    snapshot=excluded.snapshot WHERE ? IS NULL OR merchant_audits.stamp=?
                 """,
-                (self.project, campaign, stamp, encode(state), previous),
+                (self.project, campaign, stamp, encode(state), previous, previous),
             ).rowcount
             if not changed:
                 raise Conflict("Merchant evidence changed. Reload before saving.")
+            return state
 
     def projects(self):
         with self.db() as db:
