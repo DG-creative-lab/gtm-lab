@@ -16,6 +16,14 @@ GTM Lab is a local modular monolith. One installed plugin, AI Visibility, runs i
 
 [Bootstrap](../gtm_lab/bootstrap.py) binds the selected snapshot to the installed plugin. [HTTP](../gtm_lab/server.py) and the [CLI](../gtm_lab/__main__.py) provide entry points. The server serves the Vite build from frontend/dist. The only browser source tree is frontend.
 
+## Ecommerce lead view
+
+[Visibility scan](../frontend/plugins/ai_visibility/Lead.tsx) requests `GET /api/projects/{project}/lead?case=…`. The [lead module](../gtm_lab/plugins/ai_visibility/lead.py) resolves the shopper and projects the existing campaign review into a read-only response. The existing capture queue, research controls and campaign decision keep their own validation and write paths.
+
+Only the original bundled Grind project can add the guided case. It verifies the frozen prompts, recorded recommendation cards and saved page observations against pinned digests, then checks the exact link and target blends. If the example is unavailable the project review remains usable. Changing a hypothetical export is a UI choice. It cannot modify evidence or submit a feed.
+
+Guided conversations use the same bounded harness with a separate revision and four read-only case tools. The revision isolates recalled turns. The tools read the verified example and ignore project captures. The app restores the case mode from the saved turn when a chat reopens. This separation is for evidence quality. The workspace still has a single local owner.
+
 ## Inside AI Visibility
 
 - [manifest.yaml](../gtm_lab/plugins/ai_visibility/manifest.yaml) declares the plugin version, ordered skill list, tool descriptions and display labels. [Catalogue validation](../gtm_lab/plugins/ai_visibility/catalogue.py) checks tool IDs against the installed Python functions and validates the installed files at startup. The Plugins screen receives public metadata.

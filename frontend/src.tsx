@@ -1,3 +1,4 @@
+import Lead, { leadLocation } from "./plugins/ai_visibility/Lead";
 import {
   ProgrammeReport,
   RunOptions,
@@ -80,6 +81,7 @@ type TurnRequest = Run["question"] & {
   route: Route;
   mode:
     | "chat"
+    | "guided"
     | "autonomous"
     | "research"
     | "selection"
@@ -124,6 +126,7 @@ function agendaUnavailable(run: Run, history: Run[]) {
 
 const EvaluationHub = lazy(() => import("./EvaluationHub"));
 type Page =
+  | "Visibility scan"
   | "Evaluation"
   | "Chat"
   | "Digital coverage"
@@ -216,12 +219,14 @@ function Answer({
           {r?.route &&
             ["openai", "openrouter"].includes(r.route) &&
             " · " + routeLabels[r.route]}
-          {r?.autonomy?.mode === "selection"
-            ? " · Retail identity"
-            : r?.autonomy?.mode === "research"
-              ? " · Public HTML"
-              : campaign.profiles[q.case] &&
-                " · " + campaign.profiles[q.case].label}
+          {r?.plugin?.startsWith("guided-case-")
+            ? " · Guided case"
+            : r?.autonomy?.mode === "selection"
+              ? " · Retail identity"
+              : r?.autonomy?.mode === "research"
+                ? " · Public HTML"
+                : campaign.profiles[q.case] &&
+                  " · " + campaign.profiles[q.case].label}
         </span>
       </div>
       <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
@@ -474,6 +479,7 @@ function App() {
     project: string;
     option: string;
   }>();
+  const [scan, setScan] = useState(() => leadLocation());
   const focusRun = useRef("");
   const focusCheckpoint = useRef(false);
   const [data, setData] = useState<Workspace>(),
@@ -484,6 +490,7 @@ function App() {
       | boolean
       | "research"
       | "selection"
+      | "guided"
       | "objectives"
       | { parent: string; pages: number; shopper: string; snapshot?: string }
     >(false),
@@ -538,6 +545,14 @@ function App() {
   useEffect(() => {
     if (!data) return;
     const params = new URLSearchParams();
+    if (page === "Visibility scan") {
+      params.set("lead", scan.step);
+      if (scan.pair === 2) params.set("pair", "2");
+      if (scan.scenario)
+        params.set("scenario", scan.scenario === 1 ? "shared" : "decaf");
+      if (scan.shopper) params.set("shopper", scan.shopper);
+    }
+    if (page === "Chat" && !thread) params.set("new", "1");
     if (page === "Capture queue") {
       params.set("responses", recordSlot ? "records" : "1");
       if (recordSlot) params.set("response", recordSlot);
@@ -563,7 +578,7 @@ function App() {
       "",
       params.size ? "?" + params.toString() : "/",
     );
-  }, [data, pid, thread, page, evalView, recordSlot, showHypotheses]);
+  }, [data, pid, thread, page, evalView, recordSlot, showHypotheses, scan]);
   function close() {
     setModal("None");
     setQuery("");
@@ -604,7 +619,7 @@ function App() {
   }
   function fresh(
     text = "",
-    plan: boolean | "research" | "selection" | "objectives" = false,
+    plan: boolean | "guided" | "research" | "selection" | "objectives" = false,
   ) {
     if (busy) return;
     go("Chat");
@@ -625,7 +640,8 @@ function App() {
               snapshot: failed.request.evidence_snapshot,
               shopper: failed.request.case,
             }
-          : failed.request.mode === "research" ||
+          : failed.request.mode === "guided" ||
+              failed.request.mode === "research" ||
               failed.request.mode === "selection" ||
               failed.request.mode === "objectives"
             ? failed.request.mode
@@ -705,8 +721,28 @@ function App() {
       const savedResponse =
         init && params.has("responses") ? params.get("response") || "" : "";
       let destination: Page = savedResponse ? "Capture queue" : landing;
+      if (
+        next.project.active &&
+        landing === "Chat" &&
+        !t &&
+        (!init || (!params.has("plan") && !params.has("new") && !savedResponse))
+      )
+        destination = "Visibility scan";
+      if (next.project.id !== pid || init) {
+        const loc = leadLocation(init ? params : undefined);
+        if (
+          next.project.id !== next.default_project ||
+          next.project.template !== "grind"
+        )
+          loc.step = "project";
+        if (!Object.hasOwn(next.campaign.profiles, loc.shopper))
+          loc.shopper = "";
+        setScan(loc);
+      }
       if (init) {
         if (params.has("evaluation")) destination = "Evaluation";
+        else if (next.project.active && params.has("lead"))
+          destination = "Visibility scan";
         else if (next.project.active && next.decision && params.has("decision"))
           destination = "Campaign decision";
         else if (
@@ -789,11 +825,19 @@ function App() {
               snapshot: failed.request.evidence_snapshot,
               shopper: failed.request.case,
             }
-          : failed?.request.mode === "research" ||
+          : failed?.request.mode === "guided" ||
+              failed?.request.mode === "research" ||
               failed?.request.mode === "selection" ||
               failed?.request.mode === "objectives"
             ? failed.request.mode
-            : failed?.request.mode === "autonomous",
+            : failed?.request.mode === "autonomous" ||
+                (!failed &&
+                  !!t &&
+                  !!next.history[0]?.result?.plugin?.startsWith("guided-case-"))
+              ? failed
+                ? true
+                : "guided"
+              : false,
       );
       if (failed) {
         setError(failed.error);
@@ -902,9 +946,11 @@ function App() {
       return;
     }
     const selected =
-      typeof adaptive === "object"
-        ? adaptive.shopper
-        : shopperFor(text, buyer, data!.campaign);
+      adaptive === "guided"
+        ? data!.campaign.default_case
+        : typeof adaptive === "object"
+          ? adaptive.shopper
+          : shopperFor(text, buyer, data!.campaign);
     const request: TurnRequest = {
       text,
       case: selected,
@@ -920,7 +966,8 @@ function App() {
           ? adaptive.snapshot
             ? "resume"
             : "programme"
-          : adaptive === "research" ||
+          : adaptive === "guided" ||
+              adaptive === "research" ||
               adaptive === "selection" ||
               adaptive === "objectives"
             ? adaptive
@@ -1060,7 +1107,8 @@ function App() {
         }
       }
       setQuestionInFlight(undefined);
-      if (!failure && origin === workspaceView.current) setAdaptive(false);
+      if (!failure && origin === workspaceView.current)
+        setAdaptive(request.mode === "guided" ? "guided" : false);
       setCalls([]);
       setSteps([]);
       setTimeout(() => {
@@ -1085,6 +1133,10 @@ function App() {
   const hasResponseView = !!recordSlot || Object.keys(data.tasks).length > 0;
   const start = page === "Chat" && !history.length && !busy;
   const tools: Record<string, string> = {
+    case_shortlists: "Recorded shortlists",
+    case_destination: "Saved Grind links",
+    case_decision: "Test plan",
+    case_scope: "Case boundaries",
     ...researchLabels,
     ...Object.fromEntries(data.tools.map((t) => [t.id, t.label])),
   };
@@ -1148,6 +1200,10 @@ function App() {
                     " across Grind, Ocado, Waitrose and Peeko"
                   : "Saved evidence only"}
               </>
+            ) : adaptive === "guided" ? (
+              <>
+                <b>Guided case</b> · Recorded Grind evidence only
+              </>
             ) : adaptive === "objectives" ? (
               <>
                 <b>Research objectives</b> · Up to 4 checks of saved evidence.
@@ -1169,13 +1225,20 @@ function App() {
               </>
             )}
             {route === "offline"
-              ? typeof adaptive !== "boolean"
-                ? " · Local planner"
-                : " · Offline policy"
+              ? adaptive === "guided"
+                ? " · Offline"
+                : typeof adaptive !== "boolean"
+                  ? " · Local planner"
+                  : " · Offline policy"
               : " · Up to 5 model requests"}
           </span>
-          <button disabled={busy} onClick={() => setAdaptive(false)}>
-            Use chat
+          <button
+            disabled={busy}
+            onClick={() =>
+              adaptive === "guided" ? fresh() : setAdaptive(false)
+            }
+          >
+            {adaptive === "guided" ? "New project chat" : "Use chat"}
           </button>
         </div>
       )}
@@ -1187,9 +1250,11 @@ function App() {
         rows={2}
         aria-label="Message"
         placeholder={
-          start
-            ? "Ask about " + data.knowledge.brief.brand + "’s visibility…"
-            : "Ask a follow-up…"
+          adaptive === "guided"
+            ? "Ask about the shortlist, the link or the test…"
+            : start
+              ? "Ask about " + data.knowledge.brief.brand + "’s visibility…"
+              : "Ask a follow-up…"
         }
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
@@ -1263,7 +1328,18 @@ function App() {
             <PanelLeft />
           </button>
         </div>
-        <nav>
+        <nav className="ldNav">
+          {active && (
+            <button
+              className={
+                "row " + (page === "Visibility scan" ? "selected" : "")
+              }
+              onClick={() => go("Visibility scan")}
+            >
+              <ScanEye />
+              Visibility scan
+            </button>
+          )}
           <button disabled={busy} className="row new" onClick={() => fresh()}>
             <SquarePen />
             New chat
@@ -1276,196 +1352,207 @@ function App() {
             <Search />
             Search chats<kbd>⌘ K</kbd>
           </button>
-          <button
-            className={"row " + (page === "Plugins" ? "selected" : "")}
-            onClick={() => go("Plugins")}
-          >
-            <Blocks />
-            Plugins
-          </button>
-          {active && (
+          <details className="ldTools" open={page !== "Visibility scan"}>
+            <summary className="row">
+              <SlidersHorizontal />
+              Analysis tools
+              <ChevronDown />
+            </summary>
             <button
-              className={
-                "row " +
-                (["Product matching", "Digital coverage"].includes(page)
-                  ? "selected"
-                  : "")
-              }
-              onClick={() => go("Digital coverage")}
+              className={"row " + (page === "Plugins" ? "selected" : "")}
+              onClick={() => go("Plugins")}
             >
-              <ScanSearch />
-              Digital coverage
+              <Blocks />
+              Plugins
             </button>
-          )}
-          {active && !!Object.keys(data.tasks).length && (
+            {active && (
+              <button
+                className={
+                  "row " +
+                  (["Product matching", "Digital coverage"].includes(page)
+                    ? "selected"
+                    : "")
+                }
+                onClick={() => go("Digital coverage")}
+              >
+                <ScanSearch />
+                Digital coverage
+              </button>
+            )}
+            {active && !!Object.keys(data.tasks).length && (
+              <button
+                className={
+                  "row " + (page === "Capture queue" ? "selected" : "")
+                }
+                onClick={() =>
+                  showSlot(
+                    Object.keys(data.tasks).find(
+                      (k) =>
+                        !data.entries.some(
+                          (r) => r.slot === k || r.slot === "field:" + k,
+                        ),
+                    ) || "",
+                  )
+                }
+              >
+                <ClipboardList /> AI responses
+              </button>
+            )}
+            {active && data.competition && (
+              <button
+                className={"row " + (page === "Competitors" ? "selected" : "")}
+                onClick={() => {
+                  go("Competitors");
+                  void refreshWorkspace(pid);
+                }}
+              >
+                <Scale />
+                Competitors
+              </button>
+            )}
+            {active && data.merchant && (
+              <button
+                className={
+                  "row " + (page === "Merchant readiness" ? "selected" : "")
+                }
+                onClick={() => {
+                  go("Merchant readiness");
+                  void refreshWorkspace(pid);
+                }}
+              >
+                <Store /> Merchant readiness
+              </button>
+            )}
+            {active && data.protocols && (
+              <button
+                className={
+                  "row " + (page === "Commerce protocols" ? "selected" : "")
+                }
+                onClick={() => {
+                  go("Commerce protocols");
+                  void refreshWorkspace(pid);
+                }}
+              >
+                <Network /> Commerce protocols
+              </button>
+            )}
+            {active && data.experiment && (
+              <button
+                className={
+                  "row " + (page === "Discoverability" ? "selected" : "")
+                }
+                onClick={() => {
+                  go("Discoverability");
+                  void refreshWorkspace(pid);
+                }}
+              >
+                <ListOrdered /> Discoverability
+              </button>
+            )}
+            {active && data.intent && (
+              <button
+                className={
+                  "row " + (page === "Shopper intent" ? "selected" : "")
+                }
+                onClick={() => {
+                  go("Shopper intent");
+                  void refreshWorkspace(pid);
+                }}
+              >
+                <TextSearch /> Shopper intent
+              </button>
+            )}
+            {active && data.decision && (
+              <button
+                className={
+                  "row " + (page === "Campaign decision" ? "selected" : "")
+                }
+                onClick={() => {
+                  chooseDecision(undefined);
+                  go("Campaign decision");
+                  void refreshWorkspace(pid);
+                }}
+              >
+                <ClipboardList /> Campaign decision
+              </button>
+            )}
+            {active && data.interventions && (
+              <button
+                className={
+                  "row " + (page === "Intervention impact" ? "selected" : "")
+                }
+                onClick={() => {
+                  go("Intervention impact");
+                  void refreshWorkspace(pid);
+                }}
+              >
+                <ChartNoAxesCombined /> Intervention impact
+              </button>
+            )}
+            {active && data.simulation && (
+              <button
+                className={
+                  "row " + (page === "Retrieval simulation" ? "selected" : "")
+                }
+                onClick={() => {
+                  go("Retrieval simulation");
+                  void refreshWorkspace(pid);
+                }}
+              >
+                <GitCompare /> Retrieval simulation
+              </button>
+            )}
+            {active && data.validation && (
+              <button
+                className={"row " + (page === "Validation" ? "selected" : "")}
+                onClick={() => {
+                  go("Validation");
+                  void refreshWorkspace(pid);
+                }}
+              >
+                <ListChecks /> Validation
+              </button>
+            )}
+            {active && data.candidates && (
+              <button
+                className={"row " + (page === "Candidates" ? "selected" : "")}
+                onClick={() => {
+                  go("Candidates");
+                  void refreshWorkspace(pid);
+                }}
+              >
+                <ListFilter /> Candidates
+              </button>
+            )}
+            {hasPlan && (
+              <button
+                className={
+                  "row " +
+                  (page === "Evidence" ||
+                  (page === "Capture queue" && !Object.keys(data.tasks).length)
+                    ? "selected"
+                    : "")
+                }
+                onClick={() => go("Evidence")}
+              >
+                <ClipboardList />
+                Evidence
+                <span className="number">
+                  {data.coverage.reviewed}/{data.coverage.planned}
+                </span>
+              </button>
+            )}
             <button
-              className={"row " + (page === "Capture queue" ? "selected" : "")}
-              onClick={() =>
-                showSlot(
-                  Object.keys(data.tasks).find(
-                    (k) =>
-                      !data.entries.some(
-                        (r) => r.slot === k || r.slot === "field:" + k,
-                      ),
-                  ) || "",
-                )
-              }
-            >
-              <ClipboardList /> AI responses
-            </button>
-          )}
-          {active && data.competition && (
-            <button
-              className={"row " + (page === "Competitors" ? "selected" : "")}
+              className={"row " + (page === "Evaluation" ? "selected" : "")}
               onClick={() => {
-                go("Competitors");
-                void refreshWorkspace(pid);
+                setEvalView("project");
+                go("Evaluation");
               }}
             >
-              <Scale />
-              Competitors
+              <FlaskConical />
+              Agent evaluation
             </button>
-          )}
-          {active && data.merchant && (
-            <button
-              className={
-                "row " + (page === "Merchant readiness" ? "selected" : "")
-              }
-              onClick={() => {
-                go("Merchant readiness");
-                void refreshWorkspace(pid);
-              }}
-            >
-              <Store /> Merchant readiness
-            </button>
-          )}
-          {active && data.protocols && (
-            <button
-              className={
-                "row " + (page === "Commerce protocols" ? "selected" : "")
-              }
-              onClick={() => {
-                go("Commerce protocols");
-                void refreshWorkspace(pid);
-              }}
-            >
-              <Network /> Commerce protocols
-            </button>
-          )}
-          {active && data.experiment && (
-            <button
-              className={
-                "row " + (page === "Discoverability" ? "selected" : "")
-              }
-              onClick={() => {
-                go("Discoverability");
-                void refreshWorkspace(pid);
-              }}
-            >
-              <ListOrdered /> Discoverability
-            </button>
-          )}
-          {active && data.intent && (
-            <button
-              className={"row " + (page === "Shopper intent" ? "selected" : "")}
-              onClick={() => {
-                go("Shopper intent");
-                void refreshWorkspace(pid);
-              }}
-            >
-              <TextSearch /> Shopper intent
-            </button>
-          )}
-          {active && data.decision && (
-            <button
-              className={
-                "row " + (page === "Campaign decision" ? "selected" : "")
-              }
-              onClick={() => {
-                chooseDecision(undefined);
-                go("Campaign decision");
-                void refreshWorkspace(pid);
-              }}
-            >
-              <ClipboardList /> Campaign decision
-            </button>
-          )}
-          {active && data.interventions && (
-            <button
-              className={
-                "row " + (page === "Intervention impact" ? "selected" : "")
-              }
-              onClick={() => {
-                go("Intervention impact");
-                void refreshWorkspace(pid);
-              }}
-            >
-              <ChartNoAxesCombined /> Intervention impact
-            </button>
-          )}
-          {active && data.simulation && (
-            <button
-              className={
-                "row " + (page === "Retrieval simulation" ? "selected" : "")
-              }
-              onClick={() => {
-                go("Retrieval simulation");
-                void refreshWorkspace(pid);
-              }}
-            >
-              <GitCompare /> Retrieval simulation
-            </button>
-          )}
-          {active && data.validation && (
-            <button
-              className={"row " + (page === "Validation" ? "selected" : "")}
-              onClick={() => {
-                go("Validation");
-                void refreshWorkspace(pid);
-              }}
-            >
-              <ListChecks /> Validation
-            </button>
-          )}
-          {active && data.candidates && (
-            <button
-              className={"row " + (page === "Candidates" ? "selected" : "")}
-              onClick={() => {
-                go("Candidates");
-                void refreshWorkspace(pid);
-              }}
-            >
-              <ListFilter /> Candidates
-            </button>
-          )}
-          {hasPlan && (
-            <button
-              className={
-                "row " +
-                (page === "Evidence" ||
-                (page === "Capture queue" && !Object.keys(data.tasks).length)
-                  ? "selected"
-                  : "")
-              }
-              onClick={() => go("Evidence")}
-            >
-              <ClipboardList />
-              Evidence
-              <span className="number">
-                {data.coverage.reviewed}/{data.coverage.planned}
-              </span>
-            </button>
-          )}
-          <button
-            className={"row " + (page === "Evaluation" ? "selected" : "")}
-            onClick={() => {
-              setEvalView("project");
-              go("Evaluation");
-            }}
-          >
-            <FlaskConical />
-            Agent evaluation
-          </button>
+          </details>
         </nav>
         <div className="lists">
           <div className="label">
@@ -1524,6 +1611,16 @@ function App() {
                 : page}
           </span>
           <div className="spacer" />
+          {active && page !== "Visibility scan" && (
+            <button
+              aria-label="Return to visibility scan"
+              title="Visibility scan"
+              onClick={() => go("Visibility scan")}
+            >
+              <ScanEye />
+              <span className="wide">Scan</span>
+            </button>
+          )}
           {page !== "Chat" && (
             <button onClick={() => go("Chat")}>
               <ArrowLeft /> Chat
@@ -1798,7 +1895,42 @@ function App() {
               )}
             </div>
           ) : (
-            <div className="measure sheet">
+            <div
+              className={
+                page === "Visibility scan" ? "ldPage" : "measure sheet"
+              }
+            >
+              {page === "Visibility scan" && active && (
+                <Lead
+                  key={pid}
+                  data={data}
+                  location={scan}
+                  busy={busy}
+                  change={(next) => {
+                    if (next.step !== scan.step)
+                      scroll.current?.scrollTo({ top: 0, behavior: "instant" });
+                    setScan(next);
+                  }}
+                  askCase={(text) => fresh(text, "guided")}
+                  capture={showSlot}
+                  resume={(chat) => {
+                    focusCheckpoint.current = true;
+                    void navigate(pid, chat);
+                  }}
+                  open={(target) => {
+                    if (target === "Campaign decision")
+                      chooseDecision(undefined);
+                    go(target);
+                  }}
+                  discuss={(action, shopper) => {
+                    if (busy) return;
+                    if (action === "priorities")
+                      fresh(data.objectives.question, "objectives");
+                    else fresh(requests.orchestrate_campaign);
+                    setBuyer(shopper);
+                  }}
+                />
+              )}
               {page === "Evaluation" && (
                 <Suspense fallback={<p role="status">Loading evaluations…</p>}>
                   <EvaluationHub
@@ -2305,7 +2437,9 @@ function App() {
                   Shopper context
                   <select
                     value={buyer}
-                    disabled={typeof adaptive === "object"}
+                    disabled={
+                      typeof adaptive === "object" || adaptive === "guided"
+                    }
                     onChange={(e) => setBuyer(e.target.value)}
                   >
                     {Object.entries(data.campaign.profiles).map(

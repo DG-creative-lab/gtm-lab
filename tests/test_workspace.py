@@ -4250,6 +4250,7 @@ def test_resume_scoped_saved_checks_and_replay(client, monkeypatch, tmp_path):
     root = post(mode="programme", agenda_id=prior["id"], page_limit=0)
     assert not current()["ready"]
     assert client.get("/api/workspace").json()["recent_research"] == thread
+    assert client.get("/api/workspace?thread=" + thread).json()["recent_research"] == thread
     path = base + str(uuid4())
     body = {
         "text": "Continue",
@@ -4568,3 +4569,83 @@ def test_pending_public_programme_cannot_be_discarded_as_a_resume(client, tmp_pa
             "SELECT result, selection_reads FROM runs WHERE id=?", (operation,)
         ).fetchone()
     assert result is None and reads == 1
+
+
+def test_lead_overview_read_only_per_project_and_shopper(client):
+    before = client.get("/api/workspace").json()
+    path = "/api/projects/grind/lead"
+    assert client.get(path).json()["example"]
+    assert client.get(path + "?case=C").json()["review"]["workflow"]["shopper"] == "Vertuo"
+    assert client.get(path + "?case=foreign").status_code == 422
+    assert client.get("/api/projects/absent/lead").status_code == 404
+    after = client.get("/api/workspace").json()
+    for key in ("chats", "checks", "coverage", "entries", "decision", "merchant"):
+        assert before[key] == after[key]
+    for form in ({"name": "New wave", "template": "grind"}, {"name": "New study", "brief": "Tea."}):
+        pid = client.post("/api/projects", json=form).json()["id"]
+        other = f"/api/projects/{pid}"
+        result = client.get(other + "/lead").json()
+        assert result["project"] == pid and not result["example"]
+        client.post(other + "/visibility", json={"active": False})
+        assert client.get(other + "/lead").status_code == 409
+
+
+def test_guide_chat_keeps_context_separate(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import lead
+
+    thread = new(client)
+    normal = events(send(client, thread, "Read the brief"))[-1]["result"]
+
+    def guide(text, project="grind", chat=thread):
+        return client.post(
+            f"/api/projects/{project}/chats/{chat}/{uuid4()}", json={"text": text, "mode": "guided"}
+        )
+
+    for text, tool in [
+        ("Did the composting preference explain the shortlist?", "case_shortlists"),
+        ("What did the link show?", "case_destination"),
+        ("Should we change the feed?", "case_decision"),
+        ("What was the impact on sales?", "case_scope"),
+    ]:
+        result = events(guide(text))[-1]["result"]
+        assert result["status"] == "complete" and result["plugin"] != normal["plugin"]
+        assert [e["tool"] for e in result["events"]] == [tool]
+        assert result["skills"][0]["id"] == "presentation"
+        assert result.get("context", {}).get("operation") != normal["id"]
+    again = events(send(client, thread, "Read the brief"))[-1]["result"]
+    assert again["context"]["operation"] == normal["id"]
+    assert client.get("/api/workspace").json()["coverage"]["reviewed"] == 0
+    other = client.post(
+        "/api/projects", json={"name": "Different wave", "template": "grind"}
+    ).json()["id"]
+    assert guide("Compare the shortlists", other, new(client, other)).status_code == 409
+    wrong = client.post(
+        f"/api/projects/grind/chats/{thread}/{uuid4()}",
+        json={"text": "Compare shortlists", "mode": "guided", "case": "C"},
+    )
+    assert wrong.status_code == 409
+    monkeypatch.setattr(lead, "CARDS", "changed")
+    assert guide("Compare shortlists").status_code == 409
+    assert events(send(client, thread, "Read the brief"))[-1]["result"]["status"] == "complete"
+
+
+def test_guided_chat_uses_claim_and_recovers_original_operation(client, tmp_path):
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    body = {"text": "What did the links show?", "mode": "guided", "route": "offline"}
+    first = events(client.post(path, json=body))[-1]["result"]
+    assert first["status"] == "complete" and first["events"][0]["tool"] == "case_destination"
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    with store.scoped("grind", thread).claim_turn():
+        assert (
+            "already in progress"
+            in events(client.post(path, json={**body, "retry": True}))[-1]["error"]
+        )
+    changed = events(client.post(path, json={**body, "text": "Other question", "retry": True}))[-1]
+    assert "different input" in changed["error"]
+    resumed = events(client.post(path, json={**body, "retry": True}))[-1]["result"]
+    assert resumed["id"] == operation and resumed["status"] == "complete"
+    assert events(client.post(path, json={**body, "retry": True})) == [{"result": resumed}]
