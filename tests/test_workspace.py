@@ -4805,7 +4805,8 @@ def test_comparison_revalidates_verified_offer_after_catalogue_correction(client
         if answer["slot"] == "UK-01"
     )
     assert product["identity"] == "Listing match"
-    assert any("Current catalogue match: Candidate" in flag for flag in product["flags"])
+    assert product["current_match"]["state"] == "Candidate"
+    assert not product["flags"]
     assert after["comparison"]["total"]["top3"] == 2
     assert after["comparison"]["snapshot"] != snapshot
     assert after["history"][0]["result"]["report"]["comparison"]["snapshot"] == snapshot
@@ -4894,3 +4895,30 @@ def test_mixed_comparison_event_keeps_snapshot_after_later_tool(client, monkeypa
     )
     assert old["snapshot"] == comparison["snapshot"] != after["comparison"]["snapshot"]
     assert saved["report"] == result["report"]
+
+
+def test_comparison_catalogue_improvement_is_not_a_capture_conflict(client, tmp_path):
+    data = client.get("/api/workspace").json()
+    assert (
+        client.post(
+            "/api/projects/grind/responses/review", json=response_fixture(data, "UK-01")
+        ).status_code
+        == 200
+    )
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        slot = store.scoped("grind").slot_key("UK-01")
+        raw = db.execute("SELECT data FROM captures WHERE slot=?", (slot,)).fetchone()[0]
+        captured = json.loads(raw)
+        captured["matches"][0]["result"]["state"] = "Candidate"
+        db.execute("UPDATE captures SET data=? WHERE slot=?", (json.dumps(captured), slot))
+    report = client.get("/api/workspace").json()["comparison"]
+    product = next(
+        answer["products"][0]
+        for block in report["blocks"]
+        for answer in block["answers"]
+        if answer["slot"] == "UK-01"
+    )
+    assert product["identity"] == "Candidate"
+    assert product["current_match"]["state"] == "Listing match"
+    assert not product["flags"]

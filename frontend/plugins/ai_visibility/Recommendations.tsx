@@ -9,6 +9,7 @@ type Product = {
   rank: number | null;
   pick: boolean;
   identity: string;
+  current_match?: { state: string; reason: string };
   target: boolean;
   flags: string[];
   url: string;
@@ -127,6 +128,12 @@ function Products({ row }: { row: Observation }) {
                 <a href={p.url} target="_blank" rel="noreferrer">
                   {new URL(p.url).hostname} ↗
                 </a>
+              )}
+              {p.current_match && (
+                <p>
+                  Catalogue match when compared: {p.current_match.state}.{" "}
+                  {p.current_match.reason}
+                </p>
               )}
               {p.flags.map((flag) => (
                 <p className="recFlag" key={flag}>

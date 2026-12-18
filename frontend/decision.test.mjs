@@ -238,9 +238,11 @@ async function setup(t, initial, withReview = false) {
                   identity: "Listing match",
                   target: true,
                   url: "",
-                  flags: [
-                    "Current catalogue match: Candidate. The listing is a different product.",
-                  ],
+                  current_match: {
+                    state: "Candidate",
+                    reason: "The listing is a different product.",
+                  },
+                  flags: [],
                 },
               ],
             },
@@ -1429,7 +1431,9 @@ test("comparison labels the captured match and shows a changed catalogue finding
   async function check(region) {
     await region.locator("details.recRow > summary").click();
     await region.getByText("At capture: Listing match").waitFor();
-    await region.getByText(/Current catalogue match: Candidate/).waitFor();
+    await region
+      .getByText(/Catalogue match when compared: Candidate/)
+      .waitFor();
   }
   await check(
     page
