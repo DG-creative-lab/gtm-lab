@@ -19,7 +19,7 @@ from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility import collection, feedback, intent, merchant
+from gtm_lab.plugins.ai_visibility import collection, decisions, feedback, intent, merchant
 from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
 from gtm_lab.plugins.ai_visibility.experiments import storefront
@@ -142,6 +142,27 @@ def create_app(harness, *, personal=False):
             return {"id": create_project(store, spec)}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/projects/{project}/decision")
+    def decide(project: str, action: decisions.Action):
+        view = scope(project)
+        # Initialise a legacy project snapshot before taking the write lock.
+        if view.snapshot() is None:
+            setup(view)
+        with view.decision_writer() as append:
+            spec, plugin = setup(view)
+            study = plugin.study
+            if not spec["active"] or not study.merchant:
+                raise Conflict("Select an active UK Grind decaf campaign.")
+            entries = view.captures()
+            plan = decisions.overview(study, entries)
+            try:
+                event = decisions.record(plan, action)
+            except ValueError as exc:
+                raise Conflict(str(exc)) from None
+            append(study.revision, event)
+            study.decisions.append(event)
+            return decisions.overview(study, entries)
 
     @app.post("/api/projects/{project}/merchant")
     def audit(project: str, action: merchant.Action):

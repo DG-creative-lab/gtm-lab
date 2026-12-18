@@ -1,3 +1,4 @@
+import { Decision } from "./plugins/ai_visibility/Decision";
 import { Interventions } from "./plugins/ai_visibility/Interventions";
 import { Candidates } from "./plugins/ai_visibility/Candidates";
 import { Validation } from "./plugins/ai_visibility/Validation";
@@ -83,6 +84,7 @@ type Page =
   | "Digital coverage"
   | "Candidates"
   | "Validation"
+  | "Campaign decision"
   | "Intervention impact"
   | "Retrieval simulation"
   | "Shopper intent"
@@ -340,6 +342,10 @@ function App() {
       new URLSearchParams(window.location.search).get("evaluation") ||
       "project",
   );
+  const [decisionChoice, chooseDecision] = useState<{
+    project: string;
+    option: string;
+  }>();
   const focusRun = useRef("");
   const [data, setData] = useState<Workspace>(),
     [page, setPage] = useState<Page>("Chat"),
@@ -403,6 +409,7 @@ function App() {
     if (page === "Product matching") params.set("products", "1");
     if (page === "Candidates") params.set("candidates", "1");
     if (page === "Validation") params.set("validation", "1");
+    if (page === "Campaign decision") params.set("decision", "1");
     if (page === "Intervention impact") params.set("impact", "1");
     if (page === "Retrieval simulation") params.set("simulation", "1");
     if (page === "Shopper intent") params.set("intent", "1");
@@ -507,6 +514,7 @@ function App() {
         continue;
       if (next) {
         setData(next);
+        setError((current) => (current === workspaceError ? "" : current));
         return next;
       }
       setError(workspaceError);
@@ -540,6 +548,8 @@ function App() {
       let destination: Page = savedResponse ? "Capture queue" : landing;
       if (init) {
         if (params.has("evaluation")) destination = "Evaluation";
+        else if (next.project.active && next.decision && params.has("decision"))
+          destination = "Campaign decision";
         else if (
           next.project.active &&
           next.interventions &&
@@ -1087,6 +1097,20 @@ function App() {
               <TextSearch /> Shopper intent
             </button>
           )}
+          {active && data.decision && (
+            <button
+              className={
+                "row " + (page === "Campaign decision" ? "selected" : "")
+              }
+              onClick={() => {
+                chooseDecision(undefined);
+                go("Campaign decision");
+                void refreshWorkspace(pid);
+              }}
+            >
+              <ClipboardList /> Campaign decision
+            </button>
+          )}
           {active && data.interventions && (
             <button
               className={
@@ -1473,12 +1497,38 @@ function App() {
                   ask={() => fresh(requests.validate_simulation)}
                 />
               )}
+              {page === "Campaign decision" && active && data.decision && (
+                <Decision
+                  key={pid + data.decision.revision}
+                  data={data.decision}
+                  initial={
+                    decisionChoice?.project === pid
+                      ? decisionChoice.option
+                      : undefined
+                  }
+                  refresh={async (saved) => {
+                    if (saved && workspaceView.current.project === pid)
+                      chooseDecision(undefined);
+                    return (await refreshWorkspace(pid))?.decision;
+                  }}
+                  ask={() => fresh(requests.review_campaign_decision)}
+                  compare={() => go("Intervention impact")}
+                />
+              )}
               {page === "Intervention impact" &&
                 active &&
                 data.interventions && (
                   <Interventions
                     key={pid}
                     data={data.interventions}
+                    decide={
+                      data.decision?.status === "Draft"
+                        ? (option) => {
+                            chooseDecision({ project: pid, option });
+                            go("Campaign decision");
+                          }
+                        : undefined
+                    }
                     ask={() => fresh(requests.simulate_interventions)}
                   />
                 )}

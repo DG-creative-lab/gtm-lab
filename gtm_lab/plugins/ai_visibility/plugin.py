@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 
+from . import decisions
 from .candidate_coverage import overview as candidates_overview
 from .catalogue import INSTRUCTIONS, MANIFEST, SKILLS
 from .collection import tasks
@@ -36,6 +37,7 @@ class Visibility:
                 study.revision
                 + study.board.stamp
                 + revision(study.merchant)
+                + decisions.digest(study.decisions)
                 + self.instructions
                 + MANIFEST.model_dump_json()
             ).encode()
@@ -59,10 +61,12 @@ class Visibility:
         board = workspace_board(self.study, entries, self.study.board)
         comparison = intelligence(self.study, entries, board["feedback"])
         evidence = intent_overview(self.study)
+        impact = intervention_overview(self.study, evidence)
         return {
             "candidates": candidates_overview(self.study, entries),
             "validation": validation_overview(self.study, entries),
-            "interventions": intervention_overview(self.study, evidence),
+            "interventions": impact,
+            "decision": decisions.overview(self.study, entries, comparison, impact),
             "simulation": retrieval_overview(self.study, entries, evidence),
             "intent": evidence,
             "experiment": experiment_overview(

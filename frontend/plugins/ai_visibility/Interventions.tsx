@@ -82,10 +82,12 @@ function save(data: Data, option: Option, view: string) {
 }
 
 export function Interventions({
+  decide,
   data,
   ask,
 }: {
   data: Impact;
+  decide?: (option: string) => void;
   ask: () => void;
 }) {
   const [view, setView] = useState("all");
@@ -227,6 +229,14 @@ export function Interventions({
           </p>
         )}
       </div>
+      {decide &&
+        order.all.includes(chosen.id) &&
+        chosen.changes.includes("url") &&
+        !chosen.changes.includes("fallback") && (
+          <button onClick={() => decide(chosen.id)}>
+            Review staging brief <ArrowUpRight />
+          </button>
+        )}
       <h3>Where does the change help?</h3>
       <div className="ciTable">
         <table>

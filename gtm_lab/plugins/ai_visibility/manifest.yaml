@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 20
+version: 21
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -72,6 +72,9 @@ skills:
   - id: competitive_analysis
     label: Competitive analysis
     description: Eligible competitors and price comparisons.
+  - id: campaign_decisions
+    label: Campaign decision and execution
+    description: Review a project staging brief, decision status, safeguards, evidence and operator-reported follow-up. Approval belongs to the operator.
   - id: intervention_design
     label: Intervention design
     description: Compare interventions under paired assumptions, check wrong-blend risk, and design a staged retest.
@@ -146,6 +149,10 @@ tools:
     label: Inspect commerce protocols
     description: Read the dated Grind UCP profile and four GB catalogue checks. Compare search, default product, blend selection and exact variant lookup against the website. Distinguish platform attribution.
     skill: commerce_protocols
+  - id: review_campaign_decision
+    label: Review campaign decision
+    description: Read the current UK Grind staging proposal, human decision status, execution steps and paired outcomes. Cannot approve, run or publish anything.
+    skill: campaign_decisions
   - id: simulate_interventions
     label: Compare intervention impact
     description: Compare UK Grind catalogue retrieval, product matching and landing changes in paired synthetic conditions. Prioritise staging tests by benefit, risk and effort.

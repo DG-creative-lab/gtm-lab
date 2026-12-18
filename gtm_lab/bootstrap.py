@@ -21,6 +21,8 @@ def load_plugin(view):
         Study(
             campaign,
             previous,
+            project=view.project,
+            decisions=view.decision_history(campaign.revision),
             discovery=view.discovery_snapshot(campaign.revision),
             merchant=view.merchant_snapshot(campaign.revision),
         )

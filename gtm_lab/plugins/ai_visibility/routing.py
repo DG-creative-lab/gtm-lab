@@ -9,7 +9,13 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
-    if (
+    if re.search(
+        r"\bcampaign decisions?\b|\bstaging (?:plan|brief|approval|status|results?|outcome|test)\b|"
+        r"\b(?:approval|decision) status\b",
+        q,
+    ):
+        path = ["review_campaign_decision"]
+    elif (
         compare
         and re.search(r"\bhypothes[ie]s\b", q)
         and re.search(
