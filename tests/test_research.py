@@ -201,3 +201,17 @@ def test_tampered_evidence_is_rejected(field):
     else:
         d["autonomy"]["plans"][-1]["evidence"] = ["shared_page", "decaf_page"]
     assert not all(score(d).values())
+
+
+def test_item_pack_normalisation_does_not_change_shared_default():
+    from gtm_lab.plugins.ai_visibility.collection import single_original_tenpack
+
+    brief = {"item": "10 decaf eco pods", "audience": "UK Original owners"}
+    assert not single_original_tenpack(brief)
+    assert single_original_tenpack(
+        brief, pack_item=research.normalise_product_quantity(brief["item"])
+    )
+    brief["item"] = "10 Nespresso Vertuo decaf pods"
+    assert not single_original_tenpack(
+        brief, pack_item=research.normalise_product_quantity(brief["item"])
+    )

@@ -65,28 +65,33 @@ A resolved comparison needs shared_page and decaf_page. An optional repeat_share
 Never treat shared and variant URLs as independent sellers, or HTML as the rendered selection."""
 
 
+# Keep product descriptors bounded and stop at clause and shopper words, so a
+# count of people is not interpreted as a product quantity.
+PRODUCT_MODIFIER = (
+    r"(?!(?:and|or|but|for|with|without|rather|than|instead|of|not|"
+    r"people|person|shoppers?|customers?|buyers?|users?|want|wants|need|needs|"
+    r"buy|buys|buying|compare|comparing|find|seeking|is|are|the|a|an)\b)"
+    r"[^\W\d_]+(?:[-‐‑][^\W\d_]+)*"
+)
+
+
+def normalise_product_quantity(value):
+    return re.sub(
+        rf"\b(\d+|ten|twenty|thirty)((?:[ -]+{PRODUCT_MODIFIER}){{1,6}})[ -]+(?=pods?\b|capsules?\b|packs?\b|boxes?\b)",
+        r"\1 ",
+        value,
+    )
+
+
 def shopper_product_conflict(text):
     """Check explicit shopper requirements, ignoring named comparison alternatives."""
     from .merchant_pages import pack_evidence
     from .retail.offer_terms import decaf_conflict
 
-    # Permit short product descriptions while stopping at clause and shopper
-    # words, so a count of people is not treated as a product quantity.
-    modifier = (
-        r"(?!(?:and|or|but|for|with|without|rather|than|instead|of|not|"
-        r"people|person|shoppers?|customers?|buyers?|users?|want|wants|need|needs|"
-        r"buy|buys|buying|compare|comparing|find|seeking|is|are|the|a|an)\b)"
-        r"[^\W\d_]+(?:[-‐‑][^\W\d_]+)*"
-    )
+    modifier = PRODUCT_MODIFIER
 
     def pack_details(value):
-        # Keep a bounded set of product descriptors from separating a quantity
-        # from its unit. Preserve the original text for caffeine checks.
-        value = re.sub(
-            rf"\b(\d+|ten|twenty|thirty)((?:[ -]+{modifier}){{1,6}})[ -]+(?=pods?\b|capsules?\b|packs?\b|boxes?\b)",
-            r"\1 ",
-            value,
-        )
+        value = normalise_product_quantity(value)
         value = re.sub(r"\bdecaf(?:feinated)?[ -]+", "", value)
         value = re.sub(r"\bbox of (?=(?:ten|10)\b)", "pack of ", value)
         value = re.sub(
@@ -157,7 +162,7 @@ def eligible(study):
     item = brief.get("item", "").casefold()
     return bool(
         study.merchant
-        and single_original_tenpack(brief)
+        and single_original_tenpack(brief, pack_item=normalise_product_quantity(item))
         and not dark_requested(brief)
         and not decaf_conflict(item, "")
         and not any(
