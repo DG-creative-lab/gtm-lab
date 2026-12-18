@@ -218,3 +218,87 @@ def test_authority_is_only_operator_side(tmp_path):
     s.project = "changed"
     assert check("stale")["report"]["stage"] == "Review again"
     assert s.decisions == saved
+
+
+@pytest.mark.parametrize("coverage", [False, True])
+def test_operator_handoff_requires_coverage_and_keeps_its_evidence(tmp_path, coverage):
+    plugin = default_plugin()
+    study = plugin.study
+    evidence = json.loads(intent.REFERENCE.read_text())
+    for row in evidence["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    study.merchant["intent"] = evidence
+    draft = decisions.overview(study, [])
+    study.decisions.append(
+        decisions.record(
+            draft,
+            decisions.Approve(
+                action="approve",
+                revision=draft["revision"],
+                option="url+priority",
+                reviewer="Reviewer",
+                owner="Shop",
+                reason="Fixture",
+                scope="staging",
+            ),
+        )
+    )
+    db = SQLiteStore(tmp_path / "coverage.db", seed=ProjectSeed("sample", "Study", "brief"))
+    store = db.scoped("sample", db.create_chat("test"))
+    rows = []
+    if not coverage:
+        from gtm_lab.plugins.ai_visibility.domain.observation import Capture
+
+        slot = "UK-06"
+        rows.append(
+            study.review(
+                Capture.model_validate(
+                    {
+                        "slot": slot,
+                        "prompt": study.plan[slot]["prompt"],
+                        "observed_at": "2026-01-12T09:00:00Z",
+                        "setup": "Synthetic",
+                        "text": "Incompatible recommendation",
+                        "review": {
+                            "label": "incompatible",
+                            "note": "Wrong fit",
+                            "source": "https://example.org/spec",
+                        },
+                    }
+                )
+            )
+        )
+    mission = CampaignMission(plugin, Question(text="Review campaign", case="B"), rows)
+    moves = [read("review_campaign_decision")]
+    if coverage:
+        moves.append(read("inspect_coverage"))
+    moves.append(finish("operator", "review_campaign_decision"))
+    result = asyncio.run(execute(mission, store, "operation", scripted([], *moves)))
+    if coverage:
+        assert result["status"] == "complete" and result["report"]["stage"] == "Approved"
+        assert "inspect_coverage" in result["autonomy"]["plans"][-1]["evidence"]
+    else:
+        assert result["status"] == "incomplete" and "report" not in result
+        assert "coverage" in result["message"] and "open the current decision" in result["message"]
+        assert result["events"][0]["result"]["stage"] == "Review again"
+    assert len(result["events"]) <= 4 and len(result["calls"]) <= 5
+
+
+def test_coverage_requirement_does_not_exceed_the_read_budget(tmp_path):
+    plugin = default_plugin()
+    db = SQLiteStore(tmp_path / "budget.db", seed=ProjectSeed("sample", "Study", "brief"))
+    store = db.scoped("sample", db.create_chat("test"))
+    mission = CampaignMission(plugin, Question(text="Review campaign", case="B"), [])
+    moves = [
+        read(name)
+        for name in (
+            "review_campaign_decision",
+            "verify_coverage",
+            "inspect_responses",
+            "inspect_merchant_readiness",
+        )
+    ]
+    moves.append(finish("operator", "review_campaign_decision"))
+    result = asyncio.run(execute(mission, store, "budget", scripted([], *moves)))
+    assert result["status"] == "incomplete" and "coverage" in result["message"]
+    assert len(result["events"]) == 4 and len(result["calls"]) == 5

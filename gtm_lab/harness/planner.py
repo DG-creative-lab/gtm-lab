@@ -130,6 +130,16 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
                     or observations.get("test_copy", {}).get("risk")
                 ):
                     move = Move(remaining=[], decision="hold", evidence=list(observations))
+                if not move.remaining and move.decision == "operator":
+                    if "inspect_coverage" not in observations:
+                        raise Rejected(
+                            "Check reviewed shopper coverage before a staging handoff. "
+                            "You can still open the current decision."
+                        )
+                    if "inspect_coverage" not in move.evidence:
+                        move = move.model_copy(
+                            update={"evidence": [*move.evidence, "inspect_coverage"]}
+                        )
                 changed = bool(plans and plans[-1]["remaining"][1:] != move.remaining)
                 plans.append({**move.model_dump(), "changed": changed})
                 if emit and move.remaining:

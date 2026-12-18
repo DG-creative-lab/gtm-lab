@@ -36,7 +36,7 @@ For a listing change, check the proposed copy against the supplied evidence befo
 Never infer a platform effect from an annotated fit comparison."""
 STAGING = """For an available storefront investigation you may instead choose review — cite inspect_coverage,
 propose_hypotheses and review_campaign_decision. Require a shared supported task for an existing draft.
-Use operator for an existing non-draft decision, citing review_campaign_decision.
+Use operator for an existing non-draft decision, citing inspect_coverage and review_campaign_decision.
 Keep landing tests separate from retailer copy, even when they concern the same product."""
 
 
@@ -210,7 +210,7 @@ class CampaignMission:
                 if code == "hold"
                 else None
             )
-        if code == "operator" and staging:
+        if code == "operator" and staging and stats:
             return report("Staging · " + decision["stage"], decision["next_action"], **staging)
         if code == "research" and source and not source["sources"] and not source["documents"]:
             return report(

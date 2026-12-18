@@ -43,6 +43,9 @@ export function AutonomousTrace({
   const final = data.plans.at(-1);
   const list = (ids: string[]) => ids.map((id) => tools[id] || id).join(" → ");
   const changes = data.plans.filter((p) => p.changed).length;
+  const checkedStage = events.find(
+    (event) => event.tool === "review_campaign_decision",
+  )?.result.stage;
   return (
     <section className="campaignPath" aria-label="Autonomous campaign">
       <div className="evalMeta">
@@ -150,6 +153,12 @@ export function AutonomousTrace({
           );
         })}
       </ol>
+      {!report && checkedStage && decision && (
+        <div className="handoff">
+          <p>Staging status at review · {checkedStage}</p>
+          <button onClick={decision}>Open current decision →</button>
+        </div>
+      )}
       {report && (
         <div className="handoff">
           <strong>

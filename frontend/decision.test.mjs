@@ -86,7 +86,11 @@ async function setup(t, initial, withReview = false) {
       },
     ];
   }
-  if (withReview === "autonomous" || withReview === "autonomous-legacy") {
+  if (
+    ["autonomous", "autonomous-legacy", "autonomous-incomplete"].includes(
+      withReview,
+    )
+  ) {
     const run = workspace.history[0];
     const leading = {
       title: "Check destination",
@@ -127,6 +131,31 @@ async function setup(t, initial, withReview = false) {
       {
         tool: "propose_hypotheses",
         result: { title: "Hypothesis", answer: "Evidence", leading },
+      },
+    ];
+  }
+  if (withReview === "autonomous-incomplete") {
+    const run = workspace.history[0].result;
+    run.status = "incomplete";
+    run.message =
+      "Check reviewed shopper coverage before a staging handoff. You can still open the current decision.";
+    delete run.report;
+    run.autonomy.plans = [
+      {
+        remaining: ["review_campaign_decision"],
+        changed: false,
+        decision: "continue",
+        evidence: [],
+      },
+    ];
+    run.events = [
+      {
+        tool: "review_campaign_decision",
+        result: {
+          title: "Decision",
+          answer: "Staging needs review",
+          stage: "Review again",
+        },
       },
     ];
   }
@@ -288,6 +317,15 @@ test("old autonomous trace without record slots offers no incorrect link", async
       .count(),
     0,
   );
+  await page.getByRole("button", { name: "Open current decision" }).click();
+  await page.getByRole("status").filter({ hasText: "Draft" }).waitFor();
+});
+
+test("an incomplete autonomous handoff still opens the current staging decision", async (t) => {
+  const { page } = await setup(t, "draft", "autonomous-incomplete");
+  await page
+    .getByText(/Check reviewed shopper coverage before a staging handoff/)
+    .waitFor();
   await page.getByRole("button", { name: "Open current decision" }).click();
   await page.getByRole("status").filter({ hasText: "Draft" }).waitFor();
 });
