@@ -3172,6 +3172,16 @@ def test_intervention_tool_is_read_only(client, monkeypatch):
     [
         ("Decaf pods under £5 for a Nespresso Vertuo machine", "UK Vertuo owners", False),
         (
+            "One Dark decaf ten-pack, under £6 before delivery, no subscription",
+            "UK Original owners",
+            False,
+        ),
+        (
+            "One House decaf ten-pack, under £6 before delivery, no subscription",
+            "UK Original owners",
+            True,
+        ),
+        (
             "One decaf ten-pack, under £6 before delivery, no subscription",
             "UK Original owners",
             True,

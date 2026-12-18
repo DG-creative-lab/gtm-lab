@@ -1,6 +1,7 @@
 """Paired counterfactuals for the UK Grind trial pack. No network or project writes."""
 
 import json
+import re
 from collections import Counter
 from functools import lru_cache
 from itertools import combinations, product
@@ -63,6 +64,23 @@ LIMITS = (
     "Synthetic combinations count equally. They are not shopper frequencies or estimates of AI ranking, sales or checkout. "
     "Only Grind has a catalogue cutoff. The panel was assembled after the original answers. Purchase terms need independent confirmation."
 )
+
+DARK_VARIANT = (
+    r"(?:dark(?:[ -]+blend)?[ -]+decaf(?:feinated)?|decaf(?:feinated)?[ -]+dark(?:[ -]+blend)?)"
+)
+DARK_EXCLUSION = re.compile(
+    rf"\b(?:not|without|excluding|exclude|except(?: for)?)\s+(?:the\s+)?{DARK_VARIANT}\b",
+    re.IGNORECASE,
+)
+
+
+def dark_requested(brief):
+    # Guardrails can name a negative control; only inspect the requested scope.
+    for field in ("item", "goal", "audience", "question"):
+        text = DARK_EXCLUSION.sub("", brief.get(field, ""))
+        if re.search(rf"\b{DARK_VARIANT}\b", text, re.IGNORECASE):
+            return True
+    return False
 
 
 @lru_cache(maxsize=4)
@@ -294,6 +312,11 @@ def simulate(inputs, panel, model):
 def overview(study, evidence=None):
     if not study.merchant or not supported(study.data.brief):
         return None
+    if dark_requested(study.data.brief):
+        return {
+            "origin": "simulation",
+            "error": "Comparison withheld. This fixed simulation targets House Decaf, while the campaign names Dark Decaf.",
+        }
     if not collection.validation_eligible(study, ["ChatGPT Search"]):
         return {
             "origin": "simulation",

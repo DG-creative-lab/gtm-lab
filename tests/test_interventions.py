@@ -140,6 +140,11 @@ def test_requires_matching_storefront(study, monkeypatch):
         ("item", "Decaf 20 pods under £6 before delivery, no subscription"),
         ("audience", "UK shoppers with a Nespresso Vertuo machine"),
         ("question", "I use a Nespresso Vertuo machine. Which decaf pods can I buy?"),
+        ("item", "One Dark decaf ten-pack, under £6 before delivery, no subscription"),
+        ("item", "One Dark Blend Decaf ten-pack, under £6 before delivery, no subscription"),
+        ("audience", "UK shoppers seeking Dark Decaf"),
+        ("goal", "Measure visibility for Dark Decaf"),
+        ("question", "Where can I buy Grind Dark Decaf pods?"),
     ],
 )
 def test_incompatible_campaign_does_not_rank(study, field, value):
@@ -151,6 +156,19 @@ def test_incompatible_campaign_does_not_rank(study, field, value):
 def test_compatible_original_and_excluded_vertuo_remain_supported(study):
     study.data.brief["audience"] = "UK shoppers with Nespresso Original machines (not Vertuo)"
     study.data.brief["question"] = "I use Nespresso Original. Which decaf pods should I buy?"
+    assert impact.overview(study)["order"]["all"]
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        "One decaf ten-pack, under £6 before delivery, no subscription",
+        "One House Decaf ten-pack, under £6 before delivery, no subscription",
+        "One House Decaf ten-pack, under £6 before delivery, no subscription (not Dark Decaf)",
+    ],
+)
+def test_general_and_house_decaf_remain_supported(study, item):
+    study.data.brief["item"] = item
     assert impact.overview(study)["order"]["all"]
 
 
