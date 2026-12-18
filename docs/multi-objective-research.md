@@ -46,3 +46,32 @@ The [scorer](../evaluations/programme_score.py) verifies the digest of the [firs
 .venv/bin/python -m evaluations.programme_score
 .venv/bin/pytest -q tests/test_programme.py tests/test_workspace.py -k programme
 ```
+
+## Resume a saved investigation
+
+Open **Return to saved research** on the project start screen or reopen a research chat. The latest combined investigation in that chat has a checkpoint. Opening it compares current records locally and makes no model or public page requests. **Resume research** prepares a draft only when work is available. Review the selected model and send. Each continuation allows up to four saved checks and up to five requests on a connected route. Earlier page permissions never carry forward.
+
+The [resumption policy](../gtm_lab/plugins/ai_visibility/resumption.py) rebuilds the questions and prerequisites. A new gap, a cleared prerequisite, deferred work or a change to a question's supporting records can make it ready. The host offers only these checks. A new incompatible endorsement takes priority across shoppers. A removed gap is marked as no longer flagged. It does not prove a real-world issue was fixed.
+
+Earlier findings link to the run that produced them. They remain historical even when their local inputs are unchanged. A blocked page stays unresolved. To repeat a public comparison with fresh permission, start from a current research plan. The operator still reviews captures, resolves identity conflicts and approves changes.
+
+### Recovery boundaries
+
+- The [SQLite adapter](../gtm_lab/adapters/sqlite.py) stores versioned per-question digests in the existing run result. The continuation references the previous operation and the evidence snapshot. A write transaction checks the latest investigation in the same project and chat, including revision feedback on its ancestors.
+- A changed campaign requires new priorities. A pre-checkpoint report can resume only if its full snapshot still matches. A stale draft, wrong shopper or superseded parent cannot start a new continuation.
+- A handled interruption saves observed checks for human review and leaves unattempted work available. A process loss before the final database write can leave a pending operation. For a local-only resume, the checkpoint can restore the original retry draft or discard the unfinished operation while retaining its history. A stale retry may require discarding it and preparing a new continuation. Public-read operations are not discardable through this control. There is no background worker or automatic repeat of an uncertain request.
+- The app evaluates changes on workspace load and again when sending. Changes during a turn appear on the next refresh. Reopening an unchanged report starts no new work.
+
+### Restart trial · 18 December 2026
+
+[View the replay](http://127.0.0.1:8774/?evaluation=resume) · [Protocol](../evaluations/resume_protocol.md) · [Saved run](../evaluations/resume_run.json)
+
+Commit `83130f6` froze the test. The runner reconstructed a checkpoint from the sealed Grind investigation in a temporary SQLite database. It reopened the database, added a synthetic export containing the shared URL and ran one connected turn. The agent used three model requests and two saved checks. It examined the deferred shopper baseline and the changed feed, preserved Ocado's unknown identity and the earlier HTML comparison, then cited only the two new checks. A second reopen had no checks ready. The five criteria passed on this one constrained case. The synthetic discrepancy says nothing about Grind's actual export.
+
+Reproduce with the local planner and replay the recorded model run without any external traffic.
+
+```sh
+.venv/bin/python -m evaluations.resume_trial
+.venv/bin/python -m evaluations.resume_score
+.venv/bin/pytest -q tests/test_resumption.py tests/test_workspace.py -k resum
+```

@@ -35,6 +35,7 @@ export const researchLabels: Record<string, string> = {
 };
 export type Autonomy = {
   mode?: string;
+  scope?: { parent?: string };
   snapshot: string;
   plans: Plan[];
   budget: number;
@@ -83,15 +84,17 @@ export function AutonomousTrace({
     <section className="campaignPath" aria-label="Autonomous campaign">
       <div className="evalMeta">
         <span>
-          {data.mode === "programme"
-            ? "COMBINED RESEARCH"
-            : data.mode === "objectives"
-              ? "RESEARCH OBJECTIVES"
-              : data.mode === "selection"
-                ? "RETAIL SOURCE SELECTION"
-                : data.mode === "research"
-                  ? "PUBLIC PRODUCT RESEARCH"
-                  : "AUTONOMOUS CAMPAIGN"}
+          {data.mode === "resume"
+            ? "RESUMED RESEARCH"
+            : data.mode === "programme"
+              ? "COMBINED RESEARCH"
+              : data.mode === "objectives"
+                ? "RESEARCH OBJECTIVES"
+                : data.mode === "selection"
+                  ? "RETAIL SOURCE SELECTION"
+                  : data.mode === "research"
+                    ? "PUBLIC PRODUCT RESEARCH"
+                    : "AUTONOMOUS CAMPAIGN"}
         </span>
         <span>
           {events.length} of {data.budget} checks · {changes} plan{" "}

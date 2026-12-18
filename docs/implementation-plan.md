@@ -2,7 +2,51 @@
 
 15 December 2026 · Independent interview prototype · UK pilot for Grind
 
-## Shared application and Terra update · 16 December 2026
+## Delivery checkpoint · 18 December 2026
+
+**The next milestone is a decision the Grind lead can explain in five minutes.** The research workflow runs locally through investigation, simulation, decision review and [resumption](multi-objective-research.md#resume-a-saved-investigation). The submission still needs a commercial story and a short, repeatable path through the evidence. An independently playable hosted demo is a separate delivery goal.
+
+### What the service offers
+
+For a UK ecommerce lead, the AI Visibility Scan follows a shopper from a question to a shortlist to a buying destination. It identifies where a suitable product drops out or a recommendation leads to the wrong variant. The client receives the observations, a competing explanation, one prioritised action with an owner and a matched retest. A justified decision to wait is a valid outcome.
+
+The Grind example starts with UK decaf eco pods. A retailer copy change was one possible intervention. A more immediate question emerged when a House Decaf recommendation led to a shared product page. The saved HTML points to regular House there and to House Decaf on the variant URL. Ask the ecommerce lead to check the visible selection in clean and returning sessions and obtain the actual export before recommending a link change. The restart exercise uses a synthetic export.
+
+### What the prototype can demonstrate
+
+| Capability | Current evidence | Remaining boundary |
+| --- | --- | --- |
+| Brief to research plan | [Guided setup](onboarding.md), shopper selection, platform scope, ranked questions, shared checks and checkpoints | General project support covers saved evidence. Public orchestration is specialised to the Grind UK ten-pack. |
+| Discovery to product match | [Coverage discovery](digital-coverage.md), [product identity](product-identity.md), competitor and merchant comparisons | Ocado blocked the recorded request. Its product identity remains open. |
+| Shopper response to explanation | [Reviewed response workflow](response-collection.md), separate exploratory and validation samples, linked product evidence | The local demo at this checkpoint had two exploratory answers and six validation records. The planned study had 0 of 24 reviewed slots. Keep these populations separate. |
+| Hypothesis to decision | [Controlled experiments](controlled-experiments.md), [staging decision](campaign-decisions.md) and a retest plan | No client change, confirmed feed fault or measured visibility lift. The [forecast](simulation-validation.md) matched 4 of 12 held-out positions. Treat simulation as a way to design a test. |
+| Return to an investigation | [Restart replay](http://127.0.0.1:8774/?evaluation=resume) and evidence-linked history | The operator starts a continuation. There is no background collection or automatic paid retry. |
+
+### Remaining work for the take-home
+
+| Order | Deliverable | Acceptance check |
+| --- | --- | --- |
+| 1 | One guided Grind case in the demo | From a clean start, open a redacted shopper observation, follow the exact recommended destination, inspect the Decaf comparison and identify what is unknown. Show a wrong-machine control or explicitly labelled example. A fresh checkout needs a portable, reviewed example because private SQLite captures stay local. |
+| 2 | One decision for a commercial reader | Show the finding, a rival explanation, evidence against it, the smallest next check, owner, stop rule and retest together. Link back to the answer and page observations. A lead can challenge the conclusion without opening engineering evaluations. |
+| 3 | Five-page commercial presentation and five-minute walkthrough | Rehearse from a clean session with no key or external requests. Have a colleague explain the decision and its limits without help. Keep a local replay as backup. |
+
+**Suggested five pages.** 1. The ecommerce decision and buyer. 2. Why follow the journey from question to offer, including the limits of a mention score. 3. One Grind answer and the destination evidence. 4. Options considered, including a retailer rewrite, a variant-link test and waiting for better evidence. 5. What the client receives, who acts and how success and harm are measured.
+
+**Walkthrough.** Spend 30 seconds on the brief, 60 on one real answer, 60 tracing its product link, 60 challenging the explanation with a control, 60 on the action and retest and 30 on what the lead can inspect next. Keep the agent trace available for questions.
+
+### Additional work for an independently playable pilot
+
+1. **Integrate the reviewed build.** The reviewed main line through PR 16 includes storefront simulation plus separate CI, smoke and interrupted-request safeguards. The development sequence after storefront covers intervention impact, decisions, campaign orchestration, autonomous campaign planning, autonomous research, source selection, objectives, combined research and resumption. Review these in dependency order on top of the integrated base. Preserve main's review fixes. Run the merged build, workspace smoke and resume tests before deployment.
+2. **Prepare a private visitor experience.** Bundle only approved redacted evidence, label simulations and remove personal credentials. Provide isolated visitor state and reset, then check that a second visitor cannot access the first visitor's history. Start with local-policy chat and a replay. A live model needs separate usage and spending controls.
+3. **Deploy and test the handoff.** Verify access and revocation, refresh and recovery, narrow-screen use and the fallback when sources are offline. Give the link to a reviewer for an unaided run. The current loopback service is single-owner.
+
+**Beyond the pilot.** Expand controlled collection across surfaces, validate repeated measurements and test interventions in an authorised environment. Add client tenancy, operational budgets, retention, additional brand connectors and further plugins as service requirements emerge. None is needed to demonstrate the single case.
+
+## Original plan and design history
+
+The sections below record the initial scope and sequencing. Use the checkpoint above for delivery status and the [architecture map](architecture.md) for current implementation details.
+
+### Shared application and Terra update · 16 December 2026
 
 The shared package is `gtm_lab`. The [campaign loader](../gtm_lab/campaigns/snapshots.py) resolves the project snapshot for every study. [Onboarding](onboarding.md) supplies project data. The same plugin, skills and tools run for every client. Existing template identifiers are retained for opening earlier work.
 
@@ -26,7 +70,7 @@ Should Grind ask its retail partner to put machine compatibility in the short de
 
 The short text is an excerpt. The edit is hypothetical. Source visibility does not reveal what an assistant retrieved internally. Verify the exact retail SKU against the manufacturer before asking for a change. No checkout, paid placements, publishing or contact with the retailer is in scope.
 
-## Delivery sequence
+## Initial delivery sequence · historical
 
 | Priority | Work | Acceptance condition | State |
 |---|---|---|---|
@@ -38,7 +82,7 @@ The short text is an excerpt. The edit is hypothetical. Source visibility does n
 | 5 | Produce a client decision and repeatable demonstration | A reviewer can replay the evidence, see limitations and name the next action in five minutes | Planned |
 | 6 | Funded model access and private deployment | Separate accounts, bounded spending, reproducible runs and recoverable data | Deferred |
 
-**Take-home cut.** Spend the next hour on one matched Original and Vertuo question per surface (four answers) and a second review of the exact product sources. Allow a further hour for the evidence view and a rehearsal. Fill the remaining 20 slots only as time permits. Leave gaps visible. Defer the hosted service and broad provider coverage until the decision can be demonstrated locally.
+**Original take-home cut.** Spend the next hour on one matched Original and Vertuo question per surface (four answers) and a second review of the exact product sources. Allow a further hour for the evidence view and a rehearsal. Fill the remaining 20 slots only as time permits. Leave gaps visible. Defer the hosted service and broad provider coverage until the decision can be demonstrated locally.
 
 ## Components and boundaries
 

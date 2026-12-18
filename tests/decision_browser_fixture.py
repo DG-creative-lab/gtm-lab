@@ -10,9 +10,11 @@ from fastapi.testclient import TestClient
 from evaluations.objectives_trial import fixture as objective_fixture
 from gtm_lab.adapters.models import offline
 from gtm_lab.adapters.sqlite import SQLiteStore
-from gtm_lab.bootstrap import default_plugin
+from gtm_lab.bootstrap import default_plugin, load_plugin
 from gtm_lab.harness import Harness
-from gtm_lab.plugins.ai_visibility import intent
+from gtm_lab.harness.planner import planning_request
+from gtm_lab.harness.ports import Question
+from gtm_lab.plugins.ai_visibility import intent, programme, resumption
 from gtm_lab.server import create_app
 from gtm_lab.workspace.settings import SEED
 
@@ -164,6 +166,97 @@ def main():
                     "/api/workspace", params={"project": project, "thread": chat}
                 ).json()
 
+            created = client.post(
+                "/api/projects", json={"name": "Resume fixture", "template": "grind"}
+            )
+            project = created.json()["id"]
+            chat = client.post(
+                f"/api/projects/{project}/chats", json={"title": "Resume research"}
+            ).json()["id"]
+            snapshot = client.get(
+                "/api/workspace", params={"project": project, "thread": chat}
+            ).json()
+            agenda_id = str(uuid4())
+            assert (
+                client.post(
+                    f"/api/projects/{project}/chats/{chat}/{agenda_id}",
+                    json={"mode": "objectives", "text": snapshot["objectives"]["question"]},
+                ).status_code
+                == 200
+            )
+            response = client.post(
+                f"/api/projects/{project}/chats/{chat}/{uuid4()}",
+                json={
+                    "mode": "programme",
+                    "agenda_id": agenda_id,
+                    "page_limit": 0,
+                    "text": snapshot["objectives"]["programme"],
+                },
+            )
+            assert json.loads(response.text.splitlines()[-1])["result"]["status"] == "complete"
+            capture = {
+                "slot": "UK-01",
+                "prompt": snapshot["plan"]["UK-01"]["prompt"],
+                "text": "Sample",
+                "setup": "offline",
+                "observed_at": "2026-01-10T00:00:00Z",
+                "review": {"label": "unknown", "note": "fixture"},
+            }
+            assert (
+                client.post("/api/review", params={"project": project}, json=capture).status_code
+                == 200
+            )
+            resume_workspace = client.get(
+                "/api/workspace", params={"project": project, "thread": chat}
+            ).json()
+            assert resume_workspace["continuation"]["ready"]
+            checkpoint = resume_workspace["continuation"]
+            view = store.scoped(project, chat)
+            question = Question(text=checkpoint["question"], case="B", view="analyst")
+            mission = resumption.Resume(
+                load_plugin(view), question, view.captures(), view.research_head()
+            )
+            request = planning_request(
+                mission.plugin,
+                question,
+                None,
+                route="offline",
+                mode="resume",
+                installed=programme.SKILLS,
+            )
+            request["scope"] = mission.run_scope
+            interrupted = str(uuid4())
+            view.start(interrupted, request, evidence_digest=mission.snapshot)
+            pending_workspace = client.get(
+                "/api/workspace", params={"project": project, "thread": chat}
+            ).json()
+            assert pending_workspace["continuation"]["recovery"]["operation"] == interrupted
+            assert (
+                client.post(
+                    f"/api/projects/{project}/chats/{chat}/resume/{interrupted}/abandon", json={}
+                ).status_code
+                == 200
+            )
+            resumed = client.post(
+                f"/api/projects/{project}/chats/{chat}/{uuid4()}",
+                json={
+                    "mode": "resume",
+                    "agenda_id": checkpoint["id"],
+                    "evidence_snapshot": checkpoint["snapshot"],
+                    "text": checkpoint["question"],
+                    "case": "B",
+                },
+            )
+            assert json.loads(resumed.text.splitlines()[-1])["result"]["status"] == "complete"
+            changed = client.post(
+                f"/api/projects/{project}/chats/{chat}/reviews/{agenda_id}",
+                json={"verdict": "revise", "expected_seq": 0},
+            )
+            assert changed.status_code == 200
+            resumed_stale = client.get(
+                "/api/workspace", params={"project": project, "thread": chat}
+            ).json()
+
             fernwick_workspaces = {
                 kind: objectives_workspace(kind)
                 for kind in (
@@ -183,6 +276,9 @@ def main():
                             f"fernwick-{kind}": workspace
                             for kind, workspace in fernwick_workspaces.items()
                         },
+                        "resume": resume_workspace,
+                        "resume-pending": pending_workspace,
+                        "resume-stale": resumed_stale,
                         "draft": draft,
                         "approved": approved_workspace,
                         "stale": stale,

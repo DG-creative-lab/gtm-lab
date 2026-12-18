@@ -165,6 +165,8 @@ export type Run = {
   };
 };
 export type Workspace = {
+  recent_research: string | null;
+  continuation: import("./plugins/ai_visibility/Programme").Checkpoint | null;
   objectives: { programme: string; question: string; snapshot: string };
   research?: string | null;
   decision: import("./plugins/ai_visibility/Decision").DecisionData | null;

@@ -573,3 +573,122 @@ for (const { kind, stale } of [
     }
   });
 }
+
+test("interrupted resume restores its checkpoint and retries the same operation", async (t) => {
+  const { page } = await setup(t, "resume", "objectives-fernwick");
+  const attempts = [];
+  await page.route("**/api/projects/*/chats/*/*", async (route) => {
+    attempts.push({
+      url: route.request().url(),
+      body: route.request().postDataJSON(),
+    });
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+  });
+  await page
+    .getByRole("region", { name: "Research checkpoint" })
+    .getByRole("button", { name: "Resume research", exact: true })
+    .click();
+  const draft = await page.getByLabel("Message", { exact: true }).inputValue();
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("alert").filter({ hasText: "Request failed" }).waitFor();
+  assert.equal(attempts[0].body.mode, "resume");
+  assert.ok(attempts[0].body.evidence_snapshot);
+  assert.equal(attempts[0].body.page_limit, undefined);
+  await page
+    .getByRole("button", { name: "Project brief", exact: true })
+    .click();
+  await page
+    .locator("button.chatlink")
+    .filter({ hasText: "Resume research" })
+    .click();
+  assert.equal(
+    await page.getByLabel("Message", { exact: true }).inputValue(),
+    draft,
+  );
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("alert").filter({ hasText: "Request failed" }).waitFor();
+  assert.equal(attempts[1].url, attempts[0].url);
+  assert.equal(attempts[1].body.retry, true);
+  assert.equal(attempts[1].body.agenda_id, attempts[0].body.agenda_id);
+  assert.equal(
+    attempts[1].body.evidence_snapshot,
+    attempts[0].body.evidence_snapshot,
+  );
+});
+
+test("a resumed report becomes historical when its original agenda needs revision", async (t) => {
+  const { page } = await setup(t, "resume-stale", "objectives-fernwick");
+  const report = page
+    .getByRole("region", { name: "Combined research report" })
+    .filter({ hasText: "carried forward" });
+  await report.getByText(/findings are historical/).waitFor();
+  const article = page.locator("article").filter({ has: report });
+  assert.equal(
+    await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+    true,
+  );
+  assert.equal(await report.getByText("Next step", { exact: true }).count(), 0);
+});
+
+test("reloaded pending resume restores the original operation and checkpoint", async (t) => {
+  const { page } = await setup(t, "resume-pending", "objectives-fernwick");
+  const attempts = [];
+  await page.route("**/api/projects/*/chats/*/*", async (route) => {
+    attempts.push({
+      url: route.request().url(),
+      body: route.request().postDataJSON(),
+    });
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+  });
+  const checkpoint = page.getByRole("region", { name: "Research checkpoint" });
+  await checkpoint.getByText(/operation is unfinished/).waitFor();
+  await checkpoint.getByRole("button", { name: "Restore retry draft" }).click();
+  const saved = snapshots["resume-pending"].continuation.recovery;
+  assert.equal(
+    await page.getByLabel("Message", { exact: true }).inputValue(),
+    saved.question.text,
+  );
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("alert").filter({ hasText: "Request failed" }).waitFor();
+  assert.ok(attempts[0].url.endsWith("/" + saved.operation));
+  assert.equal(attempts[0].body.retry, true);
+  assert.equal(attempts[0].body.agenda_id, saved.parent);
+  assert.equal(attempts[0].body.evidence_snapshot, saved.snapshot);
+  assert.equal(attempts[0].body.view, "analyst");
+});
+
+test("reloaded pending resume can be discarded to return to its checkpoint", async (t) => {
+  const { page } = await setup(t, "resume-pending", "objectives-fernwick");
+  let discarded = false;
+  await page.route("**/resume/*/abandon", async (route) => {
+    discarded = true;
+    await route.fulfill({ status: 200, json: { abandoned: true } });
+  });
+  await page.route("**/api/workspace?*", async (route) => {
+    if (discarded) await route.fulfill({ status: 200, json: snapshots.resume });
+    else await route.continue();
+  });
+  const checkpoint = page.getByRole("region", { name: "Research checkpoint" });
+  await checkpoint.getByRole("button", { name: "Restore retry draft" }).click();
+  assert.ok(await page.getByLabel("Message", { exact: true }).inputValue());
+  await checkpoint
+    .getByRole("button", { name: "Discard interrupted resume" })
+    .click();
+  await page
+    .getByRole("region", { name: "Research checkpoint" })
+    .getByRole("button", { name: "Resume research", exact: true })
+    .waitFor();
+  assert.equal(discarded, true);
+  assert.equal(
+    await page.getByLabel("Message", { exact: true }).inputValue(),
+    "",
+  );
+});

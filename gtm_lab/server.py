@@ -30,6 +30,7 @@ from gtm_lab.plugins.ai_visibility import (
     objectives,
     programme,
     research,
+    resumption,
     source_selection,
 )
 from gtm_lab.plugins.ai_visibility.autonomous import CampaignMission
@@ -60,8 +61,11 @@ class AnswerReview(Value):
 
 
 class Turn(Question):
-    mode: Literal["chat", "autonomous", "research", "selection", "objectives", "programme"] = "chat"
+    mode: Literal[
+        "chat", "autonomous", "research", "selection", "objectives", "programme", "resume"
+    ] = "chat"
     agenda_id: UUID | None = None
+    evidence_snapshot: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     page_limit: int | None = Field(default=None, strict=True, ge=0, le=4)
     route: Literal["offline", "personal", "openai", "openrouter"] = "offline"
     retry: bool = False
@@ -130,6 +134,10 @@ def create_app(harness, *, personal=False):
         return {
             **project_context(store, view, spec, thread),
             **plugin.overview(entries),
+            "recent_research": view.recent_research() if spec["active"] and not thread else None,
+            "continuation": resumption.inspect_head(plugin, entries, view.research_head())
+            if thread and spec["active"]
+            else None,
             "objectives": {
                 "question": objectives.QUESTION,
                 "programme": programme.QUESTION,
@@ -324,7 +332,33 @@ def create_app(harness, *, personal=False):
                 raise HTTPException(
                     422, "Review a unique UK Grind House Decaf ten-pack barcode first."
                 )
-        if turn.mode == "programme":
+        if turn.mode != "resume" and turn.evidence_snapshot is not None:
+            raise HTTPException(422, "A checkpoint is only valid when resuming research.")
+        if turn.mode == "resume":
+            if not turn.agenda_id or not turn.evidence_snapshot or turn.page_limit is not None:
+                raise HTTPException(
+                    422, "Choose a saved checkpoint. Continuations use local evidence only."
+                )
+            resume_request = planning_request(
+                plugin, question, model, route=turn.route, mode="resume", installed=programme.SKILLS
+            )
+            resume_request["scope"] = {
+                "parent": str(turn.agenda_id),
+                "pages": 0,
+                "snapshot": turn.evidence_snapshot,
+            }
+            replay = view.completed(str(operation), resume_request, retry=turn.retry)
+            if replay is None:
+                head = view.research_head(replay=str(operation))
+                if not head or head["id"] != str(turn.agenda_id):
+                    raise Conflict("Choose the latest research report in this chat.")
+                try:
+                    candidate = resumption.Resume(plugin, question, view.captures(), head)
+                except ValueError as exc:
+                    raise Conflict("Refresh the saved investigation.") from exc
+                if not candidate.ready or turn.evidence_snapshot != candidate.snapshot:
+                    raise Conflict("No pending checks or evidence changed. Reload the report.")
+        elif turn.mode == "programme":
             if turn.agenda_id is None or turn.page_limit is None:
                 raise HTTPException(422, "Choose a saved agenda and a public page limit.")
             programme_request = planning_request(
@@ -357,7 +391,24 @@ def create_app(harness, *, personal=False):
                     if replay is not None:
                         answer = replay
                     elif turn.mode != "chat":
-                        if turn.mode == "programme":
+                        if turn.mode == "resume":
+                            current_spec, current_plugin = setup(claimed)
+                            if not current_spec["active"]:
+                                raise Conflict("Activate AI Visibility in this project first.")
+                            head = claimed.research_head(replay=str(operation))
+                            if not head or head["id"] != str(turn.agenda_id):
+                                raise Conflict("Choose the latest research report in this chat.")
+                            try:
+                                mission = resumption.Resume(
+                                    current_plugin, question, claimed.captures(), head
+                                )
+                            except ValueError as exc:
+                                raise Conflict("Refresh the saved investigation.") from exc
+                            if not mission.ready or turn.evidence_snapshot != mission.snapshot:
+                                raise Conflict(
+                                    "No pending checks or evidence changed. Reload the report."
+                                )
+                        elif turn.mode == "programme":
                             parent = claimed.follow_up_result(str(turn.agenda_id))
                             if not parent:
                                 raise Conflict("Choose a current research agenda in this chat.")
@@ -440,6 +491,15 @@ def create_app(harness, *, personal=False):
         tasks.add(task)
         task.add_done_callback(tasks.discard)
         return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+    @app.post("/api/projects/{project}/chats/{thread}/resume/{operation}/abandon")
+    def abandon_resume(project: str, thread: str, operation: UUID):
+        view = scope(project, thread)
+        if thread in running:
+            raise Conflict("Wait for the active turn before discarding it.")
+        with view.claim_turn() as claimed:
+            claimed.abandon_resume(str(operation))
+        return {"abandoned": True}
 
     @app.post("/api/projects/{project}/chats/{thread}/reviews/{operation}")
     async def review_answer(project: str, thread: str, operation: UUID, review: AnswerReview):
