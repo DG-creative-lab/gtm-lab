@@ -18,7 +18,7 @@ from gtm_lab.adapters.sqlite import Conflict, RetryEvidenceChanged
 from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
-from gtm_lab.harness.planner import execute
+from gtm_lab.harness.planner import execute, planning_request
 from gtm_lab.harness.ports import Question
 from gtm_lab.plugins.ai_visibility import (
     collection,
@@ -27,6 +27,7 @@ from gtm_lab.plugins.ai_visibility import (
     intent,
     merchant,
     research,
+    source_selection,
 )
 from gtm_lab.plugins.ai_visibility.autonomous import CampaignMission
 from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
@@ -56,7 +57,7 @@ class AnswerReview(Value):
 
 
 class Turn(Question):
-    mode: Literal["chat", "autonomous", "research"] = "chat"
+    mode: Literal["chat", "autonomous", "research", "selection"] = "chat"
     route: Literal["offline", "personal", "openai", "openrouter"] = "offline"
     retry: bool = False
 
@@ -297,17 +298,35 @@ def create_app(harness, *, personal=False):
                 raise HTTPException(401, "Connect a key for this provider.")
             model = live(turn.route, key=raw[7:])
         question = Question(text=turn.text, case=case, view=turn.view)
+        replay = None
+        if turn.mode == "selection" and not source_selection.reference(plugin.study):
+            selection_request = planning_request(
+                plugin,
+                question,
+                model,
+                route=turn.route,
+                mode="selection",
+                installed=source_selection.SKILLS,
+            )
+            replay = view.completed(str(operation), selection_request, retry=turn.retry)
+            if replay is None:
+                raise HTTPException(
+                    422, "Review a unique UK Grind House Decaf ten-pack barcode first."
+                )
         updates = asyncio.Queue()
 
         async def run():
             try:
                 with view.claim_turn(retry=turn.retry) as claimed:
-                    if turn.mode in {"autonomous", "research"}:
-                        mission = (
-                            research.DestinationResearch(plugin, question)
-                            if turn.mode == "research"
-                            else CampaignMission(plugin, question, claimed.captures())
-                        )
+                    if replay is not None:
+                        answer = replay
+                    elif turn.mode != "chat":
+                        if turn.mode == "selection":
+                            mission = source_selection.SourceSelection(plugin, question)
+                        elif turn.mode == "research":
+                            mission = research.DestinationResearch(plugin, question)
+                        else:
+                            mission = CampaignMission(plugin, question, claimed.captures())
                         answer = await execute(
                             mission,
                             claimed,

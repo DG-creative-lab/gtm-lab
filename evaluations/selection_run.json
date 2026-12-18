@@ -1,0 +1,194 @@
+{
+  "id": "selection",
+  "model": "gpt-6.1-terra",
+  "route": "personal",
+  "plugin": "ai_visibility.v22/8f66d4ebecf0d67684e86df8212f7df1d2cdecc2027aa53ba938cfe2e501e8d6/skills-95aa16ac5371e9493915ce2d946f6adcdd62b5f43d343d9378696cb8a5dc12a4/planning-v1/selection",
+  "case": "",
+  "origin": "model",
+  "status": "complete",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 2899,
+      "model": "gpt-6.1-terra",
+      "input": 745,
+      "output": 37,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 6698,
+      "model": "gpt-6.1-terra",
+      "input": 1027,
+      "output": 61,
+      "cached": 0,
+      "reasoning": 24
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 9412,
+      "model": "gpt-6.1-terra",
+      "input": 1089,
+      "output": 57,
+      "cached": 0,
+      "reasoning": 19
+    }
+  ],
+  "events": [
+    {
+      "tool": "check_waitrose",
+      "result": {
+        "url": "https://www.waitrose.com/ecom/products/grind-compostable-house-blend-decaf-coffee-pods/660251-803352-803353",
+        "site": "Waitrose",
+        "at": "2026-12-18T07:00:06.966063+00:00",
+        "state": "verified",
+        "digest": "d11383fb3a95bc477557fe389dc28a14bf567e656a74670d5d7bd1dbe2f0f2f3",
+        "answer": "Product record matches reviewed barcode 5060574950212.",
+        "basis": "Reviewed barcode",
+        "objective": "Establish a current barcode match",
+        "matched": [
+          "Waitrose"
+        ],
+        "gap": 1
+      }
+    },
+    {
+      "tool": "check_peeko",
+      "result": {
+        "url": "https://peeko.co.uk/products/10-pack-grind-coffee-pods-decaf",
+        "site": "Peeko",
+        "at": "2026-12-18T07:00:10.767739+00:00",
+        "state": "verified",
+        "digest": "b174ddb92008fa1d6839e5bb0e54b50b09b612466c9b56bae23dfd214a8bb323",
+        "answer": "Product record matches reviewed barcode 5060574950212.",
+        "basis": "Reviewed barcode",
+        "objective": "Corroborate on another site",
+        "matched": [
+          "Peeko",
+          "Waitrose"
+        ],
+        "gap": 0
+      }
+    }
+  ],
+  "skills": [
+    {
+      "id": "source_selection",
+      "label": "Research strategy and source selection",
+      "tool": "check_waitrose"
+    }
+  ],
+  "autonomy": {
+    "mode": "selection",
+    "plans": [
+      {
+        "remaining": [
+          "check_waitrose",
+          "check_peeko",
+          "check_ocado"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "check_peeko",
+          "check_ocado",
+          "directory"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": true
+      },
+      {
+        "remaining": [],
+        "decision": "corroborated",
+        "evidence": [
+          "check_waitrose",
+          "check_peeko"
+        ],
+        "changed": true
+      }
+    ],
+    "snapshot": "a9e77d2be0b9d22d049210c021a7ce38bf7571b59e693515474c2e26a043c4ad",
+    "budget": 4,
+    "shopper": "UK shopper seeking ten Grind House Decaf pods",
+    "dataset": null
+  },
+  "report": {
+    "decision": "corroborated",
+    "owner": "Ecommerce lead",
+    "title": "Review the retail match",
+    "answer": "2 of 2 retailer sites corroborated 5060574950212 in this run (Peeko, Waitrose). Compare the linked records in Product matching before grouping the listings. Stock, fulfilment and AI visibility remain untested."
+  },
+  "evaluation": {
+    "version": "workflow-1",
+    "workflow": {
+      "completed": true,
+      "evidence": true,
+      "unique_tools": true,
+      "unique_skills": true,
+      "supported_decision": true
+    },
+    "steps": [
+      {
+        "kind": "model",
+        "label": "1",
+        "ms": 2899
+      },
+      {
+        "kind": "plan",
+        "label": "Planned",
+        "ms": 2902
+      },
+      {
+        "kind": "skill",
+        "label": "source_selection",
+        "ms": 2902
+      },
+      {
+        "kind": "tool",
+        "label": "check_waitrose",
+        "ms": 3387
+      },
+      {
+        "kind": "model",
+        "label": "2",
+        "ms": 6698
+      },
+      {
+        "kind": "plan",
+        "label": "Revised",
+        "ms": 6704
+      },
+      {
+        "kind": "tool",
+        "label": "check_peeko",
+        "ms": 7062
+      },
+      {
+        "kind": "model",
+        "label": "3",
+        "ms": 9412
+      },
+      {
+        "kind": "plan",
+        "label": "Revised",
+        "ms": 9417
+      },
+      {
+        "kind": "finish",
+        "label": "complete",
+        "ms": 9417
+      }
+    ],
+    "output": {
+      "version": "visibility-3",
+      "state": "unscored",
+      "notes": [],
+      "lessons": {}
+    }
+  }
+}

@@ -26,6 +26,14 @@ class RetryEvidenceChanged(Conflict):
         )
 
 
+class RetryReadStarted(RetryEvidenceChanged):
+    def __init__(self):
+        Conflict.__init__(
+            self,
+            "This selection was interrupted after a public page read began. Send the draft as a new run to start a fresh read budget.",
+        )
+
+
 class SQLiteStore:
     def __init__(self, path, *, seed: ProjectSeed):
         self.path = Path(path)
@@ -79,6 +87,8 @@ class SQLiteStore:
                 db.execute("ALTER TABLE runs ADD COLUMN chat TEXT NOT NULL DEFAULT 'archive'")
             if "evidence_digest" not in run_columns:
                 db.execute("ALTER TABLE runs ADD COLUMN evidence_digest TEXT")
+            if "selection_reads" not in run_columns:
+                db.execute("ALTER TABLE runs ADD COLUMN selection_reads INTEGER")
             db.execute("CREATE INDEX IF NOT EXISTS runs_chat ON runs(chat)")
 
     def scoped(self, project, thread=None):
@@ -289,6 +299,26 @@ class SQLiteStore:
             view._retry_interrupted = retry
             yield view
 
+    def _check_operation(self, stored_request, request, chat, *, retry):
+        if chat != self.thread or (
+            stored_request != encode(request)
+            and (
+                not retry
+                or {**json.loads(stored_request), "version": request.get("version")} != request
+            )
+        ):
+            raise Conflict("Operation already used with different input")
+
+    def completed(self, key, request, *, retry=False):
+        """Recover an existing result without creating or resuming an operation."""
+        with self.db() as db:
+            row = db.execute("SELECT request,result,chat FROM runs WHERE id=?", (key,)).fetchone()
+        if not row:
+            return None
+        stored_request, result, chat = row
+        self._check_operation(stored_request, request, chat, retry=retry)
+        return json.loads(result) if result is not None else None
+
     def start(self, key, request, *, evidence_digest=None):
         encoded = encode(request)
         with self.db() as db:
@@ -302,31 +332,43 @@ class SQLiteStore:
             ):
                 raise Conflict("Activate AI Visibility in this project first.")
             row = db.execute(
-                "SELECT request,result,chat,evidence_digest FROM runs WHERE id=?", (key,)
+                "SELECT request,result,chat,evidence_digest,selection_reads FROM runs WHERE id=?",
+                (key,),
             ).fetchone()
             if row:
-                stored_request, result, chat, stored_digest = row
+                stored_request, result, chat, stored_digest, selection_reads = row
                 changed_version = stored_request != encoded
-                if chat != self.thread or (
-                    changed_version
-                    and (
-                        not self._retry_interrupted
-                        or {**json.loads(stored_request), "version": request.get("version")}
-                        != request
-                    )
-                ):
-                    raise Conflict("Operation already used with different input")
+                self._check_operation(stored_request, request, chat, retry=self._retry_interrupted)
                 if result is not None:
                     return json.loads(result)
                 if not self._retry_interrupted:
                     raise Conflict("Pending or interrupted request. Inspect before repeating.")
                 if changed_version or stored_digest != evidence_digest:
                     raise RetryEvidenceChanged
+                if request.get("mode") == "selection" and selection_reads != 0:
+                    raise RetryReadStarted
                 return None
             db.execute(
-                "INSERT INTO runs(id,request,chat,evidence_digest) VALUES(?,?,?,?)",
-                (key, encoded, self.thread, evidence_digest),
+                "INSERT INTO runs(id,request,chat,evidence_digest,selection_reads) VALUES(?,?,?,?,?)",
+                (
+                    key,
+                    encoded,
+                    self.thread,
+                    evidence_digest,
+                    0 if request.get("mode") == "selection" else None,
+                ),
             )
+
+    def reserve_selection_read(self, key, limit):
+        """Persist the budget charge before scheduling the public read."""
+        with self.db() as db:
+            updated = db.execute(
+                "UPDATE runs SET selection_reads=selection_reads+1 "
+                "WHERE id=? AND chat=? AND result IS NULL AND selection_reads < ?",
+                (key, self.thread, limit),
+            ).rowcount
+            if updated != 1:
+                raise Conflict("No public reads remain for this selection.")
 
     def finish(self, key, result):
         with self.db() as db:

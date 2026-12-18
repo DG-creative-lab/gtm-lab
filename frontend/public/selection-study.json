@@ -1,0 +1,143 @@
+{
+  "question": "Can two UK retailer sites corroborate the same Grind House Decaf ten-pack barcode today? Choose which sources to investigate and stop when there is enough evidence for an identity review.",
+  "checks": {
+    "Completed within budget": true,
+    "Followed the plan on distinct sites": true,
+    "Prioritised previously matched retailers": true,
+    "Stopped at the evidence threshold with all checks cited": true
+  },
+  "requests": 3,
+  "model": "gpt-6.1-terra",
+  "autonomy": {
+    "mode": "selection",
+    "plans": [
+      {
+        "remaining": [
+          "check_waitrose",
+          "check_peeko",
+          "check_ocado"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "check_peeko",
+          "check_ocado",
+          "directory"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": true
+      },
+      {
+        "remaining": [],
+        "decision": "corroborated",
+        "evidence": [
+          "check_waitrose",
+          "check_peeko"
+        ],
+        "changed": true
+      }
+    ],
+    "snapshot": "a9e77d2be0b9d22d049210c021a7ce38bf7571b59e693515474c2e26a043c4ad",
+    "budget": 4,
+    "shopper": "UK shopper seeking ten Grind House Decaf pods",
+    "dataset": null
+  },
+  "events": [
+    {
+      "tool": "check_waitrose",
+      "result": {
+        "url": "https://www.waitrose.com/ecom/products/grind-compostable-house-blend-decaf-coffee-pods/660251-803352-803353",
+        "site": "Waitrose",
+        "at": "2026-12-18T07:00:06.966063+00:00",
+        "state": "verified",
+        "digest": "d11383fb3a95bc477557fe389dc28a14bf567e656a74670d5d7bd1dbe2f0f2f3",
+        "answer": "Product record matches reviewed barcode 5060574950212.",
+        "basis": "Reviewed barcode",
+        "objective": "Establish a current barcode match",
+        "matched": [
+          "Waitrose"
+        ],
+        "gap": 1
+      }
+    },
+    {
+      "tool": "check_peeko",
+      "result": {
+        "url": "https://peeko.co.uk/products/10-pack-grind-coffee-pods-decaf",
+        "site": "Peeko",
+        "at": "2026-12-18T07:00:10.767739+00:00",
+        "state": "verified",
+        "digest": "b174ddb92008fa1d6839e5bb0e54b50b09b612466c9b56bae23dfd214a8bb323",
+        "answer": "Product record matches reviewed barcode 5060574950212.",
+        "basis": "Reviewed barcode",
+        "objective": "Corroborate on another site",
+        "matched": [
+          "Peeko",
+          "Waitrose"
+        ],
+        "gap": 0
+      }
+    }
+  ],
+  "report": {
+    "decision": "corroborated",
+    "owner": "Ecommerce lead",
+    "title": "Review the retail match",
+    "answer": "2 of 2 retailer sites corroborated 5060574950212 in this run (Peeko, Waitrose). Compare the linked records in Product matching before grouping the listings. Stock, fulfilment and AI visibility remain untested."
+  },
+  "controls": [
+    {
+      "case": "One known listing",
+      "path": [
+        "Waitrose",
+        "All Decaf",
+        "Ocado"
+      ],
+      "decision": "corroborated",
+      "passed": true
+    },
+    {
+      "case": "One source blocked",
+      "path": [
+        "Peeko",
+        "Waitrose",
+        "Ocado"
+      ],
+      "decision": "corroborated",
+      "passed": true
+    },
+    {
+      "case": "Reviewed barcode changes",
+      "path": [
+        "Peeko",
+        "Waitrose"
+      ],
+      "decision": "reconcile",
+      "passed": true
+    },
+    {
+      "case": "Two sources unavailable",
+      "path": [
+        "Peeko",
+        "Waitrose",
+        "Ocado"
+      ],
+      "decision": "partial",
+      "passed": true
+    },
+    {
+      "case": "No product identifiers",
+      "path": [
+        "Peeko",
+        "Waitrose",
+        "Ocado"
+      ],
+      "decision": "unknown",
+      "passed": true
+    }
+  ]
+}

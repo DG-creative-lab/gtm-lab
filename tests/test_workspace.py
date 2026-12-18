@@ -3773,3 +3773,150 @@ def test_research_reconciles_shopper_product_requirements(
     if eligible:
         assert events(response)[-1]["result"]["report"]["decision"] == "unknown"
     assert calls == ([research.SHARED] if eligible else [])
+
+
+def test_source_selection_is_explicit_scoped_and_idempotent(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import source_selection as selection
+
+    calls = []
+
+    def deny(url):
+        calls.append(url)
+        raise OSError("PRIVATE")
+
+    monkeypatch.setattr(selection.uk_scan, "fetch", deny)
+    tid = new(client)
+    before = client.get("/api/workspace").json()
+    assert before["discovery"]["selection"] == selection.QUESTION
+    events(send(client, tid, selection.QUESTION))
+    assert not calls
+    path = f"/api/projects/grind/chats/{tid}/{uuid4()}"
+    data = {"mode": "selection", "text": selection.QUESTION}
+    result = events(client.post(path, json=data))[-1]
+    assert result["result"]["report"]["decision"] == "unknown"
+    assert result["result"]["autonomy"]["mode"] == "selection"
+    assert events(client.post(path, json=data)) == [result]
+    assert set(map(selection.retailer, calls)) == {"Waitrose", "Peeko", "Ocado"}
+    after = client.get("/api/workspace").json()
+    for field in ("discovery", "decision", "merchant", "entries", "coverage"):
+        assert before[field] == after[field]
+    other = client.post("/api/projects", json={"name": "Other", "brief": "Tea"}).json()["id"]
+    chat = new(client, other)
+    assert (
+        client.post(f"/api/projects/{other}/chats/{chat}/{uuid4()}", json=data).status_code == 422
+    )
+    assert len(calls) == 3
+
+
+def test_selection_retry_uses_claim_and_detects_changed_board(client, tmp_path, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import source_selection
+
+    calls = []
+
+    def blocked(url):
+        calls.append(url)
+        raise OSError("Synthetic blocked page")
+
+    monkeypatch.setattr(source_selection.uk_scan, "fetch", blocked)
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"text": source_selection.QUESTION, "mode": "selection", "route": "offline"}
+    first = events(client.post(path, json=turn))[-1]["result"]
+    assert first["status"] == "complete" and len(calls) == 3
+    assert events(client.post(path, json={**turn, "retry": True})) == [{"result": first}]
+    assert len(calls) == 3
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    with store.scoped("grind", thread).claim_turn():
+        assert (
+            "already in progress"
+            in events(client.post(path, json={**turn, "retry": True}))[-1]["error"]
+        )
+    assert (
+        "different input"
+        in events(client.post(path, json={**turn, "mode": "research", "retry": True}))[-1]["error"]
+    )
+    interrupted = events(client.post(path, json={**turn, "retry": True}))[-1]
+    assert interrupted["code"] == "retry_evidence_changed"
+    assert "public page read began" in interrupted["error"]
+    assert len(calls) == 3
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
+    board = client.get("/api/workspace").json()["discovery"]
+    assert (
+        client.post(
+            "/api/projects/grind/discovery",
+            json={
+                "action": "add",
+                "revision": board["revision"],
+                "urls": ["https://example.org/decaf-pods"],
+            },
+        ).status_code
+        == 200
+    )
+    assert (
+        events(client.post(path, json={**turn, "retry": True}))[-1]["code"]
+        == "retry_evidence_changed"
+    )
+    assert len(calls) == 3
+
+
+def test_completed_selection_replays_after_its_barcode_anchor_is_withdrawn(client, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import source_selection
+
+    calls = []
+
+    def blocked(url):
+        calls.append(url)
+        raise OSError("Offline fixture")
+
+    monkeypatch.setattr(source_selection.uk_scan, "fetch", blocked)
+    thread = new(client)
+    operation = str(uuid4())
+    path = f"/api/projects/grind/chats/{thread}/{operation}"
+    turn = {"mode": "selection", "text": source_selection.QUESTION, "route": "offline"}
+    original = events(client.post(path, json=turn))[-1]["result"]
+    assert original["status"] == "complete"
+    for site in ("waitrose.com", "peeko.co.uk"):
+        board = client.get("/api/workspace").json()["discovery"]
+        page = next(p for p in board["pages"] if site in p["url"])
+        response = client.post(
+            "/api/projects/grind/discovery",
+            json={
+                "action": "review",
+                "revision": board["revision"],
+                "urls": [page["url"]],
+                "evidence": {
+                    "kind": "Retailer",
+                    "match": "Different product",
+                    "note": "Other product",
+                },
+            },
+        )
+        assert response.status_code == 200
+    assert events(client.post(path, json={**turn, "retry": True})) == [{"result": original}]
+    assert len(calls) == 3
+    assert (
+        client.post(path, json={**turn, "text": "Different question", "retry": True}).status_code
+        == 409
+    )
+    assert (
+        client.post(f"/api/projects/grind/chats/{thread}/{uuid4()}", json=turn).status_code == 422
+    )
+    other_thread = new(client)
+    assert (
+        client.post(
+            f"/api/projects/grind/chats/{other_thread}/{operation}", json={**turn, "retry": True}
+        ).status_code
+        == 409
+    )
+    assert len(calls) == 3
+    other_project = client.post("/api/projects", json={"name": "Other", "brief": "Tea"}).json()[
+        "id"
+    ]
+    other_chat = new(client, other_project)
+    other_path = f"/api/projects/{other_project}/chats/{other_chat}/{operation}"
+    assert client.post(other_path, json={**turn, "retry": True}).status_code == 409
+    assert len(calls) == 3

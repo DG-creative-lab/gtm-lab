@@ -56,6 +56,7 @@ type Page = {
   last_successful_check?: Check | null;
 };
 export type Board = {
+  selection?: string | null;
   feedback: Feedback;
   revision: string;
   supported: boolean;
@@ -82,6 +83,7 @@ export function Discovery({
   changed,
   matching,
   showMatching,
+  selectSources,
   ask,
 }: {
   board: Board;
@@ -91,6 +93,7 @@ export function Discovery({
   changed: (next: Board) => void;
   matching: boolean;
   showMatching: (on: boolean) => void;
+  selectSources?: () => void;
   ask: () => void;
 }) {
   const [filter, setFilter] = useState("All");
@@ -265,6 +268,13 @@ export function Discovery({
           <Plus />
           Find & add sources
         </button>
+        {selectSources && (
+          <button disabled={busy} onClick={selectSources}>
+            <ScanSearch />
+            Select research sources
+            <ArrowUpRight />
+          </button>
+        )}
         <button disabled={busy} onClick={ask}>
           Ask the agent
           <ArrowUpRight />

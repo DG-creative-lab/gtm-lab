@@ -55,6 +55,11 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  site?: string;
+  basis?: string;
+  objective?: string;
+  gap?: number;
+  added?: Record<string, string>;
   url?: string;
   at?: string;
   target?: string;
