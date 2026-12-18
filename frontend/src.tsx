@@ -95,6 +95,13 @@ function chatKey(project: string, thread: string) {
   return project + "/" + thread;
 }
 
+function agendaUnavailable(run: Run, history: Run[]) {
+  const parent = run.result?.report?.programme?.parent;
+  if (!parent) return !!run.result?.report?.programme;
+  const agenda = history.find((candidate) => candidate.id === parent);
+  return !agenda || agenda.feedback?.verdict === "revise";
+}
+
 const EvaluationHub = lazy(() => import("./EvaluationHub"));
 type Page =
   | "Evaluation"
@@ -201,7 +208,7 @@ function Answer({
               <h2>{a.title}</h2>
               <p className="response">
                 {a.programme && stale
-                  ? "Project evidence changed. Refresh research priorities before using this report."
+                  ? "The source agenda or project evidence changed. Refresh research priorities before using this report."
                   : a.answer}
               </p>
             </>
@@ -1572,7 +1579,8 @@ function App() {
                   }
                   stale={
                     r.result?.autonomy?.snapshot !== data.objectives.snapshot ||
-                    r.result?.report?.catalogue !== data.discovery.revision
+                    r.result?.report?.catalogue !== data.discovery.revision ||
+                    agendaUnavailable(r, data.history)
                   }
                   follow={
                     active

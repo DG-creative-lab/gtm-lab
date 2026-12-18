@@ -97,8 +97,8 @@ export function ProgrammeReport({
       {stale && (
         <div className="handoff" role="status">
           <p>
-            Project evidence changed. These findings are historical; refresh
-            priorities before continuing.
+            The source agenda or project evidence changed. These findings are
+            historical; refresh priorities before continuing.
           </p>
           {refresh && <button onClick={refresh}>Refresh priorities</button>}
         </div>

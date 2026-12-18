@@ -543,3 +543,33 @@ test("current combined report keeps its next steps", async (t) => {
     /Investigated/,
   );
 });
+
+for (const { kind, stale } of [
+  { kind: "programme-revised", stale: true },
+  { kind: "programme-restored", stale: false },
+]) {
+  test(`combined report reflects ${kind} agenda status`, async (t) => {
+    const { page } = await setup(t, `fernwick-${kind}`, "objectives-fernwick");
+    const report = page.getByRole("region", {
+      name: "Combined research report",
+    });
+    await report.waitFor();
+    const article = page.locator("article").filter({ has: report });
+    assert.equal(
+      await report.getByText(/findings are historical/).count(),
+      stale ? 1 : 0,
+    );
+    assert.equal(
+      (await report.getByText("Next step", { exact: true }).count()) > 0,
+      !stale,
+    );
+    assert.equal(
+      await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+      stale,
+    );
+    if (stale) {
+      await report.getByRole("button", { name: "Refresh priorities" }).click();
+      await page.getByText(/Research objectives.*4 checks/).waitFor();
+    }
+  });
+}

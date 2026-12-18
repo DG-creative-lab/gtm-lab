@@ -131,6 +131,22 @@ def main():
                         and json.loads(result.text.splitlines()[-1])["result"]["status"]
                         == "complete"
                     )
+                    if kind in ("programme-revised", "programme-restored"):
+                        reviewed = client.post(
+                            f"/api/projects/{project}/chats/{chat}/reviews/{agenda_id}",
+                            json={"verdict": "revise", "lesson": None, "expected_seq": 0},
+                        )
+                        assert reviewed.status_code == 200
+                        if kind == "programme-restored":
+                            restored = client.post(
+                                f"/api/projects/{project}/chats/{chat}/reviews/{agenda_id}",
+                                json={
+                                    "verdict": "clear",
+                                    "lesson": None,
+                                    "expected_seq": reviewed.json()["seq"],
+                                },
+                            )
+                            assert restored.status_code == 200
                     if kind == "programme-stale":
                         board = client.get("/api/workspace", params={"project": project}).json()[
                             "discovery"
@@ -156,6 +172,8 @@ def main():
                     "uncertain",
                     "programme-fresh",
                     "programme-stale",
+                    "programme-revised",
+                    "programme-restored",
                 )
             }
             print(
