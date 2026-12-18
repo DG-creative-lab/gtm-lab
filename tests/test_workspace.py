@@ -3013,3 +3013,52 @@ def test_completed_landing_run_merges_concurrent_merchant_evidence(client, monke
         .get("landing_result")
     )
     assert client.post(path, json=request).status_code == 409
+
+
+def test_completed_landing_run_survives_project_disable(client, monkeypatch):
+    from threading import Event, Thread
+
+    from test_landing import trace
+
+    from gtm_lab.plugins.ai_visibility.experiments import landing
+
+    started, finish = Event(), Event()
+    outcomes = []
+
+    def collect():
+        started.set()
+        assert finish.wait(10)
+        return trace()
+
+    monkeypatch.setattr(landing, "collect", collect)
+    path = "/api/projects/grind/merchant"
+    revision = client.get("/api/workspace").json()["merchant"]["revision"]
+    other = client.post("/api/projects", json={"name": "Separate", "template": "grind"}).json()[
+        "id"
+    ]
+    worker = Thread(
+        target=lambda: outcomes.append(
+            client.post(path, json={"action": "landing", "revision": revision})
+        )
+    )
+    worker.start()
+    try:
+        assert started.wait(5)
+        assert (
+            client.post("/api/projects/grind/visibility", json={"active": False}).status_code == 200
+        )
+    finally:
+        finish.set()
+        worker.join(timeout=10)
+    assert not worker.is_alive() and outcomes[0].status_code == 200
+    assert not client.get("/api/workspace").json()["project"]["active"]
+    assert client.post(path, json={"action": "landing", "revision": revision}).status_code == 409
+    assert (
+        not client.get("/api/workspace", params={"project": other})
+        .json()["merchant"]
+        .get("landing_result")
+    )
+    assert client.post("/api/projects/grind/visibility", json={"active": True}).status_code == 200
+    assert (
+        client.get("/api/workspace").json()["merchant"]["landing_result"]["decision"] == "selector"
+    )
