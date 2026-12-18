@@ -1504,13 +1504,7 @@ function App() {
                   key={pid}
                   project={pid}
                   data={data.merchant}
-                  saved={(next) =>
-                    setData((prev) =>
-                      prev?.project.id === pid
-                        ? { ...prev, merchant: next }
-                        : prev,
-                    )
-                  }
+                  saved={() => void refreshWorkspace(pid)}
                   ask={() => fresh(requests.inspect_merchant_readiness)}
                 />
               )}
@@ -1518,6 +1512,7 @@ function App() {
                 <Competition
                   data={data.competition}
                   showRecord={showRecord}
+                  merchant={() => go("Merchant readiness")}
                   ideas={showHypotheses}
                   onTab={selectHypotheses}
                   ask={(ideas) =>

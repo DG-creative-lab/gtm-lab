@@ -138,6 +138,7 @@ The reviewer decides which methods to reinforce. The system never promotes a gen
 | [Project runs](http://127.0.0.1:8774/?evaluation=project) | Recent runs, checks and reviewer decisions for the selected project |
 | [First study](http://127.0.0.1:8774/?evaluation=terra) | [Eight saved investigations](docs/terra-evaluation.md), including a retest where an apparent gain disappears after matching the evidence |
 | [Terra challenges](http://127.0.0.1:8774/?evaluation=challenge) | [Five synthetic cases](docs/observability.md#challenge-run-01) testing conflicting sources, missing coverage and shopper harm |
+| [Landing experiment](http://127.0.0.1:8774/?evaluation=landing) | [Controlled Grind landing checks](docs/controlled-experiments.md), saved observations and operator workflow |
 | [Hypothesis design](http://127.0.0.1:8774/?evaluation=hypotheses) | [Grind experiment priorities](docs/hypothesis-prioritisation.md) and a review of three model-generated proposals |
 | [Reconciliation](http://127.0.0.1:8774/?evaluation=reconciliation) | [Cross-source evidence](docs/cross-source-reconciliation.md) comparing seller offers and manufacturer guidance |
 | [Lesson test](http://127.0.0.1:8774/?evaluation=feedback) | [Eight paired cases](docs/lesson-test.md) comparing answers with and without an approved reminder |

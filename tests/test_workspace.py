@@ -2907,3 +2907,158 @@ def test_candidate_pending_excludes_rejected_sources_for_the_current_project(
     other_after = client.get("/api/workspace", params={"project": other}).json()
     assert other_after["candidates"] == other_before["candidates"]
     assert other_after["discovery"] == other_before["discovery"]
+
+
+def test_controlled_landing_route_preserves_campaign_and_copy_scope(client):
+    query = "What did the controlled landing experiment show?"
+    result = events(send(client, new(client), query))
+    assert [event["tool"] for event in result if "tool" in event] == ["inspect_merchant_readiness"]
+    copy = events(
+        send(client, new(client), "How should we run a controlled experiment of clearer wording?")
+    )
+    assert [event["tool"] for event in copy if "tool" in event] == ["check_sources", "test_copy"]
+    other = client.post(
+        "/api/projects", json={"name": "Audio", "campaign": independent_campaign()}
+    ).json()["id"]
+    result = events(send(client, new(client, other), query, project=other))
+    assert "inspect_merchant_readiness" not in {event.get("tool") for event in result}
+
+
+def test_controlled_landing_agent_requires_project_action(client, monkeypatch):
+    from test_landing import trace
+
+    from gtm_lab.plugins.ai_visibility.experiments import landing
+
+    calls = []
+
+    def collect():
+        calls.append("run")
+        return trace()
+
+    monkeypatch.setattr(landing, "collect", collect)
+    path = "/api/projects/grind/merchant"
+    before = client.get("/api/workspace").json()
+    body = {"action": "landing", "revision": before["merchant"]["revision"]}
+    query = "What did the controlled landing experiment show?"
+
+    def ask():
+        result = events(send(client, new(client), query))[-1]["result"]
+        assert result["skills"][0]["id"] == "merchant_readiness"
+        return result["report"]["answer"]
+
+    assert "No controlled landing run" in ask()
+    assert client.post(path, json={**body, "content": "https://example.org"}).status_code == 422
+    assert not calls
+    response = client.post(path, json=body)
+    assert response.status_code == 200
+    assert response.json()["landing_result"]["decision"] == "selector"
+    assert client.post(path, json=body).status_code == 409
+    answer = ask()
+    assert "selector 2/2" in answer and "shared 0/2" in answer and "returning" in answer
+    other = client.post("/api/projects", json={"name": "Separate", "template": "grind"}).json()[
+        "id"
+    ]
+    assert (
+        not client.get("/api/workspace?project=" + other).json()["merchant"].get("landing_result")
+    )
+    assert calls == ["run"]
+
+
+def test_completed_landing_run_merges_concurrent_merchant_evidence(client, monkeypatch):
+    from threading import Event, Thread
+
+    from test_landing import trace
+
+    from gtm_lab.plugins.ai_visibility.experiments import landing
+
+    started, finish = Event(), Event()
+    outcomes = []
+
+    def collect():
+        started.set()
+        assert finish.wait(10)
+        return trace()
+
+    monkeypatch.setattr(landing, "collect", collect)
+    path = "/api/projects/grind/merchant"
+    initial = client.get("/api/workspace").json()["merchant"]
+    other = client.post("/api/projects", json={"name": "Separate", "template": "grind"}).json()[
+        "id"
+    ]
+    request = {"action": "landing", "revision": initial["revision"]}
+    worker = Thread(target=lambda: outcomes.append(client.post(path, json=request)))
+    worker.start()
+    try:
+        assert started.wait(5)
+        observation = client.post(
+            path,
+            json={
+                "action": "observe",
+                "revision": initial["revision"],
+                "selection": {"grind": "House", "variant": "House Decaf"},
+            },
+        )
+        assert observation.status_code == 200
+    finally:
+        finish.set()
+        worker.join(timeout=10)
+    assert not worker.is_alive() and outcomes[0].status_code == 200
+    current = client.get("/api/workspace").json()["merchant"]
+    assert current["browser"]["variant"] == "House Decaf"
+    assert current["landing_result"]["decision"] == "selector"
+    assert current["revision"] != observation.json()["revision"]
+    assert (
+        not client.get("/api/workspace", params={"project": other})
+        .json()["merchant"]
+        .get("landing_result")
+    )
+    assert client.post(path, json=request).status_code == 409
+
+
+def test_completed_landing_run_survives_project_disable(client, monkeypatch):
+    from threading import Event, Thread
+
+    from test_landing import trace
+
+    from gtm_lab.plugins.ai_visibility.experiments import landing
+
+    started, finish = Event(), Event()
+    outcomes = []
+
+    def collect():
+        started.set()
+        assert finish.wait(10)
+        return trace()
+
+    monkeypatch.setattr(landing, "collect", collect)
+    path = "/api/projects/grind/merchant"
+    revision = client.get("/api/workspace").json()["merchant"]["revision"]
+    other = client.post("/api/projects", json={"name": "Separate", "template": "grind"}).json()[
+        "id"
+    ]
+    worker = Thread(
+        target=lambda: outcomes.append(
+            client.post(path, json={"action": "landing", "revision": revision})
+        )
+    )
+    worker.start()
+    try:
+        assert started.wait(5)
+        assert (
+            client.post("/api/projects/grind/visibility", json={"active": False}).status_code == 200
+        )
+    finally:
+        finish.set()
+        worker.join(timeout=10)
+    assert not worker.is_alive() and outcomes[0].status_code == 200
+    assert not client.get("/api/workspace").json()["project"]["active"]
+    assert client.post(path, json={"action": "landing", "revision": revision}).status_code == 409
+    assert (
+        not client.get("/api/workspace", params={"project": other})
+        .json()["merchant"]
+        .get("landing_result")
+    )
+    assert client.post("/api/projects/grind/visibility", json={"active": True}).status_code == 200
+    assert (
+        client.get("/api/workspace").json()["merchant"]["landing_result"]["decision"] == "selector"
+    )

@@ -4,6 +4,8 @@
 
 The first question for the UK ecommerce lead is whether a shopper who follows a House Decaf recommendation actually sees that blend. The [shared taster pack](https://grind.co.uk/products/taster-pack-pods) and [House Decaf selector](https://grind.co.uk/products/taster-pack-pods?variant=40922412449849) both displayed House in the original session. The HTML buy links targeted different SKUs. The second visit could have inherited the first visit’s selection. No basket or sale was observed.
 
+The [controlled landing experiment](controlled-experiments.md) now implements the first test. The saved run could not verify either blend. Project results are collected separately in Merchant readiness.
+
 ## Leading experiment
 
 Open each URL in an isolated browser session and vary which URL is checked first within device and day. Record assigned URL, retained URL, displayed blend after loading and the HTML buy target before any interaction. Keep market, price, stock and copy fixed. Test returning sessions separately. Record failures and unclear results explicitly.

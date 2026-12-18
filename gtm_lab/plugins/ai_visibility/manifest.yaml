@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 17
+version: 18
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -145,7 +145,7 @@ tools:
     skill: commerce_protocols
   - id: inspect_merchant_readiness
     label: Inspect merchant readiness
-    description: Compare dated Grind and Torrié structured product data, variant URLs, HTML buy targets, UCP hints and supplied feed checks. Report unresolved evidence.
+    description: Compare dated Grind and Torrié structured product data, variant URLs, HTML buy targets, UCP hints, controlled landing results and supplied feed checks. Report unresolved evidence.
     skill: merchant_readiness
   - id: compare_competitors
     label: Compare competitors

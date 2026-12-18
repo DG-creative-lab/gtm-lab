@@ -4,6 +4,7 @@ import re
 from urllib.parse import urlsplit
 
 from .collection import offer_destinations, tasks
+from .experiments.landing import summary
 from .feedback import destination
 from .identity import listings
 from .merchant_pages import HOUSE, TASTER, landing, visible_selection
@@ -88,7 +89,7 @@ def landing_test(offer, support, state):
     if specific:
         signal += f" {state['checked'][:10]} · {landing(state)} {visible_selection(state)}"
         gate = feed_gate(state)
-    return {
+    test = {
         "kind": "landing",
         "task": row["task"],
         "tasks": sorted(support),
@@ -119,6 +120,19 @@ def landing_test(offer, support, state):
         + " Only after reliable selection, a confirmed shared submission and merchant approval, vary one feed destination. Confirm ingestion. Compare exact links per eligible answer, including absences, against an unchanged blend on fixed and held-out prompts. No relative improvement weakens the visibility prediction.",
         "order": 0 if gap else 5 if same else 1,
     }
+    if specific and (result := state.get("landing_result")):
+        resolved = result["decision"] in {"both", "selector"}
+        test.update(
+            signal=f"{signal} Controlled check · {summary(result)}",
+            title="Review the source of the shared URL"
+            if resolved
+            else "Resolve the landing check",
+            confidence="Limited · single desktop protocol",
+            why=result["next"],
+            reconsider="Repeat on another device and check other blends before proposing any change.",
+            order=5 if resolved else 0,
+        )
+    return test
 
 
 def catalogue_test(row, probe):

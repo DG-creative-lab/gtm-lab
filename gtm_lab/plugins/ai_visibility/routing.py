@@ -138,7 +138,7 @@ def route(study, question, observations, previous=None):
     ):
         path = ["inspect_commerce_protocols"]
     elif compare and re.search(
-        r"merchant (?:readiness|feeds?|cent(?:er|re))|product (?:representation|data|feeds?|markup|schema)|structured (?:product )?data|json[- ]?ld|variant urls?|visible (?:blend|selection)|blend selector|merchant exports?|canonical|buy links?|feed (?:audit|export|comparison|checks?)",
+        r"(?:controlled |blend |variant )?landing (?:test|check|experiment|result|validation)|merchant (?:readiness|feeds?|cent(?:er|re))|product (?:representation|data|feeds?|markup|schema)|structured (?:product )?data|json[- ]?ld|variant urls?|visible (?:blend|selection)|blend selector|merchant exports?|canonical|buy links?|feed (?:audit|export|comparison|checks?)",
         q,
     ):
         path = ["inspect_merchant_readiness"]

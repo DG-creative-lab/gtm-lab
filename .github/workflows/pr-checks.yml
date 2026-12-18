@@ -77,6 +77,11 @@ jobs:
         working-directory: frontend
         run: npm ci --ignore-scripts --no-fund --no-audit
 
+      - name: Install Chromium for the offline landing test
+        if: steps.impact.outputs.workspace == 'true'
+        working-directory: frontend
+        run: npx playwright-core install --with-deps chromium
+
       - name: Check and build the frontend
         if: steps.impact.outputs.workspace == 'true'
         run: make check-frontend
