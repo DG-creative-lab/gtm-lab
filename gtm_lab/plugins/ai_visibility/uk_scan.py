@@ -70,6 +70,10 @@ def fetch(url, *, merchant=False, category=False):
             raise ValueError("Outside merchant scope")
     elif not permitted(url):
         raise ValueError("Outside connector scope")
+    return _read_html(url)
+
+
+def _read_html(url):
     start = time.monotonic()
     req = Request(
         url, headers={"User-Agent": "GTMLab/1.0 (product research)", "Accept": "text/html"}

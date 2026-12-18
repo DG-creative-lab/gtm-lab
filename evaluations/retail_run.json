@@ -1,0 +1,1041 @@
+{
+  "policy": "pods-v1",
+  "mode": "live",
+  "started": "2026-12-17T17:54:33.490559+00:00",
+  "brief": {
+    "brand": "Grind",
+    "product": "Decaf Eco Pods",
+    "market": "UK",
+    "pack": 10,
+    "under_pence": 600,
+    "preference": "Home compostable when documented"
+  },
+  "model": "gpt-6.1-terra",
+  "skill": "bc2a6e698d789436d396d564ba73a92d725cf0240c1925616c3bb61f72898e07",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 2919,
+      "model": "gpt-6.1-terra",
+      "input": 476,
+      "output": 30,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 9312,
+      "model": "gpt-6.1-terra",
+      "input": 1396,
+      "output": 185,
+      "cached": 0,
+      "reasoning": 36
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 17053,
+      "model": "gpt-6.1-terra",
+      "input": 2682,
+      "output": 135,
+      "cached": 1270,
+      "reasoning": 0
+    }
+  ],
+  "searches": [
+    {
+      "shop": "waitrose",
+      "url": "https://www.waitrose.com/ecom/shop/search?searchTerm=decaf+pods",
+      "cards": [
+        {
+          "id": "waitrose:568299-752965-752966",
+          "name": "Starbucks by Nespresso Espresso Decaf Coffee Pods 10s",
+          "url": "https://www.waitrose.com/ecom/products/starbucks-by-nespresso-espresso-decaf-coffee-pods-10s/568299-752965-752966",
+          "size": "55g",
+          "price": "£3.00"
+        },
+        {
+          "id": "waitrose:608961-813368-813369",
+          "name": "CRU Kafe Organic Fairtrade Decaf Pods 10s",
+          "url": "https://www.waitrose.com/ecom/products/cru-kafe-organic-fairtrade-decaf-pods-10s/608961-813368-813369",
+          "size": "55g",
+          "price": "£4.95"
+        },
+        {
+          "id": "waitrose:493929-769451-769452",
+          "name": "Caffè Nero Classico Capsules 10s",
+          "url": "https://www.waitrose.com/ecom/products/caffe-nero-classico-capsules-10s/493929-769451-769452",
+          "size": "54g",
+          "price": "£4.50"
+        },
+        {
+          "id": "waitrose:867444-769589-769590",
+          "name": "Caffè Nero Decaf Original Blend 10 Capsules",
+          "url": "https://www.waitrose.com/ecom/products/caffe-nero-decaf-original-blend-10-capsules/867444-769589-769590",
+          "size": "54g",
+          "price": "£4.50"
+        },
+        {
+          "id": "waitrose:660251-803352-803353",
+          "name": "Grind Compostable House Blend Decaf Coffee Pods",
+          "url": "https://www.waitrose.com/ecom/products/grind-compostable-house-blend-decaf-coffee-pods/660251-803352-803353",
+          "size": "52g",
+          "price": "£4.85"
+        },
+        {
+          "id": "waitrose:478771-769449-769450",
+          "name": "Caffè Nero Napoletano Crafted Capsules 10s",
+          "url": "https://www.waitrose.com/ecom/products/caffe-nero-napoletano-crafted-capsules-10s/478771-769449-769450",
+          "size": "54g",
+          "price": "£4.50"
+        },
+        {
+          "id": "waitrose:985587-848521-848522",
+          "name": "No.1 Peru Decaf Coffee Capsules",
+          "url": "https://www.waitrose.com/ecom/products/no1-peru-decaf-coffee-capsules/985587-848521-848522",
+          "size": "54g",
+          "price": "£3.35"
+        },
+        {
+          "id": "waitrose:473883-823034-823035",
+          "name": "Starbucks Blonde Espresso Roast Decaf",
+          "url": "https://www.waitrose.com/ecom/products/starbucks-blonde-espresso-roast-decaf/473883-823034-823035",
+          "size": "55g",
+          "price": "£3.00"
+        },
+        {
+          "id": "waitrose:661699-778356-778357",
+          "name": "Lavazza Decaf Nespresso Compatible Capsules x10",
+          "url": "https://www.waitrose.com/ecom/products/lavazza-decaf-nespresso-compatible-capsules-x10/661699-778356-778357",
+          "size": "58g",
+          "price": "£4.45"
+        },
+        {
+          "id": "waitrose:755808-107489-107490",
+          "name": "Lavazza A Modo Mio Decaf Coffee Capsules x16",
+          "url": "https://www.waitrose.com/ecom/products/lavazza-a-modo-mio-decaf-coffee-capsules-x16/755808-107489-107490",
+          "size": "120g",
+          "price": "£7.15"
+        },
+        {
+          "id": "waitrose:502944-813346-813347",
+          "name": "CafePod Decaf Brunch Blend Nespresso Pods 10s",
+          "url": "https://www.waitrose.com/ecom/products/cafepod-decaf-brunch-blend-nespresso-pods-10s/502944-813346-813347",
+          "size": "55g",
+          "price": "£4.90"
+        },
+        {
+          "id": "waitrose:988755-1-2",
+          "name": "L'Or Espresso Ristretto Decaf Capsules 20s",
+          "url": "https://www.waitrose.com/ecom/products/lor-espresso-ristretto-decaf-capsules-20s/988755-1-2",
+          "size": "104g",
+          "price": "£5.50"
+        },
+        {
+          "id": "waitrose:952625-1-2",
+          "name": "Little's Decaf Rich Hazelnut Coffee Capsules",
+          "url": "https://www.waitrose.com/ecom/products/littles-decaf-rich-hazelnut-coffee-capsules/952625-1-2",
+          "size": "52g",
+          "price": "£4.25"
+        },
+        {
+          "id": "waitrose:782381-793160-793161",
+          "name": "illy Decaf Espresso Capsules 10s",
+          "url": "https://www.waitrose.com/ecom/products/illy-decaf-espresso-capsules-10s/782381-793160-793161",
+          "size": "57g",
+          "price": "£5.80"
+        }
+      ],
+      "digest": "48d951036b70ab4bb30384725201e501f7973195e0659dd28ac4b7d01b222117"
+    },
+    {
+      "shop": "maxi",
+      "url": "https://www.maxicoffee.com/en-gb/nespresso-decaf-pods-c-2135/",
+      "cards": [
+        {
+          "id": "maxi:88458",
+          "url": "https://www.maxicoffee.com/en-gb/novell-organic-coffee-pods-decaffeinato-compostable-capsules-x-50-p-88458.html",
+          "name": "Novell Organic Coffee Pods Decaffeinato Compostable Capsules x 50",
+          "price": "£14.50"
+        },
+        {
+          "id": "maxi:122893",
+          "url": "https://www.maxicoffee.com/en-gb/nescafe-farmers-origins-decaf-nespresso-original-compatible-capsules-x-50-p-122893.html",
+          "name": "Nescafé Farmers Origins Decaf Nespresso* Original Compatible Capsules x 50",
+          "price": "£11.90"
+        },
+        {
+          "id": "maxi:25959",
+          "url": "https://www.maxicoffee.com/en-gb/lugat-nespresso-original-compatible-capsules-sueno-decaf-x-50-p-25959.html",
+          "name": "Lugat Nespresso* Original Compatible Capsules Sueno Decaf x 50",
+          "price": "£18.50"
+        },
+        {
+          "id": "maxi:24901",
+          "url": "https://www.maxicoffee.com/en-gb/lugat-nespresso-original-compatible-capsules-sueno-decaf-x-10-p-24901.html",
+          "name": "Lugat Nespresso* Original Compatible Capsules Sueno Decaf x 10",
+          "price": "£3.20"
+        },
+        {
+          "id": "maxi:223894",
+          "url": "https://www.maxicoffee.com/en-gb/lavazza-nespresso-original-compatible-capsules-dek-decaf-x-30-p-223894.html",
+          "name": "Lavazza Nespresso* Original Compatible Capsules Dek Decaf x 30",
+          "price": "£9.89"
+        },
+        {
+          "id": "maxi:46270",
+          "url": "https://www.maxicoffee.com/en-gb/caffe-bonini-decaffeinato-capsules-compatible-with-nespresso-x50-p-46270.html",
+          "name": "Caffè Bonini Decaffeinato capsules compatible with Nespresso® x50",
+          "price": "£9.90"
+        },
+        {
+          "id": "maxi:70861",
+          "url": "https://www.maxicoffee.com/en-gb/50-nespresso-original-compatible-capsules-espresso-decaffeinato-caffe-vergano-p-70861.html",
+          "name": "50 Nespresso* Original Compatible Capsules Espresso Decaffeinato – CAFFE VERGNANO",
+          "price": "£13.90"
+        },
+        {
+          "id": "maxi:10137",
+          "url": "https://www.maxicoffee.com/en-gb/50-nespresso-original-compatible-capsules-dek-decaffeinated-cosmai-caffe-p-10137.html",
+          "name": "50 Nespresso* Original Compatible Capsules Dek Decaffeinated – COSMAI CAFFE",
+          "price": "£9.90"
+        },
+        {
+          "id": "maxi:59343",
+          "url": "https://www.maxicoffee.com/en-gb/50-nespresso-original-compatible-capsules-decaffeinato-lor-espresso-p-59343.html",
+          "name": "50 Nespresso* Original Compatible Capsules Decaffeinato – L'OR ESPRESSO",
+          "price": "£15.00"
+        },
+        {
+          "id": "maxi:89985",
+          "url": "https://www.maxicoffee.com/en-gb/50-nespresso-original-compatible-capsules-decaffeinato-cafe-royal-p-89985.html",
+          "name": "50 Nespresso* Original Compatible Capsules Decaffeinato – CAFE ROYAL",
+          "price": "£12.90"
+        },
+        {
+          "id": "maxi:191937",
+          "url": "https://www.maxicoffee.com/en-gb/50-nespresso-original-compatible-capsules-deca-caffe-mauro-p-191937.html",
+          "name": "50 Nespresso* Original Compatible Capsules DEca – CAFFE MAURO",
+          "price": "£13.50"
+        },
+        {
+          "id": "maxi:156801",
+          "url": "https://www.maxicoffee.com/en-gb/capsules-decafeine-illy-compatibles-nespressotm-p-156801.html",
+          "name": "50 Nespresso* Original Compatible Capsules Classico Roast Decaffeinated – ILLY",
+          "price": "£17.90"
+        },
+        {
+          "id": "maxi:178463",
+          "url": "https://www.maxicoffee.com/en-gb/30-nespresso-compatible-capsules-original-decaffeinato-lor-espresso-p-178463.html",
+          "name": "30 Nespresso* compatible capsules Original Decaffeinato - L'OR ESPRESSO",
+          "price": "£8.90"
+        },
+        {
+          "id": "maxi:117656",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-smooth-decaf-gimoka-p-117656.html",
+          "name": "10 Nespresso* Original Compatible Capsules Smooth Decaf – GIMOKA",
+          "price": "£1.40"
+        },
+        {
+          "id": "maxi:90768",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-mild-decaffeinated-destination-p-90768.html",
+          "name": "10 Nespresso* Original Compatible Capsules ORGANIC Mild Decaffeinated - DESTINATION",
+          "price": "£5.30"
+        },
+        {
+          "id": "maxi:87833",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-decaffeinato-novell-p-87833.html",
+          "name": "10 Nespresso* Original Compatible Capsules Organic Decaffeinato – NOVELL",
+          "price": "£2.90"
+        },
+        {
+          "id": "maxi:88800",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-espresso-decaffeinato-cafe-royal-p-88800.html",
+          "name": "10 Nespresso* Original Compatible Capsules Espresso Decaffeinato – CAFE ROYAL",
+          "price": "£2.60"
+        },
+        {
+          "id": "maxi:156891",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-espresso-barista-decaffeinated-kimbo-p-156891.html",
+          "name": "10 Nespresso* Original Compatible Capsules Espresso Barista Decaffeinated – KIMBO",
+          "price": "£2.60"
+        },
+        {
+          "id": "maxi:9017",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-dek-decaffeinato-cosmai-caffe-p-9017.html",
+          "name": "10 Nespresso* Original Compatible Capsules Dek Decaffeinato - COSMAI CAFFÉ",
+          "price": "£2.90"
+        },
+        {
+          "id": "maxi:58508",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-lor-espresso-p-58508.html",
+          "name": "10 Nespresso* Original Compatible Capsules Decaffeinato – L'OR ESPRESSO",
+          "price": "£3.10"
+        },
+        {
+          "id": "maxi:14719",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-bonini-p-14719.html",
+          "name": "10 Nespresso* Original Compatible Capsules Decaffeinato – BONINI",
+          "price": "£1.55"
+        },
+        {
+          "id": "maxi:188427",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-deca-caffe-mauro-p-188427.html",
+          "name": "10 Nespresso* Original Compatible Capsules Deca – CAFFE MAURO",
+          "price": "£2.90"
+        },
+        {
+          "id": "maxi:122054",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-colombia-origins-decaf-nescafe-farmers-p-122054.html",
+          "name": "10 Nespresso* Original Compatible Capsules Colombia Origins Decaf – NESCAFE FARMERS",
+          "price": "£2.90"
+        },
+        {
+          "id": "maxi:128202",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-classico-roast-decaf-illy-p-128202.html",
+          "name": "10 Nespresso* Original Compatible Capsules Classico Roast Decaf – ILLY",
+          "price": "£3.59"
+        },
+        {
+          "id": "maxi:110491",
+          "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-blue-leggerezza-decaf-miscela-doro-p-110491.html",
+          "name": "10 Nespresso* Original Compatible Capsules Blue Leggerezza Decaf – MISCELA D'ORO",
+          "price": "£3.90"
+        },
+        {
+          "id": "maxi:181273",
+          "url": "https://www.maxicoffee.com/en-gb/100-nespresso-original-compatible-capsules-decaffeinato-lor-espresso-p-181273.html",
+          "name": "100 Nespresso* Original Compatible Capsules Decaffeinato – L'OR ESPRESSO",
+          "price": "£26.00"
+        },
+        {
+          "id": "maxi:185340",
+          "url": "https://www.maxicoffee.com/en-gb/100-espresso-decaffeinato-capsules-nespresso-original-compatible-caffe-vergnano-p-185340.html",
+          "name": "100 Espresso Decaffeinato Capsules – Nespresso* Original Compatible – Caffè Vergnano",
+          "price": "£27.50"
+        }
+      ],
+      "digest": "c5d9527cb1c8df9d5ecf3679838de9b78ea148512534a4ce30566522806f40b7"
+    },
+    {
+      "shop": "direct",
+      "url": "https://www.coffeesuppliesdirect.co.uk/search?q=nespresso+decaf",
+      "cards": [
+        {
+          "id": "direct:lavazza-maestro-espresso-ristretto-nespresso-compatible-coffee-capsules-10x10-copy",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/lavazza-maestro-espresso-ristretto-nespresso-compatible-coffee-capsules-10x10-copy",
+          "name": "Lavazza Decaf Nespresso Compatible Coffee Capsules 10x10",
+          "price": ""
+        },
+        {
+          "id": "direct:lor-ristretto-decaffeinato-espresso-coffee-capsules-10-x-10-nespresso-compatible",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/lor-ristretto-decaffeinato-espresso-coffee-capsules-10-x-10-nespresso-compatible",
+          "name": "L'OR Ristretto Decaffeinato Espresso Coffee Capsules 10x10 Nespresso Compatible",
+          "price": ""
+        },
+        {
+          "id": "direct:illy-espresso-decaffeinato-coffee-capsules-10-x-10-nespresso-compatible",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/illy-espresso-decaffeinato-coffee-capsules-10-x-10-nespresso-compatible",
+          "name": "Illy Espresso Decaffeinato Coffee Capsules 10x10 Nespresso Compatible",
+          "price": ""
+        },
+        {
+          "id": "direct:bonini-espresso-decaffeinato-capsules-20-x-10-nespresso-compatible-pods",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/bonini-espresso-decaffeinato-capsules-20-x-10-nespresso-compatible-pods",
+          "name": "Bonini Espresso Decaffeinato Capsules 20x10 Nespresso Compatible Pods",
+          "price": ""
+        },
+        {
+          "id": "direct:lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible",
+          "name": "L'OR Ristretto Decaffeinato Espresso Coffee Capsules 1x10 Nespresso Compatible",
+          "price": ""
+        },
+        {
+          "id": "direct:nescafe-dolce-gusto-americano-decaffeinato-coffee-pods-case",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/nescafe-dolce-gusto-americano-decaffeinato-coffee-pods-case",
+          "name": "Nescafé Dolce Gusto Americano Decaffeinato Coffee Pods - Case",
+          "price": ""
+        },
+        {
+          "id": "direct:nescafe-dolce-gusto-cafe-au-lait-decaf-coffee-pods-case",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/nescafe-dolce-gusto-cafe-au-lait-decaf-coffee-pods-case",
+          "name": "Nescafé Dolce Gusto Cafe Au Lait Decaf Coffee Pods - Case",
+          "price": ""
+        },
+        {
+          "id": "direct:lor-espresso-profondo-coffee-capsules-10-x-10-nespresso-compatible",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/lor-espresso-profondo-coffee-capsules-10-x-10-nespresso-compatible",
+          "name": "L'OR Espresso Profondo Coffee Capsules 10x10 Nespresso Compatible",
+          "price": ""
+        },
+        {
+          "id": "direct:nescafe-dolce-gusto-lungo-decaf-coffee-pods-case",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/nescafe-dolce-gusto-lungo-decaf-coffee-pods-case",
+          "name": "Nescafé Dolce Gusto Lungo Decaf Coffee Pods - Case",
+          "price": ""
+        },
+        {
+          "id": "direct:nescafe-gold-cappuccino-decaf-unsweetened-taste-instant-coffee-sachets-case",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/nescafe-gold-cappuccino-decaf-unsweetened-taste-instant-coffee-sachets-case",
+          "name": "Nescafe Cappuccino Decaf Unsweetened Taste Instant Coffee Sachets 6x7",
+          "price": ""
+        },
+        {
+          "id": "direct:nescafe-dolce-gusto-espresso-palermo-coffee-pods-case",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/nescafe-dolce-gusto-espresso-palermo-coffee-pods-case",
+          "name": "Nescafé Dolce Gusto Espresso Palermo Coffee Pods - Case",
+          "price": ""
+        },
+        {
+          "id": "direct:dolce-gusto-doppio-espresso-3x16-case",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/dolce-gusto-doppio-espresso-3x16-case",
+          "name": "Nescafé Dolce Gusto Doppio Espresso 3x16 Case",
+          "price": ""
+        },
+        {
+          "id": "direct:nescafe-dolce-gusto-espresso-coffee-pods-case",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/nescafe-dolce-gusto-espresso-coffee-pods-case",
+          "name": "Nescafé Dolce Gusto Espresso Coffee Pods - Case",
+          "price": ""
+        },
+        {
+          "id": "direct:tassimo-t-discs-kenco-americano-decaff-case",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/tassimo-t-discs-kenco-americano-decaff-case",
+          "name": "Tassimo Kenco Americano Decaff Coffee Pods Case",
+          "price": ""
+        },
+        {
+          "id": "direct:nescafe-dolce-gusto-espresso-intenso-coffee-pods-case",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/nescafe-dolce-gusto-espresso-intenso-coffee-pods-case",
+          "name": "Nescafé Dolce Gusto Espresso Intenso Coffee Pods - Case",
+          "price": ""
+        },
+        {
+          "id": "direct:nescafe-dolce-gusto-espresso-cortado-macchiato-coffee-pods-case",
+          "url": "https://www.coffeesuppliesdirect.co.uk/products/nescafe-dolce-gusto-espresso-cortado-macchiato-coffee-pods-case",
+          "name": "Nescafe Dolce Gusto Espresso Cortado Macchiato Coffee Pods - Case",
+          "price": ""
+        }
+      ],
+      "digest": "b9ef6eb6cb95171be855a270a78dcf74c9b2d84e0c56ee9fec1716b24a5a52d7"
+    }
+  ],
+  "inspections": [
+    [
+      "waitrose:568299-752965-752966",
+      "waitrose:608961-813368-813369",
+      "waitrose:867444-769589-769590",
+      "waitrose:661699-778356-778357",
+      "waitrose:502944-813346-813347",
+      "waitrose:782381-793160-793161",
+      "maxi:24901",
+      "maxi:90768",
+      "maxi:87833",
+      "maxi:58508",
+      "maxi:128202",
+      "direct:lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible"
+    ]
+  ],
+  "pages": {
+    "waitrose:568299-752965-752966": {
+      "id": "waitrose:568299-752965-752966",
+      "name": "Starbucks by Nespresso Espresso Decaf Coffee Pods 10s",
+      "url": "https://www.waitrose.com/ecom/products/starbucks-by-nespresso-espresso-decaf-coffee-pods-10s/568299-752965-752966",
+      "digest": "b03a0db690d76282c3ff2d67519d26adae7aa181fc0458ddd8015fff9fc6b86f",
+      "brand": "Starbucks",
+      "pence": 300,
+      "stock": "InStock",
+      "issues": [
+        "Price conflict"
+      ],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "10 capsules",
+        "nespresso original line machines. craf",
+        "10 capsules"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": ""
+    },
+    "waitrose:608961-813368-813369": {
+      "id": "waitrose:608961-813368-813369",
+      "name": "CRU Kafe Organic Fairtrade Decaf Pods 10s",
+      "url": "https://www.waitrose.com/ecom/products/cru-kafe-organic-fairtrade-decaf-pods-10s/608961-813368-813369",
+      "digest": "ce95e9abe4ed1e7198f6b7083679038d8fcc6003ba19994ee5b080ca16d91fb9",
+      "brand": "Cru Kafe",
+      "pence": 495,
+      "stock": "InStock",
+      "issues": [
+        "Original line unconfirmed"
+      ],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "10 capsules"
+      ],
+      "original": false,
+      "home": false,
+      "gtin": "05060399772518"
+    },
+    "waitrose:867444-769589-769590": {
+      "id": "waitrose:867444-769589-769590",
+      "name": "Caffè Nero Decaf Original Blend 10 Capsules",
+      "url": "https://www.waitrose.com/ecom/products/caffe-nero-decaf-original-blend-10-capsules/867444-769589-769590",
+      "digest": "8fc4ce7ce1cf2e02561aa86ba7bb894947422a25b9eed5cfe5f29716279a53f5",
+      "brand": "Caffè Nero",
+      "pence": 450,
+      "stock": "InStock",
+      "issues": [
+        "Original line unconfirmed"
+      ],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "10 capsules"
+      ],
+      "original": false,
+      "home": false,
+      "gtin": "05060225470434"
+    },
+    "waitrose:661699-778356-778357": {
+      "id": "waitrose:661699-778356-778357",
+      "name": "Lavazza Decaf Nespresso Compatible Capsules x10",
+      "url": "https://www.waitrose.com/ecom/products/lavazza-decaf-nespresso-compatible-capsules-x10/661699-778356-778357",
+      "digest": "f14ef05097961b8f05de63678fc9408f7b5f4c8b26c6607acf536a28d8625df3",
+      "brand": "Lavazza",
+      "pence": 445,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "10 capsules",
+        "10 single dose capsules",
+        "nespresso original machines. lavazza i"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": ""
+    },
+    "waitrose:502944-813346-813347": {
+      "id": "waitrose:502944-813346-813347",
+      "name": "CafePod Decaf Brunch Blend Nespresso Pods 10s",
+      "url": "https://www.waitrose.com/ecom/products/cafepod-decaf-brunch-blend-nespresso-pods-10s/502944-813346-813347",
+      "digest": "79f1a4748b53fc4eb0b19cc0d2c088210ff89975f4d2904f16d6c290988c74d1",
+      "brand": "CafePod",
+      "pence": 490,
+      "stock": "InStock",
+      "issues": [
+        "Original line unconfirmed"
+      ],
+      "packs": [
+        10
+      ],
+      "evidence": [],
+      "original": false,
+      "home": false,
+      "gtin": "05060313403009"
+    },
+    "waitrose:782381-793160-793161": {
+      "id": "waitrose:782381-793160-793161",
+      "name": "illy Decaf Espresso Capsules 10s",
+      "url": "https://www.waitrose.com/ecom/products/illy-decaf-espresso-capsules-10s/782381-793160-793161",
+      "digest": "9c6b4722e65d2c949ad929809406a81971165e1e522b3c1d22190809f7d45be0",
+      "brand": "illy",
+      "pence": 580,
+      "stock": "InStock",
+      "issues": [
+        "Original line unconfirmed"
+      ],
+      "packs": [
+        10
+      ],
+      "evidence": [],
+      "original": false,
+      "home": false,
+      "gtin": "08003753168128"
+    },
+    "maxi:24901": {
+      "id": "maxi:24901",
+      "name": "Lugat Nespresso* Original Compatible Capsules Sueno Decaf x 10",
+      "url": "https://www.maxicoffee.com/en-gb/lugat-nespresso-original-compatible-capsules-sueno-decaf-x-10-p-24901.html",
+      "digest": "8ec172b67066705a0bb5f43bdc4f7583b609dbe2fd1cb9f4068229bddc0a89ec",
+      "brand": "Lugat",
+      "pence": 320,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible capsules",
+        "10 capsules",
+        "nespresso* original machines. enjoy the",
+        "nespresso* original compatible capsules",
+        "10 capsules"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "03700809386264"
+    },
+    "maxi:90768": {
+      "id": "maxi:90768",
+      "name": "10 Nespresso* Original Compatible Capsules ORGANIC Mild Decaffeinated - DESTINATION",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-mild-decaffeinated-destination-p-90768.html",
+      "digest": "8063f0fcb89b1284673b8a93f583a1059536f268b2dbdb58d39e5a5a57ba8c8b",
+      "brand": "Destination",
+      "pence": 530,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible capsules",
+        "nespresso* original machines.destinatio",
+        "nespresso* original compatible capsules",
+        "home compostable"
+      ],
+      "original": true,
+      "home": true,
+      "gtin": "03700110054722"
+    },
+    "maxi:87833": {
+      "id": "maxi:87833",
+      "name": "10 Nespresso* Original Compatible Capsules Organic Decaffeinato – NOVELL",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-decaffeinato-novell-p-87833.html",
+      "digest": "903d24408528bc08a216ca3ca589457118c04222ebf2b8d09336d747842ffe65",
+      "brand": "CafesNovell",
+      "pence": 290,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible capsules",
+        "nespresso* original machines.novell dec"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08422675018760"
+    },
+    "maxi:58508": {
+      "id": "maxi:58508",
+      "name": "10 Nespresso* Original Compatible Capsules Decaffeinato – L'OR ESPRESSO",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-lor-espresso-p-58508.html",
+      "digest": "24a32d9d2e96cf016cc19bedc057545cbb7253ea978af5d836ffddf6a4afaf20",
+      "brand": "LOrEspresso",
+      "pence": 310,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible capsules",
+        "nespresso* original machines. l'or espr",
+        "nespresso* original compatible capsules"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08711000360538"
+    },
+    "maxi:128202": {
+      "id": "maxi:128202",
+      "name": "10 Nespresso* Original Compatible Capsules Classico Roast Decaf – ILLY",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-classico-roast-decaf-illy-p-128202.html",
+      "digest": "38177d874e1c4f5f3eb37544a9c6b29f3ece55fc56ca76c330e251f6b1fe3a0d",
+      "brand": "CafeIlly",
+      "pence": 359,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible capsules",
+        "nespresso* original machines discover i",
+        "nespresso* original machines packaging:",
+        "10 capsules"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08003753168142"
+    },
+    "direct:lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible": {
+      "id": "direct:lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible",
+      "name": "L'OR Ristretto Decaffeinato Espresso Coffee Capsules 1x10 Nespresso Compatible",
+      "url": "https://www.coffeesuppliesdirect.co.uk/products/lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible",
+      "digest": "4952292a5d445a68cd777cac128dc8a4127962a396a8b05404536106cb8052c1",
+      "brand": "L'OR",
+      "pence": 390,
+      "stock": "InStock",
+      "issues": [
+        "Original line unconfirmed"
+      ],
+      "packs": [
+        10
+      ],
+      "evidence": [],
+      "original": false,
+      "home": false,
+      "gtin": "08711000397466"
+    }
+  },
+  "status": "complete",
+  "selected": [
+    "waitrose:661699-778356-778357",
+    "maxi:24901",
+    "maxi:90768",
+    "maxi:87833",
+    "maxi:58508",
+    "maxi:128202"
+  ],
+  "admission": {
+    "waitrose:661699-778356-778357": [],
+    "maxi:24901": [],
+    "maxi:90768": [],
+    "maxi:87833": [],
+    "maxi:58508": [],
+    "maxi:128202": []
+  },
+  "limitations": "Destination at MaxiCoffee is the only selected listing explicitly documented as home compostable; check disposal guidance. Recheck current stock and one-off prices before purchase. Original compatibility was unconfirmed on several inspected pages, including Coffee Supplies Direct; Starbucks had a price conflict. Only 12 listings were inspected across the three retailers, so other candidates and unseen coverage remain unchecked.",
+  "finished": "2026-12-17T17:54:50.549563+00:00",
+  "seconds": 17.06,
+  "coverage": {
+    "sources": [
+      {
+        "shop": "waitrose",
+        "label": "Waitrose",
+        "url": "https://www.waitrose.com/ecom/shop/search?searchTerm=decaf+pods",
+        "error": null,
+        "seen": 14,
+        "plausible": 9,
+        "inspected": 6,
+        "verified": 1
+      },
+      {
+        "shop": "maxi",
+        "label": "MaxiCoffee UK",
+        "url": "https://www.maxicoffee.com/en-gb/nespresso-decaf-pods-c-2135/",
+        "error": null,
+        "seen": 27,
+        "plausible": 13,
+        "inspected": 5,
+        "verified": 5
+      },
+      {
+        "shop": "direct",
+        "label": "Coffee Supplies Direct",
+        "url": "https://www.coffeesuppliesdirect.co.uk/search?q=nespresso+decaf",
+        "error": null,
+        "seen": 16,
+        "plausible": 1,
+        "inspected": 1,
+        "verified": 0
+      }
+    ],
+    "offers": [
+      {
+        "id": "waitrose:568299-752965-752966",
+        "shop": "waitrose",
+        "url": "https://www.waitrose.com/ecom/products/starbucks-by-nespresso-espresso-decaf-coffee-pods-10s/568299-752965-752966",
+        "name": "Starbucks by Nespresso Espresso Decaf Coffee Pods 10s",
+        "state": "Held",
+        "identity": "No unique barcode",
+        "gtin": "",
+        "pence": 300,
+        "home": false,
+        "issues": [
+          "Price conflict"
+        ]
+      },
+      {
+        "id": "waitrose:608961-813368-813369",
+        "shop": "waitrose",
+        "url": "https://www.waitrose.com/ecom/products/cru-kafe-organic-fairtrade-decaf-pods-10s/608961-813368-813369",
+        "name": "CRU Kafe Organic Fairtrade Decaf Pods 10s",
+        "state": "Held",
+        "identity": "Single retailer",
+        "gtin": "05060399772518",
+        "pence": 495,
+        "home": false,
+        "issues": [
+          "Original line unconfirmed"
+        ]
+      },
+      {
+        "id": "waitrose:867444-769589-769590",
+        "shop": "waitrose",
+        "url": "https://www.waitrose.com/ecom/products/caffe-nero-decaf-original-blend-10-capsules/867444-769589-769590",
+        "name": "Caffè Nero Decaf Original Blend 10 Capsules",
+        "state": "Held",
+        "identity": "Single retailer",
+        "gtin": "05060225470434",
+        "pence": 450,
+        "home": false,
+        "issues": [
+          "Original line unconfirmed"
+        ]
+      },
+      {
+        "id": "waitrose:985587-848521-848522",
+        "shop": "waitrose",
+        "url": "https://www.waitrose.com/ecom/products/no1-peru-decaf-coffee-capsules/985587-848521-848522",
+        "name": "No.1 Peru Decaf Coffee Capsules",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "waitrose:473883-823034-823035",
+        "shop": "waitrose",
+        "url": "https://www.waitrose.com/ecom/products/starbucks-blonde-espresso-roast-decaf/473883-823034-823035",
+        "name": "Starbucks Blonde Espresso Roast Decaf",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "waitrose:661699-778356-778357",
+        "shop": "waitrose",
+        "url": "https://www.waitrose.com/ecom/products/lavazza-decaf-nespresso-compatible-capsules-x10/661699-778356-778357",
+        "name": "Lavazza Decaf Nespresso Compatible Capsules x10",
+        "state": "Verified",
+        "identity": "No unique barcode",
+        "gtin": "",
+        "pence": 445,
+        "home": false,
+        "issues": []
+      },
+      {
+        "id": "waitrose:502944-813346-813347",
+        "shop": "waitrose",
+        "url": "https://www.waitrose.com/ecom/products/cafepod-decaf-brunch-blend-nespresso-pods-10s/502944-813346-813347",
+        "name": "CafePod Decaf Brunch Blend Nespresso Pods 10s",
+        "state": "Held",
+        "identity": "Single retailer",
+        "gtin": "05060313403009",
+        "pence": 490,
+        "home": false,
+        "issues": [
+          "Original line unconfirmed"
+        ]
+      },
+      {
+        "id": "waitrose:952625-1-2",
+        "shop": "waitrose",
+        "url": "https://www.waitrose.com/ecom/products/littles-decaf-rich-hazelnut-coffee-capsules/952625-1-2",
+        "name": "Little's Decaf Rich Hazelnut Coffee Capsules",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "waitrose:782381-793160-793161",
+        "shop": "waitrose",
+        "url": "https://www.waitrose.com/ecom/products/illy-decaf-espresso-capsules-10s/782381-793160-793161",
+        "name": "illy Decaf Espresso Capsules 10s",
+        "state": "Held",
+        "identity": "Single retailer",
+        "gtin": "08003753168128",
+        "pence": 580,
+        "home": false,
+        "issues": [
+          "Original line unconfirmed"
+        ]
+      },
+      {
+        "id": "maxi:24901",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/lugat-nespresso-original-compatible-capsules-sueno-decaf-x-10-p-24901.html",
+        "name": "Lugat Nespresso* Original Compatible Capsules Sueno Decaf x 10",
+        "state": "Verified",
+        "identity": "Single retailer",
+        "gtin": "03700809386264",
+        "pence": 320,
+        "home": false,
+        "issues": []
+      },
+      {
+        "id": "maxi:117656",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-smooth-decaf-gimoka-p-117656.html",
+        "name": "10 Nespresso* Original Compatible Capsules Smooth Decaf – GIMOKA",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "maxi:90768",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-mild-decaffeinated-destination-p-90768.html",
+        "name": "10 Nespresso* Original Compatible Capsules ORGANIC Mild Decaffeinated - DESTINATION",
+        "state": "Verified",
+        "identity": "Single retailer",
+        "gtin": "03700110054722",
+        "pence": 530,
+        "home": true,
+        "issues": []
+      },
+      {
+        "id": "maxi:87833",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-organic-decaffeinato-novell-p-87833.html",
+        "name": "10 Nespresso* Original Compatible Capsules Organic Decaffeinato – NOVELL",
+        "state": "Verified",
+        "identity": "Single retailer",
+        "gtin": "08422675018760",
+        "pence": 290,
+        "home": false,
+        "issues": []
+      },
+      {
+        "id": "maxi:88800",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-espresso-decaffeinato-cafe-royal-p-88800.html",
+        "name": "10 Nespresso* Original Compatible Capsules Espresso Decaffeinato – CAFE ROYAL",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "maxi:156891",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-espresso-barista-decaffeinated-kimbo-p-156891.html",
+        "name": "10 Nespresso* Original Compatible Capsules Espresso Barista Decaffeinated – KIMBO",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "maxi:9017",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-dek-decaffeinato-cosmai-caffe-p-9017.html",
+        "name": "10 Nespresso* Original Compatible Capsules Dek Decaffeinato - COSMAI CAFFÉ",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "maxi:58508",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-lor-espresso-p-58508.html",
+        "name": "10 Nespresso* Original Compatible Capsules Decaffeinato – L'OR ESPRESSO",
+        "state": "Verified",
+        "identity": "Single retailer",
+        "gtin": "08711000360538",
+        "pence": 310,
+        "home": false,
+        "issues": []
+      },
+      {
+        "id": "maxi:14719",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-bonini-p-14719.html",
+        "name": "10 Nespresso* Original Compatible Capsules Decaffeinato – BONINI",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "maxi:188427",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-deca-caffe-mauro-p-188427.html",
+        "name": "10 Nespresso* Original Compatible Capsules Deca – CAFFE MAURO",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "maxi:122054",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-colombia-origins-decaf-nescafe-farmers-p-122054.html",
+        "name": "10 Nespresso* Original Compatible Capsules Colombia Origins Decaf – NESCAFE FARMERS",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "maxi:128202",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-classico-roast-decaf-illy-p-128202.html",
+        "name": "10 Nespresso* Original Compatible Capsules Classico Roast Decaf – ILLY",
+        "state": "Verified",
+        "identity": "Single retailer",
+        "gtin": "08003753168142",
+        "pence": 359,
+        "home": false,
+        "issues": []
+      },
+      {
+        "id": "maxi:110491",
+        "shop": "maxi",
+        "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-blue-leggerezza-decaf-miscela-doro-p-110491.html",
+        "name": "10 Nespresso* Original Compatible Capsules Blue Leggerezza Decaf – MISCELA D'ORO",
+        "state": "Uninspected",
+        "identity": null,
+        "gtin": "",
+        "pence": null,
+        "home": null,
+        "issues": []
+      },
+      {
+        "id": "direct:lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible",
+        "shop": "direct",
+        "url": "https://www.coffeesuppliesdirect.co.uk/products/lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible",
+        "name": "L'OR Ristretto Decaffeinato Espresso Coffee Capsules 1x10 Nespresso Compatible",
+        "state": "Held",
+        "identity": "Single retailer",
+        "gtin": "08711000397466",
+        "pence": 390,
+        "home": false,
+        "issues": [
+          "Original line unconfirmed"
+        ]
+      }
+    ],
+    "verified": 6,
+    "inspected": 12,
+    "plausible": 23,
+    "unavailable": 0,
+    "groups": 6
+  }
+}

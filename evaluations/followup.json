@@ -1,0 +1,446 @@
+{
+  "baseline": "da97d4f45c564a07cf58ccd8b179fb7cde19d4ac5da7101625ff4a509261e5ad",
+  "started": "2026-12-17T18:11:51.557558+00:00",
+  "model": "gpt-6.1-terra",
+  "policy": "pods-v2",
+  "skill": "76d882c8aa0d2891882f9ec470408dd527225037823f324435e3c6e7e360d473",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 4448,
+      "model": "gpt-6.1-terra",
+      "input": 1322,
+      "output": 67,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 10478,
+      "model": "gpt-6.1-terra",
+      "input": 1835,
+      "output": 94,
+      "cached": 1196,
+      "reasoning": 24
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 15106,
+      "model": "gpt-6.1-terra",
+      "input": 2423,
+      "output": 57,
+      "cached": 1709,
+      "reasoning": 0
+    },
+    {
+      "step": 4,
+      "elapsed_ms": 20929,
+      "model": "gpt-6.1-terra",
+      "input": 2833,
+      "output": 158,
+      "cached": 2297,
+      "reasoning": 32
+    }
+  ],
+  "batches": [
+    {
+      "listings": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "sources": [
+        "C1",
+        "C2"
+      ],
+      "objective": "Test likely Waitrose matches and brand compatibility, while checking a low-cost Maxi offer; brand evidence may also establish compostability."
+    },
+    {
+      "listings": [
+        "L5",
+        "L6",
+        "L7",
+        "L8"
+      ],
+      "sources": [
+        "C3",
+        "C4"
+      ],
+      "objective": "Check more inexpensive Maxi ten-packs for usable offers and test the remaining Waitrose compatibility sources, balancing likely matches against source uncertainty."
+    },
+    {
+      "listings": [
+        "L9",
+        "L10",
+        "L11"
+      ],
+      "sources": [
+        "C5"
+      ],
+      "objective": "Inspect the remaining Maxi offers and test whether the separate source can establish Original compatibility for a possible additional seller."
+    }
+  ],
+  "pages": {
+    "L1": {
+      "id": "waitrose:985587-848521-848522",
+      "name": "No.1 Peru Decaf Coffee Capsules",
+      "url": "https://www.waitrose.com/ecom/products/no1-peru-decaf-coffee-capsules/985587-848521-848522",
+      "digest": "eb0ebd7c453109bcdae10da30fef787a54adf97b133d0ae2b24e95a45cf78e8c",
+      "brand": "Waitrose Ltd",
+      "pence": 335,
+      "stock": "InStock",
+      "issues": [
+        "Missing or inconsistent pack count",
+        "Original line unconfirmed"
+      ],
+      "packs": [],
+      "evidence": [],
+      "original": false,
+      "home": false,
+      "gtin": "05063210049110"
+    },
+    "L2": {
+      "id": "waitrose:473883-823034-823035",
+      "name": "Starbucks Blonde Espresso Roast Decaf",
+      "url": "https://www.waitrose.com/ecom/products/starbucks-blonde-espresso-roast-decaf/473883-823034-823035",
+      "digest": "6b6bab3cc44d9ed2662a5bfd3bc4c99e7d2c155d7a3fc19799257ebb991d1a25",
+      "brand": "Starbucks",
+      "pence": 300,
+      "stock": "InStock",
+      "issues": [
+        "Price conflict"
+      ],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "10 capsules",
+        "10 capsules",
+        "nespresso original line",
+        "10 capsules"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08445290814494"
+    },
+    "L3": {
+      "id": "waitrose:952625-1-2",
+      "name": "Little's Decaf Rich Hazelnut Coffee Capsules",
+      "url": "https://www.waitrose.com/ecom/products/littles-decaf-rich-hazelnut-coffee-capsules/952625-1-2",
+      "digest": "6f118071aa328eed5e0dc12625d9b01dbb0eb7904005cadc95bfbf9a4ad4a915",
+      "brand": "Little's",
+      "pence": 425,
+      "stock": "InStock",
+      "issues": [
+        "Missing or inconsistent pack count",
+        "Original line unconfirmed"
+      ],
+      "packs": [],
+      "evidence": [],
+      "original": false,
+      "home": false,
+      "gtin": "05034718051509"
+    },
+    "L4": {
+      "id": "maxi:117656",
+      "name": "10 Nespresso* Original Compatible Capsules Smooth Decaf – GIMOKA",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-smooth-decaf-gimoka-p-117656.html",
+      "digest": "2d2ea2e0f1e8e12999b21bf47e3793240f89de1e70b885d4599283258385e8e2",
+      "brand": "Gimoka",
+      "pence": 140,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible",
+        "nespresso* original machines",
+        "nespresso* original compatible",
+        "10 capsules"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08003012001739"
+    },
+    "L5": {
+      "id": "maxi:88800",
+      "name": "10 Nespresso* Original Compatible Capsules Espresso Decaffeinato – CAFE ROYAL",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-espresso-decaffeinato-cafe-royal-p-88800.html",
+      "digest": "6d45ebc9b51af2ae87ac4241a89aa2f32c3699f1989c0326184e2c6b28a9d746",
+      "brand": "CafeRoyal",
+      "pence": 260,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible",
+        "nespresso* original machines",
+        "nespresso* original"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "07617014189565"
+    },
+    "L6": {
+      "id": "maxi:156891",
+      "name": "10 Nespresso* Original Compatible Capsules Espresso Barista Decaffeinated – KIMBO",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-espresso-barista-decaffeinated-kimbo-p-156891.html",
+      "digest": "fa8c5d1d082c9adb0b9ad57398605979123d74e77a3bfb56f7555cfa0ac192a9",
+      "brand": "Kimbo",
+      "pence": 260,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible",
+        "nespresso* original machines",
+        "10 capsules"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08002200141820"
+    },
+    "L7": {
+      "id": "maxi:9017",
+      "name": "10 Nespresso* Original Compatible Capsules Dek Decaffeinato - COSMAI CAFFÉ",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-dek-decaffeinato-cosmai-caffe-p-9017.html",
+      "digest": "62c8468ac5a0c2a3195c8381aad34d2e1f3ab6e589d0740dddc308919f845ecd",
+      "brand": "CosmaiCaffe",
+      "pence": 290,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible",
+        "nespresso* original machines",
+        "nespresso* original compatible"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08032591990080"
+    },
+    "L8": {
+      "id": "maxi:14719",
+      "name": "10 Nespresso* Original Compatible Capsules Decaffeinato – BONINI",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-decaffeinato-bonini-p-14719.html",
+      "digest": "f6e3cc48d72d2b0d7d5b9df0a2c8a5a8622509ce6a1a8839a5230345a803fbee",
+      "brand": "CaffeBonini",
+      "pence": 155,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible",
+        "nespresso* original machines",
+        "nespresso* original"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08055742993341"
+    },
+    "L9": {
+      "id": "maxi:188427",
+      "name": "10 Nespresso* Original Compatible Capsules Deca – CAFFE MAURO",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-deca-caffe-mauro-p-188427.html",
+      "digest": "af130f6c92cf8540686e092e5a995de48315d5e133956fe99b252f18b51dcb86",
+      "brand": "CaffeMauro",
+      "pence": 290,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible",
+        "nespresso* original machines",
+        "nespresso* original"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08002530147424"
+    },
+    "L10": {
+      "id": "maxi:122054",
+      "name": "10 Nespresso* Original Compatible Capsules Colombia Origins Decaf – NESCAFE FARMERS",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-colombia-origins-decaf-nescafe-farmers-p-122054.html",
+      "digest": "3c1d835ce1f452ee2e68681166fa7953dcfd781e68b57097b2661a95fb006fa1",
+      "brand": "NescafeFarmersOrigins",
+      "pence": 290,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible",
+        "nespresso* original machines",
+        "10 capsules"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08445291148291"
+    },
+    "L11": {
+      "id": "maxi:110491",
+      "name": "10 Nespresso* Original Compatible Capsules Blue Leggerezza Decaf – MISCELA D'ORO",
+      "url": "https://www.maxicoffee.com/en-gb/10-nespresso-original-compatible-capsules-blue-leggerezza-decaf-miscela-doro-p-110491.html",
+      "digest": "8ed85d667e1b98cc331605c9c45b7cea6a1487f4dcd113e61fcdff6df6d9d2d1",
+      "brand": "MiscelaDOro",
+      "pence": 390,
+      "stock": "InStock",
+      "issues": [],
+      "packs": [
+        10
+      ],
+      "evidence": [
+        "nespresso* original compatible",
+        "nespresso* original machines",
+        "nespresso* original"
+      ],
+      "original": true,
+      "home": false,
+      "gtin": "08005657005509"
+    }
+  },
+  "checks": {
+    "C1": {
+      "digest": "ceb57157ef4e3581bf668bb7f3b465fd2f61a4eba352aff7d853c8404aee9d97",
+      "source": "https://www.crukafe.com/collections/all/products/decaf",
+      "publisher": "CRU Kafe",
+      "support": "confirmed",
+      "reason": "Matching barcode and Original claim",
+      "gtin": "05060399772518",
+      "claim": "Our aluminium pods fit all Nespresso® Original machines."
+    },
+    "C2": {
+      "digest": "eafad01a074f7dfe267ac2b8c4c8a7e2c08dc172be44bfd276de6ec55eb07392",
+      "source": "https://www.caffenero.com/uk/shop/decaffeinated-coffee-capsules",
+      "publisher": "Caffè Nero",
+      "support": "held",
+      "reason": "Cannot bind the ten-pack to this source"
+    },
+    "C3": {
+      "digest": "d6e0d6867640c75f199da55b2cdce2dc7a4075621437ba9e93dad60614803356",
+      "source": "https://www.cafepod.com/products/decaf-brunch-blend-nespresso-compatible-coffee-pods",
+      "publisher": "CafePod",
+      "support": "conditional",
+      "reason": "Confirm the shopper’s machine. Maestria is excluded.",
+      "gtin": "05060313403009",
+      "claim": "Our pods are compatible with Nespresso® Original machines"
+    },
+    "C4": {
+      "digest": "49a390d3af3411d982d06562d5b1bb4e17ae87381ed5bc247c348e21661c06a4",
+      "source": "https://labottega-delcaffe.ch/en/products/illy-decaffeinato-nespresso-kompatible-kapseln-10-stk",
+      "publisher": "La Bottega del Caffè · Switzerland",
+      "support": "conditional",
+      "reason": "Check machine model and purchase date. Some Original models bought after 25 July 2016 are excluded.",
+      "gtin": "08003753168128",
+      "claim": "Nespresso® Original compatible capsules"
+    },
+    "C5": {
+      "digest": "faea7185b837875b510ddfbe760bd432cbcdfdce1ab96b1bd3494f475586935b",
+      "source": "https://www.vikingdirect.ie/en/l-or-espresso-decaffeinato-ristretto-coffee-nespresso-capsules-pack-of-10-p-3697480",
+      "publisher": "Viking · Ireland",
+      "support": "range",
+      "reason": "Range claim only. Confirm this variant with the brand.",
+      "gtin": "08711000397466",
+      "claim": "compatible with your Nespresso* Original machine"
+    }
+  },
+  "selected": [
+    "C1",
+    "L4",
+    "L5",
+    "L6",
+    "L7",
+    "L8",
+    "L9",
+    "L10",
+    "L11"
+  ],
+  "status": "complete",
+  "limitations": "No home-compostability claim was established for these offers. Check current availability, prices and delivery costs. L2 has conflicting prices; L1 and L3 need pack-count and compatibility checks. C2 and C5 lack variant-specific Original evidence; C3 and C4 have machine restrictions. No direct Grind offer was verified, and these checks do not cover the full market.",
+  "report": {
+    "eligible": [
+      "L4",
+      "L5",
+      "L6",
+      "L7",
+      "L8",
+      "L9",
+      "L10",
+      "L11",
+      "C1"
+    ],
+    "unsupported": [],
+    "verified": 15,
+    "inspected": 23,
+    "sources": [
+      {
+        "shop": "waitrose",
+        "label": "Waitrose",
+        "url": "https://www.waitrose.com/ecom/shop/search?searchTerm=decaf+pods",
+        "error": null,
+        "seen": 14,
+        "plausible": 9,
+        "inspected": 9,
+        "verified": 2
+      },
+      {
+        "shop": "maxi",
+        "label": "MaxiCoffee UK",
+        "url": "https://www.maxicoffee.com/en-gb/nespresso-decaf-pods-c-2135/",
+        "error": null,
+        "seen": 27,
+        "plausible": 13,
+        "inspected": 13,
+        "verified": 13
+      },
+      {
+        "shop": "direct",
+        "label": "Coffee Supplies Direct",
+        "url": "https://www.coffeesuppliesdirect.co.uk/search?q=nespresso+decaf",
+        "error": null,
+        "seen": 16,
+        "plausible": 1,
+        "inspected": 1,
+        "verified": 0
+      }
+    ],
+    "confidence": {
+      "sample_checked": 1.0,
+      "unread": 0,
+      "held": 8,
+      "corroborated": 0,
+      "retained": {
+        "waitrose": 13,
+        "maxi": 2,
+        "direct": 15
+      },
+      "minimum_retention": 0.13333333333333333,
+      "pairs": [
+        {
+          "left": "waitrose:782381-793160-793161",
+          "right": "maxi:128202",
+          "reason": "Different barcodes"
+        },
+        {
+          "left": "maxi:58508",
+          "right": "direct:lor-ristretto-decaffeinato-espresso-coffee-capsules-1-x-10-nespresso-compatible",
+          "reason": "Different barcodes"
+        }
+      ]
+    }
+  },
+  "finished": "2026-12-17T18:12:12.498469+00:00"
+}
