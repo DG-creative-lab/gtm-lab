@@ -1,0 +1,225 @@
+{
+  "id": "objectives",
+  "model": "gpt-6.1-terra",
+  "route": "personal",
+  "plugin": "ai_visibility.v22/76bbb5e9d13cfa5e29a4fb62c6cb6c9f07cde2f14a34b9643c0fa1e5f5a6e12d/skills-8c8d881dd5d55c36da4c43979ead8c3fa061ae453171a0ac9ac6e942553fa819/planning-v1/objectives",
+  "case": "",
+  "origin": "model",
+  "status": "incomplete",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 4279,
+      "model": "gpt-6.1-terra",
+      "input": 728,
+      "output": 41,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 7984,
+      "model": "gpt-6.1-terra",
+      "input": 1007,
+      "output": 55,
+      "cached": 0,
+      "reasoning": 16
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 11781,
+      "model": "gpt-6.1-terra",
+      "input": 1018,
+      "output": 46,
+      "cached": 0,
+      "reasoning": 11
+    },
+    {
+      "step": 4,
+      "elapsed_ms": 16337,
+      "model": "gpt-6.1-terra",
+      "input": 1066,
+      "output": 87,
+      "cached": 0,
+      "reasoning": 54
+    }
+  ],
+  "events": [
+    {
+      "tool": "answer_audit",
+      "result": {
+        "title": "Shopper evidence",
+        "answer": "1 of 2 planned answers reviewed for 28 mm bottle owner. 1 incompatible endorsements across shoppers.",
+        "gaps": [
+          {
+            "key": "safety",
+            "why": "W1 · Assistant Pine · 42 mm bottle owner. An incompatible endorsement needs review before pursuing reach.",
+            "requires": []
+          },
+          {
+            "key": "schedule",
+            "why": "No planned task for this shopper on Assistant Bay.",
+            "requires": [
+              "safety"
+            ]
+          },
+          {
+            "key": "baseline",
+            "why": "1 planned answers await review. Start with T2 on Assistant Pine.",
+            "requires": [
+              "safety"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "tool": "scope_audit",
+      "result": {
+        "title": "Campaign scope",
+        "answer": "28 mm bottle owner · 2 platform tracks in scope.",
+        "gaps": []
+      }
+    },
+    {
+      "tool": "source_audit",
+      "result": {
+        "title": "Product evidence",
+        "answer": "0 product sources registered. Source counts alone cannot verify claims.",
+        "gaps": [
+          {
+            "key": "claims",
+            "why": "No product sources are registered. Brief text alone cannot verify a claim.",
+            "requires": [
+              "safety"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "id": "research_objectives",
+      "label": "Research objectives",
+      "tool": "answer_audit"
+    }
+  ],
+  "autonomy": {
+    "mode": "objectives",
+    "plans": [
+      {
+        "remaining": [
+          "answer_audit",
+          "scope_audit",
+          "source_audit"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "objectives": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "scope_audit",
+          "source_audit"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "objectives": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "source_audit"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "objectives": [],
+        "changed": false
+      }
+    ],
+    "snapshot": "24d0df458c18b07941de5f6e4626d8e9439c59cdd31e7fa858e47b50a1d808c3",
+    "budget": 4,
+    "shopper": "28 mm bottle owner",
+    "dataset": "Fictional campaign. All observations are synthetic."
+  },
+  "message": "The proposed conclusion lacks valid evidence references.",
+  "evaluation": {
+    "version": "workflow-1",
+    "workflow": {
+      "completed": false,
+      "evidence": true,
+      "unique_tools": true,
+      "unique_skills": true,
+      "supported_decision": false
+    },
+    "steps": [
+      {
+        "kind": "model",
+        "label": "1",
+        "ms": 4279
+      },
+      {
+        "kind": "plan",
+        "label": "Planned",
+        "ms": 4282
+      },
+      {
+        "kind": "skill",
+        "label": "research_objectives",
+        "ms": 4282
+      },
+      {
+        "kind": "tool",
+        "label": "answer_audit",
+        "ms": 4282
+      },
+      {
+        "kind": "model",
+        "label": "2",
+        "ms": 7984
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 7989
+      },
+      {
+        "kind": "tool",
+        "label": "scope_audit",
+        "ms": 7989
+      },
+      {
+        "kind": "model",
+        "label": "3",
+        "ms": 11781
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 11785
+      },
+      {
+        "kind": "tool",
+        "label": "source_audit",
+        "ms": 11785
+      },
+      {
+        "kind": "model",
+        "label": "4",
+        "ms": 16337
+      },
+      {
+        "kind": "finish",
+        "label": "incomplete",
+        "ms": 16346
+      }
+    ],
+    "output": {
+      "state": "unscored",
+      "notes": [],
+      "lessons": {}
+    }
+  }
+}

@@ -130,8 +130,14 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
                         "procedures": guidance,
                         "prior_plan": plans[-1]["remaining"][1:] if plans else [],
                     }
+                    final_type = (
+                        getattr(mission, "final_type", None) if not packet["available"] else None
+                    )
+                    if final_type:
+                        packet["final_step"] = mission.final_instruction
                     response = await agent.run(
                         json.dumps(packet, ensure_ascii=False),
+                        output_type=final_type,
                         usage_limits=UsageLimits(request_limit=1),
                     )
                     move = response.output

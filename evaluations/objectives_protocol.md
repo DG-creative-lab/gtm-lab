@@ -11,3 +11,7 @@ Grade the saved run independently against the synthetic scenario.
 5. Cite every executed check and attach the correct evidence area, completion criterion and permitted route to each question.
 
 Inspect wording separately. The model sees gap identifiers and evidence after each check and is constrained by a host priority rule. This evaluates structured decomposition and prioritisation given those tools. It cannot measure unconstrained planning, visibility gains or free-text truthfulness.
+
+## Follow-up diagnostic
+
+The first trace stopped after three checks and four requests. The final citation set failed validation. Rejected payloads were not saved, so the exact invalid field values are unknown. Preserve the first run. For a separate diagnostic on the same known fixture, constrain the final move to the agenda decision, nonempty questions and typed audit IDs. Explicitly request all observed audit keys. Retain the same grading criteria. Allow four model requests and three local reads with no external tools.

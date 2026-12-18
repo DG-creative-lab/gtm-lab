@@ -131,6 +131,7 @@ def test_model_proposal_never_controls_evidence_or_effects(field):
         "Synthetic capture" not in p and "fernwick.example" not in p and "Grind" not in p
         for p in packets
     )
+    assert "Reading is complete" in packets[-1] and "Reading is complete" not in packets[0]
     assert len(packets) == 4
     if field == "valid":
         assert result["report"]["agenda"][0]["slot"] == "W1"

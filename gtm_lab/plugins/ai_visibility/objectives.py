@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 
@@ -40,6 +41,15 @@ class AgendaMove(Move):
     objectives: list[Objective] = Field(max_length=14)
 
 
+class FinalAgenda(AgendaMove):
+    remaining: list[str] = Field(max_length=0)
+    decision: Literal["agenda"]
+    evidence: list[Literal["scope_audit", "answer_audit", "source_audit", "destination_audit"]] = (
+        Field(min_length=3, max_length=4)
+    )
+    objectives: list[Objective] = Field(min_length=1, max_length=14)
+
+
 def snapshot(study, rows):
     return digest(
         [study.project, study.revision, study.board.stamp, study.merchant, study.indexed(rows)]
@@ -72,6 +82,8 @@ class ObjectiveMission:
     mode = "objectives"
     skills = SKILLS
     move_type = AgendaMove
+    final_type = FinalAgenda
+    final_instruction = "Reading is complete. Set remaining to []. Copy every observations key into evidence once. Write one original neutral question per gap key in priority order in objectives. Include every gap. Use decision agenda."
     handbook = GUIDE
     decisions = frozenset({"agenda"})
     rejection = "The agenda omitted an evidence area, duplicated a gap or skipped a prerequisite. No follow-up started."
@@ -216,7 +228,7 @@ class ObjectiveMission:
                     **gap(
                         "baseline",
                         "How often does the platform recommend the product for this shopper?",
-                        f"{len(pending)} planned answers await review. Start with {first} on {surf}.",
+                        f"Planned answers awaiting review · {len(pending)}. Start with {first} on {surf}.",
                         "Review each outstanding first answer and record its setup and sources separately by platform.",
                         "capture",
                     ),
@@ -250,7 +262,7 @@ class ObjectiveMission:
         count = sum(r["reviewed"] for r in rows)
         return finding(
             "Shopper evidence",
-            f"{count} of {count + len(pending)} planned answers reviewed for {self.profile.label}. {sum(r['labels'].get('incompatible', 0) for r in risk)} incompatible endorsements across shoppers.",
+            f"{count} of {count + len(pending)} planned answers reviewed for {self.profile.label}. Incompatible endorsements across shoppers · {sum(r['labels'].get('incompatible', 0) for r in risk)}.",
             gaps,
         )
 

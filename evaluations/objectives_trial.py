@@ -20,6 +20,9 @@ from gtm_lab.workspace.settings import ProjectSeed
 RUN = Path(__file__).with_name("objectives_run.json")
 
 
+DIAGNOSTIC = RUN.with_name("objectives_diagnostic.json")
+
+
 def fixture():
     campaign = Campaign.model_validate(
         {
@@ -92,13 +95,14 @@ async def trial(model=None, *, scenario=None, question=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--diagnostic", action="store_true")
+    options = parser.parse_args()
     from gtm_lab.server import personal_key
 
     key = personal_key()
     if not key:
         raise SystemExit("No configured connection")
-    with RUN.open("x") as f:
+    with (DIAGNOSTIC if options.diagnostic else RUN).open("x") as f:
         result = asyncio.run(trial(live("openai", key=key)))
         f.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
     print(
