@@ -66,10 +66,14 @@ LIMITS = (
 )
 
 DARK_VARIANT = (
-    r"(?:dark(?:[ -]+blend)?[ -]+decaf(?:feinated)?|decaf(?:feinated)?[ -]+dark(?:[ -]+blend)?)"
+    r"(?:dark(?:[ -]+blend)?[ -]+decaf(?:feinated)?|decaf(?:feinated)?[ -]+dark[ -]+blend)"
 )
 DARK_EXCLUSION = re.compile(
     rf"\b(?:not|without|excluding|exclude|except(?: for)?)\s+(?:the\s+)?{DARK_VARIANT}\b",
+    re.IGNORECASE,
+)
+DARK_COMPARISON = re.compile(
+    rf"\b(?:compared\s+(?:with|to)|versus|vs\.?|against|rather\s+than|relative\s+to)\s+(?:the\s+)?{DARK_VARIANT}\b",
     re.IGNORECASE,
 )
 
@@ -78,6 +82,8 @@ def dark_requested(brief):
     # Guardrails can name a negative control; only inspect the requested scope.
     for field in ("item", "goal", "audience", "question"):
         text = DARK_EXCLUSION.sub("", brief.get(field, ""))
+        if field != "item":
+            text = DARK_COMPARISON.sub("", text)
         if re.search(rf"\b{DARK_VARIANT}\b", text, re.IGNORECASE):
             return True
     return False

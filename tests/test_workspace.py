@@ -3182,6 +3182,11 @@ def test_intervention_tool_is_read_only(client, monkeypatch):
             True,
         ),
         (
+            "One decaf dark roast ten-pack, under £6 before delivery, no subscription",
+            "UK Original owners",
+            True,
+        ),
+        (
             "One decaf ten-pack, under £6 before delivery, no subscription",
             "UK Original owners",
             True,

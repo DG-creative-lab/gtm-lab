@@ -142,6 +142,7 @@ def test_requires_matching_storefront(study, monkeypatch):
         ("question", "I use a Nespresso Vertuo machine. Which decaf pods can I buy?"),
         ("item", "One Dark decaf ten-pack, under £6 before delivery, no subscription"),
         ("item", "One Dark Blend Decaf ten-pack, under £6 before delivery, no subscription"),
+        ("item", "One Decaf Dark Blend ten-pack, under £6 before delivery, no subscription"),
         ("audience", "UK shoppers seeking Dark Decaf"),
         ("goal", "Measure visibility for Dark Decaf"),
         ("question", "Where can I buy Grind Dark Decaf pods?"),
@@ -165,11 +166,31 @@ def test_compatible_original_and_excluded_vertuo_remain_supported(study):
         "One decaf ten-pack, under £6 before delivery, no subscription",
         "One House Decaf ten-pack, under £6 before delivery, no subscription",
         "One House Decaf ten-pack, under £6 before delivery, no subscription (not Dark Decaf)",
+        "One decaf dark roast ten-pack, under £6 before delivery, no subscription",
     ],
 )
 def test_general_and_house_decaf_remain_supported(study, item):
     study.data.brief["item"] = item
     assert impact.overview(study)["order"]["all"]
+
+
+@pytest.mark.parametrize(
+    "goal",
+    [
+        "Improve House Decaf visibility compared with Dark Decaf",
+        "Improve House Decaf visibility versus Dark Decaf",
+        "Improve House Decaf visibility vs. Dark Decaf",
+    ],
+)
+def test_house_target_can_compare_against_dark_decaf(study, goal):
+    study.data.brief["item"] = "One House Decaf ten-pack, under £6 before delivery, no subscription"
+    study.data.brief["goal"] = goal
+    assert impact.overview(study)["order"]["all"]
+
+
+def test_dark_target_compared_against_house_is_still_withheld(study):
+    study.data.brief["goal"] = "Improve Dark Decaf visibility compared with House Decaf"
+    assert "error" in impact.overview(study)
 
 
 @pytest.mark.parametrize("field", ["original_affirmed", "compost_affirmed"])
