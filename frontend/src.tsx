@@ -1913,6 +1913,7 @@ function App() {
                   }}
                   askCase={(text) => fresh(text, "guided")}
                   capture={showSlot}
+                  showRecord={showRecord}
                   resume={(chat) => {
                     focusCheckpoint.current = true;
                     void navigate(pid, chat);

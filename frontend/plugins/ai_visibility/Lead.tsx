@@ -87,6 +87,7 @@ type Controls = {
   change: (location: LeadLocation) => void;
   open: (destination: Destination) => void;
   capture: (slot: string) => void;
+  showRecord: (slot: string) => void;
   askCase: (prompt: string) => void;
   discuss: (question: "review" | "priorities", shopper: string) => void;
   resume: (chat: string) => void;
@@ -404,8 +405,17 @@ function ProjectView({
   review: Review;
   shopper: string;
 }) {
-  const { data, location, change, open, discuss, capture, resume, busy } =
-    controls;
+  const {
+    data,
+    location,
+    change,
+    open,
+    discuss,
+    capture,
+    showRecord,
+    resume,
+    busy,
+  } = controls;
   const flow = review.workflow,
     slot = review.slot || review.response_task || flow.baseline_task?.slot;
   const profile = data.campaign.profiles[shopper];
@@ -520,13 +530,24 @@ function ProjectView({
           <p>{flow.hypothesis.rival}</p>
           <p>{flow.hypothesis.stop}</p>
           <div className="ldButtons">
-            {flow.hypothesis.tasks
-              .filter((k) => k in data.tasks)
-              .map((k) => (
-                <button className="ldText" key={k} onClick={() => capture(k)}>
-                  Open {k} <ArrowUpRight />
+            {flow.hypothesis.records
+              ?.filter((record) =>
+                data.entries.some((entry) => entry.slot === record.slot),
+              )
+              .map((record) => (
+                <button
+                  className="ldText"
+                  key={record.slot}
+                  onClick={() => showRecord(record.slot)}
+                >
+                  Open {record.task} <ArrowUpRight />
                 </button>
               ))}
+            {!flow.hypothesis.records?.some((record) =>
+              data.entries.some((entry) => entry.slot === record.slot),
+            ) && (
+              <p>Run a new campaign review to link the supporting records.</p>
+            )}
           </div>
         </details>
       )}
@@ -575,13 +596,13 @@ export default function Lead(controls: Controls) {
   const shopper = Object.hasOwn(data.campaign.profiles, location.shopper)
     ? location.shopper
     : data.campaign.default_case;
-  const [saved, set] = useState<LeadData>();
-  const [failed, fail] = useState(false);
+  const [loaded, set] = useState<{ value: LeadData; workspace: Workspace }>();
+  const [failed, fail] = useState<Workspace>();
   const [attempt, retry] = useState(0);
   const pid = data.project.id;
   useEffect(() => {
     const controller = new AbortController();
-    fail(false);
+    fail(undefined);
     fetch(
       "/api/projects/" +
         encodeURIComponent(pid) +
@@ -595,26 +616,32 @@ export default function Lead(controls: Controls) {
       })
       .then((r) => {
         if (r.project !== pid || r.case !== shopper) throw Error();
-        if (!controller.signal.aborted) set(r);
+        if (!controller.signal.aborted) set({ value: r, workspace: data });
       })
       .catch(() => {
-        if (!controller.signal.aborted) fail(true);
+        if (!controller.signal.aborted) fail(data);
       });
     return () => controller.abort();
   }, [pid, shopper, attempt, data]);
-  if (failed)
+  if (failed === data)
     return (
       <div className="lead">
         <p role="alert">Couldn’t open the current project review.</p>
         <button onClick={() => retry(attempt + 1)}>Try again</button>
       </div>
     );
-  if (!saved || saved.project !== pid || saved.case !== shopper)
+  if (
+    !loaded ||
+    loaded.workspace !== data ||
+    loaded.value.project !== pid ||
+    loaded.value.case !== shopper
+  )
     return (
       <div role="status" className="lead">
         Checking the project evidence…
       </div>
     );
+  const saved = loaded.value;
   const sample = saved.example;
   const step = sample ? location.step : "project";
   const showcase = step !== "project";
