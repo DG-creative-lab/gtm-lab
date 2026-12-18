@@ -199,7 +199,11 @@ function Answer({
           ) : (
             <>
               <h2>{a.title}</h2>
-              <p className="response">{a.answer}</p>
+              <p className="response">
+                {a.programme && stale
+                  ? "Project evidence changed. Refresh research priorities before using this report."
+                  : a.answer}
+              </p>
             </>
           )}
           {a.agenda &&
@@ -208,7 +212,13 @@ function Answer({
             run.feedback?.verdict !== "revise" && (
               <RunOptions agenda={a.agenda} prepare={prepare} />
             )}
-          {a.programme && <ProgrammeReport data={a.programme} />}
+          {a.programme && (
+            <ProgrammeReport
+              data={a.programme}
+              stale={stale}
+              refresh={follow ? () => follow("refresh") : undefined}
+            />
+          )}
           {a.agenda && <Agenda report={a} follow={follow} stale={stale} />}
           {workflow && (
             <CampaignTrace

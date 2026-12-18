@@ -19,7 +19,7 @@ from gtm_lab.adapters.sqlite import Conflict, RetryEvidenceChanged
 from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
-from gtm_lab.harness.planner import execute, planning_request
+from gtm_lab.harness.planner import Rejected, execute, planning_request
 from gtm_lab.harness.ports import Question
 from gtm_lab.plugins.ai_visibility import (
     collection,
@@ -361,9 +361,36 @@ def create_app(harness, *, personal=False):
                             parent = claimed.follow_up_result(str(turn.agenda_id))
                             if not parent:
                                 raise Conflict("Choose a current research agenda in this chat.")
-                            mission = programme.Programme(
-                                plugin, question, claimed.captures(), parent, turn.page_limit
-                            )
+                            current_spec, current_plugin = setup(claimed)
+                            if not current_spec["active"]:
+                                raise Conflict("Activate AI Visibility in this project first.")
+                            try:
+                                mission = programme.Programme(
+                                    current_plugin,
+                                    question,
+                                    claimed.captures(),
+                                    parent,
+                                    turn.page_limit,
+                                )
+                            except ValueError as exc:
+                                raise Conflict(
+                                    "Refresh the research priorities before continuing."
+                                ) from exc
+
+                            def guard_public_read():
+                                latest_spec, latest_plugin = setup(claimed)
+                                latest_parent = claimed.follow_up_result(str(turn.agenda_id))
+                                if (
+                                    not latest_spec["active"]
+                                    or latest_parent != parent
+                                    or objectives.snapshot(latest_plugin.study, claimed.captures())
+                                    != mission.snapshot
+                                ):
+                                    raise Rejected(
+                                        "Project evidence or the saved agenda changed. Refresh research priorities before further public reads."
+                                    )
+
+                            mission.guard_public_read = guard_public_read
                         elif turn.mode == "objectives":
                             mission = objectives.ObjectiveMission(
                                 plugin, question, claimed.captures()

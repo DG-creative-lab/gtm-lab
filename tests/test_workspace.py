@@ -4102,3 +4102,130 @@ def test_programme_requires_current_plan_and_budget_in_same_chat(client, tmp_pat
     assert client.post(base + str(uuid4()), json=data).status_code == 409
     assert events(client.post(path, json={**data, "retry": True})) == [first]
     assert len(calls) == attempts
+
+
+def test_programme_reloads_evidence_after_claim_before_public_read(client, tmp_path, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import programme, uk_scan
+    from gtm_lab.plugins.ai_visibility.discovery import Action, update
+
+    thread = new(client)
+    base = f"/api/projects/grind/chats/{thread}/"
+    workspace = client.get("/api/workspace").json()
+    parent = str(uuid4())
+    assert (
+        events(
+            client.post(
+                base + parent,
+                json={"mode": "objectives", "text": workspace["objectives"]["question"]},
+            )
+        )[-1]["result"]["status"]
+        == "complete"
+    )
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    original = programme.Programme
+    calls = []
+
+    def blocked(url, *args, **kwargs):
+        calls.append(url)
+        raise OSError("Offline fixture")
+
+    def interleave(*args, **kwargs):
+        mission = original(*args, **kwargs)
+        study = args[0].study
+        url = next(page.url for page in study.board.pages if "ocado.com" in page.url)
+        action = Action.model_validate(
+            {
+                "action": "review",
+                "revision": study.board.stamp,
+                "urls": [url],
+                "evidence": {
+                    "kind": "Retailer",
+                    "match": "Different product",
+                    "note": "Other product",
+                },
+            }
+        )
+        board = update(study.board, action, study.data.brief)
+        store.scoped("grind").save_discovery(
+            study.revision, study.stored_stamp, board.stamp, board.model_dump_json()
+        )
+        monkeypatch.setattr(programme, "Programme", original)
+        return mission
+
+    monkeypatch.setattr(uk_scan, "fetch", blocked)
+    monkeypatch.setattr(uk_scan, "_read_html", blocked)
+    monkeypatch.setattr(programme, "Programme", interleave)
+    result = events(
+        client.post(
+            base + str(uuid4()),
+            json={
+                "mode": "programme",
+                "agenda_id": parent,
+                "page_limit": 4,
+                "text": workspace["objectives"]["programme"],
+            },
+        )
+    )[-1]
+    assert "Refresh the research priorities" in result["error"]
+    assert not calls
+
+
+def test_programme_stops_public_reads_when_evidence_changes_mid_run(client, tmp_path, monkeypatch):
+    from gtm_lab.bootstrap import load_plugin
+    from gtm_lab.plugins.ai_visibility import uk_scan
+    from gtm_lab.plugins.ai_visibility.discovery import Action, update
+
+    thread = new(client)
+    base = f"/api/projects/grind/chats/{thread}/"
+    workspace = client.get("/api/workspace").json()
+    parent = str(uuid4())
+    assert (
+        events(
+            client.post(
+                base + parent,
+                json={"mode": "objectives", "text": workspace["objectives"]["question"]},
+            )
+        )[-1]["result"]["status"]
+        == "complete"
+    )
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    calls = []
+
+    def first_read(url, *args, **kwargs):
+        calls.append(url)
+        study = load_plugin(store.scoped("grind")).study
+        ocado = next(page.url for page in study.board.pages if "ocado.com" in page.url)
+        action = Action.model_validate(
+            {
+                "action": "review",
+                "revision": study.board.stamp,
+                "urls": [ocado],
+                "evidence": {
+                    "kind": "Retailer",
+                    "match": "Different product",
+                    "note": "Other product",
+                },
+            }
+        )
+        board = update(study.board, action, study.data.brief)
+        store.scoped("grind").save_discovery(
+            study.revision, study.stored_stamp, board.stamp, board.model_dump_json()
+        )
+        raise OSError("Offline fixture")
+
+    monkeypatch.setattr(uk_scan, "fetch", first_read)
+    monkeypatch.setattr(uk_scan, "_read_html", first_read)
+    result = events(
+        client.post(
+            base + str(uuid4()),
+            json={
+                "mode": "programme",
+                "agenda_id": parent,
+                "page_limit": 4,
+                "text": workspace["objectives"]["programme"],
+            },
+        )
+    )[-1]["result"]
+    assert result["status"] == "incomplete" and "report" not in result
+    assert "changed" in result["message"]
+    assert len(calls) == 1 and len(result["events"]) == 1

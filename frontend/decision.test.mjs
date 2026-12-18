@@ -504,3 +504,28 @@ test("interrupted combined research restores its scope and retries the same oper
   assert.equal(attempts[1].body.agenda_id, attempts[0].body.agenda_id);
   assert.equal(attempts[1].body.page_limit, attempts[0].body.page_limit);
 });
+
+test("stale combined report labels historical findings and hides next steps", async (t) => {
+  const { page } = await setup(
+    t,
+    "fernwick-programme-stale",
+    "objectives-fernwick",
+  );
+  const report = page.getByRole("region", { name: "Combined research report" });
+  await report.getByText(/findings are historical/).waitFor();
+  assert.equal(await report.getByText("Next step", { exact: true }).count(), 0);
+  await report.getByRole("button", { name: "Refresh priorities" }).click();
+  await page.getByText(/Research objectives.*4 checks/).waitFor();
+});
+
+test("current combined report keeps its next steps", async (t) => {
+  const { page } = await setup(
+    t,
+    "fernwick-programme-fresh",
+    "objectives-fernwick",
+  );
+  const report = page.getByRole("region", { name: "Combined research report" });
+  await report.waitFor();
+  assert.equal(await report.getByText(/findings are historical/).count(), 0);
+  assert.ok((await report.getByText("Next step", { exact: true }).count()) > 0);
+});

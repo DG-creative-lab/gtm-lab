@@ -206,6 +206,9 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
                 if mode == "selection":
                     store.reserve_selection_read(key, READS)
                 elif mode == "programme" and tool.name in mission.public:
+                    guard = getattr(mission, "guard_public_read", None)
+                    if guard:
+                        guard()
                     store.reserve_selection_read(key, mission.run_scope["pages"])
                 value = tool.call()
                 data = mission.observe(tool.name, await value if isawaitable(value) else value)

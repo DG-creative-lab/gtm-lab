@@ -68,7 +68,15 @@ function label(id: string) {
   return researchLabels[id] || id;
 }
 
-export function ProgrammeReport({ data }: { data: ProgrammeData }) {
+export function ProgrammeReport({
+  data,
+  stale = false,
+  refresh,
+}: {
+  data: ProgrammeData;
+  stale?: boolean;
+  refresh?: () => void;
+}) {
   return (
     <section className="campaignPath" aria-label="Combined research report">
       <div className="evalMeta">
@@ -86,6 +94,15 @@ export function ProgrammeReport({ data }: { data: ProgrammeData }) {
             : "Saved evidence only"}
         </span>
       </div>
+      {stale && (
+        <div className="handoff" role="status">
+          <p>
+            Project evidence changed. These findings are historical; refresh
+            priorities before continuing.
+          </p>
+          {refresh && <button onClick={refresh}>Refresh priorities</button>}
+        </div>
+      )}
       {data.hold && (
         <p role="status">
           Conflicting evidence paused further public checks. Review the records
@@ -110,11 +127,11 @@ export function ProgrammeReport({ data }: { data: ProgrammeData }) {
                   .map((k) => data.items.find((x) => x.key === k)?.label || k)
                   .join(", ")}
               </p>
-            ) : (
+            ) : !stale ? (
               <p>
                 <strong>Next step</strong> · {item.action}
               </p>
-            )}
+            ) : null}
             {item.checks.length > 0 && (
               <small>Evidence · {item.checks.map(label).join(" · ")}</small>
             )}
