@@ -13,7 +13,10 @@ def route(study, question, observations, previous=None):
         compare
         and re.search(r"\bhypothes[ie]s\b", q)
         and re.search(
-            r"\b(?:prioriti[sz]\w*|rank\w*|test\w*|experiment\w*|first|next|supported|follow from)\b",
+            r"\b(?:should|could|can|shall) (?:we|i) (?:test|try|prioriti[sz]e|rank)\b|"
+            r"\bhypothes[ie]s (?:to test|to prioritise|to prioritize|to rank)\b|"
+            r"^(?:please )?(?:prioriti[sz]e|rank|propose|suggest)\b|"
+            r"\btestable hypothes[ie]s\b.*\bfollow from\b",
             q,
         )
     ):
