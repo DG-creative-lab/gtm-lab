@@ -153,6 +153,34 @@ def test_machine_description_does_not_create_variant_conflict(cohort):
 
 
 @pytest.mark.parametrize(
+    "name",
+    [
+        "Cru Kafe Organic Decaf Aluminium Coffee Pods 10",
+        "Cru Kafe Organic Decaf Coffee Pods 10 Count",
+    ],
+)
+def test_packaging_wording_preserves_identity_and_guidance(cohort, name):
+    page = cohort.listings["B02"]
+    other = change(
+        page,
+        key="other",
+        url="https://other.co.uk/products/cru",
+        digest="1" * 64,
+        name=name,
+    )
+    evidence = Evidence([page, other], [cohort.references["C1"]], cohort.at)
+    for key, peer in (("B02", "other"), ("other", "B02")):
+        result = evidence.reconcile(key)
+        assert result["action"] == "include"
+        assert result["machineSources"] == ["C1"]
+        assert result["peers"] == [peer]
+
+    direct = Evidence([change(page, name=name)], [cohort.references["C1"]], cohort.at)
+    assert direct.reconcile("B02")["action"] == "include"
+    assert direct.reconcile("B02")["machineSources"] == ["C1"]
+
+
+@pytest.mark.parametrize(
     "field,value",
     [
         ("gtin", "08002200141820"),
