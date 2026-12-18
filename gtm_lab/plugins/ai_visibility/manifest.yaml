@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 23
+version: 24
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -9,6 +9,9 @@ skills:
   - id: shopper_queries
     label: Shopper query design
     description: Derive realistic unbranded UK buying tasks and matched controls from the approved intent.
+  - id: recommendation_intelligence
+    label: Cross-platform recommendations
+    description: Compare identical questions across consumer assistants. Distinguish brand rank, explicit choice, verified offer, conflicting cards and controls.
   - id: response_attribution
     label: Response attribution
     description: Separate actual reviewed endorsements, exclusions, placements and catalogue matches.
@@ -96,6 +99,10 @@ tools:
     label: Generate shopper queries
     description: Produce comparable discovery questions for UK decaf pod shoppers without naming the brand or a retailer.
     skill: shopper_queries
+  - id: compare_recommendations
+    label: Compare recommendations
+    description: Compare reviewed shopper recommendations across platforms, including composting changes, product names, ranks, picks, seller and card discrepancies, controls and next tests.
+    skill: recommendation_intelligence
   - id: inspect_responses
     label: Inspect responses
     description: Find new product links and compare captured and current catalogue matches in reviewed responses. Preserve organic rank and role.

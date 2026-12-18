@@ -1,0 +1,195 @@
+.rec {
+  container-type: inline-size;
+  margin: 24px 0 32px;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+  text-align: left;
+}
+.rec .recHead,
+.rec .recFilters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.rec .recHead h2 {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+  margin: 4px 0;
+  font-weight: 590;
+}
+.rec .recMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 18px 0 8px;
+}
+.recMetrics > div {
+  border-top: 2px solid var(--edge);
+  padding-top: 10px;
+  font-size: 14px;
+}
+.recMetrics > div:first-child {
+  border-color: var(--accent);
+}
+.recMetrics b {
+  display: block;
+  font-size: 30px;
+  font-weight: 560;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.rec small,
+.rec .recColumns,
+.rec p {
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.rec p {
+  margin: 5px 0;
+}
+.rec small {
+  display: block;
+  font-size: 12px;
+}
+.rec .recMetrics small {
+  display: inline;
+  font-size: 17px;
+  font-weight: 430;
+}
+.rec .recFilters {
+  justify-content: flex-start;
+  gap: 3px;
+  margin: 20px 0 10px;
+}
+.rec .recFilters button {
+  font-size: 13px;
+  padding: 6px 12px;
+  color: var(--quiet);
+  border-radius: 20px;
+}
+.rec .recFilters button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--fg);
+}
+.rec .recBlock {
+  margin: 20px 0;
+}
+.rec details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rec summary {
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 14px;
+}
+.rec .recPrompt summary {
+  font-size: 16px;
+  font-weight: 620;
+  padding-bottom: 6px;
+}
+.rec .recRow summary,
+.rec .recColumns {
+  display: grid;
+  grid-template-columns: 1.15fr 2fr 0.8fr 0.85fr 14px;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 4px;
+}
+.rec .recColumns {
+  font-size: 12px;
+  padding-bottom: 6px;
+}
+.rec .recRow {
+  border-top: 1px solid var(--edge);
+}
+.rec .recRow summary {
+  list-style: none;
+  font-size: 14px;
+}
+.rec .recRow summary::-webkit-details-marker {
+  display: none;
+}
+.rec .recRow summary:hover {
+  background: var(--hover);
+}
+.rec .recRow summary::after {
+  content: "+";
+  text-align: center;
+}
+.rec .recRow[open] summary::after {
+  content: "−";
+}
+.rec .recRow strong {
+  font-weight: 500;
+}
+.rec .recRow .recRank,
+.rec .recRow summary small,
+.rec .recFlag {
+  color: var(--em);
+}
+.rec .recDetail,
+.rec .recChecks {
+  padding: 14px 16px;
+  background: var(--nav);
+  border-radius: 12px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.rec .recProduct {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 6px;
+  padding-top: 12px;
+}
+.rec .recProduct b {
+  font-weight: 550;
+}
+.rec .recProduct a {
+  font-size: 13px;
+  color: var(--fg);
+  text-decoration: underline;
+}
+.rec .recChecks details {
+  padding: 9px 0;
+}
+.rec .recChecks details + details {
+  border-top: 1px solid var(--line);
+}
+@container (max-width:580px) {
+  .rec .recColumns {
+    display: none;
+  }
+  .rec .recRow summary {
+    grid-template-columns: 1fr 1fr 16px;
+    gap: 4px 10px;
+  }
+  .rec .recRow summary::after {
+    grid-area: 1/3;
+  }
+  .rec .recRow summary span:nth-child(2) {
+    grid-area: 2/1/3/4;
+    font-size: 13px;
+    color: var(--quiet);
+  }
+  .rec .recRow summary span:nth-child(2)::before {
+    content: "Pick · ";
+  }
+  .rec .recRow summary span:nth-child(4) {
+    grid-area: 3/1/4/4;
+    font-size: 13px;
+  }
+  .rec .recRow summary span:nth-child(4)::before {
+    content: "Offer · ";
+  }
+  .rec .recRow summary strong {
+    text-align: right;
+  }
+  .rec .recMetrics > div {
+    font-size: 12px;
+  }
+}

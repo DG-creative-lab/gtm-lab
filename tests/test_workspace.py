@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 27
+    assert len(data["tools"]) == 28
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 28 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 29 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -454,9 +454,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 28
+    assert len(data["plugin"]["skills"]) == 29
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 27
+    assert len(data["tools"]) == 28
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -4720,3 +4720,205 @@ def test_platform_personal_cases_are_counted_separately_and_scoped(client):
     assert "Private fixture content" not in json.dumps(result)
     assert result["report"]["matches"] == []
     assert client.get("/api/workspace", params={"project": "grind"}).json()["entries"] == []
+
+
+def test_saved_recommendation_comparison_keeps_original_snapshot_after_capture(client):
+    intake = client.get("/api/planning/example").json()
+    scope = client.post("/api/planning/clarify", json=intake).json()["values"]
+    scope.update(
+        platforms=["ChatGPT Search", "Google AI Mode"], fit="Fits", question="Which decaf pods?"
+    )
+    spec = {"name": "Comparison snapshot", "intake": intake, "scope": scope}
+    revision = client.post("/api/planning/preview", json=spec).json()["revision"]
+    pid = client.post(
+        "/api/planning/approve", json={**spec, "revision": revision, "approved": True}
+    ).json()["id"]
+    workspace = client.get("/api/workspace", params={"project": pid}).json()
+    thread = new(client, pid)
+    result = events(
+        send(client, thread, "Compare recommendations from ChatGPT and Google", project=pid)
+    )[-1]["result"]
+    original = result["report"]["comparison"]
+    assert original["snapshot"] == workspace["comparison"]["snapshot"]
+    key, task = next((k, t) for k, t in workspace["tasks"].items() if t["track"] == "Planned")
+    body = {
+        "task": key,
+        "prompt": task["prompt"],
+        "text": "Other decaf pods",
+        "lines": [{"quote": "Other decaf pods", "role": "Recommended", "rank": 1}],
+        "sources": [],
+        "confirmed": True,
+        "observed_at": "2026-10-01T12:00:00Z",
+        "setup": "signed out",
+        "revision": workspace["discovery"]["revision"],
+        "review": {"label": "unknown", "note": "fixture"},
+    }
+    assert client.post(f"/api/projects/{pid}/responses/review", json=body).status_code == 200
+    refreshed = client.get("/api/workspace", params={"project": pid, "thread": thread}).json()
+    saved = refreshed["history"][0]["result"]["report"]["comparison"]
+    assert saved["reviewed"] == 0 and refreshed["comparison"]["reviewed"] == 1
+    assert saved["snapshot"] == original["snapshot"] != refreshed["comparison"]["snapshot"]
+    assert (
+        client.get("/api/workspace", params={"project": "grind"}).json()["comparison"]["snapshot"]
+        != saved["snapshot"]
+    )
+
+
+def test_comparison_revalidates_verified_offer_after_catalogue_correction(client):
+    data = client.get("/api/workspace").json()
+    url = data["discovery"]["identity"]["items"][0]["url"]
+    for key in ("UK-01", "UK-05"):
+        assert (
+            client.post(
+                "/api/projects/grind/responses/review", json=response_fixture(data, key)
+            ).status_code
+            == 200
+        )
+    before = client.get("/api/workspace").json()
+    assert before["comparison"]["total"]["verified"] == 2
+    assert before["comparison"]["total"]["top3"] == 2
+    thread = new(client)
+    saved = events(send(client, thread, "Compare recommendations across platforms"))[-1]["result"]
+    snapshot = saved["report"]["comparison"]["snapshot"]
+    assert snapshot == before["comparison"]["snapshot"]
+    changed = client.post(
+        "/api/projects/grind/discovery",
+        json={
+            "action": "review",
+            "revision": before["discovery"]["revision"],
+            "urls": [url],
+            "evidence": {
+                "kind": "Retailer",
+                "match": "Different product",
+                "note": "The listing is a different product.",
+            },
+        },
+    )
+    assert changed.status_code == 200
+    after = client.get("/api/workspace", params={"thread": thread}).json()
+    assert after["discovery"]["feedback"]["current"]["UK-01"][0]["state"] == "Candidate"
+    assert after["comparison"]["total"]["verified"] == 0
+    product = next(
+        answer["products"][0]
+        for block in after["comparison"]["blocks"]
+        for answer in block["answers"]
+        if answer["slot"] == "UK-01"
+    )
+    assert product["identity"] == "Listing match"
+    assert product["current_match"]["state"] == "Candidate"
+    assert not product["flags"]
+    assert after["comparison"]["total"]["top3"] == 2
+    assert after["comparison"]["snapshot"] != snapshot
+    assert after["history"][0]["result"]["report"]["comparison"]["snapshot"] == snapshot
+    assert all(row["review"]["label"] == "verified" for row in after["entries"])
+
+
+@pytest.mark.parametrize("with_target", [False, True])
+def test_comparison_needs_verified_evidence_for_the_attributed_product(client, with_target):
+    data = client.get("/api/workspace").json()
+    for key in ("UK-01", "UK-05"):
+        body = response_fixture(data, key)
+        quote = "I recommend Torrié 10 pods instead of Grind (buy once)"
+        body["text"] = quote
+        body["lines"][0]["quote"] = quote
+        if with_target:
+            body["text"] += "\nGrind House Decaf"
+            body["lines"].append({"quote": "Grind House Decaf", "rank": 2, "role": "Recommended"})
+        response = client.post("/api/projects/grind/responses/review", json=body)
+        assert response.status_code == 200, response.text
+    report = client.get("/api/workspace").json()["comparison"]
+    assert report["total"]["verified"] == 0
+    assert report["total"]["top3"] == (2 if with_target else 0)
+    assert report["total"]["unresolved"] == (0 if with_target else 2)
+
+
+def test_comparison_legacy_verified_without_excerpts_is_unresolved(client, tmp_path):
+    data = client.get("/api/workspace").json()
+    for key in ("UK-01", "UK-05"):
+        assert (
+            client.post(
+                "/api/projects/grind/responses/review", json=response_fixture(data, key)
+            ).status_code
+            == 200
+        )
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        slot = store.scoped("grind").slot_key("UK-01")
+        raw = db.execute("SELECT data FROM captures WHERE slot=?", (slot,)).fetchone()[0]
+        old = json.loads(raw)
+        old.pop("matches")
+        db.execute("UPDATE captures SET data=? WHERE slot=?", (json.dumps(old), slot))
+    result = client.get("/api/workspace").json()["comparison"]
+    assert result["total"]["verified"] == 1
+    assert result["total"]["unresolved"] == 1
+
+
+def test_mixed_comparison_event_keeps_snapshot_after_later_tool(client, monkeypatch):
+    calls = iter(("compare_recommendations", "read_brief"))
+
+    def model(messages, info):
+        tool = next(calls, None)
+        if tool:
+            return ModelResponse(parts=[ToolCallPart(tool, {})])
+        return ModelResponse(parts=[TextPart("Mixed commentary")])
+
+    monkeypatch.setattr("gtm_lab.server.live", lambda *a, **kw: FunctionModel(model))
+    thread = new(client)
+    result = events(
+        send(
+            client,
+            thread,
+            "Compare platform recommendations and read the campaign brief",
+            route="openai",
+            headers={"Authorization": "Bearer sk-" + "x" * 30},
+        )
+    )[-1]["result"]
+    comparison = next(
+        e["result"]["comparison"]
+        for e in result["events"]
+        if e["tool"] == "compare_recommendations"
+    )
+    assert "comparison" not in result["report"]
+    assert result["report"]["title"]
+    data = client.get("/api/workspace").json()
+    assert comparison["snapshot"] == data["comparison"]["snapshot"]
+    assert (
+        client.post(
+            "/api/projects/grind/responses/review", json=response_fixture(data, "UK-01")
+        ).status_code
+        == 200
+    )
+    after = client.get("/api/workspace", params={"thread": thread}).json()
+    saved = after["history"][0]["result"]
+    old = next(
+        e["result"]["comparison"] for e in saved["events"] if e["tool"] == "compare_recommendations"
+    )
+    assert old["snapshot"] == comparison["snapshot"] != after["comparison"]["snapshot"]
+    assert saved["report"] == result["report"]
+
+
+def test_comparison_catalogue_improvement_is_not_a_capture_conflict(client, tmp_path):
+    data = client.get("/api/workspace").json()
+    assert (
+        client.post(
+            "/api/projects/grind/responses/review", json=response_fixture(data, "UK-01")
+        ).status_code
+        == 200
+    )
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        slot = store.scoped("grind").slot_key("UK-01")
+        raw = db.execute("SELECT data FROM captures WHERE slot=?", (slot,)).fetchone()[0]
+        captured = json.loads(raw)
+        captured["matches"][0]["result"]["state"] = "Candidate"
+        db.execute("UPDATE captures SET data=? WHERE slot=?", (json.dumps(captured), slot))
+    report = client.get("/api/workspace").json()["comparison"]
+    product = next(
+        answer["products"][0]
+        for block in report["blocks"]
+        for answer in block["answers"]
+        if answer["slot"] == "UK-01"
+    )
+    assert product["identity"] == "Candidate"
+    assert product["current_match"]["state"] == "Listing match"
+    assert not product["flags"]

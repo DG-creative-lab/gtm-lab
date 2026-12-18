@@ -118,7 +118,7 @@ def route(study, question, observations, previous=None):
             q,
         )
         or (
-            re.search(r"\bcompost(?:ability|ing) preference\b", q)
+            re.search(r"\bcompost(?:ability|ing)(?: preference)?\b", q)
             and (
                 (
                     re.search(r"\bcompar(?:e|ing|ison)\b", q)
@@ -208,6 +208,31 @@ def route(study, question, observations, previous=None):
         q,
     ):
         path = ["compare_competitors"]
+    elif re.match(
+        r"(?:(?:please|can you|could you|would you|will you|help me)\s+)*"
+        r"(?:generate|draft|write|create|suggest|prepare)\s+"
+        r"(?:(?:a|an|the|some|few|several|new|short|small|\d+)\s+)*"
+        r"(?:(?:list|set|batch|series|handful|pair)\s+of\s+)?"
+        r"(?:(?:realistic|sample|unbranded|cross[ -]platform|shopper|shopping|new)\s+)*"
+        r"(?:queries|questions|prompts)\b",
+        q.strip(),
+    ):
+        path = ["generate_queries"]
+    elif not re.search(r"\bucp\b|catalog(?:ue)? (?:discoverability|experiment)", q) and (
+        re.search(
+            r"\b(?:cross[ -]platform (?:recommendations?|shortlists?)|"
+            r"compar(?:e|ing) (?:the |reviewed |platform |ai )*recommendations?)\b",
+            q,
+        )
+        or (
+            re.search(r"\b(?:recommendations?|shortlists?|picks?)\b", q)
+            and (
+                re.search(r"\bacross (?:all |the |three |ai )*(?:platforms|assistants)\b", q)
+                or sum(name in q for name in ("chatgpt", "muse", "google")) >= 2
+            )
+        )
+    ):
+        path = ["compare_recommendations"]
     elif re.search(
         r"generate (?:realistic |some |unbranded )?(?:shopper |shopping )?(?:queries|questions|prompts)|shopper queries|realistic shopper|question variants",
         q,

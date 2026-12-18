@@ -18,6 +18,7 @@ from .intent import overview as intent_overview
 from .merchant import readiness, revision
 from .planning import execution_plan
 from .protocols import overview as protocol_overview
+from .recommendations import compare
 from .retrieval import overview as retrieval_overview
 from .routing import route
 from .tools.registry import bind
@@ -85,6 +86,7 @@ class Visibility:
             "knowledge": self.study.knowledge,
             "revision": self.study.revision,
             "coverage": self.coverage(entries),
+            "comparison": compare(self.study, entries)["comparison"],
             "strategy": execution_plan(self.study.data)
             if self.study.data.brief.get("platforms")
             else None,

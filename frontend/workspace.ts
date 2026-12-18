@@ -56,6 +56,7 @@ export type Strategy = {
   outcome: string;
 };
 export type Report = {
+  comparison?: import("./plugins/ai_visibility/Recommendations").Comparison;
   programme?: import("./plugins/ai_visibility/Programme").ProgrammeData;
   agenda?: import("./plugins/ai_visibility/Objectives").Priority[];
   goal?: string;
@@ -167,6 +168,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  comparison?: import("./plugins/ai_visibility/Recommendations").Comparison;
   platforms: string[];
   recent_research: string | null;
   continuation: import("./plugins/ai_visibility/Programme").Checkpoint | null;

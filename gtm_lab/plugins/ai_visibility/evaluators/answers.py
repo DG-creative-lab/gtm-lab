@@ -46,6 +46,24 @@ def assess_output(events, answer, *, dataset=""):
                 notes.append(
                     "Check the current operator decision. Simulated alignment cannot demonstrate live lift."
                 )
+        if tool == "compare_recommendations":
+            comparison = data["comparison"]
+            suggestions["matched"] = LESSONS["matched"]
+            if comparison["matched"] < comparison["planned"]:
+                notes.append("Keep incomplete or unmatched questions outside comparison totals.")
+            if comparison["evidence"].startswith("Operator") and re.search(
+                r"\b(?:synthetic|simulated|fictional) (?:reviewed |platform )?(?:data|records|results|answers|observations|responses)\b",
+                answer,
+                re.IGNORECASE,
+            ):
+                notes.append(
+                    "Check provenance. Fictional shoppers can receive real platform answers."
+                )
+            if comparison["total"]["top3"] != comparison["total"]["verified"]:
+                suggestions["mapping"] = LESSONS["mapping"]
+                notes.append(
+                    "Check that visible recommendations and verified offers are reported separately."
+                )
         if tool == "inspect_coverage":
             suggestions["unknown"] = LESSONS["unknown"]
             if not data["reviewed"]:
