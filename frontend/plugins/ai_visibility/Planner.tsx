@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Upload, FileText } from "lucide-react";
+import { methodFor } from "./Platforms";
 import { post, type Strategy } from "../../workspace";
 
 type Scope = Record<
@@ -94,11 +95,13 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 }
 export function Planner({
   initial,
+  platform,
   example,
   created,
   manual,
 }: {
   initial: string;
+  platform?: string;
   example: boolean;
   created: (id: string) => Promise<void>;
   manual: () => void;
@@ -141,7 +144,7 @@ export function Planner({
     if (!review) {
       const r = await request<Review>("clarify", intake);
       setReview(r);
-      setScope(r.values);
+      setScope(platform ? { ...r.values, platforms: [platform] } : r.values);
       setName(
         [r.values.brand, r.values.item, r.values.market]
           .filter(Boolean)
@@ -216,8 +219,9 @@ export function Planner({
           </p>
           <StrategyView plan={preview.plan} />
           <p>
-            Approval saves the brief and plan locally. Collection and changes to
-            listings need a separate decision.
+            After approval open AI platforms to see the prepared questions and
+            capture answers. No searches run during setup. Changes to listings
+            need a separate decision.
           </p>
         </>
       ) : review ? (
@@ -226,7 +230,7 @@ export function Planner({
             {review.missing.length
               ? "Fill in the gaps and check the suggested answers."
               : "Check the suggested answers before planning."}{" "}
-            Your edits take precedence over the original brief.\n{" "}
+            Your edits take precedence over the original brief.{" "}
             {review.missing.length > 0 && (
               <>
                 <br />
@@ -273,13 +277,14 @@ export function Planner({
                   }
                 />
                 {p.name}
-                <span>{p.queue ? "Manual review" : "Separate study"}</span>
+                <span>{methodFor(p.name)}</span>
               </label>
             ))}
           </fieldset>
           <p className="sub">
-            Select at least one platform. Dots needs a consented case. Google AI
-            Overviews requires a separate search sample.
+            Select the platforms to study. Approval prepares questions locally.
+            Dots and Google AI Overviews stay separate from planned reviews.
+            SerpApi reports use an import or an explicit request with your key.
           </p>
           {field(
             "question",

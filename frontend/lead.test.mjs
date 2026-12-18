@@ -20,7 +20,7 @@ async function address(server) {
 
 test(
   "guided Grind evidence, separate project chat and shopper handoff",
-  { timeout: 60000 },
+  { timeout: 100000 },
   async (t) => {
     const dir = await mkdtemp(join(tmpdir(), "gtm-lead-"));
     const server = spawn(
@@ -57,9 +57,10 @@ test(
       const turn = request.method() === "POST" ? request.postDataJSON() : null;
       if (
         !request.url().startsWith(base) ||
+        turn?.live ||
         (turn?.route &&
           (turn.route !== "offline" ||
-            !["guided", "chat", "objectives"].includes(turn.mode)))
+            !["guided", "chat", "objectives", "platform"].includes(turn.mode)))
       ) {
         errors.push("Unexpected request");
         return route.abort();
@@ -76,7 +77,10 @@ test(
     };
     await p.goto(base);
     await checkLayout();
-    await click("Ask about this case");
+    await click("Ask about the guided case");
+    await p.reload();
+    const message = p.getByLabel("Message", { exact: true });
+    assert.match(await message.inputValue(), /composting/);
     await click("Send message");
     await p
       .getByText("One appearance across four answers", { exact: true })
@@ -100,6 +104,10 @@ test(
     await lead.getByText("Grind was absent", { exact: false }).waitFor();
     await p.reload();
     await lead.getByText("Grind was absent", { exact: false }).waitFor();
+    await click("See the link from After supper");
+    await lead.getByText(/After supper · Home composting · #2/).waitFor();
+    await p.goBack();
+    await lead.getByText(/Grind was absent/).waitFor();
     await click("After supper");
     await click("Trace the Grind link");
     await checkLayout();
@@ -117,6 +125,11 @@ test(
     );
     await click("Send message");
     await p.getByText("Hold the listing edit", { exact: true }).waitFor();
+    await p
+      .locator("article p.response")
+      .filter({ hasText: /If the feed already specifies Decaf/ })
+      .waitFor();
+    await p.reload();
     await click("Return to visibility scan");
     await lead.getByText(/Trace where the variant/).waitFor();
     const download = p.waitForEvent("download");
@@ -137,6 +150,12 @@ test(
       .getByRole("combobox", { name: "Shopper", exact: true })
       .selectOption("C");
     await lead.getByText(/Vertuo · Planned/).waitFor();
+    await click("Ask about my project");
+    await p
+      .locator(".scopeLine")
+      .getByText(/Vertuo/)
+      .waitFor();
+    await click("Return to visibility scan");
     await click("Discuss in chat");
     await click("Send message");
     await p
@@ -147,8 +166,36 @@ test(
     await click("Return to visibility scan");
     await lead.getByText(/Vertuo · Planned/).waitFor();
     await click("Open next question");
-    await p.waitForURL(/responses=1/);
+    await p.waitForURL(/responses=1.*task=UK-06/);
+    const selected = async () => {
+      const pick = p.getByRole("combobox", {
+        name: "Shopper question",
+        exact: true,
+      });
+      await pick.waitFor();
+      return pick;
+    };
+    await p.reload();
+    assert.equal(await (await selected()).inputValue(), "UK-06");
+    for (const id of ["UK-01", "UK-02", "UK-04", "UK-06"]) {
+      await (await selected()).selectOption(id);
+      await p.waitForURL(new RegExp("task=" + id));
+      await p.reload();
+      assert.equal(await (await selected()).inputValue(), id);
+    }
+    const valid = p.url();
+    await p.goto(valid.replace("ChatGPT+Search", "Google+AI+Mode"));
+    await p.getByText(/question is unavailable/).waitFor();
+    await p.reload();
+    await p.getByText(/question is unavailable/).waitFor();
+    assert.equal(
+      await p.getByRole("button", { name: "Copy question" }).count(),
+      0,
+    );
+    await p.goto(valid);
+    await selected();
     await click("Return to visibility scan");
+    await lead.getByText(/Vertuo · Planned/).waitFor();
     await click("Guided case");
     await p.setViewportSize({ width: 390, height: 844 });
     await click("Toggle theme");
@@ -162,6 +209,140 @@ test(
     await click("Prioritise research questions");
     await click("Send message");
     await p.getByRole("button", { name: "Prepare combined run" }).waitFor();
+    await click("Return to visibility scan");
+    await click("AI platforms");
+    await checkLayout();
+    const row = (name) => p.getByRole("article", { name, exact: true });
+    await row("Google AI Mode")
+      .getByRole("button", { name: "Planned questions" })
+      .click();
+    await click("SerpApi");
+    const prompt = await p.locator(".rcPrompt p").innerText();
+    const raw = {
+      search_parameters: {
+        engine: "google_ai_mode",
+        q: prompt,
+        gl: "uk",
+        hl: "en",
+      },
+      search_metadata: {
+        status: "Success",
+        id: "offline-test",
+        created_at: "2025-01-01 12:00:00 UTC",
+      },
+      text_blocks: [{ snippet: "Synthetic test evidence" }],
+    };
+    await p.locator('input[type="file"]').setInputFiles({
+      name: "fixture.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(raw)),
+    });
+    await click("Import result");
+    await p.getByText("Provider result saved separately.").waitFor();
+    await click("AI platforms");
+    await row("Google AI Mode")
+      .getByText(/1 provider sample/)
+      .waitFor();
+    await click("Ask about Google AI Mode");
+    await click("Send message");
+    await p
+      .getByText("Google AI Mode · Project evidence", { exact: true })
+      .waitFor();
+    await p
+      .locator("article p.response")
+      .filter({ hasText: /1 provider sample/ })
+      .waitFor();
+    await p.reload();
+    await p
+      .locator(".planMode")
+      .getByText(/All shoppers/)
+      .waitFor();
+    await click("Return to visibility scan");
+    await click("AI platforms");
+    await click("Plan with Meta Muse");
+    await p.waitForFunction(() =>
+      document.querySelector(".planner textarea")?.value.includes("Grind"),
+    );
+    await click("Review scope");
+    await p.locator("label.surface").first().waitFor();
+    assert.equal(await p.locator("label.surface input:checked").count(), 1);
+    assert.match(
+      await p.locator("label.surface:has(input:checked)").innerText(),
+      /Meta Muse/,
+    );
+    await p
+      .locator("label.surface")
+      .filter({ hasText: "Google AI Overviews" })
+      .locator("input")
+      .check();
+    await p
+      .locator("label.surface")
+      .filter({ hasText: "ChatGPT Dots" })
+      .locator("input")
+      .check();
+    await click("Preview plan");
+    await click("Approve & create project");
+    await p.waitForURL(/brief=1.*project=/);
+    await click("AI platforms");
+    await row("Meta Muse")
+      .getByText(/0 \/ 1 planned/)
+      .waitFor();
+    const projectId = new URL(p.url()).searchParams.get("project");
+    const projectData = await (
+      await p.request.get(base + "api/workspace?project=" + projectId)
+    ).json();
+    const [personalId, personalTask] = Object.entries(projectData.tasks).find(
+      ([, task]) => task.surface === "ChatGPT Dots",
+    );
+    const savedPersonal = await p.request.post(
+      base + "api/projects/" + projectId + "/responses/review",
+      {
+        headers: { origin: new URL(base).origin },
+        data: {
+          task: personalId,
+          prompt: personalTask.prompt,
+          text: "Private fixture content",
+          lines: [],
+          confirmed: true,
+          observed_at: "2026-10-01T12:00:00Z",
+          setup: "test",
+          revision: projectData.discovery.revision,
+          review: { label: "unknown", note: "fixture" },
+          consent: true,
+        },
+      },
+    );
+    assert.equal(savedPersonal.status(), 200);
+    await p.reload();
+    await row("ChatGPT Dots")
+      .getByText(/1 \/ 1 personal cases/)
+      .waitFor();
+    assert.equal(
+      await row("ChatGPT Dots")
+        .getByText(/exploratory answers/)
+        .count(),
+      0,
+    );
+    await row("ChatGPT Dots")
+      .getByRole("button", { name: "Personal questions" })
+      .waitFor();
+    await row("ChatGPT Dots")
+      .getByRole("button", { name: "Ask about ChatGPT Dots" })
+      .click();
+    await click("Send message");
+    await p
+      .locator("article p.response")
+      .filter({ hasText: /0 exploratory, 1 personal case/ })
+      .waitFor();
+    await click("Return to visibility scan");
+    await click("AI platforms");
+    await row("Google AI Overviews")
+      .getByRole("button", { name: "Exploratory questions" })
+      .click();
+    await click("SerpApi");
+    await p
+      .getByText(/Import a UK English Google AI Overviews result/)
+      .waitFor();
     assert.deepEqual(errors, []);
 
     const workspace = await (

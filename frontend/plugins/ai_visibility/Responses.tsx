@@ -38,6 +38,7 @@ export type Match = {
 type RecordRow = Workspace["entries"][number];
 const home: Record<string, string> = {
   "ChatGPT Search": "https://chatgpt.com/",
+  "Meta Muse": "https://muse.ai/",
   "Google AI Mode": "https://www.google.com/",
   "Google AI Overviews": "https://www.google.co.uk/",
 };
@@ -187,6 +188,10 @@ export function Responses({
   initial,
   recordSlot,
   clearRecord,
+  chooseSlot,
+  history,
+  showHistory,
+  platforms,
   refresh,
   inspect,
   discover,
@@ -195,23 +200,17 @@ export function Responses({
   initial: string;
   recordSlot: string;
   clearRecord: () => void;
+  chooseSlot: (id: string) => void;
+  history: boolean;
+  showHistory: (show: boolean) => void;
+  platforms: () => void;
   refresh: () => Promise<void>;
   inspect: () => void;
   discover: () => void;
 }) {
   const tasks = data.tasks,
     ids = Object.keys(tasks);
-  const [id, setId] = useState(
-    tasks[initial]
-      ? initial
-      : ids.find(
-          (k) =>
-            !data.entries.some((r) => r.slot === k || r.slot === "field:" + k),
-        ) || ids[0],
-  );
-  const [history, showHistory] = useState(
-    new URLSearchParams(location.search).get("responses") === "records",
-  );
+  const id = initial;
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const task = tasks[id];
@@ -223,6 +222,16 @@ export function Responses({
       selectedRecord.current.scrollIntoView({ block: "nearest" });
     }
   }, [recordSlot]);
+  if (!task && !recordSlot && !history)
+    return (
+      <div role="alert">
+        <p>
+          This question is unavailable in the current project. Choose a platform
+          and question before copying or saving an answer.
+        </p>
+        <button onClick={platforms}>Choose a platform</button>
+      </div>
+    );
   const groupFor = (track: string) =>
     track === "Validation" || track === "Planned" ? track : "Generated";
   const group = groupFor(task?.track ?? "Generated");
@@ -232,15 +241,18 @@ export function Responses({
   const saved = (key: string) =>
     data.entries.find((r) => r.slot === key || r.slot === "field:" + key);
   function choose(k: string) {
-    setId(k);
+    chooseSlot(k);
     setNotice("");
   }
   return (
     <div className="responses">
       <div className="rcTitle">
         <h1>AI responses</h1>
+        <button onClick={platforms}>
+          AI platforms <ArrowUpRight />
+        </button>
         <button
-          title="Export responses"
+          title="Export all project responses"
           aria-label="Export responses"
           onClick={() => exportRows(data)}
         >
@@ -251,6 +263,20 @@ export function Responses({
         UK · Decaf pods · {data.coverage.reviewed} of {data.coverage.planned}{" "}
         planned answers reviewed
       </p>
+      {!showRecords && task && (
+        <p className="rcRoute">
+          <strong>
+            {task.surface} · {task.track}
+          </strong>{" "}
+          ·{" "}
+          {task.surface.startsWith("Google")
+            ? "Capture the visible answer or select SerpApi below to import JSON or run a search. Provider results stay separate."
+            : task.surface === "ChatGPT Dots"
+              ? "Get permission before sending this question."
+              : "Run this question on the platform, then paste and review the first answer."}{" "}
+          Opening a question sends nothing.
+        </p>
+      )}
       <div className="rcTabs">
         {["Planned", "Generated", "Validation"].map((g) => {
           const keys = ids.filter((k) => groupFor(tasks[k].track) === g);

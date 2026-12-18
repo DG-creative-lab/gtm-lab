@@ -7,7 +7,7 @@ type Project = {
   brief: string;
   active: boolean;
 };
-type Chat = { id: string; title: string };
+type Chat = { version?: string | null; id: string; title: string };
 export type Route = "offline" | "personal" | "openai" | "openrouter";
 export type Source = { id: string; label: string; claim: string; url: string };
 type Row = {
@@ -18,6 +18,7 @@ type Row = {
 };
 type Slot = { case: string; prompt: string; surface: string; repeat: number };
 type Entry = {
+  revision?: string;
   surface?: string;
   task?: string;
   reason?: string;
@@ -166,6 +167,7 @@ export type Run = {
   };
 };
 export type Workspace = {
+  platforms: string[];
   recent_research: string | null;
   continuation: import("./plugins/ai_visibility/Programme").Checkpoint | null;
   objectives: { programme: string; question: string; snapshot: string };
@@ -219,6 +221,7 @@ export type Workspace = {
   };
   tools: { id: string; label: string; description: string; skill: string }[];
   plan: Record<string, Slot>;
+  revision: string;
   entries: Entry[];
   history: Run[];
   knowledge: {

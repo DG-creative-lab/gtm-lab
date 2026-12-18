@@ -40,6 +40,7 @@ from gtm_lab.plugins.ai_visibility.domain.observation import Capture
 from gtm_lab.plugins.ai_visibility.experiments import storefront
 from gtm_lab.plugins.ai_visibility.identity import Pair, listings, selected_pair
 from gtm_lab.plugins.ai_visibility.planning import (
+    PLATFORMS,
     Approval,
     Intake,
     Proposal,
@@ -63,8 +64,18 @@ class AnswerReview(Value):
 
 class Turn(Question):
     mode: Literal[
-        "chat", "guided", "autonomous", "research", "selection", "objectives", "programme", "resume"
+        "chat",
+        "guided",
+        "platform",
+        "autonomous",
+        "research",
+        "selection",
+        "objectives",
+        "programme",
+        "resume",
     ] = "chat"
+    platform: str | None = Field(default=None, max_length=80)
+    scenario: Literal["unknown", "shared", "decaf"] | None = None
     agenda_id: UUID | None = None
     evidence_snapshot: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     page_limit: int | None = Field(default=None, strict=True, ge=0, le=4)
@@ -135,6 +146,7 @@ def create_app(harness, *, personal=False):
         return {
             **project_context(store, view, spec, thread),
             **plugin.overview(entries),
+            "platforms": list(PLATFORMS),
             "recent_research": view.recent_research() if spec["active"] else None,
             "continuation": resumption.inspect_head(plugin, entries, view.research_head())
             if thread and spec["active"]
@@ -401,6 +413,15 @@ def create_app(harness, *, personal=False):
                     ) from exc
         elif turn.agenda_id is not None or turn.page_limit is not None:
             raise HTTPException(422, "A research budget requires a combined investigation.")
+        if (turn.platform is not None) != (turn.mode == "platform"):
+            raise HTTPException(422, "Choose one platform for a platform review.")
+        if turn.scenario is not None and turn.mode != "guided":
+            raise HTTPException(422, "Feed scenarios belong to the guided case.")
+        if turn.mode == "platform":
+            try:
+                plugin = lead.PlatformGuide(plugin, turn.platform)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
         if turn.mode == "guided":
             if (
                 project != store.default_project
@@ -411,7 +432,7 @@ def create_app(harness, *, personal=False):
             if case != plugin.study.data.default_case:
                 raise Conflict("The guided case covers the Original shopper only.")
             try:
-                plugin = lead.Guide(plugin)
+                plugin = lead.Guide(plugin, turn.scenario or "unknown")
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 raise Conflict("The recorded case is unavailable.") from exc
         updates = asyncio.Queue()
@@ -421,7 +442,7 @@ def create_app(harness, *, personal=False):
                 with view.claim_turn(retry=turn.retry) as claimed:
                     if replay is not None:
                         answer = replay
-                    elif turn.mode not in ("chat", "guided"):
+                    elif turn.mode not in ("chat", "guided", "platform"):
                         if turn.mode == "resume":
                             current_spec, current_plugin = setup(claimed)
                             if not current_spec["active"]:

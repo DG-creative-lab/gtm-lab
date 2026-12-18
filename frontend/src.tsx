@@ -1,4 +1,5 @@
-import Lead, { leadLocation } from "./plugins/ai_visibility/Lead";
+import { Platforms } from "./plugins/ai_visibility/Platforms";
+import Lead, { casePrompt, leadLocation } from "./plugins/ai_visibility/Lead";
 import {
   ProgrammeReport,
   RunOptions,
@@ -82,6 +83,7 @@ type TurnRequest = Run["question"] & {
   mode:
     | "chat"
     | "guided"
+    | "platform"
     | "autonomous"
     | "research"
     | "selection"
@@ -91,6 +93,8 @@ type TurnRequest = Run["question"] & {
   agenda_id?: string;
   page_limit?: number;
   evidence_snapshot?: string;
+  platform?: string;
+  scenario?: string;
 };
 type FailedQuestion = {
   request: TurnRequest;
@@ -126,6 +130,7 @@ function agendaUnavailable(run: Run, history: Run[]) {
 
 const EvaluationHub = lazy(() => import("./EvaluationHub"));
 type Page =
+  | "AI platforms"
   | "Visibility scan"
   | "Evaluation"
   | "Chat"
@@ -219,14 +224,16 @@ function Answer({
           {r?.route &&
             ["openai", "openrouter"].includes(r.route) &&
             " · " + routeLabels[r.route]}
-          {r?.plugin?.startsWith("guided-case-")
-            ? " · Guided case"
-            : r?.autonomy?.mode === "selection"
-              ? " · Retail identity"
-              : r?.autonomy?.mode === "research"
-                ? " · Public HTML"
-                : campaign.profiles[q.case] &&
-                  " · " + campaign.profiles[q.case].label}
+          {r?.plugin?.startsWith("platform-v1/")
+            ? " · " + r.plugin.split("/")[1]
+            : r?.plugin?.startsWith("guided-case-")
+              ? " · Guided case"
+              : r?.autonomy?.mode === "selection"
+                ? " · Retail identity"
+                : r?.autonomy?.mode === "research"
+                  ? " · Public HTML"
+                  : campaign.profiles[q.case] &&
+                    " · " + campaign.profiles[q.case].label}
         </span>
       </div>
       <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
@@ -484,6 +491,9 @@ function App() {
     project: string;
     status: "pending" | "failed";
   }>();
+  const [platform, setPlatform] = useState("");
+  const [records, setRecords] = useState(false);
+  const [feed, setFeed] = useState("unknown");
   const focusRun = useRef("");
   const focusCheckpoint = useRef(false);
   const [data, setData] = useState<Workspace>(),
@@ -495,6 +505,7 @@ function App() {
       | "research"
       | "selection"
       | "guided"
+      | "platform"
       | "objectives"
       | { parent: string; pages: number; shopper: string; snapshot?: string }
     >(false),
@@ -549,17 +560,37 @@ function App() {
   useEffect(() => {
     if (!data) return;
     const params = new URLSearchParams();
-    if (page === "Visibility scan") {
-      params.set("lead", scan.step);
+    if (
+      page === "Visibility scan" ||
+      page === "Capture queue" ||
+      page === "AI platforms" ||
+      page === "Chat" ||
+      page === "Project brief" ||
+      page === "Evidence"
+    ) {
+      params.set(page === "Visibility scan" ? "lead" : "backTo", scan.step);
       if (scan.pair === 2) params.set("pair", "2");
       if (scan.scenario)
         params.set("scenario", scan.scenario === 1 ? "shared" : "decaf");
       if (scan.shopper) params.set("shopper", scan.shopper);
     }
     if (page === "Chat" && !thread) params.set("new", "1");
+    if (page === "AI platforms") params.set("platforms", "1");
+    if (page === "Project brief") params.set("brief", "1");
+    if (page === "Evidence") params.set("evidence", "1");
+    if (page === "Chat" && !thread) {
+      if (adaptive === "guided") params.set("guided", "1");
+      if (!adaptive && buyer) params.set("buyer", buyer);
+      if (adaptive === "platform") params.set("source", platform);
+    }
     if (page === "Capture queue") {
-      params.set("responses", recordSlot ? "records" : "1");
+      params.set("responses", recordSlot || records ? "records" : "1");
       if (recordSlot) params.set("response", recordSlot);
+      params.set("task", slot);
+      if (slot && Object.hasOwn(data.tasks, slot))
+        params.set("source", data.tasks[slot].surface);
+      else if (slot && Object.hasOwn(data.plan, slot))
+        params.set("source", data.plan[slot].surface);
     }
     if (page === "Product matching") params.set("products", "1");
     if (page === "Candidates") params.set("candidates", "1");
@@ -577,12 +608,37 @@ function App() {
     if (page === "Evaluation") params.set("evaluation", evalView);
     if (pid !== data.default_project) params.set("project", pid);
     if (thread) params.set("chat", thread);
-    window.history.replaceState(
-      null,
-      "",
-      params.size ? "?" + params.toString() : "/",
-    );
-  }, [data, pid, thread, page, evalView, recordSlot, showHypotheses, scan]);
+    const key =
+      pid + "/" + page + (page === "Visibility scan" ? "/" + scan.step : "");
+    const previous = window.history.state?.key;
+    const push =
+      previous &&
+      previous !== key &&
+      (previous.includes("/Visibility scan/") ||
+        page === "Visibility scan" ||
+        page === "AI platforms" ||
+        previous.endsWith("/AI platforms") ||
+        page === "Capture queue" ||
+        previous.endsWith("/Capture queue"));
+    const url = params.size ? "?" + params.toString() : "/";
+    const state = { key };
+    if (push) window.history.pushState(state, "", url);
+    else window.history.replaceState(state, "", url);
+  }, [
+    data,
+    pid,
+    thread,
+    page,
+    evalView,
+    showHypotheses,
+    scan,
+    slot,
+    records,
+    buyer,
+    platform,
+    adaptive,
+    recordSlot,
+  ]);
   function close() {
     setModal("None");
     setQuery("");
@@ -593,16 +649,17 @@ function App() {
   }
   const [setup, setSetup] = useState({
     initial: "",
+    platform: "",
     example: false,
     advanced: false,
   });
-  function startCampaign(initial = "", example = false) {
+  function startCampaign(initial = "", example = false, platform = "") {
     open("New project");
-    setSetup({ initial, example, advanced: false });
+    setSetup({ initial, example, platform, advanced: false });
   }
   function open(m: Modal) {
     if (m === "New project")
-      setSetup({ initial: "", example: false, advanced: false });
+      setSetup({ initial: "", platform: "", example: false, advanced: false });
     hide();
     setChoice(route);
     setModal(m);
@@ -623,7 +680,13 @@ function App() {
   }
   function fresh(
     text = "",
-    plan: boolean | "guided" | "research" | "selection" | "objectives" = false,
+    plan:
+      | boolean
+      | "guided"
+      | "platform"
+      | "research"
+      | "selection"
+      | "objectives" = false,
   ) {
     if (busy) return;
     go("Chat");
@@ -645,6 +708,7 @@ function App() {
               shopper: failed.request.case,
             }
           : failed.request.mode === "guided" ||
+              failed.request.mode === "platform" ||
               failed.request.mode === "research" ||
               failed.request.mode === "selection" ||
               failed.request.mode === "objectives"
@@ -656,6 +720,14 @@ function App() {
       setError(failed.error);
       setView(failed.request.view);
     }
+    if (failed?.request.platform) setPlatform(failed.request.platform);
+    if (failed?.request.scenario) setFeed(failed.request.scenario);
+    else if (plan === "guided")
+      setFeed(
+        scan.step === "decision"
+          ? ["unknown", "shared", "decaf"][scan.scenario]
+          : "unknown",
+      );
     selectThread("");
     setBuyer(failed?.request.case || data?.campaign.default_case || "");
     setTimeout(() => input.current?.focus(), 30);
@@ -728,6 +800,7 @@ function App() {
       );
       if (
         init &&
+        !data &&
         next.personal &&
         localStorage.getItem("preferredRoute") !== "offline"
       )
@@ -756,6 +829,10 @@ function App() {
       }
       if (init) {
         if (params.has("evaluation")) destination = "Evaluation";
+        else if (next.project.active && params.has("platforms"))
+          destination = "AI platforms";
+        else if (params.has("brief")) destination = "Project brief";
+        else if (params.has("evidence")) destination = "Evidence";
         else if (next.project.active && params.has("lead"))
           destination = "Visibility scan";
         else if (next.project.active && next.decision && params.has("decision"))
@@ -806,7 +883,12 @@ function App() {
           params.has("competitors")
         )
           destination = "Competitors";
-        else if (Object.keys(next.tasks).length && params.has("responses"))
+        else if (
+          (Object.keys(next.tasks).length ||
+            Object.keys(next.plan).length ||
+            savedResponse) &&
+          params.has("responses")
+        )
           destination = "Capture queue";
         else if (next.discovery.identity && params.has("products"))
           destination = "Product matching";
@@ -827,7 +909,45 @@ function App() {
         next.history.some((run) => run.id === stored.operation && run.result);
       if (saved) failedQuestions.current.delete(key);
       const failed = saved ? undefined : stored;
-      setDraft(failed?.request.text || "");
+      const version = t
+        ? next.history[0]?.result?.plugin ||
+          next.chats.find((c) => c.id === t)?.version
+        : "";
+      const draftMode = init && !t && destination === "Chat";
+      const guided =
+        !!version?.startsWith("guided-case-") ||
+        !!(
+          draftMode &&
+          params.has("guided") &&
+          next.project.id === next.default_project &&
+          next.project.template === "grind"
+        );
+      const source = version?.startsWith("platform-v1/")
+        ? version.split("/")[1]
+        : draftMode
+          ? params.get("source")
+          : "";
+      const scoped = source && next.platforms.includes(source) ? source : "";
+      setPlatform(failed?.request.platform || scoped);
+      const restoredLocation = init ? leadLocation(params) : scan;
+      setFeed(
+        failed?.request.scenario ||
+          (version?.startsWith("guided-case-v2/")
+            ? version.split("/")[1]
+            : restoredLocation.step === "decision"
+              ? ["unknown", "shared", "decaf"][restoredLocation.scenario]
+              : "unknown"),
+      );
+      setDraft(
+        failed?.request.text ||
+          (draftMode
+            ? guided
+              ? casePrompt(leadLocation(params))
+              : scoped
+                ? platformQuestion(scoped)
+                : ""
+            : ""),
+      );
       setAdaptive(
         (failed?.request.mode === "programme" ||
           failed?.request.mode === "resume") &&
@@ -841,31 +961,50 @@ function App() {
               shopper: failed.request.case,
             }
           : failed?.request.mode === "guided" ||
+              failed?.request.mode === "platform" ||
               failed?.request.mode === "research" ||
               failed?.request.mode === "selection" ||
               failed?.request.mode === "objectives"
             ? failed.request.mode
-            : failed?.request.mode === "autonomous" ||
-                (!failed &&
-                  !!t &&
-                  !!next.history[0]?.result?.plugin?.startsWith("guided-case-"))
-              ? failed
-                ? true
-                : "guided"
-              : false,
+            : failed?.request.mode === "autonomous"
+              ? true
+              : guided
+                ? "guided"
+                : scoped
+                  ? "platform"
+                  : false,
       );
       if (failed) {
         setError(failed.error);
         setView(failed.request.view);
       }
       const last =
-        failed?.request.case || (t && next.history[0]?.question.case);
+        failed?.request.case ||
+        (t && next.history[0]?.question.case) ||
+        (draftMode && !guided && !scoped ? params.get("buyer") : null);
       setBuyer(
         last && next.campaign.profiles[last]
           ? last
           : next.campaign.default_case,
       );
-      setSlot(Object.keys(next.plan)[0] || "");
+      const queue = init && destination === "Capture queue";
+      const id = queue ? params.get("task") : null;
+      const surface = queue ? params.get("source") : null;
+      const available = Object.keys(next.tasks).length ? next.tasks : next.plan;
+      const valid =
+        id &&
+        Object.hasOwn(available, id) &&
+        (surface === null || available[id].surface === surface);
+      const first =
+        Object.keys(next.tasks).find(
+          (k) =>
+            !next.entries.some((e) => e.slot === k || e.slot === "field:" + k),
+        ) ||
+        Object.keys(next.tasks)[0] ||
+        Object.keys(next.plan)[0] ||
+        "";
+      setSlot(id === null && surface === null ? first : valid && id ? id : "");
+      setRecords(queue && params.get("responses") === "records");
     } catch {
       if (latestNavigation.current === ticket) setError(workspaceError);
     } finally {
@@ -880,6 +1019,22 @@ function App() {
     const params = new URLSearchParams(window.location.search);
     void navigate(params.get("project") || "", params.get("chat") || "", true);
   }, []);
+  useEffect(() => {
+    const back = () => {
+      if (busy) {
+        window.history.forward();
+        return;
+      }
+      const params = new URLSearchParams(window.location.search);
+      void navigate(
+        params.get("project") || "",
+        params.get("chat") || "",
+        true,
+      );
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [busy, pid, data]);
   useEffect(() => {
     document.documentElement.dataset.theme = light ? "light" : "dark";
     localStorage.setItem("appearance", light ? "light" : "dark");
@@ -961,7 +1116,7 @@ function App() {
       return;
     }
     const selected =
-      adaptive === "guided"
+      adaptive === "guided" || adaptive === "platform"
         ? data!.campaign.default_case
         : typeof adaptive === "object"
           ? adaptive.shopper
@@ -971,6 +1126,11 @@ function App() {
       case: selected,
       view,
       route,
+      ...(adaptive === "guided"
+        ? { scenario: feed }
+        : adaptive === "platform"
+          ? { platform }
+          : {}),
       ...(typeof adaptive === "object"
         ? adaptive.snapshot
           ? { agenda_id: adaptive.parent, evidence_snapshot: adaptive.snapshot }
@@ -982,6 +1142,7 @@ function App() {
             ? "resume"
             : "programme"
           : adaptive === "guided" ||
+              adaptive === "platform" ||
               adaptive === "research" ||
               adaptive === "selection" ||
               adaptive === "objectives"
@@ -1002,7 +1163,9 @@ function App() {
       retry.request.mode === request.mode &&
       retry.request.agenda_id === request.agenda_id &&
       retry.request.page_limit === request.page_limit &&
-      retry.request.evidence_snapshot === request.evidence_snapshot;
+      retry.request.evidence_snapshot === request.evidence_snapshot &&
+      retry.request.platform === request.platform &&
+      retry.request.scenario === request.scenario;
     const operation = unchanged ? retry.operation : crypto.randomUUID();
     failedQuestions.current.delete(key);
     let origin = workspaceView.current;
@@ -1123,7 +1286,11 @@ function App() {
       }
       setQuestionInFlight(undefined);
       if (!failure && origin === workspaceView.current)
-        setAdaptive(request.mode === "guided" ? "guided" : false);
+        setAdaptive(
+          request.mode === "guided" || request.mode === "platform"
+            ? request.mode
+            : false,
+        );
       setCalls([]);
       setSteps([]);
       setTimeout(() => {
@@ -1152,12 +1319,50 @@ function App() {
     case_destination: "Saved Grind links",
     case_decision: "Test plan",
     case_scope: "Case boundaries",
+    platform_evidence: "Platform evidence",
     ...researchLabels,
     ...Object.fromEntries(data.tools.map((t) => [t.id, t.label])),
   };
   const { requests, starters: suggested } = suggestions(data.campaign);
+  function platformQuestion(name: string) {
+    return (
+      "What evidence do we have from " +
+      name +
+      "? Separate reviewed answers from other samples."
+    );
+  }
+  function askPlatform(name: string) {
+    if (busy) return;
+    setPlatform(name);
+    fresh(platformQuestion(name), "platform");
+  }
+  function askCase() {
+    fresh(casePrompt(scan), "guided");
+  }
+  const inCase =
+    page === "Visibility scan" &&
+    scan.step !== "project" &&
+    data.project.id === data.default_project &&
+    data.project.template === "grind";
+  const source =
+    page === "Capture queue" &&
+    !records &&
+    !recordSlot &&
+    Object.hasOwn(data.tasks, slot) &&
+    data.platforms.includes(data.tasks[slot].surface)
+      ? data.tasks[slot].surface
+      : "";
+  function askHere() {
+    if (inCase) return askCase();
+    if (source) return askPlatform(source);
+    fresh(requests.orchestrate_campaign);
+    setBuyer(scan.shopper || data!.campaign.default_case);
+  }
   function showSlot(id: string) {
-    setSlot(id);
+    setRecords(false);
+    setSlot(
+      id || Object.keys(data!.tasks)[0] || Object.keys(data!.plan)[0] || "",
+    );
     go("Capture queue");
   }
   function showRecord(slot: string) {
@@ -1189,7 +1394,14 @@ function App() {
         }
         onClick={() => navigate(pid, t.id)}
       >
-        <span>{t.title}</span>
+        <span>
+          {t.version?.startsWith("guided-case-")
+            ? "Case · "
+            : t.version?.startsWith("platform-v1/")
+              ? t.version.split("/")[1] + " · "
+              : "Project · "}
+          {t.title}
+        </span>
       </button>
     ));
   const sendLabel = failedQuestions.current.get(chatKey(pid, thread))
@@ -1198,6 +1410,12 @@ function App() {
     : "Send message";
   const composer = active ? (
     <div className="composer">
+      {!adaptive && (
+        <div className="scopeLine">
+          Project evidence · {project.name} ·{" "}
+          {data.campaign.profiles[buyer]?.label}
+        </div>
+      )}
       {adaptive && (
         <div className="planMode">
           <span>
@@ -1215,9 +1433,17 @@ function App() {
                     " across Grind, Ocado, Waitrose and Peeko"
                   : "Saved evidence only"}
               </>
+            ) : adaptive === "platform" ? (
+              <>
+                <b>{platform}</b> · Project evidence only · All shoppers
+              </>
             ) : adaptive === "guided" ? (
               <>
                 <b>Guided case</b> · Recorded Grind evidence only
+                {feed !== "unknown" &&
+                  " · Hypothetical " +
+                    (feed === "shared" ? "shared" : "Decaf") +
+                    " URL"}
               </>
             ) : adaptive === "objectives" ? (
               <>
@@ -1240,7 +1466,7 @@ function App() {
               </>
             )}
             {route === "offline"
-              ? adaptive === "guided"
+              ? adaptive === "guided" || adaptive === "platform"
                 ? " · Offline"
                 : typeof adaptive !== "boolean"
                   ? " · Local planner"
@@ -1250,10 +1476,14 @@ function App() {
           <button
             disabled={busy}
             onClick={() =>
-              adaptive === "guided" ? fresh() : setAdaptive(false)
+              adaptive === "guided" || adaptive === "platform"
+                ? fresh()
+                : setAdaptive(false)
             }
           >
-            {adaptive === "guided" ? "New project chat" : "Use chat"}
+            {adaptive === "guided" || adaptive === "platform"
+              ? "New project chat"
+              : "Use chat"}
           </button>
         </div>
       )}
@@ -1367,7 +1597,19 @@ function App() {
             <Search />
             Search chats<kbd>⌘ K</kbd>
           </button>
-          <details className="ldTools" open={page !== "Visibility scan"}>
+          {active && (
+            <button
+              className={"row " + (page === "AI platforms" ? "selected" : "")}
+              onClick={() => go("AI platforms")}
+            >
+              <Network />
+              Platforms &amp; sources
+            </button>
+          )}
+          <details
+            className="ldTools"
+            open={page !== "Visibility scan" && page !== "AI platforms"}
+          >
             <summary className="row">
               <SlidersHorizontal />
               Analysis tools
@@ -1582,7 +1824,7 @@ function App() {
             </button>
           </div>
           {projectRows}
-          <div className="label">Recent chats</div>
+          <div className="label">Resume a chat</div>
           {chats.length ? (
             chats
           ) : (
@@ -1637,8 +1879,38 @@ function App() {
             </button>
           )}
           {page !== "Chat" && (
-            <button onClick={() => go("Chat")}>
-              <ArrowLeft /> Chat
+            <button
+              className="askLabel"
+              disabled={busy}
+              onClick={active ? askHere : () => go("Chat")}
+              aria-label={
+                !active
+                  ? "Chat"
+                  : inCase
+                    ? "Ask about the guided case"
+                    : source
+                      ? "Ask about " + source
+                      : "Ask about my project"
+              }
+            >
+              <span className="wide">
+                {!active
+                  ? "Chat"
+                  : inCase
+                    ? "Ask about the case"
+                    : source
+                      ? "Ask about " + source
+                      : "Ask about my project"}
+              </span>
+              <span className="askShort">
+                {!active
+                  ? "Chat"
+                  : inCase
+                    ? "Ask case"
+                    : source
+                      ? "Ask source"
+                      : "Ask project"}
+              </span>
             </button>
           )}
           <button
@@ -1661,8 +1933,33 @@ function App() {
           {start ? (
             <div className="welcome measure">
               <Mark play />
-              <h1>What should we explore?</h1>
+              <h1>
+                {adaptive === "guided"
+                  ? "Ask about the Grind case"
+                  : adaptive === "platform"
+                    ? platform
+                    : "What should we explore?"}
+              </h1>
               {composer}
+              {adaptive === "guided" && (
+                <div className="casePrompts">
+                  {[
+                    "What can I claim?",
+                    "What did the shopper see?",
+                    "Who acts next?",
+                  ].map((q) => (
+                    <button
+                      key={q}
+                      onClick={() => {
+                        setDraft(q);
+                        input.current?.focus();
+                      }}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              )}
               {active && !adaptive && (
                 <div className="starters">
                   {data.recent_research && (
@@ -1912,9 +2209,38 @@ function App() {
           ) : (
             <div
               className={
-                page === "Visibility scan" ? "ldPage" : "measure sheet"
+                page === "Visibility scan" || page === "AI platforms"
+                  ? "ldPage"
+                  : "measure sheet"
               }
             >
+              {page === "AI platforms" && active && (
+                <Platforms
+                  data={data}
+                  busy={busy}
+                  collect={(id) => {
+                    if (Object.hasOwn(data.plan, id))
+                      setScan({
+                        ...scan,
+                        step: "project",
+                        shopper: data.plan[id].case,
+                      });
+                    showSlot(id);
+                  }}
+                  shopper={scan.shopper || data.campaign.default_case}
+                  analyse={askPlatform}
+                  plan={(name) => {
+                    const original = data.campaign.documents.find(
+                      (d) => d.title === "Original campaign request",
+                    )?.text;
+                    startCampaign(
+                      original || "",
+                      !original && !!data.merchant,
+                      name,
+                    );
+                  }}
+                />
+              )}
               {page === "Visibility scan" &&
               active &&
               refreshState?.project === pid ? (
@@ -1949,7 +2275,7 @@ function App() {
                         });
                       setScan(next);
                     }}
-                    askCase={(text) => fresh(text, "guided")}
+                    askCase={askCase}
                     capture={showSlot}
                     showRecord={showRecord}
                     resume={(chat) => {
@@ -2252,6 +2578,14 @@ function App() {
                   initial={slot}
                   recordSlot={recordSlot}
                   clearRecord={() => setRecordSlot("")}
+                  chooseSlot={(id) => {
+                    setSlot(id);
+                    if (Object.hasOwn(data.plan, id) && scan.step === "project")
+                      setScan({ ...scan, shopper: data.plan[id].case });
+                  }}
+                  history={records}
+                  showHistory={setRecords}
+                  platforms={() => go("AI platforms")}
                   refresh={refreshCurrentWorkspace}
                   discover={() => go("Digital coverage")}
                   inspect={() => fresh(requests.inspect_responses)}
@@ -2278,6 +2612,14 @@ function App() {
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
+                  {active && (
+                    <button
+                      className="primary"
+                      onClick={() => go("AI platforms")}
+                    >
+                      AI platforms <ArrowUpRight />
+                    </button>
+                  )}
                   {active && (
                     <button
                       className="primary"
@@ -2465,6 +2807,7 @@ function App() {
             ) : (
               <Planner
                 initial={setup.initial}
+                platform={setup.platform}
                 example={setup.example}
                 manual={() => setSetup({ ...setup, advanced: true })}
                 created={(id) => navigate(id, "", false, "Project brief")}
@@ -2478,7 +2821,9 @@ function App() {
                   <select
                     value={buyer}
                     disabled={
-                      typeof adaptive === "object" || adaptive === "guided"
+                      typeof adaptive === "object" ||
+                      adaptive === "guided" ||
+                      adaptive === "platform"
                     }
                     onChange={(e) => setBuyer(e.target.value)}
                   >
