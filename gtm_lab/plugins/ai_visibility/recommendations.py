@@ -16,7 +16,7 @@ from .merchant_pages import DARK, HOUSE
 from .planning import QUEUE
 
 # Bump whenever the calculation or interpretation of a comparison changes.
-COMPARISON_ALGORITHM = "cross-platform-recommendations-v5"
+COMPARISON_ALGORITHM = "cross-platform-recommendations-v6"
 
 
 def _card(text, quote):
@@ -130,7 +130,8 @@ def _linked_box(quote, url, brand):
     """A short box label needs the exact corresponding Grind selector."""
     if brand.casefold() != "grind" or url not in (HOUSE, DARK):
         return False
-    title = re.split(r"\.\s+", quote.strip(), maxsplit=1)[0]
+    # Only credit a self-contained title, not a title followed by unknown prose.
+    title = quote.strip().removesuffix(".")
     blend = "house" if url == HOUSE else "dark"
     return bool(
         re.fullmatch(

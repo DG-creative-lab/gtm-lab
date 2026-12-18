@@ -3,6 +3,7 @@
 import json
 import re
 from collections import Counter
+from hashlib import sha256
 from itertools import permutations
 
 from gtm_lab.workspace.settings import DATA, SEED
@@ -12,6 +13,7 @@ from . import commercial, content
 
 TITLE = "Shopper occasions and product attributes"
 REPLAY = DATA / "pilots" / "grind-occasions.json"
+REPLAY_SHA256 = "ac264338b71e6d163a82f6254424a69693b1c7673b2a3da2e35d9320eab96925"
 CUES = {
     "Flavour": r"\b(?:flavou?r|chocolate|cacao|caramel|hazelnut|walnut|treacle|raisins?|cocoa|biscuity)\b",
     "Intensity": r"\b(?:intensity|stronger|strong|bold|dark roast)\b",
@@ -202,7 +204,16 @@ def describe(surface, pairs):
 
 def report(study, entries):
     if study.project == SEED.id and study.data.replication is None:
-        data = json.loads(REPLAY.read_text(encoding="utf-8"))
+        try:
+            raw = REPLAY.read_bytes()
+            if sha256(raw).hexdigest() != REPLAY_SHA256:
+                raise ValueError("Recorded evidence changed")
+            data = json.loads(raw)
+        except (OSError, ValueError):
+            return {
+                "title": TITLE,
+                "answer": "The recorded occasion study is unavailable or has changed. Restore the reviewed evidence before using this report.",
+            }
     else:
         try:
             data = extract(study, entries)

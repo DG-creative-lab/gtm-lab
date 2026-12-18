@@ -197,6 +197,11 @@ def test_cross_platform_routing_preserves_specialised_campaign_and_capture_workf
     plugin = default_plugin()
     examples = {
         "Run the campaign end to end across ChatGPT and Google platforms": "orchestrate_campaign",
+        "Run the campaign end to end across ChatGPT and Google, including shopper occasions": "orchestrate_campaign",
+        "Generate shopper queries for shopper occasions": "generate_queries",
+        "Generate shopper queries for UCP": "inspect_commerce_protocols",
+        "Generate shopper queries for merchant feeds": "inspect_merchant_readiness",
+        "Generate a set of shopper questions for product content experiments": "generate_queries",
         "Inspect reviewed AI answers from paired searches in ChatGPT Search and Google AI Mode.": "inspect_responses",
         "Compare reviewed AI responses to the same shopper prompts in ChatGPT Search and Google AI Mode.": "inspect_coverage",
         "Compare Grind UCP with ChatGPT for composting": "compare_discoverability",

@@ -98,6 +98,8 @@ def test_qualify_choice_language(text, want):
         ("10 Pod Box (Dark Decaf) at £4.75 for 10 direct from Grind", "40922412449849", False),
         ("10 Pod Box (Dark Decaf) at £4.75 for 10 direct from Grind", "", False),
         ("10 Pod Box (Dark Decaf). I would avoid this.", "41179960999993", False),
+        ("10 Pod Box (Dark Decaf). Should be avoided.", "41179960999993", False),
+        ("10 Pod Box (Dark Decaf). This is unsuitable.", "41179960999993", False),
         ("Other brand pods sold by Grind", "40922412449849", False),
     ],
 )
@@ -110,3 +112,24 @@ def test_box_attribution_requires_product_evidence(title, selector, expected):
     observed = o.extract(study, rows)["platforms"][row["surface"]][0]["neutral"]
     assert (observed["rank"] == 1) is expected
     assert observed["pick"].startswith("Grind ") is expected
+
+
+def test_recorded_occasion_replay_rejects_modified_or_missing_evidence(tmp_path, monkeypatch):
+    from gtm_lab.bootstrap import default_plugin
+    from gtm_lab.workspace.settings import SEED
+
+    study = default_plugin().study
+    study.project = SEED.id
+    assert "occasions" in o.report(study, [])
+    changed = json.loads(o.REPLAY.read_text())
+    changed["platforms"]["ChatGPT Search"][0]["neutral"]["pick"] = "Grind House"
+    path = tmp_path / "grind-occasions.json"
+    path.write_text(json.dumps(changed))
+    monkeypatch.setattr(o, "REPLAY", path)
+    result = o.report(study, [])
+    assert "occasions" not in result
+    assert "unavailable" in result["answer"].lower()
+    path.unlink()
+    result = o.report(study, [])
+    assert "occasions" not in result
+    assert "unavailable" in result["answer"].lower()
