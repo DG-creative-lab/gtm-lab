@@ -185,7 +185,7 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 27
+    assert len(data["tools"]) == 28
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -392,7 +392,7 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
     assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
     assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 28 and "load_capability" in seen[0][2]
+    assert len(seen[0][2]) == 29 and "load_capability" in seen[0][2]
 
 
 @pytest.mark.parametrize(
@@ -454,9 +454,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 28
+    assert len(data["plugin"]["skills"]) == 29
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 27
+    assert len(data["tools"]) == 28
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -4720,3 +4720,45 @@ def test_platform_personal_cases_are_counted_separately_and_scoped(client):
     assert "Private fixture content" not in json.dumps(result)
     assert result["report"]["matches"] == []
     assert client.get("/api/workspace", params={"project": "grind"}).json()["entries"] == []
+
+
+def test_saved_recommendation_comparison_keeps_original_snapshot_after_capture(client):
+    intake = client.get("/api/planning/example").json()
+    scope = client.post("/api/planning/clarify", json=intake).json()["values"]
+    scope.update(
+        platforms=["ChatGPT Search", "Google AI Mode"], fit="Fits", question="Which decaf pods?"
+    )
+    spec = {"name": "Comparison snapshot", "intake": intake, "scope": scope}
+    revision = client.post("/api/planning/preview", json=spec).json()["revision"]
+    pid = client.post(
+        "/api/planning/approve", json={**spec, "revision": revision, "approved": True}
+    ).json()["id"]
+    workspace = client.get("/api/workspace", params={"project": pid}).json()
+    thread = new(client, pid)
+    result = events(
+        send(client, thread, "Compare recommendations from ChatGPT and Google", project=pid)
+    )[-1]["result"]
+    original = result["report"]["comparison"]
+    assert original["snapshot"] == workspace["comparison"]["snapshot"]
+    key, task = next((k, t) for k, t in workspace["tasks"].items() if t["track"] == "Planned")
+    body = {
+        "task": key,
+        "prompt": task["prompt"],
+        "text": "Other decaf pods",
+        "lines": [{"quote": "Other decaf pods", "role": "Recommended", "rank": 1}],
+        "sources": [],
+        "confirmed": True,
+        "observed_at": "2026-10-01T12:00:00Z",
+        "setup": "signed out",
+        "revision": workspace["discovery"]["revision"],
+        "review": {"label": "unknown", "note": "fixture"},
+    }
+    assert client.post(f"/api/projects/{pid}/responses/review", json=body).status_code == 200
+    refreshed = client.get("/api/workspace", params={"project": pid, "thread": thread}).json()
+    saved = refreshed["history"][0]["result"]["report"]["comparison"]
+    assert saved["reviewed"] == 0 and refreshed["comparison"]["reviewed"] == 1
+    assert saved["snapshot"] == original["snapshot"] != refreshed["comparison"]["snapshot"]
+    assert (
+        client.get("/api/workspace", params={"project": "grind"}).json()["comparison"]["snapshot"]
+        != saved["snapshot"]
+    )

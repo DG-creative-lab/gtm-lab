@@ -4,6 +4,7 @@ import {
   MessageSquareText,
   ArrowUpRight,
 } from "lucide-react";
+import { Recommendations } from "./Recommendations";
 import type { Workspace } from "../../workspace";
 
 const methods: Record<string, string> = {
@@ -30,15 +31,21 @@ export function Platforms({
   shopper,
   collect,
   analyse,
+  compare,
   plan,
   busy,
+  comparisonRefresh,
+  retryWorkspace,
 }: {
   data: Workspace;
   shopper: string;
   collect: (id: string) => void;
   analyse: (name: string) => void;
+  compare: () => void;
   plan: (name: string) => void;
   busy: boolean;
+  comparisonRefresh?: "pending" | "failed";
+  retryWorkspace?: () => void;
 }) {
   const tasks = Object.entries(data.tasks);
   const active = new Set([
@@ -63,6 +70,29 @@ export function Platforms({
       <button className="ldText" disabled={busy} onClick={() => plan("")}>
         Choose platforms for a new project <ArrowRight />
       </button>
+      {comparisonRefresh ? (
+        <div role={comparisonRefresh === "failed" ? "alert" : "status"}>
+          <p>
+            {comparisonRefresh === "pending"
+              ? "Checking current project evidence. Comparison checks are unavailable."
+              : "Couldn’t refresh project evidence. Comparison checks remain unavailable."}
+          </p>
+          {comparisonRefresh === "failed" && retryWorkspace && (
+            <button onClick={retryWorkspace}>Retry workspace refresh</button>
+          )}
+        </div>
+      ) : (
+        data.comparison &&
+        data.comparison.platforms.length >= 2 &&
+        (data.comparison.reviewed ? (
+          <Recommendations data={data.comparison} ask={compare} busy={busy} />
+        ) : (
+          <p>
+            Review the same question on each planned platform to compare first
+            picks and verified offers here.
+          </p>
+        ))
+      )}
       <ol className="sourceFlow">
         <li>
           <b>01 · Choose</b>Pick platforms in Review scope.
@@ -138,7 +168,9 @@ export function Platforms({
                       rows.filter((r) => r.origin === "serpapi").length +
                       " provider samples"}
                   {validation > 0 && " · " + validation + " validation records"}
-                  {forShopper.length > 0 && (
+                  {forShopper.some(
+                    ([k]) => !rows.some((r) => r.slot === k),
+                  ) && (
                     <>
                       <br />
                       Next planned question for{" "}

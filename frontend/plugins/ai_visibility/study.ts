@@ -42,6 +42,8 @@ export function suggestions(campaign: Campaign) {
   const brand = campaign.brief.brand;
   const requests: Record<string, string> = {
     generate_queries: "Generate realistic shopper queries for this campaign.",
+    compare_recommendations:
+      "Compare recommendations across platforms for the same shopper questions. Show the picks, brand ranks, verified offers, card conflicts and the next test.",
     inspect_responses:
       "Inspect reviewed AI responses and show response matches.",
     resolve_products:

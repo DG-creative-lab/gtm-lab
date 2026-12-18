@@ -71,6 +71,12 @@ Open [AI platforms](http://127.0.0.1:8774/?platforms=1) from the scan, project b
 
 The header follows the displayed case, project or collection task. **Resume a chat** reopens an earlier conversation with its own evidence scope. Refresh restores the queue selection, case step and hypothetical feed choice. Keep unsaved edits separately. See [collection methods and limits](docs/response-collection.md).
 
+### Compare recommendations across platforms
+
+Open **Platforms & sources** in a project with questions planned on at least two consumer platforms. Expand a shopper question to check the wording. Expand a platform row to inspect the product names, seller links and review flags. **Compare in chat** prepares an evidence question for the current project. The agent can use this tool offline.
+
+Only complete sets with the same shopper, wording and repeat number enter the comparison. The summary counts recorded top-three appearances, explicit picks and verified offers among suitable shoppers. The controls have their own filter. [Evidence rules and pilot evaluation](docs/cross-platform-recommendations.md)
+
 ### Try the Grind campaign
 
 Start with **Prioritise research questions** in a [new chat](http://127.0.0.1:8774/?new=1) or **Brief**. Choose a shopper and send the draft to turn the brief into [ranked research objectives](docs/research-objectives.md). Inspect the evidence behind each question, what would resolve it and which checks can proceed. The plan uses saved evidence only. Individual checks open as separate drafts.

@@ -1,3 +1,4 @@
+import { Recommendations } from "./plugins/ai_visibility/Recommendations";
 import { Platforms } from "./plugins/ai_visibility/Platforms";
 import Lead, { casePrompt, leadLocation } from "./plugins/ai_visibility/Lead";
 import {
@@ -179,6 +180,10 @@ function Answer({
   recover,
   discard,
   stale,
+  currentComparison,
+  refreshComparison,
+  comparisonRefresh,
+  retryComparisonWorkspace,
   model,
 }: {
   tools: Record<string, string>;
@@ -195,12 +200,21 @@ function Answer({
   recover?: () => void;
   discard?: () => Promise<void>;
   stale: boolean;
+  currentComparison?: Workspace["comparison"];
+  refreshComparison?: () => void;
+  comparisonRefresh?: "pending" | "failed";
+  retryComparisonWorkspace?: () => void;
   model: Workspace["model"];
 }) {
   const [copied, setCopied] = useState(false);
   const r = run.result,
     a = r?.report,
     q = run.question;
+  const comparisonStale =
+    !!a?.comparison &&
+    (!!comparisonRefresh ||
+      !a.comparison.snapshot ||
+      a.comparison.snapshot !== currentComparison?.snapshot);
   const workflow =
     a?.workflow ??
     r?.events.find((e) => e.tool === "orchestrate_campaign")?.result.workflow;
@@ -247,7 +261,37 @@ function Answer({
       )}
       {a ? (
         <>
-          {r?.commentary ? (
+          {comparisonStale ? (
+            <div role="status">
+              <p>
+                {comparisonRefresh === "pending"
+                  ? "Checking current project evidence. Suggested checks and copying are unavailable."
+                  : comparisonRefresh === "failed"
+                    ? "Couldn’t refresh project evidence. Suggested checks and copying remain unavailable."
+                    : "This historical comparison may not reflect current project evidence. Its suggested checks are hidden."}
+              </p>
+              {comparisonRefresh === "failed" && retryComparisonWorkspace && (
+                <button onClick={retryComparisonWorkspace}>
+                  Retry workspace refresh
+                </button>
+              )}
+              {!comparisonRefresh && refreshComparison && (
+                <button onClick={refreshComparison}>
+                  Run current comparison
+                </button>
+              )}
+            </div>
+          ) : a.comparison ? (
+            <>
+              <p className="response">{a.answer}</p>
+              {r?.commentary && (
+                <details>
+                  <summary>Model interpretation</summary>
+                  <Prose text={r.commentary} />
+                </details>
+              )}
+            </>
+          ) : r?.commentary ? (
             <Prose text={r.commentary} />
           ) : (
             <>
@@ -283,6 +327,13 @@ function Answer({
           )}
           {a.slot && (r?.commentary || a.prompt) && (
             <p className="prompt">{a.prompt || a.answer}</p>
+          )}
+          {a.comparison && (
+            <Recommendations
+              data={a.comparison}
+              historical={comparisonStale}
+              unconfirmed={!!comparisonRefresh}
+            />
           )}
           {a.matches?.map((line, i) => (
             <p key={i}>{line}</p>
@@ -413,15 +464,19 @@ function Answer({
         <button
           className="copy"
           title={
-            a.programme && stale
-              ? "Refresh priorities before copying"
-              : "Copy answer"
+            comparisonStale
+              ? "Run a current comparison before copying"
+              : a.programme && stale
+                ? "Refresh priorities before copying"
+                : "Copy answer"
           }
           aria-label="Copy answer"
-          disabled={!!a.programme && stale}
+          disabled={comparisonStale || (!!a.programme && stale)}
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(r?.commentary || a.answer);
+              await navigator.clipboard.writeText(
+                a.comparison ? a.answer : r?.commentary || a.answer,
+              );
               setCopied(true);
               setTimeout(() => setCopied(false), 1800);
             } catch {
@@ -1355,6 +1410,13 @@ function App() {
   function askHere() {
     if (inCase) return askCase();
     if (source) return askPlatform(source);
+    if (
+      page === "AI platforms" &&
+      (data?.comparison?.platforms.length ?? 0) >= 2
+    ) {
+      if (refreshState?.project === pid) return;
+      return fresh(requests.compare_recommendations);
+    }
     fresh(requests.orchestrate_campaign);
     setBuyer(scan.shopper || data!.campaign.default_case);
   }
@@ -1881,7 +1943,12 @@ function App() {
           {page !== "Chat" && (
             <button
               className="askLabel"
-              disabled={busy}
+              disabled={
+                busy ||
+                (page === "AI platforms" &&
+                  refreshState?.project === pid &&
+                  (data.comparison?.platforms.length ?? 0) >= 2)
+              }
               onClick={active ? askHere : () => go("Chat")}
               aria-label={
                 !active
@@ -2023,6 +2090,24 @@ function App() {
               {history.map((r) => (
                 <Answer
                   tools={tools}
+                  currentComparison={data.comparison}
+                  comparisonRefresh={
+                    refreshState?.project === pid
+                      ? refreshState.status
+                      : undefined
+                  }
+                  retryComparisonWorkspace={
+                    active &&
+                    refreshState?.project === pid &&
+                    refreshState.status === "failed"
+                      ? () => void refreshWorkspace(pid)
+                      : undefined
+                  }
+                  refreshComparison={
+                    active && !busy
+                      ? () => fresh(requests.compare_recommendations)
+                      : undefined
+                  }
                   model={data.model}
                   key={r.id}
                   save={async (verdict, lesson) => {
@@ -2218,6 +2303,17 @@ function App() {
                 <Platforms
                   data={data}
                   busy={busy}
+                  comparisonRefresh={
+                    refreshState?.project === pid
+                      ? refreshState.status
+                      : undefined
+                  }
+                  retryWorkspace={
+                    refreshState?.project === pid &&
+                    refreshState.status === "failed"
+                      ? () => void refreshWorkspace(pid)
+                      : undefined
+                  }
                   collect={(id) => {
                     if (Object.hasOwn(data.plan, id))
                       setScan({
@@ -2229,6 +2325,7 @@ function App() {
                   }}
                   shopper={scan.shopper || data.campaign.default_case}
                   analyse={askPlatform}
+                  compare={() => fresh(requests.compare_recommendations)}
                   plan={(name) => {
                     const original = data.campaign.documents.find(
                       (d) => d.title === "Original campaign request",

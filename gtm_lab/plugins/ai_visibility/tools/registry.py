@@ -19,6 +19,7 @@ from ..intent import report as intent_report
 from ..merchant import report as merchant_report
 from ..planning import planning_report
 from ..protocols import report as protocol_report
+from ..recommendations import compare
 from ..retrieval import report as simulation_report
 
 
@@ -69,6 +70,9 @@ class Tools:
 
     def generate_queries(self):
         return query_report(self.study)
+
+    def compare_recommendations(self):
+        return compare(self.study, self.reviewed, compact=True)
 
     def inspect_responses(self):
         return response_report(
@@ -161,6 +165,7 @@ HANDLERS = {
         Tools.orchestrate_campaign,
         Tools.generate_queries,
         Tools.inspect_responses,
+        Tools.compare_recommendations,
         Tools.plan_campaign,
         Tools.discover_sources,
         Tools.verify_coverage,

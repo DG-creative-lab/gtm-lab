@@ -172,6 +172,69 @@ async function setup(t, initial, withReview = false) {
       repeat: 1,
     };
   }
+  if (
+    [
+      "comparison-current",
+      "comparison-stale",
+      "comparison-legacy",
+      "comparison-pending",
+    ].includes(withReview)
+  ) {
+    const comparison = {
+      snapshot: "snapshot-original",
+      brand: "Grind",
+      planned: 2,
+      reviewed: 0,
+      matched: 0,
+      evidence: "Operator-reviewed platform answers",
+      total: { answers: 0, top3: 0, picks: 0, verified: 0, unresolved: 0 },
+      platforms: [],
+      blocks: [],
+      limits: "Historical evidence only.",
+      tests: [
+        {
+          title: "Complete matched questions",
+          hypothesis: "Missing evidence",
+          action: "Review answers",
+          slots: [],
+        },
+      ],
+    };
+    if (withReview === "comparison-legacy") delete comparison.snapshot;
+    workspace.comparison = {
+      ...comparison,
+      snapshot: ["comparison-current", "comparison-pending"].includes(
+        withReview,
+      )
+        ? "snapshot-original"
+        : "snapshot-new",
+      reviewed: 2,
+    };
+    if (withReview === "comparison-pending") {
+      workspace.comparison.platforms = [
+        { surface: "ChatGPT Search" },
+        { surface: "Meta Muse" },
+      ];
+      workspace.projects.push({ id: "other-project", name: "Other project" });
+      workspace.history[0].id = "11111111-1111-4111-8111-111111111111";
+      workspace.history[0].result.evaluation = {
+        version: "test",
+        workflow: {
+          completed: true,
+          evidence: true,
+          unique_tools: true,
+          unique_skills: true,
+        },
+        steps: [],
+        output: { state: "unscored", notes: [], lessons: {} },
+      };
+    }
+    workspace.history[0].result.report = {
+      title: "Cross-platform recommendations",
+      answer: "Old comparison: 0 reviewed",
+      comparison,
+    };
+  }
   let blockRefresh = false;
   let lastAction;
   const server = createServer(async (req, res) => {
@@ -927,4 +990,278 @@ test("lead blocks stale actions during workspace refresh and recovers on retry",
   await page.getByRole("button", { name: "Retry workspace refresh" }).click();
   await page.getByRole("heading", { name: "Updated decision" }).waitFor();
   assert.equal(await page.getByText("Updated action").count(), 1);
+});
+
+for (const mode of [
+  "comparison-current",
+  "comparison-stale",
+  "comparison-legacy",
+]) {
+  test(`saved ${mode} report marks stale evidence and offers current comparison`, async (t) => {
+    const { page } = await setup(t, "draft", mode);
+    const article = page.locator("article#turn-review-run");
+    await article
+      .getByRole("region", { name: "Cross-platform recommendations" })
+      .waitFor();
+    const stale = mode !== "comparison-current";
+    assert.equal(
+      await article
+        .getByText(/This historical comparison may not reflect/)
+        .count(),
+      Number(stale),
+    );
+    assert.equal(
+      await article.getByText("Next checks · In priority order").count(),
+      Number(!stale),
+    );
+    assert.equal(
+      await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+      stale,
+    );
+    if (stale) {
+      await article
+        .getByRole("button", { name: "Run current comparison" })
+        .click();
+      assert.match(
+        await page.getByLabel("Message", { exact: true }).inputValue(),
+        /recommendations/i,
+      );
+    }
+  });
+}
+
+test("comparison actions remain unavailable during refresh failure and recover after retry", async (t) => {
+  const { page } = await setup(t, "draft", "comparison-pending");
+  page.setDefaultTimeout(4000);
+  const article = page.locator(
+    "article#turn-11111111-1111-4111-8111-111111111111",
+  );
+  await article.getByText("Next checks · In priority order").waitFor();
+  let release, started;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const pending = new Promise((resolve) => {
+    started = resolve;
+  });
+  t.after(() => release());
+  await page.route("**/reviews/*", (route) =>
+    route.fulfill({ status: 200, json: {} }),
+  );
+  let calls = 0;
+  await page.route("**/api/workspace?*", async (route) => {
+    if (++calls === 1) {
+      started();
+      await gate;
+      await route.fulfill({ status: 503, json: {} });
+    } else if (calls === 3) await route.fulfill({ status: 503, json: {} });
+    else await route.continue();
+  });
+  await article.getByText(/Evaluation ·/).click();
+  await article.getByRole("button", { name: "Mark ready" }).click();
+  await pending;
+  await article.getByText(/Checking current project evidence/).waitFor();
+  assert.equal(
+    await article.getByText("Next checks · In priority order").count(),
+    0,
+  );
+  assert.equal(
+    await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+    true,
+  );
+  await page
+    .getByRole("button", { name: "Visibility scan", exact: true })
+    .click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Refreshing the project evidence" })
+    .waitFor();
+  await page.goBack();
+  await article.getByText(/Checking current project evidence/).waitFor();
+  release();
+  await article.getByText(/Couldn’t refresh project evidence/).waitFor();
+  assert.equal(
+    await article.getByText("Next checks · In priority order").count(),
+    0,
+  );
+  assert.equal(
+    await article.getByRole("button", { name: "Copy answer" }).isDisabled(),
+    true,
+  );
+  await article
+    .getByRole("button", { name: "Retry workspace refresh" })
+    .click();
+  await article.getByText("Next checks · In priority order").waitFor();
+  assert.equal(
+    await article.getByRole("button", { name: "Copy answer" }).isEnabled(),
+    true,
+  );
+});
+
+test("platform comparison is unavailable during refresh and failure until retry", async (t) => {
+  const { page } = await setup(t, "draft", "comparison-pending");
+  page.setDefaultTimeout(5000);
+  const article = page.locator(
+    "article#turn-11111111-1111-4111-8111-111111111111",
+  );
+  await article.getByText("Next checks · In priority order").waitFor();
+  let release, started;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const pending = new Promise((resolve) => {
+    started = resolve;
+  });
+  t.after(() => release());
+  await page.route("**/reviews/*", (route) =>
+    route.fulfill({ status: 200, json: {} }),
+  );
+  let calls = 0;
+  await page.route("**/api/workspace?*", async (route) => {
+    if (++calls === 1) {
+      started();
+      await gate;
+      await route.fulfill({ status: 503, json: {} });
+    } else await route.continue();
+  });
+  await article.getByText(/Evaluation ·/).click();
+  await article.getByRole("button", { name: "Mark ready" }).click();
+  await pending;
+  await page
+    .getByRole("button", { name: "Platforms & sources", exact: true })
+    .click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Comparison checks are unavailable" })
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole("region", { name: "Cross-platform recommendations" })
+      .count(),
+    0,
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Ask about my project" })
+      .isDisabled(),
+    true,
+  );
+  await page
+    .getByRole("button", { name: "Visibility scan", exact: true })
+    .click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Refreshing the project evidence" })
+    .waitFor();
+  await page
+    .getByRole("button", { name: "Platforms & sources", exact: true })
+    .click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Comparison checks are unavailable" })
+    .waitFor();
+  release();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Comparison checks remain unavailable" })
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole("region", { name: "Cross-platform recommendations" })
+      .count(),
+    0,
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Ask about my project" })
+      .isDisabled(),
+    true,
+  );
+  await page.getByRole("button", { name: "Retry workspace refresh" }).click();
+  const comparison = page.getByRole("region", {
+    name: "Cross-platform recommendations",
+  });
+  await comparison.getByText("Next checks · In priority order").waitFor();
+  assert.equal(
+    await comparison
+      .getByRole("button", { name: "Compare in chat" })
+      .isEnabled(),
+    true,
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Ask about my project" })
+      .isEnabled(),
+    true,
+  );
+});
+
+test("a pending project refresh does not block another project's comparison", async (t) => {
+  const { page } = await setup(t, "draft", "comparison-pending");
+  page.setDefaultTimeout(5000);
+  const article = page.locator(
+    "article#turn-11111111-1111-4111-8111-111111111111",
+  );
+  await article.getByText("Next checks · In priority order").waitFor();
+  const workspace = await (
+    await page.request.get(
+      new URL("/api/workspace?project=grind&thread=fixture", page.url()).href,
+    )
+  ).json();
+  const other = structuredClone(workspace);
+  other.project = {
+    ...other.project,
+    id: "other-project",
+    name: "Other project",
+  };
+  other.comparison.snapshot = "other-project-snapshot";
+  other.history = [];
+  other.chats = [];
+  let release, started;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const pending = new Promise((resolve) => {
+    started = resolve;
+  });
+  t.after(() => release());
+  await page.route("**/reviews/*", (route) =>
+    route.fulfill({ status: 200, json: {} }),
+  );
+  await page.route("**/api/workspace?*", async (route) => {
+    const project = new URL(route.request().url()).searchParams.get("project");
+    if (project === "other-project")
+      return route.fulfill({ status: 200, json: other });
+    started();
+    await gate;
+    await route.fulfill({ status: 503, json: {} });
+  });
+  await article.getByText(/Evaluation ·/).click();
+  await article.getByRole("button", { name: "Mark ready" }).click();
+  await pending;
+  await page
+    .getByRole("button", { name: "Other project", exact: true })
+    .click();
+  await page.waitForURL(/project=other-project/);
+  await page
+    .getByRole("button", { name: "Platforms & sources", exact: true })
+    .click();
+  const comparison = page.getByRole("region", {
+    name: "Cross-platform recommendations",
+  });
+  await comparison.getByText("Next checks · In priority order").waitFor();
+  assert.equal(
+    await comparison
+      .getByRole("button", { name: "Compare in chat" })
+      .isEnabled(),
+    true,
+  );
+  release();
+  await comparison.getByText("Next checks · In priority order").waitFor();
+  assert.equal(
+    await comparison
+      .getByRole("button", { name: "Compare in chat" })
+      .isEnabled(),
+    true,
+  );
 });
