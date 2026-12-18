@@ -268,7 +268,17 @@ class Programme:
             return {"remaining": [], "decision": "report", "evidence": list(seen)}
         plan = []
         reference = False
-        for k in self.queue():
+        queue = self.queue()
+        # Show both halves of the comparison in the draft even before the first read.
+        if "shared_page" in queue:
+            queue.remove("decaf_page")
+            queue.insert(queue.index("shared_page") + 1, "decaf_page")
+            if (
+                self.target not in seen
+                and min(READS - len(seen), self.run_scope["pages"] - self.web_count) == 3
+            ):
+                queue = [k for k in queue if self.groups[k] != "identity" or k == self.target]
+        for k in queue:
             if k in self.public and self.groups[k] == "identity" and k != self.target:
                 if reference:
                     continue
@@ -289,7 +299,10 @@ class Programme:
         web = [k for k in move.remaining if k in self.public]
         if len(web) + self.web_count > self.run_scope["pages"]:
             return False
-        if sum(self.groups[k] == "identity" and k != self.target for k in web) > 1:
+        retailers = [k for k in web if self.groups[k] == "identity"]
+        if retailers and self.target not in seen and retailers[0] != self.target:
+            return False
+        if sum(k != self.target for k in retailers) > 1:
             return False
         if "decaf_page" not in web or "shared_page" in seen:
             return True
@@ -327,6 +340,12 @@ class Programme:
             if code == "reconcile":
                 status = "Hold"
                 summary = "Conflicting barcode or product details. Keep the listings separate."
+            elif target and target["state"] == "different":
+                summary = (
+                    target["site"]
+                    + " lists a different barcode. Keep the offers separate pending verification."
+                )
+                status = "Hold"
             elif code == "corroborated" and target and target["state"] == "verified":
                 summary = (
                     "Barcode corroborated on "
@@ -345,6 +364,11 @@ class Programme:
             code = research.outcome(findings)
             if code:
                 summary = research.OUTCOMES[code][1]
+                if code in ("unstable", "mismatch", "unknown"):
+                    action = (
+                        research.OUTCOMES[code][0]
+                        + ". Resolve the discrepancy before a browser test."
+                    )
                 status = {"unknown": "Open", "mismatch": "Hold", "unstable": "Hold"}.get(
                     code, "Review"
                 )

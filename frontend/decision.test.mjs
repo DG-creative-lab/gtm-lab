@@ -26,6 +26,7 @@ const snapshots = JSON.parse(
 
 async function setup(t, initial, withReview = false) {
   let workspace = structuredClone(snapshots[initial]);
+  if (withReview === "objectives-fernwick") workspace.chats[0].id = "fixture";
   if (withReview && withReview !== "objectives-fernwick") {
     workspace.entries = [
       {
@@ -464,3 +465,42 @@ for (const { kind, question, slot, saved } of [
     }
   });
 }
+
+test("interrupted combined research restores its scope and retries the same operation", async (t) => {
+  const { page } = await setup(t, "fernwick-baseline", "objectives-fernwick");
+  const attempts = [];
+  await page.route("**/api/projects/*/chats/*/*", async (route) => {
+    attempts.push({
+      url: route.request().url(),
+      body: route.request().postDataJSON(),
+    });
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+  });
+  await page.getByRole("button", { name: "Prepare combined run" }).click();
+  await page.getByText(/Combined research.*4 checks total/).waitFor();
+  const draft = await page.getByLabel("Message", { exact: true }).inputValue();
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("alert").filter({ hasText: "Request failed" }).waitFor();
+  assert.equal(attempts[0].body.mode, "programme");
+  assert.equal(attempts[0].body.page_limit, 0);
+  assert.ok(attempts[0].body.agenda_id);
+  await page
+    .getByRole("button", { name: "Project brief", exact: true })
+    .click();
+  await page.locator("button.chatlink").filter({ hasText: "Research" }).click();
+  await page.getByText(/Combined research.*4 checks total/).waitFor();
+  assert.equal(
+    await page.getByLabel("Message", { exact: true }).inputValue(),
+    draft,
+  );
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("alert").filter({ hasText: "Request failed" }).waitFor();
+  assert.equal(attempts[1].url, attempts[0].url);
+  assert.equal(attempts[1].body.retry, true);
+  assert.equal(attempts[1].body.agenda_id, attempts[0].body.agenda_id);
+  assert.equal(attempts[1].body.page_limit, attempts[0].body.page_limit);
+});

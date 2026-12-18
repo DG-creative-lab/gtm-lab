@@ -73,6 +73,21 @@ def test_shared_allowance_and_failed_attempts(pages, blocked):
         assert items(r)["baseline"]["status"] == "Deferred"
 
 
+@pytest.mark.parametrize("pages", [2, 3, 4])
+def test_local_draft_reserves_the_full_destination_pair(pages):
+    result, _ = run(pages)
+    plan = result["autonomy"]["plans"][0]["remaining"]
+    assert plan.index("shared_page") + 1 == plan.index("decaf_page")
+    if pages == 3:
+        assert plan[0] == "check_ocado"
+
+
+def test_different_barcode_is_distinct_from_a_blocked_page():
+    result = asyncio.run(trial(reader=lambda url: retail(url, OTHER), pages=1))
+    identity = items(result)["identity"]
+    assert identity["status"] == "Hold" and "different barcode" in identity["finding"]
+
+
 def test_reassign_failed_target_to_destination_and_feed():
     r, urls = run(blocked=["www.ocado.com"])
     assert len(urls) == 3
@@ -116,6 +131,7 @@ def read(*names):
         (2, [read("check_ocado", "shared_page", "decaf_page")], 0),
         (4, [read("decaf_page")], 0),
         (4, [read("check_waitrose", "check_peeko")], 0),
+        (4, [read("check_waitrose", "check_ocado")], 0),
         (4, [read("shared_page"), read("shared_page")], 1),
         (4, [read("check_ocado"), read("check_waitrose")], 1),
         (4, [read("https://example.org")], 0),
@@ -187,3 +203,45 @@ def test_interrupted_programme_cannot_repeat_inflight_public_read(tmp_path):
             release.set()
 
     asyncio.run(scenario())
+
+
+def test_the_first_live_trace_is_frozen_and_replayable():
+    from evaluations.programme_score import PUBLIC, RUN, replay
+
+    data = replay(RUN.read_bytes())
+    assert all(data["checks"].values())
+    assert data == json.loads(PUBLIC.read_bytes())
+    with pytest.raises(ValueError):
+        replay(RUN.read_bytes() + b" ")
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["order", "cost", "url", "denied", "target", "handoff", "deferred", "dropped", "misattributed"],
+)
+def test_grader_detects_corrupted_scope_actions_and_handoffs(change):
+    from evaluations.programme_score import RUN, score
+
+    record = json.loads(RUN.read_bytes())
+    plans = record["autonomy"]["plans"]
+    items = record["report"]["programme"]["items"]
+    events = record["events"]
+    if change == "order":
+        plans[1]["remaining"].reverse()
+    elif change == "cost":
+        record["calls"].append({})
+    elif change == "url":
+        events[0]["result"]["url"] = events[1]["result"]["url"]
+    elif change == "denied":
+        items[0]["status"] = "Review"
+    elif change == "target":
+        events[1]["result"]["target"] = "decaf"
+    elif change == "handoff":
+        items[3]["action"] = "Publish"
+    elif change == "deferred":
+        items.pop(1)
+    elif change == "dropped":
+        plans[-1]["evidence"].pop()
+    else:
+        items[2]["checks"].append("check_ocado")
+    assert not all(score(record).values())

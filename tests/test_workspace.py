@@ -4020,3 +4020,85 @@ def test_non_grind_objective_opens_own_planned_capture(client, case):
         current = client.get("/api/workspace", params={"project": project}).json()
         assert current["entries"][0]["slot"] == "T1"
         assert not client.get("/api/workspace").json()["entries"]
+
+
+def test_programme_requires_current_plan_and_budget_in_same_chat(client, tmp_path, monkeypatch):
+    from gtm_lab.plugins.ai_visibility import uk_scan
+
+    calls = []
+
+    def blocked(url):
+        calls.append(url)
+        raise OSError("private")
+
+    monkeypatch.setattr(uk_scan, "_read_html", blocked)
+    tid = new(client)
+    base = f"/api/projects/grind/chats/{tid}/"
+    before = client.get("/api/workspace").json()
+    agenda_id = str(uuid4())
+    agenda = events(
+        client.post(
+            base + agenda_id, json={"mode": "objectives", "text": before["objectives"]["question"]}
+        )
+    )[-1]["result"]
+    assert agenda["case"] == "B"
+    data = {
+        "mode": "programme",
+        "agenda_id": agenda_id,
+        "page_limit": 4,
+        "text": before["objectives"]["programme"],
+    }
+    path = base + str(uuid4())
+    for update in (
+        {"page_limit": None},
+        {"page_limit": True},
+        {"page_limit": 5},
+        {"mode": "chat"},
+        {"agenda_id": None},
+    ):
+        assert client.post(path, json={**data, **update}).status_code == 422
+    for update in ({"case": "C"}, {"agenda_id": str(uuid4())}):
+        assert client.post(path, json={**data, **update}).status_code == 409
+    other = new(client)
+    assert client.post(f"/api/projects/grind/chats/{other}/{uuid4()}", json=data).status_code == 409
+    local = events(client.post(base + str(uuid4()), json={**data, "page_limit": 0}))[-1]["result"]
+    assert local["report"]["programme"]["pages"] == 0 and not calls
+    first = events(client.post(path, json=data))[-1]
+    assert first["result"]["report"]["programme"]["parent"] == agenda_id
+    attempts = len(calls)
+    assert 0 < attempts <= 4
+    assert events(client.post(path, json=data)) == [first]
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED)
+    with store.db() as db:
+        db.execute("UPDATE runs SET result=NULL WHERE id=?", (first["result"]["id"],))
+    interrupted = events(client.post(path, json={**data, "retry": True}))[-1]
+    assert interrupted["code"] == "retry_evidence_changed"
+    assert "public page read began" in interrupted["error"]
+    assert len(calls) == attempts
+    with store.db() as db:
+        db.execute(
+            "UPDATE runs SET result=? WHERE id=?",
+            (json.dumps(first["result"]), first["result"]["id"]),
+        )
+    assert client.post(path, json={**data, "page_limit": 1}).status_code == 409
+    assert client.post(path, json={**data, "agenda_id": local["id"]}).status_code == 409
+    after = client.get("/api/workspace").json()
+    for field in ("discovery", "merchant", "entries", "decision", "coverage"):
+        assert before[field] == after[field]
+    assert (
+        client.post(
+            "/api/review",
+            json={
+                "slot": "UK-01",
+                "prompt": before["plan"]["UK-01"]["prompt"],
+                "text": "Sample",
+                "setup": "fixture",
+                "observed_at": "2026-01-10T00:00:00Z",
+                "review": {"label": "unknown", "note": "test"},
+            },
+        ).status_code
+        == 200
+    )
+    assert client.post(base + str(uuid4()), json=data).status_code == 409
+    assert events(client.post(path, json={**data, "retry": True})) == [first]
+    assert len(calls) == attempts

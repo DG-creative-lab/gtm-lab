@@ -458,6 +458,18 @@ class SQLiteStore:
             "revise": sum(v == "revise" for _, _, v in checked),
         }
 
+    def follow_up_result(self, key):
+        """Fetch the single parent turn within this chat, unless marked for revision."""
+        with self.db() as db:
+            row = db.execute(
+                """SELECT r.result, (SELECT verdict FROM answer_feedback
+                      WHERE run=r.id ORDER BY seq DESC LIMIT 1)
+                   FROM runs r JOIN chats c ON c.id=r.chat
+                   WHERE r.id=? AND r.chat=? AND c.project=?""",
+                (key, self.thread, self.project),
+            ).fetchone()
+        return json.loads(row[0]) if row and row[0] and row[1] != "revise" else None
+
     def history(self, limit=30, *, before=None):
         with self.db() as db:
             rows = db.execute(

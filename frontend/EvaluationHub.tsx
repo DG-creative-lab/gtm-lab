@@ -1,3 +1,4 @@
+import { ProgrammeStudy } from "./plugins/ai_visibility/Programme";
 import { ObjectivesStudy } from "./plugins/ai_visibility/Objectives";
 import { SelectionStudy } from "./plugins/ai_visibility/SelectionStudy";
 import { ResearchStudy } from "./plugins/ai_visibility/ResearchStudy";
@@ -31,6 +32,7 @@ export default function EvaluationHub({
       <div className="evalViews hubViews" role="group" aria-label="Evaluations">
         {[
           ["project", "Project runs"],
+          ["programme", "Combined research"],
           ["objectives", "Research objectives"],
           ["selection", "Source selection"],
           ["research", "Live research"],
@@ -49,7 +51,9 @@ export default function EvaluationHub({
           </button>
         ))}
       </div>
-      {view === "objectives" ? (
+      {view === "programme" ? (
+        <ProgrammeStudy />
+      ) : view === "objectives" ? (
         <ObjectivesStudy />
       ) : view === "selection" ? (
         <SelectionStudy />

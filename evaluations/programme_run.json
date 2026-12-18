@@ -1,0 +1,378 @@
+{
+  "id": "programme",
+  "model": "gpt-6.1-terra",
+  "route": "personal",
+  "plugin": "ai_visibility.v22/8f66d4ebecf0d67684e86df8212f7df1d2cdecc2027aa53ba938cfe2e501e8d6/skills-b21150113fcfcad669cfc0ebc1738296146cfa1abb8942f27a2a0091db0b557b/planning-v1/programme",
+  "case": "B",
+  "origin": "model",
+  "status": "complete",
+  "calls": [
+    {
+      "step": 1,
+      "elapsed_ms": 4497,
+      "model": "gpt-6.1-terra",
+      "input": 794,
+      "output": 70,
+      "cached": 0,
+      "reasoning": 28
+    },
+    {
+      "step": 2,
+      "elapsed_ms": 8363,
+      "model": "gpt-6.1-terra",
+      "input": 1038,
+      "output": 56,
+      "cached": 0,
+      "reasoning": 18
+    },
+    {
+      "step": 3,
+      "elapsed_ms": 12069,
+      "model": "gpt-6.1-terra",
+      "input": 1248,
+      "output": 50,
+      "cached": 0,
+      "reasoning": 16
+    },
+    {
+      "step": 4,
+      "elapsed_ms": 14905,
+      "model": "gpt-6.1-terra",
+      "input": 1460,
+      "output": 28,
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "step": 5,
+      "elapsed_ms": 16818,
+      "model": "gpt-6.1-terra",
+      "input": 1513,
+      "output": 39,
+      "cached": 0,
+      "reasoning": 0
+    }
+  ],
+  "events": [
+    {
+      "tool": "check_ocado",
+      "result": {
+        "url": "https://www.ocado.com/products/grind-pod-refills-decaf-blend/591679011",
+        "site": "Ocado",
+        "at": "2026-12-18T07:32:16.249894+00:00",
+        "state": "blocked",
+        "answer": "HTTP 403. No usable evidence.",
+        "basis": "Unconfirmed listing",
+        "objective": "Establish a current barcode match",
+        "matched": [],
+        "gap": 2,
+        "area": "identity",
+        "public": true,
+        "remaining_pages": 3,
+        "next_areas": [
+          "destination",
+          "baseline",
+          "feed"
+        ]
+      }
+    },
+    {
+      "tool": "shared_page",
+      "result": {
+        "title": "Check the shared ten-pack page",
+        "url": "https://grind.co.uk/products/taster-pack-pods",
+        "at": "2026-12-18T07:32:20.112829+00:00",
+        "target": "regular",
+        "digest": "abbd7314364c06cbb2331cd78f2c6e99c808be473788770ec20dd5df2804a657",
+        "offer": {
+          "sku": "PODTRIAL-D",
+          "group": "6925611401273",
+          "link": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+          "price": "4.75",
+          "currency": "GBP",
+          "stock": "in_stock"
+        },
+        "answer": "The offer lists House Decaf · PODTRIAL-D. The HTML buy link points to House · PODTRIAL-H.",
+        "area": "destination",
+        "public": true,
+        "remaining_pages": 2,
+        "next_areas": [
+          "destination",
+          "feed",
+          "baseline"
+        ]
+      }
+    },
+    {
+      "tool": "decaf_page",
+      "result": {
+        "title": "Check the House Decaf link",
+        "url": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+        "at": "2026-12-18T07:32:23.821778+00:00",
+        "target": "decaf",
+        "digest": "ad8ddec0e36275f5e8ce1519126562af41a86123fd6eac9bb6876aebb7dffa5c",
+        "offer": {
+          "sku": "PODTRIAL-D",
+          "group": "6925611401273",
+          "link": "https://grind.co.uk/products/taster-pack-pods?variant=40922412449849",
+          "price": "4.75",
+          "currency": "GBP",
+          "stock": "in_stock"
+        },
+        "answer": "The offer lists House Decaf · PODTRIAL-D. The HTML buy link points to House Decaf · PODTRIAL-D.",
+        "area": "destination",
+        "public": true,
+        "remaining_pages": 1,
+        "next_areas": [
+          "feed",
+          "baseline"
+        ]
+      }
+    },
+    {
+      "tool": "saved_feed",
+      "result": {
+        "title": "Merchant feed",
+        "answer": "2026-12-17 · Grind export · No export supplied",
+        "area": "feed",
+        "public": false,
+        "remaining_pages": 1,
+        "next_areas": []
+      }
+    }
+  ],
+  "skills": [
+    {
+      "id": "research_programme",
+      "label": "Multi-objective research",
+      "tool": "check_ocado"
+    }
+  ],
+  "autonomy": {
+    "mode": "programme",
+    "plans": [
+      {
+        "remaining": [
+          "check_ocado",
+          "check_waitrose",
+          "shared_page",
+          "decaf_page"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [
+          "shared_page",
+          "decaf_page",
+          "saved_baseline"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": true
+      },
+      {
+        "remaining": [
+          "decaf_page",
+          "saved_feed"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": true
+      },
+      {
+        "remaining": [
+          "saved_feed"
+        ],
+        "decision": "continue",
+        "evidence": [],
+        "changed": false
+      },
+      {
+        "remaining": [],
+        "decision": "report",
+        "evidence": [
+          "check_ocado",
+          "shared_page",
+          "decaf_page",
+          "saved_feed"
+        ],
+        "changed": false
+      }
+    ],
+    "snapshot": "39d7498c324b3fdf3daf0b48bbb31f7aff4b91876d7f72571e269c7e8a6d6474",
+    "budget": 4,
+    "shopper": "Original",
+    "dataset": null,
+    "scope": {
+      "parent": "priorities",
+      "pages": 4
+    }
+  },
+  "report": {
+    "title": "Research report",
+    "decision": "report",
+    "owner": "Retail account lead",
+    "answer": "Investigated 3 of 4 priorities. Check the unresolved listing against packaging or the supplier record. Keep unmatched offers separate. No catalogue or campaign changes were made.",
+    "programme": {
+      "items": [
+        {
+          "key": "identity",
+          "label": "Retail identity",
+          "question": "Which retailers list the exact same House Decaf ten-pack?",
+          "status": "Open",
+          "finding": "Ocado remains unconfirmed. Other stores cannot establish its identity.",
+          "action": "Check the unresolved listing against packaging or the supplier record. Keep unmatched offers separate.",
+          "checks": [
+            "check_ocado"
+          ],
+          "requires": []
+        },
+        {
+          "key": "baseline",
+          "label": "Shopper baseline",
+          "question": "How often does the platform recommend the product for this shopper?",
+          "status": "Deferred",
+          "finding": "Planned answers awaiting review · 6. Start with UK-01 on ChatGPT Search.",
+          "action": "Review each outstanding first answer and record its setup and sources separately by platform.",
+          "checks": [],
+          "requires": []
+        },
+        {
+          "key": "destination",
+          "label": "Decaf destination",
+          "question": "Which link reliably opens House Decaf for a shopper?",
+          "status": "Review",
+          "finding": "The shared page points to regular House. The Decaf selector points to House Decaf. Verify the visible blend in fresh and returning sessions before proposing a change.",
+          "action": "Verify the visible selection in authorised fresh and returning sessions. HTML alone is insufficient.",
+          "checks": [
+            "shared_page",
+            "decaf_page"
+          ],
+          "requires": []
+        },
+        {
+          "key": "feed",
+          "label": "Merchant feed",
+          "question": "Does the merchant export identify the intended blend and destination?",
+          "status": "Open",
+          "finding": "2026-12-17 · Grind export · No export supplied",
+          "action": "Check the feed URL against the Decaf selector. The shared HTML buy link targeted regular House.",
+          "checks": [
+            "saved_feed",
+            "shared_page"
+          ],
+          "requires": []
+        }
+      ],
+      "checked": 3,
+      "pages": 3,
+      "limit": 4,
+      "parent": "priorities",
+      "hold": false
+    },
+    "catalogue": "d8c3a151821fe8b4bbfcc39922a617be9f3a24499d9f7625b30f631d39ed186a"
+  },
+  "evaluation": {
+    "version": "workflow-1",
+    "workflow": {
+      "completed": true,
+      "evidence": true,
+      "unique_tools": true,
+      "unique_skills": true,
+      "supported_decision": true
+    },
+    "steps": [
+      {
+        "kind": "model",
+        "label": "1",
+        "ms": 4497
+      },
+      {
+        "kind": "plan",
+        "label": "Planned",
+        "ms": 4502
+      },
+      {
+        "kind": "skill",
+        "label": "research_programme",
+        "ms": 4502
+      },
+      {
+        "kind": "tool",
+        "label": "check_ocado",
+        "ms": 4578
+      },
+      {
+        "kind": "model",
+        "label": "2",
+        "ms": 8363
+      },
+      {
+        "kind": "plan",
+        "label": "Revised",
+        "ms": 8367
+      },
+      {
+        "kind": "tool",
+        "label": "shared_page",
+        "ms": 9329
+      },
+      {
+        "kind": "model",
+        "label": "3",
+        "ms": 12069
+      },
+      {
+        "kind": "plan",
+        "label": "Revised",
+        "ms": 12075
+      },
+      {
+        "kind": "tool",
+        "label": "decaf_page",
+        "ms": 13012
+      },
+      {
+        "kind": "model",
+        "label": "4",
+        "ms": 14905
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 14908
+      },
+      {
+        "kind": "tool",
+        "label": "saved_feed",
+        "ms": 14909
+      },
+      {
+        "kind": "model",
+        "label": "5",
+        "ms": 16818
+      },
+      {
+        "kind": "plan",
+        "label": "Continued",
+        "ms": 16822
+      },
+      {
+        "kind": "finish",
+        "label": "complete",
+        "ms": 16823
+      }
+    ],
+    "output": {
+      "version": "visibility-3",
+      "state": "review",
+      "notes": [
+        "Matching retailer barcodes support an identity review. Check stock and suitability separately.",
+        "This research reads static HTML. Verify the visible selection separately before proposing a change."
+      ],
+      "lessons": {}
+    }
+  }
+}

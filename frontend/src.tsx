@@ -1,3 +1,4 @@
+import { ProgrammeReport, RunOptions } from "./plugins/ai_visibility/Programme";
 import { Agenda, type FollowUp } from "./plugins/ai_visibility/Objectives";
 import {
   AutonomousTrace,
@@ -73,7 +74,15 @@ import {
 type WorkspaceView = { project: string; thread: string };
 type TurnRequest = Run["question"] & {
   route: Route;
-  mode: "chat" | "autonomous" | "research" | "selection" | "objectives";
+  mode:
+    | "chat"
+    | "autonomous"
+    | "research"
+    | "selection"
+    | "objectives"
+    | "programme";
+  agenda_id?: string;
+  page_limit?: number;
 };
 type FailedQuestion = {
   request: TurnRequest;
@@ -130,6 +139,7 @@ function Answer({
   decision,
   matchProducts,
   follow,
+  prepare,
   stale,
   model,
 }: {
@@ -142,6 +152,7 @@ function Answer({
   decision?: () => void;
   matchProducts?: () => void;
   follow?: FollowUp;
+  prepare?: (pages: number) => void;
   stale: boolean;
   model: Workspace["model"];
 }) {
@@ -191,6 +202,13 @@ function Answer({
               <p className="response">{a.answer}</p>
             </>
           )}
+          {a.agenda &&
+            !stale &&
+            prepare &&
+            run.feedback?.verdict !== "revise" && (
+              <RunOptions agenda={a.agenda} prepare={prepare} />
+            )}
+          {a.programme && <ProgrammeReport data={a.programme} />}
           {a.agenda && <Agenda report={a} follow={follow} stale={stale} />}
           {workflow && (
             <CampaignTrace
@@ -406,7 +424,11 @@ function App() {
     [modal, setModal] = useState<Modal>("None"),
     [thread, setThread] = useState(""),
     [adaptive, setAdaptive] = useState<
-      boolean | "research" | "selection" | "objectives"
+      | boolean
+      | "research"
+      | "selection"
+      | "objectives"
+      | { parent: string; pages: number; shopper: string }
     >(false),
     [draft, setDraft] = useState(""),
     [questionInFlight, setQuestionInFlight] = useState<{
@@ -535,11 +557,19 @@ function App() {
     setDraft(failed?.request.text || text);
     setAdaptive(
       failed
-        ? failed.request.mode === "research" ||
-          failed.request.mode === "selection" ||
-          failed.request.mode === "objectives"
-          ? failed.request.mode
-          : failed.request.mode === "autonomous"
+        ? failed.request.mode === "programme" &&
+          failed.request.agenda_id &&
+          failed.request.page_limit !== undefined
+          ? {
+              parent: failed.request.agenda_id,
+              pages: failed.request.page_limit,
+              shopper: failed.request.case,
+            }
+          : failed.request.mode === "research" ||
+              failed.request.mode === "selection" ||
+              failed.request.mode === "objectives"
+            ? failed.request.mode
+            : failed.request.mode === "autonomous"
         : plan,
     );
     if (failed) {
@@ -688,11 +718,19 @@ function App() {
       const failed = saved ? undefined : stored;
       setDraft(failed?.request.text || "");
       setAdaptive(
-        failed?.request.mode === "research" ||
-          failed?.request.mode === "selection" ||
-          failed?.request.mode === "objectives"
-          ? failed.request.mode
-          : failed?.request.mode === "autonomous",
+        failed?.request.mode === "programme" &&
+          failed.request.agenda_id &&
+          failed.request.page_limit !== undefined
+          ? {
+              parent: failed.request.agenda_id,
+              pages: failed.request.page_limit,
+              shopper: failed.request.case,
+            }
+          : failed?.request.mode === "research" ||
+              failed?.request.mode === "selection" ||
+              failed?.request.mode === "objectives"
+            ? failed.request.mode
+            : failed?.request.mode === "autonomous",
       );
       if (failed) {
         setError(failed.error);
@@ -790,20 +828,28 @@ function App() {
       open("Model");
       return;
     }
-    const selected = shopperFor(text, buyer, data!.campaign);
+    const selected =
+      typeof adaptive === "object"
+        ? adaptive.shopper
+        : shopperFor(text, buyer, data!.campaign);
     const request: TurnRequest = {
       text,
       case: selected,
       view,
       route,
+      ...(typeof adaptive === "object"
+        ? { agenda_id: adaptive.parent, page_limit: adaptive.pages }
+        : {}),
       mode:
-        adaptive === "research" ||
-        adaptive === "selection" ||
-        adaptive === "objectives"
-          ? adaptive
-          : adaptive
-            ? "autonomous"
-            : "chat",
+        typeof adaptive === "object"
+          ? "programme"
+          : adaptive === "research" ||
+              adaptive === "selection" ||
+              adaptive === "objectives"
+            ? adaptive
+            : adaptive
+              ? "autonomous"
+              : "chat",
     };
     const key = chatKey(pid, thread);
     const retry = failedQuestions.current.get(key);
@@ -814,7 +860,9 @@ function App() {
       retry.request.case === request.case &&
       retry.request.view === request.view &&
       retry.request.route === request.route &&
-      retry.request.mode === request.mode;
+      retry.request.mode === request.mode &&
+      retry.request.agenda_id === request.agenda_id &&
+      retry.request.page_limit === request.page_limit;
     const operation = unchanged ? retry.operation : crypto.randomUUID();
     failedQuestions.current.delete(key);
     let origin = workspaceView.current;
@@ -867,7 +915,9 @@ function App() {
       if (!res.ok || !res.body)
         throw Error(
           res.status === 409
-            ? "Chat unavailable. Check the plugin and any pending answer."
+            ? typeof adaptive === "object"
+              ? "Check the saved plan and page limit. Refresh research priorities if the evidence has changed."
+              : "Chat unavailable. Check the plugin and any pending answer."
             : res.status === 401
               ? "Check the key in the model menu."
               : "Request failed. Check this conversation before trying again.",
@@ -1004,7 +1054,18 @@ function App() {
       {adaptive && (
         <div className="planMode">
           <span>
-            {adaptive === "objectives" ? (
+            {typeof adaptive === "object" ? (
+              <>
+                <b>Combined research</b> · 4 checks total ·{" "}
+                {adaptive.pages
+                  ? "Sending allows up to " +
+                    adaptive.pages +
+                    " public page " +
+                    (adaptive.pages === 1 ? "attempt" : "attempts") +
+                    " across Grind, Ocado, Waitrose and Peeko"
+                  : "Saved evidence only"}
+              </>
+            ) : adaptive === "objectives" ? (
               <>
                 <b>Research objectives</b> · Up to 4 checks of saved evidence.
                 No public page reads
@@ -1025,7 +1086,7 @@ function App() {
               </>
             )}
             {route === "offline"
-              ? typeof adaptive === "string"
+              ? typeof adaptive !== "boolean"
                 ? " · Local planner"
                 : " · Offline policy"
               : " · Up to 5 model requests"}
@@ -1480,6 +1541,20 @@ function App() {
                     await refreshWorkspace(pid);
                   }}
                   run={r}
+                  prepare={
+                    active && !busy
+                      ? (pages) => {
+                          setAdaptive({
+                            parent: r.id,
+                            pages,
+                            shopper: r.question.case,
+                          });
+                          setBuyer(r.question.case);
+                          setDraft(data.objectives.programme);
+                          setTimeout(() => input.current?.focus(), 30);
+                        }
+                      : undefined
+                  }
                   stale={
                     r.result?.autonomy?.snapshot !== data.objectives.snapshot ||
                     r.result?.report?.catalogue !== data.discovery.revision
@@ -2059,6 +2134,7 @@ function App() {
                   Shopper context
                   <select
                     value={buyer}
+                    disabled={typeof adaptive === "object"}
                     onChange={(e) => setBuyer(e.target.value)}
                   >
                     {Object.entries(data.campaign.profiles).map(
