@@ -67,7 +67,8 @@ LIMITS = (
 
 DARK_VARIANT = (
     r"(?:dark(?:[ -]+blend)?[ -]+decaf(?:feinated)?|dark[ -]+blend|"
-    r"decaf(?:feinated)?[ -]+dark[ -]+blend|grind[ -]+dark(?![ -]+(?:roast(?:ed)?|chocolate)\b))"
+    r"decaf(?:feinated)?[ -]+dark[ -]+blend|grind[ -]+dark(?![ -]+(?:roast(?:ed)?|chocolate)\b)|"
+    r"dark(?=[ -]+(?:ten[ -]?pack|10[ -]?(?:pod|pack)|pods?|capsules?)\b))"
 )
 DARK_EXCLUSION = re.compile(
     rf"\b(?:not|without|excluding|exclude|except(?: for)?)\s+(?:the\s+)?{DARK_VARIANT}\b",

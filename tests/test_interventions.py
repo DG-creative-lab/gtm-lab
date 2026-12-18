@@ -148,6 +148,8 @@ def test_requires_matching_storefront(study, monkeypatch):
             "One Grind Dark ten-pack of decaf pods, under £6 before delivery, no subscription",
         ),
         ("item", "One Grind Dark 10-pod box of decaf, under £6 before delivery, no subscription"),
+        ("item", "One Dark ten-pack of decaf pods, under £6 before delivery, no subscription"),
+        ("item", "One Dark 10-pod box of decaf, under £6 before delivery, no subscription"),
         ("item", "One Decaf Dark Blend ten-pack, under £6 before delivery, no subscription"),
         ("audience", "UK shoppers seeking Dark Decaf"),
         ("goal", "Measure visibility for Dark Decaf"),
@@ -193,6 +195,7 @@ def test_general_and_house_decaf_remain_supported(study, item):
         "Compare House Decaf and Dark Decaf",
         "Compare House Decaf with Dark Blend",
         "Compare House Decaf with Grind Dark",
+        "Compare House Decaf with Dark ten-pack",
         "Compare Grind House Decaf to Grind Dark Decaf",
     ],
 )
