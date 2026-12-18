@@ -22,6 +22,7 @@ from gtm_lab.harness.ports import Question
 from gtm_lab.plugins.ai_visibility import collection, feedback, intent, merchant
 from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
+from gtm_lab.plugins.ai_visibility.experiments import storefront
 from gtm_lab.plugins.ai_visibility.identity import Pair, listings, selected_pair
 from gtm_lab.plugins.ai_visibility.planning import (
     Approval,
@@ -97,6 +98,13 @@ def create_app(harness, *, personal=False):
             return view.project_record(), load_plugin(view)
         except (KeyError, ValueError, OSError):
             raise HTTPException(409, "The saved campaign data is unavailable or invalid.") from None
+
+    @app.get("/api/storefront-study")
+    def storefront_study():
+        try:
+            return storefront.verified_replay()
+        except (OSError, KeyError, ValueError):
+            raise HTTPException(503, "Storefront verification is stale or unavailable.") from None
 
     @app.get("/api/workspace")
     def workspace(project: str = store.default_project, thread: str | None = None):

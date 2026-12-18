@@ -1,6 +1,8 @@
 """Controlled variation, integrity and failed comparisons. No live pages."""
 
 import json
+import shutil
+import subprocess
 
 import pytest
 from test_merchant import group, html
@@ -107,3 +109,34 @@ def test_agent_abstains_on_stale_replay(tmp_path, monkeypatch):
     monkeypatch.setattr(lab, "ARTIFACT", artifact)
     report = lab.report(default_plugin().study)
     assert "rules" not in report and "No result" in report["answer"]
+
+
+@pytest.mark.parametrize("script", ["storefront.mjs", "landing.mjs"])
+def test_changed_browser_script_invalidates_replay(tmp_path, monkeypatch, script):
+    shutil.copytree(lab.ROOT / "data/examples", tmp_path / "data/examples")
+    (tmp_path / "frontend").mkdir()
+    for name in ("storefront.mjs", "landing.mjs"):
+        shutil.copy(lab.ROOT / "frontend" / name, tmp_path / "frontend" / name)
+    path = tmp_path / "frontend" / script
+    path.write_text(path.read_text() + "\n// changed\n")
+    monkeypatch.setattr(lab, "ROOT", tmp_path)
+    with pytest.raises(ValueError, match="stale"):
+        lab.verified_replay()
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["frontend/public/storefront-study.json", "frontend/storefront.mjs", "frontend/landing.mjs"],
+)
+def test_replay_dependencies_select_both_ci_checks(path):
+    workflow = (lab.ROOT / ".github/workflows/pr-checks.yml").read_text()
+    loop = workflow.split("while IFS= read -r -d '' path; do", 1)[1].split("done <", 1)[0]
+    script = (
+        'backend=false; workspace=false; path="$1"\n'
+        + loop
+        + '\nprintf "%s %s" "$backend" "$workspace"'
+    )
+    result = subprocess.run(
+        ["bash", "-c", script, "--", path], capture_output=True, text=True, check=True
+    )
+    assert result.stdout == "true true"

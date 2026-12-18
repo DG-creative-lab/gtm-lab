@@ -99,7 +99,7 @@ export function Storefront() {
   const [error, fail] = useState(false);
   const [input, set] = useState<Inputs>(initial);
   useEffect(() => {
-    fetch("/storefront-study.json")
+    fetch("/api/storefront-study")
       .then(async (response) => {
         if (!response.ok) throw Error();
         const data = await response.json();

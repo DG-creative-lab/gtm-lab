@@ -96,16 +96,22 @@ def digest(dataset):
     return check.hexdigest()
 
 
-def verified():
+def verified_replay():
     data = json.loads(ARTIFACT.read_text())
     model = expected()
     if (
         not isinstance(data, dict)
+        or not isinstance(data.get("browser"), str)
+        or not data["browser"]
         or data.get("digest") != digest(model)
         or data.get("model") != model
     ):
         raise ValueError("Storefront verification is stale. Repeat the browser checks.")
-    return model
+    return data
+
+
+def verified():
+    return verified_replay()["model"]
 
 
 def report(study):

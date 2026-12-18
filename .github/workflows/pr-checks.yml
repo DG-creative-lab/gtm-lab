@@ -39,7 +39,7 @@ jobs:
           while IFS= read -r -d '' path; do
             case "$path" in
               README.md|docs/*) ;;
-              frontend/public/terra-*.json) backend=true; workspace=true ;;
+              frontend/public/terra-*.json|frontend/public/storefront-study.json|frontend/storefront.mjs|frontend/landing.mjs) backend=true; workspace=true ;;
               frontend/*|tests/smoke_workspace.py) workspace=true ;;
               tests/*|evaluations/*) backend=true ;;
               *) backend=true; workspace=true ;;

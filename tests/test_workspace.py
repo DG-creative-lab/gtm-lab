@@ -3081,6 +3081,32 @@ def test_storefront_simulation_is_read_only_and_scoped(client):
     assert "rules" not in other and "only" in other["answer"]
 
 
+def test_storefront_view_rejects_stale_replay(client, tmp_path, monkeypatch):
+    from gtm_lab.plugins.ai_visibility.experiments import storefront
+
+    response = client.get("/api/storefront-study")
+    assert response.status_code == 200
+    data = response.json()
+    row = next(
+        c
+        for c in data["model"]["cases"]
+        if c["arm"] == "variant"
+        and c["saved"] == "House"
+        and c["rule"] == "memory"
+        and c["linked"]
+        and c["listed"]
+    )
+    assert row["visible"] == "House"
+    row["visible"] = "House Decaf"
+    artifact = tmp_path / "storefront-study.json"
+    artifact.write_text(json.dumps(data))
+    monkeypatch.setattr(storefront, "ARTIFACT", artifact)
+    stale = client.get("/api/storefront-study")
+    assert stale.status_code == 503 and "model" not in stale.json()
+    result = events(send(client, new(client), "Simulate the storefront"))[-1]["result"]["report"]
+    assert "rules" not in result and "No result" in result["answer"]
+
+
 @pytest.mark.parametrize(
     "question",
     ["Can you simulate the landing page copy?", "What if we change the landing page wording?"],
