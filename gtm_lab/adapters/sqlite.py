@@ -321,6 +321,7 @@ class SQLiteStore:
         return json.loads(result) if result is not None else None
 
     def start(self, key, request, *, evidence_digest=None):
+        resume = request.get("scope", {}).get("parent") if request.get("mode") == "resume" else None
         encoded = encode(request)
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -348,7 +349,15 @@ class SQLiteStore:
                     raise RetryEvidenceChanged
                 if request.get("mode") in ("selection", "programme") and selection_reads != 0:
                     raise RetryReadStarted(request["mode"])
+                if resume:
+                    head = self._research_head(db, replay=key)
+                    if not head or head["id"] != resume or head["blocked"]:
+                        raise Conflict("Research changed. Reload the saved report.")
                 return None
+            if resume:
+                head = self._research_head(db)
+                if not head or head["id"] != resume or head["blocked"]:
+                    raise Conflict("Research changed. Reload the saved report.")
             db.execute(
                 "INSERT INTO runs(id,request,chat,evidence_digest,selection_reads) VALUES(?,?,?,?,?)",
                 (
@@ -457,6 +466,64 @@ class SQLiteStore:
             "ready": sum(v == "ready" for _, _, v in checked),
             "revise": sum(v == "revise" for _, _, v in checked),
         }
+
+    def recent_research(self):
+        with self.db() as db:
+            row = db.execute(
+                """SELECT r.chat FROM runs r JOIN chats c ON c.id=r.chat
+              WHERE c.project=? AND json_extract(r.request,'$.mode') IN ('programme','resume')
+              ORDER BY r.rowid DESC LIMIT 1""",
+                (self.project,),
+            ).fetchone()
+        return row[0] if row else None
+
+    def _research_head(self, db, replay=None):
+        """Only the latest chain in this chat can advance. Check every ancestor's review."""
+        row = db.execute(
+            """SELECT r.id,r.created,r.result,r.request FROM runs r
+            JOIN chats c ON c.id=r.chat WHERE c.project=? AND r.chat=?
+            AND json_extract(r.request,'$.mode') IN ('programme','resume')
+            ORDER BY r.rowid DESC LIMIT 1""",
+            (self.project, self.thread),
+        ).fetchone()
+        if not row:
+            return None
+        if row[0] == replay and json.loads(row[3])["mode"] == "resume":
+            row = db.execute(
+                "SELECT id,created,result,request FROM runs WHERE id=? AND chat=?",
+                (json.loads(row[3])["scope"]["parent"], self.thread),
+            ).fetchone()
+            if not row:
+                return None
+        key, created, raw, _ = row
+        # Every link ends at a completed agenda in this chat. An ancestor can be
+        # marked for revision even after its observations have been carried forward.
+        blocked = db.execute(
+            """
+            WITH RECURSIVE chain(id,mode,parent,finished) AS (
+              SELECT id,json_extract(request,'$.mode'),json_extract(request,'$.scope.parent'),result IS NOT NULL
+              FROM runs WHERE id=? AND chat=?
+              UNION
+              SELECT r.id,json_extract(r.request,'$.mode'),json_extract(r.request,'$.scope.parent'),r.result IS NOT NULL
+              FROM runs r JOIN chain ON r.id=chain.parent WHERE r.chat=?
+            )
+            SELECT NOT EXISTS (SELECT 1 FROM chain WHERE mode='objectives')
+              OR EXISTS (SELECT 1 FROM chain WHERE NOT finished OR
+                (SELECT verdict FROM answer_feedback WHERE run=chain.id ORDER BY seq DESC LIMIT 1)='revise')
+        """,
+            (key, self.thread, self.thread),
+        ).fetchone()[0]
+        return {
+            "id": key,
+            "created": created,
+            "result": json.loads(raw) if raw else None,
+            "blocked": bool(blocked),
+        }
+
+    def research_head(self, replay=None):
+        with self.db() as db:
+            db.execute("BEGIN")
+            return self._research_head(db, replay)
 
     def follow_up_result(self, key):
         """Fetch the single parent turn within this chat, unless marked for revision."""

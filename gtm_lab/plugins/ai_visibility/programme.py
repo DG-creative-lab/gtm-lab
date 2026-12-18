@@ -11,6 +11,7 @@ from gtm_lab.harness.ports import Capability
 from gtm_lab.harness.skills import Skill, index_skills
 
 from . import identity, merchant, objectives, research, source_selection
+from .decisions import digest
 
 QUESTION = "Investigate the ready research questions together. Reassess after each finding and prepare one evidence report for the ecommerce lead."
 SKILLS = index_skills(
@@ -73,6 +74,27 @@ def current_agenda(plugin, question, rows, parent):
     return mission, ordered
 
 
+def basis(mission, agenda):
+    """Digest relevant saved evidence only. The source records stay in their own stores."""
+    study = mission.study
+    state = study.merchant or {}
+    answers = study.indexed(mission.rows)
+    selected = {k: v for k, v in answers.items() if study.plan[k]["case"] == mission.case}
+    relevant = {
+        "identity": study.board.stamp,
+        "destination": [state.get(k) for k in ("checked", "pages", "browser")],
+        "feed": [state.get("checked"), state.get("feeds", {}).get("grind")],
+        "safety": {k: v for k, v in answers.items() if v["review"]["label"] == "incompatible"},
+        "baseline": selected,
+        "uncertain": {k: v for k, v in selected.items() if v["review"]["label"] == "unknown"},
+        "diagnosis": [selected, study.board.stamp],
+    }
+    return {
+        k: digest([v["why"], v.get("slot"), v["requires"], relevant.get(k)])
+        for k, v in agenda.items()
+    }
+
+
 class Programme:
     mode = "programme"
     safety_checks = ()  # This read-only report does not issue campaign handoffs.
@@ -86,13 +108,17 @@ class Programme:
     def __init__(self, plugin, question, rows, parent, pages, *, reader=None):
         if type(pages) is not int or not 0 <= pages <= READS:
             raise ValueError("Invalid shared page allowance")
-        mission, self.agenda = current_agenda(plugin, question, rows, parent)
-        self.plugin = plugin
-        self.question = question
+        mission, agenda = current_agenda(plugin, question, rows, parent)
+        self.configure(mission, agenda, parent["id"], pages, reader)
+
+    def configure(self, mission, agenda, parent_id, pages, reader, skip=()):
+        self.agenda = agenda
+        self.plugin = plugin = mission.plugin
+        self.question = question = mission.question
         self.audit = mission
         self.snapshot = mission.snapshot
-        self.run_scope = {"parent": parent["id"], "pages": pages}
-        self.ready = [k for k, v in self.agenda.items() if not v["requires"]]
+        self.run_scope = {"parent": parent_id, "pages": pages}
+        self.ready = [k for k, v in self.agenda.items() if not v["requires"] and k not in skip]
         self.context = {
             "shopper": mission.profile.label,
             "priorities": [self.agenda[k]["question"] for k in self.ready],
@@ -156,6 +182,27 @@ class Programme:
                 )
         self.rebalance()
 
+    def checkpoint(self, result):
+        state = {
+            "version": 1,
+            "campaign": self.plugin.study.revision,
+            "basis": basis(self.audit, self.agenda),
+        }
+        if result["status"] != "complete":
+            # Retain observed work but never turn an invalid final answer into a recommendation.
+            partial = []
+            for key, item in self.agenda.items():
+                row = self.detail(key)
+                if self.evidence(key):
+                    row.update(
+                        status="Human review",
+                        finding="Check recorded before interruption. Inspect the earlier trace before drawing a conclusion.",
+                        action=item["finish"],
+                    )
+                partial.append(row)
+            state["partial"] = partial
+        return state
+
     def add(self, group, name, description, call, public=False):
         self.tools[name] = Capability(
             name, ("Public · " if public else "Local · ") + description, call, "research_programme"
@@ -187,6 +234,12 @@ class Programme:
                     else "Grind export · " + info["feeds"]["grind"]["status"]
                 )
             )
+            if key == "feed":
+                feed = info["feeds"]["grind"]
+                if feed.get("at"):
+                    answer = feed["at"][:10] + " · Grind export · " + feed["status"]
+                    if feed.get("issues"):
+                        answer += " · " + ", ".join(feed["issues"])
         elif item.get("slot"):
             slot = item["slot"]
             task = study.plan[slot]

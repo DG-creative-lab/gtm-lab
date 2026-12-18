@@ -222,6 +222,8 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
             error=type(error).__name__,
             message="Planning interrupted. Completed checks are preserved. No decision was issued.",
         )
+    if hasattr(mission, "checkpoint"):
+        result["autonomy"]["checkpoint"] = mission.checkpoint(result)
     result["evaluation"] = trace.assess(result, plugin)
     result["evaluation"]["workflow"]["supported_decision"] = result["status"] == "complete"
     store.finish(key, result)
