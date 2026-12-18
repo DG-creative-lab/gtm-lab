@@ -24,6 +24,7 @@ export type Workflow = {
     signal: string;
     prediction: string;
     tasks: string[];
+    records?: { task: string; slot: string }[];
     rival: string;
     stop: string;
   };
@@ -33,11 +34,13 @@ export type Workflow = {
 export function CampaignTrace({
   data: w,
   show,
+  showRecord,
   decision,
 }: {
   data: Workflow;
   decision?: () => void;
   show?: (id: string) => void;
+  showRecord?: (slot: string) => void;
 }) {
   const task = w.baseline_task;
   return (
@@ -102,12 +105,15 @@ export function CampaignTrace({
             <b>Alternative</b> · {w.hypothesis.rival}
           </p>
           <p>{w.hypothesis.stop}</p>
-          {show &&
-            w.hypothesis.tasks.map((id) => (
-              <button key={id} onClick={() => show(id)}>
-                Review supporting answer · {id} →
+          {showRecord &&
+            w.hypothesis.records?.map((record) => (
+              <button key={record.slot} onClick={() => showRecord(record.slot)}>
+                Review supporting answer · {record.task} →
               </button>
             ))}
+          {!w.hypothesis.records?.length && (
+            <p>Run a new campaign review to link the supporting records.</p>
+          )}
         </>
       )}
       <details>

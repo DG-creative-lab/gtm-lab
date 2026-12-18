@@ -173,7 +173,12 @@ function Answer({
             </>
           )}
           {workflow && (
-            <CampaignTrace data={workflow} show={show} decision={decision} />
+            <CampaignTrace
+              data={workflow}
+              show={show}
+              showRecord={showRecord}
+              decision={decision}
+            />
           )}
           {a.slot && (r?.commentary || a.prompt) && (
             <p className="prompt">{a.prompt || a.answer}</p>

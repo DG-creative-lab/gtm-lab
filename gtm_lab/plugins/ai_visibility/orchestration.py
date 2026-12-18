@@ -150,6 +150,7 @@ def review(tools):
                 "signal": first["signal"],
                 "prediction": first["hypothesis"],
                 "tasks": first["tasks"],
+                "records": first.get("records", []),
                 "rival": first["rival"],
                 "stop": first["stop"],
             }

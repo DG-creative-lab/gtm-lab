@@ -276,3 +276,16 @@ def test_campaign_review_links_the_supported_task_to_staging(campaign):
     rows[1]["revision"] = "stale"
     rerun = Tools(study, question, rows).orchestrate_campaign()["workflow"]
     assert "stage" not in rerun and rerun["snapshot"] != flow["snapshot"]
+
+
+def test_orchestration_links_the_qualifying_record_when_task_is_reused(campaign):
+    from gtm_lab.harness.ports import Question
+    from gtm_lab.plugins.ai_visibility.tools.registry import Tools
+
+    study, rows = campaign
+    other = deepcopy(rows[1])
+    other.update(slot="field:unrelated", observed_at="2026-12-17T11:00:00Z")
+    other["matches"] = [other["matches"][0]]
+    flow = Tools(study, Question(text="Review the campaign end to end"), [*rows, other])
+    result = flow.orchestrate_campaign()["workflow"]
+    assert result["hypothesis"]["records"] == [{"task": rows[1]["task"], "slot": rows[1]["slot"]}]

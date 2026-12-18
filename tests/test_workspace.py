@@ -3327,3 +3327,21 @@ def test_intervention_full_search_absence_respects_observed_depth(
         assert "did not observe enough results" in impact["error"]
         report = events(send(client, new(client), "Compare interventions"))[-1]["result"]["report"]
         assert "proposals" not in report and "did not observe enough results" in report["answer"]
+
+
+@pytest.mark.parametrize(
+    ("question", "tool"),
+    [
+        ("Please review the full campaign staging approval", "review_campaign_decision"),
+        ("What is our campaign review of staging status?", "review_campaign_decision"),
+        ("How should we evaluate the full campaign intervention impact?", "simulate_interventions"),
+        ("Review the campaign end to end, including staging approval", "orchestrate_campaign"),
+        ("Orchestrate the full campaign review", "orchestrate_campaign"),
+        ("Review the full campaign", "orchestrate_campaign"),
+        ("Review the full campaign Torrié competitor prices", "compare_competitors"),
+    ],
+)
+def test_campaign_orchestration_routing_over_api(client, question, tool):
+    result = events(send(client, new(client), question))[-1]["result"]
+    assert result["status"] == "complete"
+    assert result["events"][0]["tool"] == tool

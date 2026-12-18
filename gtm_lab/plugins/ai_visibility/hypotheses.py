@@ -93,6 +93,11 @@ def landing_test(offer, support, state):
         "kind": "landing",
         "task": row["task"],
         "tasks": sorted(support),
+        "records": [
+            {"task": task, "slot": support[task]["slot"]}
+            for task in sorted(support)
+            if support[task].get("slot")
+        ],
         "title": "Check why the storefront shows another blend"
         if gap
         else "Verify the recommended blend on arrival",
@@ -189,6 +194,7 @@ def preference_test(study, rows, entries):
         "kind": "visibility",
         "task": compost["task"],
         "tasks": [plain["task"], compost["task"]],
+        "records": [{"task": r["task"], "slot": r["slot"]} for r in (plain, compost)],
         "order": 3,
         "title": "Repeat the home-composting comparison",
         "signal": f"ChatGPT Search · Grind was absent in the plain answer. House Decaf was {compost['grind']} with the preference. One exploratory answer per wording.",
@@ -234,7 +240,15 @@ def prioritise(study, entries, feedback, rows, product):
             and offer["blend"] == "House decaf"
             and (extra := catalogue_test(next(iter(support.values())), snapshot(study.merchant)))
         ):
-            tests.append({**extra, "tasks": sorted(support)})
+            tests.append(
+                {
+                    **extra,
+                    "tasks": sorted(support),
+                    "records": [
+                        {"task": task, "slot": support[task]["slot"]} for task in sorted(support)
+                    ],
+                }
+            )
     if pair := preference_test(study, rows, entries):
         tests.append(pair)
     reasons = [
@@ -246,7 +260,13 @@ def prioritise(study, entries, feedback, rows, product):
         and any("one-off" in reason for reason in r["reasons"])
     ]
     if reasons and product["one_off"] is True and product["delta"] != "Price comparison pending":
-        tests.append({**wording_test(reasons[0]), "tasks": sorted({r["task"] for r in reasons})})
+        tests.append(
+            {
+                **wording_test(reasons[0]),
+                "tasks": sorted({r["task"] for r in reasons}),
+                "records": [{"task": r["task"], "slot": r["slot"]} for r in reasons],
+            }
+        )
     tests.sort(key=lambda t: (t["order"], -len(t.get("tasks", [])), t.get("variant", "")))
     for i, test in enumerate(tests, 1):
         test.pop("order")

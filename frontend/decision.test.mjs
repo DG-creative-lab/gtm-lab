@@ -24,8 +24,68 @@ const snapshots = JSON.parse(
   ),
 );
 
-async function setup(t, initial) {
-  let workspace = snapshots[initial];
+async function setup(t, initial, withReview = false) {
+  let workspace = structuredClone(snapshots[initial]);
+  if (withReview) {
+    workspace.entries = [
+      {
+        slot: "field:unrelated",
+        task: "old-task",
+        origin: "exploration",
+        surface: "ChatGPT Search",
+        observed_at: "2026-01-02",
+        prompt: "Different record",
+        text: "Unrelated answer",
+        review: { label: "unknown", note: "" },
+      },
+      {
+        slot: "field:qualifying",
+        task: "old-task",
+        origin: "exploration",
+        surface: "ChatGPT Search",
+        observed_at: "2026-01-01",
+        prompt: "Qualifying question",
+        text: "Qualifying saved answer",
+        review: { label: "unknown", note: "" },
+      },
+    ];
+    workspace.history = [
+      {
+        id: "review-run",
+        question: {
+          text: "Review the campaign end to end",
+          case: workspace.campaign.default_case,
+          view: "simple",
+        },
+        result: {
+          origin: "offline",
+          status: "complete",
+          events: [],
+          report: {
+            title: "Campaign review",
+            answer: "Review the evidence",
+            workflow: {
+              state: "review",
+              snapshot: "0123456789abcdef",
+              shopper: "Shopper",
+              owner: "Operator",
+              action: "Review the evidence",
+              steps: [],
+              hypothesis: {
+                title: "Check destination",
+                signal: "Shared page",
+                prediction: "Test it",
+                tasks: ["old-task"],
+                records: [{ task: "old-task", slot: "field:qualifying" }],
+                rival: "Alternative",
+                stop: "Stop if unsupported",
+              },
+            },
+          },
+        },
+      },
+    ];
+  }
   let blockRefresh = false;
   let lastAction;
   const server = createServer(async (req, res) => {
@@ -79,7 +139,9 @@ async function setup(t, initial) {
       ? route.continue()
       : route.abort(),
   );
-  await page.goto(`http://127.0.0.1:${server.address().port}/?decision=1`);
+  await page.goto(
+    `http://127.0.0.1:${server.address().port}/${withReview ? "?project=grind&chat=fixture" : "?decision=1"}`,
+  );
   return {
     page,
     allowRefresh: () => (blockRefresh = false),
@@ -131,4 +193,22 @@ test("superseded active decision can be stopped from the UI", async (t) => {
     1,
   );
   assert.equal(action(), "stop");
+});
+
+test("campaign evidence opens the exact saved record when a task is reused", async (t) => {
+  const { page } = await setup(t, "draft", true);
+  await page
+    .getByRole("button", { name: "Review supporting answer · old-task" })
+    .click();
+  const record = page.locator("details.rcArchive[open]");
+  await record.waitFor();
+  assert.match(await record.innerText(), /Qualifying saved answer/);
+  assert.doesNotMatch(await record.innerText(), /Unrelated answer/);
+  assert.match(page.url(), /response=field%3Aqualifying/);
+  await page.reload();
+  await page.locator("details.rcArchive[open]").waitFor();
+  assert.match(
+    await page.locator("details.rcArchive[open]").innerText(),
+    /Qualifying saved answer/,
+  );
 });
