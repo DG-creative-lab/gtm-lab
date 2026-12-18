@@ -181,6 +181,8 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
                     guidance[tool.skill] = skill.read()
                     loads.append({"id": tool.skill, "label": skill.spec.label, "tool": tool.name})
                     trace({"skill": loads[-1]})
+                if mode == "selection":
+                    store.reserve_selection_read(key, READS)
                 value = tool.call()
                 data = mission.observe(tool.name, await value if isawaitable(value) else value)
                 observations[tool.name] = data

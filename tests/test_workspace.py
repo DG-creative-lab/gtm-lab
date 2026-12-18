@@ -3838,9 +3838,10 @@ def test_selection_retry_uses_claim_and_detects_changed_board(client, tmp_path, 
         "different input"
         in events(client.post(path, json={**turn, "mode": "research", "retry": True}))[-1]["error"]
     )
-    resumed = events(client.post(path, json={**turn, "retry": True}))[-1]["result"]
-    assert resumed["status"] == "complete" and resumed["autonomy"]["mode"] == "selection"
-    assert len(calls) == 6
+    interrupted = events(client.post(path, json={**turn, "retry": True}))[-1]
+    assert interrupted["code"] == "retry_evidence_changed"
+    assert "public page read began" in interrupted["error"]
+    assert len(calls) == 3
     with store.db() as db:
         db.execute("UPDATE runs SET result=NULL WHERE id=?", (operation,))
     board = client.get("/api/workspace").json()["discovery"]
@@ -3859,4 +3860,4 @@ def test_selection_retry_uses_claim_and_detects_changed_board(client, tmp_path, 
         events(client.post(path, json={**turn, "retry": True}))[-1]["code"]
         == "retry_evidence_changed"
     )
-    assert len(calls) == 6
+    assert len(calls) == 3

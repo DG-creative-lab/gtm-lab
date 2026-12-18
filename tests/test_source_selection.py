@@ -280,3 +280,74 @@ def test_four_read_limit_including_directory_and_no_imputed_match():
     assert len(urls) == 4 and len(result["calls"]) == 5
     assert result["report"]["decision"] == "partial"
     assert result["events"][-1]["result"]["matched"] == ["Ocado"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Grind House Decaf 2 boxes of 10 pods",
+        "Grind House Decaf 2 × 10 pods",
+        "Grind House Decaf Two 10-pod boxes",
+        "Grind House Decaf 20 eco pods",
+        "Grind House Decaf twenty pods",
+        "Grind House non-decaf 10 pods",
+        "Grind House Decaf caffeinated 10 pods",
+    ],
+)
+def test_contradictory_barcode_never_corroborates(name):
+    result = asyncio.run(trial(reader=lambda url: product(url, name=name)))
+    assert result["report"]["decision"] == "reconcile"
+    assert result["events"][0]["result"]["state"] == "conflict"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Grind House Decaf 10 eco pods",
+        "Grind House Decaf ten pods",
+        "Grind House Decaf 1 × 10 pods",
+        "Grind House Decaf 10 pods not caffeinated",
+    ],
+)
+def test_matching_barcode_with_compatible_wording(name):
+    result = asyncio.run(trial(reader=lambda url: product(url, name=name)))
+    assert result["report"]["decision"] == "corroborated"
+
+
+def test_interrupted_selection_accounts_for_inflight_read(tmp_path):
+    from threading import Event
+
+    from gtm_lab.adapters.sqlite import RetryReadStarted, SQLiteStore
+    from gtm_lab.harness.planner import execute
+    from gtm_lab.harness.ports import Question
+    from gtm_lab.workspace.settings import ProjectSeed
+
+    started, release = Event(), Event()
+    calls = []
+
+    def reader(url):
+        calls.append(url)
+        started.set()
+        release.wait(5)
+        return product(url)
+
+    async def scenario():
+        store = SQLiteStore(tmp_path / "turn.db", seed=ProjectSeed("sample", "Test", "brief"))
+        chat = store.scoped("sample", store.create_chat("Test"))
+        mission = lambda: selection.SourceSelection(
+            default_plugin(), Question(text=selection.QUESTION), reader=reader
+        )
+        with chat.claim_turn() as claimed:
+            pending = asyncio.create_task(execute(mission(), claimed, "inflight"))
+            assert await asyncio.to_thread(started.wait, 5)
+            pending.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await pending
+        try:
+            with chat.claim_turn(retry=True) as claimed, pytest.raises(RetryReadStarted):
+                await execute(mission(), claimed, "inflight")
+            assert len(calls) == 1
+        finally:
+            release.set()
+
+    asyncio.run(scenario())

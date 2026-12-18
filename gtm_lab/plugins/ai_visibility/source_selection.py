@@ -14,8 +14,9 @@ from gtm_lab.harness.planner import READS
 from gtm_lab.harness.ports import Capability
 from gtm_lab.harness.skills import Skill, index_skills
 
-from . import identity, research, uk_scan
+from . import identity, merchant_pages, research, uk_scan
 from .decisions import digest
+from .retail.offer_terms import decaf_conflict, pack_text
 from .retail.shelves import objects
 
 DIRECTORY = uk_scan.INDEXES[1]
@@ -115,18 +116,22 @@ def classify(doc, url, gtin, reviewed):
     if code != identity.gtin_key(gtin):
         state = "conflict" if reviewed else "different"
         return state, f"The listing gives a different barcode ({code})."
-    # The reviewed barcode anchors the pack mapping. Reject contradictory wording.
-    if any(
-        re.search(r"\bdark\b", text)
-        or any(
-            int(n) != 10
-            for n in re.findall(
-                r"\b(\d{1,4})[ -]?(?:(?:coffee|decaf) )?(?:pods?|capsules?|pack)\b", text
-            )
+    # A matching barcode cannot override explicit contradictions in product wording.
+    for text in [heading, *names]:
+        quantity = research.normalise_product_quantity(pack_text(text))
+        quantity = re.sub(
+            r"\b(ten|twenty|thirty)(?=[ -]+(?:pods?|capsules?|packs?)\b)",
+            lambda m: {"ten": "10", "twenty": "20", "thirty": "30"}[m[1]],
+            quantity,
         )
-        for text in [heading, *names]
-    ):
-        return "conflict", "The barcode matches but the blend or count conflicts."
+        sizes, bundle = merchant_pages.pack_evidence(quantity)
+        if (
+            re.search(r"\bdark\b", text)
+            or bundle
+            or any(size != 10 for size in sizes)
+            or decaf_conflict(text, "")
+        ):
+            return "conflict", "The barcode matches but the blend, caffeine or count conflicts."
 
     def relevant(text):
         return all(
