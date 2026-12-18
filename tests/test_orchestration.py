@@ -172,3 +172,23 @@ def test_fictional_observations_need_disclosure_even_without_the_coordinator():
     assert not any(
         "synthetic" in n for n in notes("The observations are synthetic. " + saved["commentary"])
     )
+
+
+def test_campaign_review_uses_each_project_scope_for_routing():
+    from gtm_lab.plugins.ai_visibility import routing
+
+    study, _ = fixture()
+    data = study.data.model_dump()
+    data["brief"]["brand"] = "Fable.pin+"
+    data["brief"]["market"] = "United Kingdom"
+    study = Study(Campaign.model_validate(data))
+    for text in (
+        "Can you review the full campaign for Fable.pin+?",
+        "Review the whole campaign for the United Kingdom market",
+        "Review the entire Fable.pin+ campaign",
+    ):
+        assert routing.route(study, Question(text=text), []) == "orchestrate_campaign"
+    assert (
+        routing.route(study, Question(text="Review the full campaign for FableXpin+"), [])
+        != "orchestrate_campaign"
+    )

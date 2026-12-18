@@ -9,6 +9,13 @@ def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
     compare = supported(study.data.brief)
+    # Scope qualifiers come from this project's brief, never from arbitrary request text.
+    scopes = [
+        re.escape(value.strip().casefold())
+        for key in ("brand", "market")
+        if isinstance((value := study.data.brief.get(key)), str) and value.strip()
+    ]
+    scope = "(?:" + "|".join(scopes) + ")" if scopes else r"(?!)"
     if re.search(
         r"orchestrat\w*.*campaign|campaign orchestration|\bcampaign\s+end.to.end\b|brief to (?:a |the )?decision",
         q,
@@ -49,7 +56,9 @@ def route(study, question, observations, previous=None):
         r"(?:(?:(?:can|could|would) you |please )?"
         r"(?:review|assess|analyse|analyze|run|show) (?:the |our )?"
         r"|(?:give|show) me (?:a |the )?)?"
-        r"(?:(?:full|whole|entire) campaign(?: review)?|campaign (?:review|workflow))"
+        rf"(?:(?:full|whole|entire) (?:{scope} )?campaign(?: review)?|"
+        r"campaign (?:review|workflow))"
+        rf"(?:(?: for| in) (?:the )?{scope}(?: market)?)*"
         r"(?: for me| and (?:tell me|explain) what (?:to do|comes) next)?[.?!]?",
         q.strip(),
     ):
