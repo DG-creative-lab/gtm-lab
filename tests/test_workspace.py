@@ -3564,3 +3564,88 @@ def test_research_retry_uses_chat_claim_and_preserves_mode(client, tmp_path, mon
     resumed = events(client.post(path, json={**turn, "retry": True}))[-1]["result"]
     assert resumed["autonomy"]["mode"] == "research" and resumed["status"] == "complete"
     assert calls == [research.SHARED, research.SHARED]
+
+
+@pytest.mark.parametrize(
+    ("item", "audience", "question", "goal", "eligible"),
+    [
+        (
+            "One decaf ten-pack",
+            "UK Vertuo owners",
+            "I use a Nespresso Vertuo machine.",
+            "Measure visibility",
+            False,
+        ),
+        ("Decaf 2 × 10 pods", "UK shoppers", "Find a decaf bundle", "Measure visibility", False),
+        (
+            "Grind non-decaf 10 pods",
+            "UK shoppers",
+            "Find regular coffee",
+            "Measure visibility",
+            False,
+        ),
+        (
+            "Grind decaf 10 pods",
+            "UK shoppers",
+            "I only want Dark Decaf?",
+            "Measure visibility",
+            False,
+        ),
+        ("One decaf ten-pack", "UK shoppers", "Find decaf pods", "Measure visibility", True),
+        (
+            "Grind House Decaf 10 pods",
+            "UK Original owners",
+            "Not Vertuo. Find House Decaf.",
+            "Measure visibility",
+            True,
+        ),
+        (
+            "One decaf ten-pack",
+            "UK Original owners",
+            "Find House Decaf",
+            "Compare House Decaf with Dark Decaf",
+            True,
+        ),
+    ],
+)
+def test_research_scope_matches_approved_campaign(
+    client, monkeypatch, item, audience, question, goal, eligible
+):
+    from gtm_lab.plugins.ai_visibility import research
+
+    calls = []
+    monkeypatch.setattr(
+        research, "read_page", lambda url: calls.append(url) or "Synthetic blocked page"
+    )
+    spec = {
+        "name": "Scope fixture",
+        "intake": {"text": "Review the product."},
+        "scope": {
+            "brand": "Grind",
+            "item": item,
+            "market": "UK",
+            "goal": goal,
+            "audience": audience,
+            "behaviour": "Compare coffee pods",
+            "question": question,
+            "platforms": ["ChatGPT Search"],
+        },
+    }
+    preview = client.post("/api/planning/preview", json=spec)
+    assert preview.status_code == 200
+    approved = client.post(
+        "/api/planning/approve",
+        json={**spec, "revision": preview.json()["revision"], "approved": True},
+    )
+    assert approved.status_code == 200
+    project = approved.json()["id"]
+    workspace = client.get("/api/workspace", params={"project": project}).json()
+    assert bool(workspace["research"]) is eligible
+    path = f"/api/projects/{project}/chats/{new(client, project)}/{uuid4()}"
+    response = client.post(
+        path, json={"mode": "research", "text": "Check the product", "route": "offline"}
+    )
+    assert response.status_code == (200 if eligible else 422)
+    if eligible:
+        assert events(response)[-1]["result"]["report"]["decision"] == "unknown"
+    assert calls == ([research.SHARED] if eligible else [])

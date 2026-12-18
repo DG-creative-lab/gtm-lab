@@ -1,7 +1,6 @@
 """Operator-started public research on one UK ten-pack. No caller-supplied URLs."""
 
 import asyncio
-import re
 from datetime import UTC, datetime
 from functools import partial
 from hashlib import sha256
@@ -66,13 +65,17 @@ Never treat shared and variant URLs as independent sellers, or HTML as the rende
 
 
 def eligible(study):
-    item = study.data.brief.get("item", "")
-    sizes = set(re.findall(r"\b(ten|\d+)[ -]?(?:pack|pods?|capsules?)\b", item.casefold()))
+    from .collection import single_original_tenpack
+    from .experiments.interventions import dark_requested
+    from .retail.offer_terms import decaf_conflict
+
+    brief = study.data.brief
+    item = brief.get("item", "").casefold()
     return bool(
         study.merchant
-        and not re.search(r"\bdark\b", item, re.IGNORECASE)
-        and sizes
-        and sizes <= {"ten", "10"}
+        and single_original_tenpack(brief)
+        and not dark_requested(brief)
+        and not decaf_conflict(item, "")
     )
 
 
