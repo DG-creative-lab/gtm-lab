@@ -27,10 +27,11 @@ class RetryEvidenceChanged(Conflict):
 
 
 class RetryReadStarted(RetryEvidenceChanged):
-    def __init__(self):
+    def __init__(self, mode="selection"):
+        label = "selection" if mode == "selection" else "research programme"
         Conflict.__init__(
             self,
-            "This selection was interrupted after a public page read began. Send the draft as a new run to start a fresh read budget.",
+            f"This {label} was interrupted after a public page read began. Send the draft as a new run to start a fresh read budget.",
         )
 
 
@@ -345,8 +346,8 @@ class SQLiteStore:
                     raise Conflict("Pending or interrupted request. Inspect before repeating.")
                 if changed_version or stored_digest != evidence_digest:
                     raise RetryEvidenceChanged
-                if request.get("mode") == "selection" and selection_reads != 0:
-                    raise RetryReadStarted
+                if request.get("mode") in ("selection", "programme") and selection_reads != 0:
+                    raise RetryReadStarted(request["mode"])
                 return None
             db.execute(
                 "INSERT INTO runs(id,request,chat,evidence_digest,selection_reads) VALUES(?,?,?,?,?)",
@@ -355,7 +356,7 @@ class SQLiteStore:
                     encoded,
                     self.thread,
                     evidence_digest,
-                    0 if request.get("mode") == "selection" else None,
+                    0 if request.get("mode") in ("selection", "programme") else None,
                 ),
             )
 

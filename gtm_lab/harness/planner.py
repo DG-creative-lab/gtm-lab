@@ -70,6 +70,8 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
         plugin, mission.question, model, route=route, mode=mode, installed=installed
     )
     name, version = request["model"], request["version"]
+    if hasattr(mission, "run_scope"):
+        request["scope"] = mission.run_scope
     prior = store.start(key, request, evidence_digest=mission.snapshot)
     if prior is not None:
         return prior
@@ -98,6 +100,8 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
             "dataset": mission.context.get("dataset"),
         },
     }
+    if "scope" in request:
+        result["autonomy"]["scope"] = request["scope"]
     observations = {}
     guidance = {}
     try:
@@ -201,6 +205,8 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
                     trace({"skill": loads[-1]})
                 if mode == "selection":
                     store.reserve_selection_read(key, READS)
+                elif mode == "programme" and tool.name in mission.public:
+                    store.reserve_selection_read(key, mission.run_scope["pages"])
                 value = tool.call()
                 data = mission.observe(tool.name, await value if isawaitable(value) else value)
                 observations[tool.name] = data
