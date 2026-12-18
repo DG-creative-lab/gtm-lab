@@ -48,7 +48,16 @@ def main():
             )
             assert approved.status_code == 200
             approved_workspace = client.get("/api/workspace").json()
-            merchant = approved_workspace["merchant"]
+            started = client.post(
+                "/api/projects/grind/decision",
+                json={
+                    "action": "start",
+                    "revision": approved_workspace["decision"]["revision"],
+                    "reference": "Offline staging build",
+                },
+            )
+            assert started.status_code == 200
+            merchant = client.get("/api/workspace").json()["merchant"]
             observed = client.post(
                 "/api/projects/grind/merchant",
                 json={

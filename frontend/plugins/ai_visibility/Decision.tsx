@@ -383,7 +383,8 @@ export function Decision({
     approved = status === "Approved",
     staleActive =
       status === "Review again" &&
-      (last?.status === "Approved" || last?.status === "In staging");
+      (last?.status === "Approved" || last?.status === "In staging"),
+    staleStaging = status === "Review again" && last?.status === "In staging";
   const [choice, choose] = useState(initial);
   const [reviewer, review] = useState(""),
     [owner, assign] = useState(""),
@@ -478,8 +479,10 @@ export function Decision({
         <b>{status}</b>
         {status === "Review again" ? (
           <p>
-            Evidence changed. The earlier decision no longer applies. Reopen for
-            a fresh review.
+            Evidence changed. The earlier decision no longer applies.{" "}
+            {staleStaging
+              ? "Stop the in-progress staging work before reopening for review."
+              : "Reopen for a fresh review."}
           </p>
         ) : status === "Unavailable" ? (
           <p>
@@ -620,9 +623,11 @@ export function Decision({
           )}
           <label>
             {running || approved || staleActive
-              ? staleActive
-                ? "Reason to stop or reopen"
-                : "Reason to stop"
+              ? staleStaging
+                ? "Reason to stop"
+                : staleActive
+                  ? "Reason to stop or reopen"
+                  : "Reason to stop"
               : draft
                 ? "Decision rationale"
                 : "Reason to reopen"}
@@ -659,21 +664,23 @@ export function Decision({
                 Approve staging only
               </button>
             )}
-            <button
-              disabled={!reason.trim()}
-              onClick={() =>
-                save(
-                  draft ? "defer" : approved || running ? "stop" : "reopen",
-                  draft ? { reason, option: selected?.id } : { reason },
-                )
-              }
-            >
-              {draft
-                ? "Defer decision"
-                : approved || running
-                  ? "Stop staging"
-                  : "Reopen for review"}
-            </button>
+            {!staleStaging && (
+              <button
+                disabled={!reason.trim()}
+                onClick={() =>
+                  save(
+                    draft ? "defer" : approved || running ? "stop" : "reopen",
+                    draft ? { reason, option: selected?.id } : { reason },
+                  )
+                }
+              >
+                {draft
+                  ? "Defer decision"
+                  : approved || running
+                    ? "Stop staging"
+                    : "Reopen for review"}
+              </button>
+            )}
           </div>
           {error && (
             <p role="alert">

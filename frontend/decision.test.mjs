@@ -106,13 +106,29 @@ test("saved decision hides stale draft and can retry a failed refresh", async (t
   allowRefresh();
   await page.getByRole("button", { name: "Retry refresh" }).click();
   await page.getByRole("status").filter({ hasText: "Approved" }).waitFor();
+  assert.equal(
+    await page
+      .getByText(
+        "Couldn’t load the workspace. Check the local server and retry.",
+      )
+      .count(),
+    0,
+  );
 });
 
 test("superseded active decision can be stopped from the UI", async (t) => {
   const { page, action } = await setup(t, "stale");
   await page.getByRole("status").filter({ hasText: "Review again" }).waitFor();
-  await page.getByLabel("Reason to stop or reopen").fill("Offline stop");
+  assert.equal(
+    await page.getByRole("button", { name: "Reopen for review" }).count(),
+    0,
+  );
+  await page.getByLabel("Reason to stop", { exact: true }).fill("Offline stop");
   await page.getByRole("button", { name: "Stop staging" }).click();
   await page.getByRole("status").filter({ hasText: "Stopped" }).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Reopen for review" }).count(),
+    1,
+  );
   assert.equal(action(), "stop");
 });

@@ -514,6 +514,7 @@ function App() {
         continue;
       if (next) {
         setData(next);
+        setError((current) => (current === workspaceError ? "" : current));
         return next;
       }
       setError(workspaceError);

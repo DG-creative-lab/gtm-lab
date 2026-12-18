@@ -14,7 +14,7 @@ The local demo compares equal-weight synthetic conditions. Approval covers a mer
 2. Review the supporting project answers, dated merchant and catalogue evidence, simulated limits, responsibilities, control and proposed edits. A project with no supporting answers has an exploratory brief. The original rate-limited study supplies no blend observations.
 3. Choose **Defer decision** with a reason or enter a reviewer, execution owner and rationale and choose **Approve staging only**. Both choices preserve the selected option and the brief as reviewed. Download the text handoff for the team. The JSON download contains the complete decision history and may include names and internal references.
 4. Record an approved staging build reference. Run the checks in the authorised staging environment. Record results with an evidence reference. A build reference records the operator’s action. The app does not provision or deploy the build.
-5. Review the decision and reopen with a reason if another test is needed. A reviewer can stop approved or in-progress work. A new cycle requires fresh approval. A changed evidence basis invalidates the current decision. Earlier snapshots remain in the history.
+5. Review the decision and reopen with a reason if another test is needed. A reviewer can stop approved or in-progress work. If evidence changes during staging, record that work as stopped before reopening the decision. A new cycle requires fresh approval. A changed evidence basis invalidates the current decision. Earlier snapshots remain in the history.
 
 The local workspace is single-owner. Names are operator-entered attribution, with no identity verification or separation of duties. Keep credentials and sensitive customer information out of notes.
 

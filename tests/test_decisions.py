@@ -224,11 +224,16 @@ def test_superseded_active_decision_can_be_stopped(client, start_staging):
     stale = get(client)
     assert stale["status"] == "Review again"
     assert act(client, previous, "stop", reason="Old revision").status_code == 409
+    if start_staging:
+        assert act(client, stale, "reopen", reason="Review without stopping").status_code == 409
+        assert get(client) == stale
     stopped = act(client, stale, "stop", reason="Evidence changed; stop staging")
     assert stopped.status_code == 200
     assert stopped.json()["status"] == "Stopped"
     assert stopped.json()["history"][-1]["reason"] == "Evidence changed; stop staging"
     assert act(client, stopped.json(), "start", reference="Staging build").status_code == 409
+    reopened = act(client, stopped.json(), "reopen", reason="Review after stopping")
+    assert reopened.status_code == 200 and reopened.json()["status"] == "Draft"
 
 
 @pytest.mark.parametrize(
