@@ -1,5 +1,6 @@
 """Reconcile a single UK decaf study. Listing and reference adapters own the facts."""
 
+import re
 from datetime import datetime, timedelta
 from types import MappingProxyType
 from typing import Literal
@@ -118,6 +119,18 @@ def check_route(ref, item):
         raise ValueError("No approved unconditional manufacturer statement")
 
 
+def transferable(ref, item, source):
+    """Require the receiving listing to support the same registered variant."""
+    try:
+        check_route(ref, item)
+    except ValueError:
+        return False
+    roast = r"\b(?:dark|light|medium|blonde|espresso)\s+roast\b"
+    source_roasts = set(re.findall(roast, source.name.casefold()))
+    item_roasts = set(re.findall(roast, item.name.casefold()))
+    return not (item_roasts - source_roasts)
+
+
 def current(observed, at):
     return observed is not None and timedelta(0) <= at - observed <= WINDOW
 
@@ -163,7 +176,12 @@ class Evidence:
             r
             for r in self.references.values()
             if r.target == key
-            or (r.target in peers and r.gtin == item.gtin and r.support != "held")
+            or (
+                r.target in peers
+                and r.gtin == item.gtin
+                and r.support != "held"
+                and transferable(r, item, self.listings[r.target])
+            )
         ]
         valid = [r for r in refs if current(r.observed, self.at)]
         approved = [r.key for r in valid if r.support == "confirmed"]

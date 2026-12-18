@@ -83,6 +83,31 @@ def test_brand_transfers_exact_claim_only(cohort):
 
 
 @pytest.mark.parametrize(
+    "name",
+    [
+        "Cru Kafe Dark Roast Decaf 10 pods",
+        "Cru Kafe Organic Dark Roast Decaf 10 pods",
+        "Cru Kafe Organic Light Roast Decaf 10 pods",
+    ],
+)
+def test_brand_guidance_does_not_transfer_to_conflicting_variant(cohort, name):
+    page = cohort.listings["B02"]
+    other = change(
+        page,
+        key="other",
+        url="https://other.co.uk/products/cru",
+        digest="1" * 64,
+        name=name,
+    )
+    evidence = Evidence([page, other], [cohort.references["C1"]], cohort.at)
+    result = evidence.reconcile("other")
+    assert result["action"] == "hold"
+    assert result["machineSources"] == []
+    assert "C1" not in result["references"]
+    assert evidence.reconcile("B02")["action"] == "include"
+
+
+@pytest.mark.parametrize(
     "field,value",
     [
         ("gtin", "08002200141820"),
