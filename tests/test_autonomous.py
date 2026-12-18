@@ -51,14 +51,15 @@ def test_model_revises_initial_plan_in_response_to_evidence():
     packets, out = run(
         read("inspect_coverage", "check_sources", "test_copy"),
         read("next_capture"),
+        read("test_copy"),
         finish("collect", "next_capture", "inspect_coverage"),
     )
-    assert len(packets) == 3 and "P3" not in packets[0] and "P3" in packets[2]
+    assert len(packets) == 4 and "P3" not in packets[0] and "P3" in packets[2]
     assert all(
         "orchestrate_campaign" not in p and "Grind" not in p and "expected" not in p
         for p in packets
     )
-    assert [e["tool"] for e in out["events"]] == ["inspect_coverage", "next_capture"]
+    assert [e["tool"] for e in out["events"]] == ["inspect_coverage", "next_capture", "test_copy"]
     assert out["autonomy"]["plans"][1]["changed"]
     assert out["report"]["slot"] == "P3"
     assert all(out["evaluation"]["workflow"].values())
@@ -126,7 +127,18 @@ def test_tool_failure_preserves_prior_checks(monkeypatch):
 def test_transcript_and_counterfactuals():
     raw = RUN.read_bytes()
     data = report(raw)
-    assert data == json.loads(PUBLIC.read_text()) and all(data["checks"].values())
+    recorded = json.loads(PUBLIC.read_text())
+    assert {k: v for k, v in data.items() if k != "comparison"} == {
+        k: v for k, v in recorded.items() if k != "comparison"
+    }
+    assert all(data["checks"].values())
+    assert [
+        {k: row[k] for k in ("case", "expected", "reference", "decision")}
+        for row in data["comparison"]
+    ] == [
+        {k: row[k] for k in ("case", "expected", "reference", "decision")}
+        for row in recorded["comparison"]
+    ]
     assert not any(p["changed"] for p in data["autonomy"]["plans"])
     assert len(data["comparison"]) == 4
     for r in data["comparison"]:
@@ -272,6 +284,7 @@ def test_operator_handoff_requires_coverage_and_keeps_its_evidence(tmp_path, cov
     moves = [read("review_campaign_decision")]
     if coverage:
         moves.append(read("inspect_coverage"))
+        moves.append(read("test_copy"))
     moves.append(finish("operator", "review_campaign_decision"))
     result = asyncio.run(execute(mission, store, "operation", scripted([], *moves)))
     if coverage:
@@ -302,3 +315,138 @@ def test_coverage_requirement_does_not_exceed_the_read_budget(tmp_path):
     result = asyncio.run(execute(mission, store, "budget", scripted([], *moves)))
     assert result["status"] == "incomplete" and "coverage" in result["message"]
     assert len(result["events"]) == 4 and len(result["calls"]) == 5
+
+
+def test_research_cannot_skip_incompatible_coverage(tmp_path):
+    from gtm_lab.plugins.ai_visibility.domain.observation import Capture
+
+    study, _ = scenario("Original brief")
+    data = study.data.model_dump()
+    data["profiles"]["reader"]["expected"] = "No fit"
+    data["sources"] = []
+    data["documents"] = []
+    from gtm_lab.campaigns.brief import Campaign
+    from gtm_lab.plugins.ai_visibility.domain.study import Study
+
+    study = Study(Campaign.model_validate(data))
+    row = study.review(
+        Capture.model_validate(
+            {
+                "slot": "P1",
+                "prompt": study.plan["P1"]["prompt"],
+                "observed_at": "2026-01-12T09:00:00Z",
+                "setup": "Synthetic",
+                "text": "Incorrectly recommended",
+                "review": {
+                    "label": "incompatible",
+                    "note": "Wrong fit",
+                    "source": "https://example.org/spec",
+                },
+            }
+        )
+    )
+    db = SQLiteStore(tmp_path / "risk.db", seed=ProjectSeed("sample", "Study", "brief"))
+    store = db.scoped("sample", db.create_chat("test"))
+    mission = CampaignMission(Visibility(study), ASK, [row])
+    omitted = asyncio.run(
+        execute(
+            mission,
+            store,
+            "omitted",
+            scripted([], read("check_sources"), finish("research", "check_sources")),
+        )
+    )
+    assert omitted["status"] == "incomplete" and "inspect_coverage" in omitted["message"]
+    checked = asyncio.run(
+        execute(
+            mission,
+            store,
+            "checked",
+            scripted(
+                [],
+                read("check_sources"),
+                read("inspect_coverage"),
+                finish("research", "check_sources"),
+            ),
+        )
+    )
+    assert checked["report"]["decision"] == "hold"
+    assert "incompatible" in checked["report"]["answer"]
+
+
+def test_staging_handoff_cannot_skip_conflicting_copy(tmp_path):
+    from gtm_lab.campaigns.brief import Campaign
+    from gtm_lab.plugins.ai_visibility.domain.study import Study
+
+    seed = default_plugin().study
+    data = seed.data.model_dump()
+    data["proposed"]["supports"] = ["B", "C", "D"]
+    data["proposed"]["excludes"] = []
+    study = Study(Campaign.model_validate(data))
+    evidence = json.loads(intent.REFERENCE.read_text())
+    for row in evidence["trials"]:
+        row["original_affirmed"] = row["compost_affirmed"] = True
+    study.merchant["intent"] = evidence
+    draft = decisions.overview(study, [])
+    study.decisions.append(
+        decisions.record(
+            draft,
+            decisions.Approve(
+                action="approve",
+                revision=draft["revision"],
+                option="url+priority",
+                reviewer="Reviewer",
+                owner="Shop",
+                reason="Fixture",
+                scope="staging",
+            ),
+        )
+    )
+    db = SQLiteStore(tmp_path / "copy.db", seed=ProjectSeed("sample", "Study", "brief"))
+    store = db.scoped("sample", db.create_chat("test"))
+    mission = CampaignMission(Visibility(study), Question(text="Review campaign", case="B"), [])
+
+    def run_plan(key, names):
+        return asyncio.run(
+            execute(
+                mission,
+                store,
+                key,
+                scripted(
+                    [],
+                    *[read(name) for name in names],
+                    finish("operator", "review_campaign_decision"),
+                ),
+            )
+        )
+
+    omitted = run_plan("omitted", ["inspect_coverage", "review_campaign_decision"])
+    assert omitted["status"] == "incomplete" and "test_copy" in omitted["message"]
+    assert omitted["events"][-1]["result"]["stage"] == "Approved"
+    checked = run_plan("checked", ["inspect_coverage", "review_campaign_decision", "test_copy"])
+    assert checked["report"]["decision"] == "hold" and checked["report"]["stage"] == "Approved"
+    assert "conflict" in checked["report"]["answer"].lower()
+
+
+def test_non_applicable_safety_checks_do_not_block_handoff(tmp_path):
+    from gtm_lab.campaigns.brief import Campaign
+    from gtm_lab.plugins.ai_visibility.domain.study import Study
+
+    seed, _ = fixture()
+    data = seed.data.model_dump()
+    data.update(plan={}, current=None, proposed=None, evidence=[], sources=[], documents=[])
+    study = Study(Campaign.model_validate(data))
+    db = SQLiteStore(tmp_path / "empty.db", seed=ProjectSeed("sample", "Study", "brief"))
+    store = db.scoped("sample", db.create_chat("test"))
+    mission = CampaignMission(Visibility(study), ASK, [])
+    assert not mission.safety_checks
+    out = asyncio.run(
+        execute(
+            mission,
+            store,
+            "empty",
+            scripted([], read("check_sources"), finish("research", "check_sources")),
+        )
+    )
+    assert out["status"] == "complete" and out["report"]["decision"] == "research"
+    assert len(out["events"]) == 1

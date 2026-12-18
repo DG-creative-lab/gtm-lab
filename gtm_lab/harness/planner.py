@@ -124,12 +124,20 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
                 validate(move, tools.keys(), observations.keys())
                 if not move.remaining and move.decision not in mission.decisions:
                     raise Rejected("The requested action is outside this investigation.")
-                # Surface all observed safety evidence, even if the model omitted it.
-                if not move.remaining and (
-                    observations.get("inspect_coverage", {}).get("incompatible")
-                    or observations.get("test_copy", {}).get("risk")
-                ):
+                # An observed safety risk is already enough to issue a hold.
+                risk = observations.get("inspect_coverage", {}).get(
+                    "incompatible"
+                ) or observations.get("test_copy", {}).get("risk")
+                if not move.remaining and risk:
                     move = Move(remaining=[], decision="hold", evidence=list(observations))
+                elif not move.remaining:
+                    missing = [name for name in mission.safety_checks if name not in observations]
+                    if missing:
+                        raise Rejected(
+                            "Complete the required safety checks before a handoff: "
+                            + ", ".join(missing)
+                            + ". You can still open the current decision."
+                        )
                 if not move.remaining and move.decision == "operator":
                     if "inspect_coverage" not in observations:
                         raise Rejected(

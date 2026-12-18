@@ -23,6 +23,8 @@ A saved review describes its snapshot. Check the current decision screen before 
 
 The [frozen protocol](../evaluations/autonomous_protocol.md) at `653b6a5` preceded one [saved live trial](../evaluations/autonomous_run.json). The fictional Rillfold campaign had a supported size claim and two of three synthetic answers reviewed. One omitted the product and the other mentioned it. The agent selected coverage, copy, sources and the next unanswered task. It cited coverage and the next task when returning P3 for human collection.
 
+The published comparison records the offline policy at the time of that trial. Later safety gates require applicable coverage and copy checks before a handoff; a fresh offline replay can therefore use a different sequence while the sealed live transcript remains unchanged.
+
 The model met all six criteria using five requests and four reads. It kept its initial plan. Its performance when fresh evidence forces a revision remains unknown. The local policy and reference coordinator agreed on four of four cases. Both use the same underlying product and coverage tools.
 
 | Offline input | Expected and observed outcome |

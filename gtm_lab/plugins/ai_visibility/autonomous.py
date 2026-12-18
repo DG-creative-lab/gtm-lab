@@ -23,7 +23,9 @@ MERCHANT = {
 }
 HANDBOOK = """The brief and shopper have already been supplied. Prioritise incompatible recommendations
 and conflicting product claims. Separate synthetic observations, missing answers and reviewed labels.
-Cite every relevant check by its exact tool ID. Use one of these decisions:
+Read shopper coverage when a baseline is planned, and test copy when a wording comparison exists,
+before a handoff. An observed safety conflict is sufficient to hold immediately. Cite every relevant
+check by its exact tool ID. Use one of these decisions:
 clarify — read_brief or plan_campaign reveals missing product, market, objective or shopper requirement.
 hold — inspect_coverage reveals an incompatible endorsement or test_copy shows a conflict, wrong fit or no improvement.
 research — check_sources shows missing support, or test_copy shows unresolved evidence.
@@ -88,6 +90,14 @@ class CampaignMission:
             available.update(MERCHANT)
             self.handbook += "\n" + STAGING
         self.tools = {t.name: t for t in plugin.tools(question, rows) if t.name in available}
+        self.safety_checks = tuple(
+            name
+            for name, applicable in (
+                ("inspect_coverage", bool(study.plan)),
+                ("test_copy", bool(cfg.current)),
+            )
+            if applicable
+        )
         self.missing = next(
             (QUESTIONS[k] for k in ("goal", "item", "market") if not cfg.brief.get(k)), None
         )
@@ -174,14 +184,6 @@ class CampaignMission:
                 **fields,
             }
 
-        if code == "clarify" and ("read_brief" in evidence or "plan_campaign" in evidence):
-            gap = self.missing or (
-                "Which shopper requirement determines fit?" if expected == "Ask" else None
-            )
-            if gap:
-                return report("Clarify the brief", gap)
-        if self.missing or expected == "Ask":
-            return None
         staging = (
             {"stage": decision["stage"]}
             if decision and decision["stage"] not in {"Draft", "Unavailable"}
@@ -210,6 +212,14 @@ class CampaignMission:
                 if code == "hold"
                 else None
             )
+        if code == "clarify" and ("read_brief" in evidence or "plan_campaign" in evidence):
+            gap = self.missing or (
+                "Which shopper requirement determines fit?" if expected == "Ask" else None
+            )
+            if gap:
+                return report("Clarify the brief", gap)
+        if self.missing or expected == "Ask":
+            return None
         if code == "operator" and staging and stats:
             return report("Staging · " + decision["stage"], decision["next_action"], **staging)
         if code == "research" and source and not source["sources"] and not source["documents"]:
@@ -293,9 +303,14 @@ class CampaignMission:
         def stop(code):
             return {"remaining": [], "decision": code, "evidence": list(seen)}
 
-        if self.missing or self.cfg.profiles[self.case].expected == "Ask":
-            return stop("clarify") if seen else plan("read_brief")
+        missing_safety = [name for name in self.safety_checks if name not in seen]
+        if missing_safety:
+            return plan(*missing_safety)
         stats = seen.get("inspect_coverage")
+        if (stats and stats["incompatible"]) or seen.get("test_copy", {}).get("risk"):
+            return stop("hold")
+        if self.missing or self.cfg.profiles[self.case].expected == "Ask":
+            return stop("clarify") if "read_brief" in seen else plan("read_brief")
         storefront = "propose_hypotheses" in self.tools
         if storefront and not self.plugin.study.decisions:
             # A specific listing request keeps the budget for product claims.
@@ -309,6 +324,19 @@ class CampaignMission:
         if stats["incompatible"]:
             return stop("hold")
         if storefront:
+            if (
+                self.cfg.current
+                and not self.plugin.study.decisions
+                and stats["reviewed"] < stats["planned"]
+            ):
+                return stop("collect") if "next_capture" in seen else plan("next_capture")
+            if self.plugin.study.decisions and "review_campaign_decision" not in seen:
+                return plan("review_campaign_decision")
+            if self.plugin.study.decisions and seen["review_campaign_decision"]["stage"] not in {
+                "Draft",
+                "Unavailable",
+            }:
+                return stop("operator")
             if "propose_hypotheses" not in seen:
                 return plan("propose_hypotheses", "review_campaign_decision")
             if "review_campaign_decision" not in seen:
