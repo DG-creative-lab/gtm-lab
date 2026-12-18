@@ -26,6 +26,7 @@ from gtm_lab.plugins.ai_visibility import (
     decisions,
     feedback,
     intent,
+    lead,
     merchant,
     objectives,
     programme,
@@ -62,7 +63,7 @@ class AnswerReview(Value):
 
 class Turn(Question):
     mode: Literal[
-        "chat", "autonomous", "research", "selection", "objectives", "programme", "resume"
+        "chat", "guided", "autonomous", "research", "selection", "objectives", "programme", "resume"
     ] = "chat"
     agenda_id: UUID | None = None
     evidence_snapshot: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
@@ -134,7 +135,7 @@ def create_app(harness, *, personal=False):
         return {
             **project_context(store, view, spec, thread),
             **plugin.overview(entries),
-            "recent_research": view.recent_research() if spec["active"] and not thread else None,
+            "recent_research": view.recent_research() if spec["active"] else None,
             "continuation": resumption.inspect_head(plugin, entries, view.research_head())
             if thread and spec["active"]
             else None,
@@ -150,6 +151,23 @@ def create_app(harness, *, personal=False):
             "personal": bool(owner),
             "model": {"name": MODEL_LABEL, "openai": MODEL_ID, "openrouter": ROUTER_ID},
         }
+
+    @app.get("/api/projects/{project}/lead")
+    def lead_review(project: str, case: str = ""):
+        view = scope(project)
+        spec, plugin = setup(view)
+        if not spec["active"]:
+            raise Conflict("Activate AI Visibility in this project first.")
+        try:
+            selected = plugin.study.case_for(case)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return lead.overview(
+            plugin.study,
+            view.captures(),
+            selected,
+            include_example=project == store.default_project and spec["template"] == "grind",
+        )
 
     @app.get("/api/planning/example")
     def example():
@@ -383,6 +401,19 @@ def create_app(harness, *, personal=False):
                     ) from exc
         elif turn.agenda_id is not None or turn.page_limit is not None:
             raise HTTPException(422, "A research budget requires a combined investigation.")
+        if turn.mode == "guided":
+            if (
+                project != store.default_project
+                or spec["template"] != "grind"
+                or not research.eligible(plugin.study)
+            ):
+                raise Conflict("The recorded case belongs to the original demo project.")
+            if case != plugin.study.data.default_case:
+                raise Conflict("The guided case covers the Original shopper only.")
+            try:
+                plugin = lead.Guide(plugin)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise Conflict("The recorded case is unavailable.") from exc
         updates = asyncio.Queue()
 
         async def run():
@@ -390,7 +421,7 @@ def create_app(harness, *, personal=False):
                 with view.claim_turn(retry=turn.retry) as claimed:
                     if replay is not None:
                         answer = replay
-                    elif turn.mode != "chat":
+                    elif turn.mode not in ("chat", "guided"):
                         if turn.mode == "resume":
                             current_spec, current_plugin = setup(claimed)
                             if not current_spec["active"]:

@@ -160,6 +160,18 @@ async function setup(t, initial, withReview = false) {
       },
     ];
   }
+  if (withReview === "lead-support") {
+    workspace.entries[0].slot = "field:old-task";
+    workspace.tasks["old-task"] = {
+      prompt: "Qualifying question",
+      surface: "ChatGPT Search",
+      label: "Shopper",
+      track: "Exploratory",
+      fit: "Fits",
+      guidance: "Capture",
+      repeat: 1,
+    };
+  }
   let blockRefresh = false;
   let lastAction;
   const server = createServer(async (req, res) => {
@@ -691,4 +703,228 @@ test("reloaded pending resume can be discarded to return to its checkpoint", asy
     await page.getByLabel("Message", { exact: true }).inputValue(),
     "",
   );
+});
+
+test("lead opens the qualifying supporting record", async (t) => {
+  const { page } = await setup(t, "draft", "lead-support");
+  await page.route("**/api/projects/*/lead?*", async (route) => {
+    const q = new URL(route.request().url()).searchParams.get("case");
+    await route.fulfill({
+      status: 200,
+      json: {
+        project: "grind",
+        case: q,
+        example: null,
+        warning: null,
+        review: {
+          title: "Verify hypothesis",
+          answer: "Investigate",
+          workflow: {
+            state: "investigate",
+            snapshot: "s",
+            shopper: "Shopper",
+            owner: "Operator",
+            action: "Review",
+            steps: [],
+            hypothesis: {
+              title: "Check destination",
+              signal: "Shared page",
+              prediction: "Test",
+              tasks: ["old-task"],
+              records: [{ task: "old-task", slot: "field:qualifying" }],
+              rival: "Alternative",
+              stop: "Stop",
+            },
+          },
+        },
+      },
+    });
+  });
+  await page
+    .getByRole("button", { name: "Visibility scan", exact: true })
+    .click();
+  await page.getByText("What else could explain this?").click();
+  await page.getByRole("button", { name: /Open old-task/ }).click();
+  const record = page.locator("details.rcArchive[open]");
+  await record.waitFor();
+  assert.match(await record.innerText(), /Qualifying saved answer/);
+  assert.doesNotMatch(await record.innerText(), /Unrelated answer/);
+  assert.match(page.url(), /response=field%3Aqualifying/);
+  await page.reload();
+  await page.locator("details.rcArchive[open]").waitFor();
+  assert.match(
+    await page.locator("details.rcArchive[open]").innerText(),
+    /Qualifying saved answer/,
+  );
+});
+
+test("lead hides an old review while the refreshed review is pending", async (t) => {
+  const { page, allowRefresh } = await setup(t, "draft");
+  let releasePost, releaseLead, postSeen, leadSeen;
+  const postGate = new Promise((resolve) => {
+    releasePost = resolve;
+  });
+  const leadGate = new Promise((resolve) => {
+    releaseLead = resolve;
+  });
+  const postStarted = new Promise((resolve) => {
+    postSeen = resolve;
+  });
+  const leadStarted = new Promise((resolve) => {
+    leadSeen = resolve;
+  });
+  t.after(() => {
+    releasePost();
+    releaseLead();
+  });
+  let leadCalls = 0;
+  await page.route("**/api/projects/grind/decision", async (route) => {
+    const response = await route.fetch();
+    postSeen();
+    await postGate;
+    await route.fulfill({ response });
+  });
+  await page.route("**/api/projects/*/lead?*", async (route) => {
+    const q = new URL(route.request().url()).searchParams.get("case");
+    leadCalls++;
+    if (leadCalls > 1) {
+      leadSeen();
+      await leadGate;
+    }
+    await route.fulfill({
+      status: 200,
+      json: {
+        project: "grind",
+        case: q,
+        example: null,
+        warning: null,
+        review: {
+          title: leadCalls === 1 ? "Old decision" : "Updated decision",
+          answer: "Review",
+          workflow: {
+            state: "investigate",
+            snapshot: "s",
+            shopper: "Shopper",
+            owner: "Operator",
+            action: "Old next action",
+            steps: [],
+          },
+        },
+      },
+    });
+  });
+  await page.getByLabel("Reviewer", { exact: true }).fill("Reviewer");
+  await page.getByLabel("Execution owner", { exact: true }).fill("Owner");
+  await page.getByLabel("Decision rationale").fill("Offline fixture");
+  await page.getByRole("button", { name: "Approve staging only" }).click();
+  await postStarted;
+  await page
+    .getByRole("button", { name: "Visibility scan", exact: true })
+    .click();
+  await page.getByRole("heading", { name: "Old decision" }).waitFor();
+  allowRefresh();
+  releasePost();
+  await leadStarted;
+  assert.equal(
+    await page.getByRole("heading", { name: "Old decision" }).count(),
+    0,
+  );
+  assert.equal(await page.getByText("Old next action").count(), 0);
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Checking the project evidence" })
+    .waitFor();
+  releaseLead();
+  await page.getByRole("heading", { name: "Updated decision" }).waitFor();
+});
+
+test("lead blocks stale actions during workspace refresh and recovers on retry", async (t) => {
+  const { page, allowRefresh } = await setup(t, "draft");
+  let releasePost, releaseWorkspace, postSeen, workspaceSeen;
+  const postGate = new Promise((resolve) => {
+    releasePost = resolve;
+  });
+  const workspaceGate = new Promise((resolve) => {
+    releaseWorkspace = resolve;
+  });
+  const postStarted = new Promise((resolve) => {
+    postSeen = resolve;
+  });
+  const workspaceStarted = new Promise((resolve) => {
+    workspaceSeen = resolve;
+  });
+  t.after(() => {
+    releasePost();
+    releaseWorkspace();
+  });
+  let leadCalls = 0;
+  await page.route("**/api/projects/grind/decision", async (route) => {
+    const response = await route.fetch();
+    postSeen();
+    await postGate;
+    await route.fulfill({ response });
+  });
+  await page.route("**/api/projects/*/lead?*", async (route) => {
+    const q = new URL(route.request().url()).searchParams.get("case");
+    leadCalls++;
+    await route.fulfill({
+      status: 200,
+      json: {
+        project: "grind",
+        case: q,
+        example: null,
+        warning: null,
+        review: {
+          title: leadCalls === 1 ? "Old decision" : "Updated decision",
+          answer: "Review",
+          workflow: {
+            state: "investigate",
+            snapshot: "s",
+            shopper: "Shopper",
+            owner: "Operator",
+            action: leadCalls === 1 ? "Old next action" : "Updated action",
+            steps: [],
+          },
+        },
+      },
+    });
+  });
+  await page.getByLabel("Reviewer", { exact: true }).fill("Reviewer");
+  await page.getByLabel("Execution owner", { exact: true }).fill("Owner");
+  await page.getByLabel("Decision rationale").fill("Offline fixture");
+  await page.getByRole("button", { name: "Approve staging only" }).click();
+  await postStarted;
+  await page
+    .getByRole("button", { name: "Visibility scan", exact: true })
+    .click();
+  await page.getByRole("heading", { name: "Old decision" }).waitFor();
+  let workspaceCalls = 0;
+  await page.route("**/api/workspace?*", async (route) => {
+    if (++workspaceCalls === 1) {
+      workspaceSeen();
+      await workspaceGate;
+      await route.fulfill({ status: 503, json: {} });
+    } else await route.continue();
+  });
+  allowRefresh();
+  releasePost();
+  await workspaceStarted;
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Refreshing the project evidence" })
+    .waitFor();
+  assert.equal(
+    await page.getByRole("heading", { name: "Old decision" }).count(),
+    0,
+  );
+  assert.equal(await page.getByText("Old next action").count(), 0);
+  releaseWorkspace();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "review is unavailable" })
+    .waitFor();
+  assert.equal(await page.getByText("Old next action").count(), 0);
+  await page.getByRole("button", { name: "Retry workspace refresh" }).click();
+  await page.getByRole("heading", { name: "Updated decision" }).waitFor();
+  assert.equal(await page.getByText("Updated action").count(), 1);
 });

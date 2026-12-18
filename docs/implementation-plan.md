@@ -4,7 +4,7 @@
 
 ## Delivery checkpoint · 18 December 2026
 
-**The next milestone is a decision the Grind lead can explain in five minutes.** The research workflow runs locally through investigation, simulation, decision review and [resumption](multi-objective-research.md#resume-a-saved-investigation). The submission still needs a commercial story and a short, repeatable path through the evidence. An independently playable hosted demo is a separate delivery goal.
+**The guided Grind case is available locally.** A lead can follow the recorded shortlists to the buying link, challenge the proposed decision in chat and download the case brief. [My project](http://127.0.0.1:8774/?lead=project) connects the current shopper to campaign review and [research resumption](multi-objective-research.md#resume-a-saved-investigation). The next milestone is an unaided five-minute walkthrough backed by a short commercial presentation.
 
 ### What the service offers
 
@@ -22,12 +22,12 @@ The Grind example starts with UK decaf eco pods. A retailer copy change was one 
 | Hypothesis to decision | [Controlled experiments](controlled-experiments.md), [staging decision](campaign-decisions.md) and a retest plan | No client change, confirmed feed fault or measured visibility lift. The [forecast](simulation-validation.md) matched 4 of 12 held-out positions. Treat simulation as a way to design a test. |
 | Return to an investigation | [Restart replay](http://127.0.0.1:8774/?evaluation=resume) and evidence-linked history | The operator starts a continuation. There is no background collection or automatic paid retry. |
 
-### Remaining work for the take-home
+### Take-home delivery status
 
 | Order | Deliverable | Acceptance check |
 | --- | --- | --- |
-| 1 | One guided Grind case in the demo | From a clean start, open a redacted shopper observation, follow the exact recommended destination, inspect the Decaf comparison and identify what is unknown. Show a wrong-machine control or explicitly labelled example. A fresh checkout needs a portable, reviewed example because private SQLite captures stay local. |
-| 2 | One decision for a commercial reader | Show the finding, a rival explanation, evidence against it, the smallest next check, owner, stop rule and retest together. Link back to the answer and page observations. A lead can challenge the conclusion without opening engineering evaluations. |
+| 1 | [Guided Grind case](http://127.0.0.1:8774/?lead=shortlist) · Built locally | The portable example includes four saved answers, a counterexample, both destination checks and a wrong-machine explanation. The [browser test](../frontend/lead.test.mjs) exercises a fresh workspace and the handoff to the Vertuo project view. |
+| 2 | [Decision and case brief](http://127.0.0.1:8774/?lead=decision) · Built locally | Review the competing explanation and missing export, change a hypothetical URL, ask a follow-up and download the next check, owner, stop rule and retest. Verify that a commercial reader can explain the limits unaided. |
 | 3 | Five-page commercial presentation and five-minute walkthrough | Rehearse from a clean session with no key or external requests. Have a colleague explain the decision and its limits without help. Keep a local replay as backup. |
 
 **Suggested five pages.** 1. The ecommerce decision and buyer. 2. Why follow the journey from question to offer, including the limits of a mention score. 3. One Grind answer and the destination evidence. 4. Options considered, including a retailer rewrite, a variant-link test and waiting for better evidence. 5. What the client receives, who acts and how success and harm are measured.
@@ -36,7 +36,7 @@ The Grind example starts with UK decaf eco pods. A retailer copy change was one 
 
 ### Additional work for an independently playable pilot
 
-1. **Integrate the reviewed build.** The reviewed main line through PR 16 includes storefront simulation plus separate CI, smoke and interrupted-request safeguards. The development sequence after storefront covers intervention impact, decisions, campaign orchestration, autonomous campaign planning, autonomous research, source selection, objectives, combined research and resumption. Review these in dependency order on top of the integrated base. Preserve main's review fixes. Run the merged build, workspace smoke and resume tests before deployment.
+1. **Integrate the reviewed build.** The reviewed main line through PR 16 includes storefront simulation plus separate CI, smoke and interrupted-request safeguards. The development sequence after storefront covers intervention impact, decisions, campaign orchestration, autonomous campaign planning, autonomous research, source selection, objectives, combined research, resumption and the lead view. Review these in dependency order on top of the integrated base. Preserve main's review fixes. Run the merged build, workspace smoke and resume tests before deployment.
 2. **Prepare a private visitor experience.** Bundle only approved redacted evidence, label simulations and remove personal credentials. Provide isolated visitor state and reset, then check that a second visitor cannot access the first visitor's history. Start with local-policy chat and a replay. A live model needs separate usage and spending controls.
 3. **Deploy and test the handoff.** Verify access and revocation, refresh and recovery, narrow-screen use and the fallback when sources are offline. Give the link to a reviewer for an unaided run. The current loopback service is single-owner.
 

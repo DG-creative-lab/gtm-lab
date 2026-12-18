@@ -1,0 +1,549 @@
+.lead h3,
+.lead p,
+.lead details,
+.lead label,
+.ldNav details {
+  margin: 0;
+}
+.ldNav {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+  max-height: calc(100dvh - 245px);
+  flex-shrink: 0;
+}
+.ldNav .row:first-child svg {
+  color: var(--accent);
+}
+.ldTools summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: 14px;
+  border-radius: 9px;
+}
+.ldTools summary::-webkit-details-marker,
+.lead summary::-webkit-details-marker {
+  display: none;
+}
+.ldTools summary svg:last-child {
+  margin-left: auto;
+}
+.ldTools[open] summary svg:last-child,
+.lead details[open] summary svg {
+  transform: rotate(180deg);
+}
+.ldTools summary:hover {
+  background: var(--hover);
+}
+.ldNav .new {
+  margin: 6px 0;
+}
+.ldPage {
+  width: min(91%, 980px);
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.lead {
+  padding: clamp(12px, 2.2vh, 26px) 0 28px;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.lead p {
+  line-height: 1.58;
+  color: var(--quiet);
+}
+.ldLine,
+.ldActions,
+.ldButtons,
+.ldSteps,
+.ldLinks h3,
+.ldLinks > div,
+.ldLinks > div > div + div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ldLine,
+.ldActions,
+.ldLinks > div {
+  justify-content: space-between;
+}
+.ldButtons {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 14px;
+}
+.ldButtons button {
+  padding-inline: 0;
+}
+.ldTop {
+  margin-bottom: 17px;
+}
+.ldTop > div:first-child,
+.ldProfile > div {
+  min-width: 0;
+}
+.ldKicker {
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--quiet);
+  font-weight: 580;
+  line-height: 1.55;
+}
+.ldTop .ldKicker {
+  color: var(--em);
+}
+.lead h1 {
+  font-size: clamp(32px, 5.1cqw, 50px);
+  font-weight: 570;
+  letter-spacing: -0.055em;
+  line-height: 1.16;
+  margin: 6px 0;
+}
+.lead h2 {
+  font-size: clamp(24px, 3.45cqw, 34px);
+  font-weight: 540;
+  letter-spacing: -0.042em;
+  line-height: 1.18;
+  margin: 9px 0 10px;
+  text-wrap: balance;
+}
+.lead em {
+  font-style: normal;
+  color: var(--em);
+}
+.lead h3,
+.lead strong {
+  font-size: 15px;
+  letter-spacing: -0.018em;
+  line-height: 1.4;
+  font-weight: 580;
+}
+.lead .ldTop p {
+  font-size: 14px;
+}
+.ldSwitch {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--nav);
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+  gap: 2px;
+}
+.ldSwitch button {
+  border-radius: 7px;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 520;
+  padding: 7px 13px;
+}
+.ldSwitch button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--fg);
+}
+.ldSteps {
+  border-bottom: 1px solid var(--edge);
+  gap: 28px;
+}
+.ldSteps button {
+  position: relative;
+  border-radius: 0;
+  padding: 10px 0 13px;
+  font-weight: 530;
+  color: var(--quiet);
+}
+.ldSteps button span {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.ldSteps button:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s ease;
+}
+.ldSteps button[aria-current="step"],
+.ldSteps button:hover:not(:disabled) {
+  color: var(--fg);
+  background: transparent;
+}
+.ldSteps button[aria-current="step"]:after {
+  transform: scaleX(1);
+}
+.ldSteps button[aria-current="step"] span {
+  color: var(--em);
+}
+.ldBody {
+  padding-top: 21px;
+}
+.ldBody > p {
+  max-width: 76ch;
+}
+.ldBody,
+.ldCompare,
+.lead details[open] p {
+  animation: ldReveal 0.23s ease-out;
+}
+@keyframes ldReveal {
+  from {
+    opacity: 0.25;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ldPair {
+  margin: 17px 0 12px;
+}
+.ldCompare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+}
+.ldCompare > div {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+.ldCompare h3 {
+  padding: 13px 0 10px;
+  color: var(--quiet);
+  border-top: 1px solid var(--edge);
+  font-size: 13px;
+}
+.ldCompare ol {
+  display: contents;
+  list-style: none;
+}
+.ldCompare li {
+  display: flex;
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+.ldCompare li a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 10px 9px 2px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: background 0.15s;
+}
+.ldCompare li span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  flex: 0 0 30px;
+  font-weight: 500;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
+}
+.ldCompare li b {
+  font-weight: 480;
+  font-size: clamp(14px, 1.76cqw, 16px);
+}
+.ldCompare li svg {
+  margin-left: auto;
+  width: 15px;
+  color: var(--quiet);
+}
+.ldCompare li a:hover {
+  background: var(--hover);
+}
+.ldCompare .ldTarget a {
+  background: var(--tint);
+  color: var(--em);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.ldTarget a span,
+.ldTarget a svg {
+  color: inherit;
+}
+.ldCompare .ldTarget b {
+  font-weight: 620;
+}
+.lead summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  min-height: 42px;
+  font-size: 13px;
+  color: var(--quiet);
+  font-weight: 500;
+  list-style: none;
+}
+.lead summary:hover {
+  color: var(--fg);
+}
+.lead summary svg {
+  width: 15px;
+  transition: transform 0.17s ease;
+}
+.lead details p,
+.lead details small {
+  margin-bottom: 12px;
+}
+.lead details p {
+  font-size: 14px;
+}
+.ldNote {
+  margin: 14px 0 6px;
+  padding: 3px 0 3px 18px;
+  border-left: 2px solid var(--accent);
+  line-height: 1.6;
+  color: var(--quiet);
+}
+.ldNote strong {
+  color: var(--fg);
+}
+.ldNote p {
+  margin: 4px 0;
+}
+.ldQuestion > summary {
+  justify-content: space-between;
+  min-height: 48px;
+  font-size: 14px;
+  color: var(--fg);
+}
+.ldQuestion + .ldQuestion {
+  border-top: 1px solid var(--line);
+}
+.ldActions {
+  margin-top: 5px;
+  border-top: 1px solid var(--edge);
+  padding-top: 18px;
+}
+.lead button.ldPrimary {
+  background: var(--accent);
+  color: #16100e;
+  border-radius: 24px;
+  padding: 12px 19px;
+  font-weight: 610;
+  gap: 14px;
+}
+.ldActions .ldPrimary {
+  margin-left: auto;
+}
+.lead button.ldPrimary:hover:not(:disabled) {
+  background: #ff8656;
+  color: #151515;
+}
+.ldPrimary svg {
+  transition: transform 0.2s ease;
+}
+.ldPrimary:hover svg {
+  transform: translateX(3px);
+}
+.ldLinks,
+.ldRows {
+  margin: 24px 0 12px;
+  border-top: 1px solid var(--edge);
+}
+.ldLinks > div,
+.ldRows > div {
+  padding: 19px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ldLinks > div > div:first-child {
+  min-width: 0;
+}
+.ldLinks > div > div + div {
+  min-width: 160px;
+  gap: 10px;
+}
+.ldLinks h3 {
+  gap: 9px;
+}
+.ldLinks a,
+.lead .ldText {
+  font-size: 13px;
+  color: var(--quiet);
+  text-decoration: none;
+}
+.ldLinks a {
+  display: inline-block;
+  margin-top: 8px;
+}
+.ldLinks a:hover,
+.lead .ldText:hover:not(:disabled) {
+  color: var(--fg);
+  background: transparent;
+  text-decoration: underline;
+}
+.ldLinks a svg,
+.lead .ldText svg {
+  width: 15px;
+  vertical-align: middle;
+}
+.ldWarn {
+  color: var(--em);
+}
+.ldRows > div {
+  display: grid;
+  grid-template-columns: 145px 1fr;
+  gap: 22px;
+}
+.ldRows b,
+.ldLinks b {
+  font-weight: 560;
+}
+.ldProject {
+  border-top: 1px solid var(--edge);
+}
+.ldProfile {
+  margin-bottom: 26px;
+  align-items: flex-start;
+}
+.ldProfile h3 {
+  margin-top: 7px;
+  font-size: 18px;
+  font-weight: 510;
+  line-height: 1.42;
+}
+.ldProfile label {
+  min-width: 165px;
+  color: var(--quiet);
+  font-size: 12px;
+  max-width: 40%;
+}
+.ldProfile select {
+  color: var(--fg);
+  font-size: 14px;
+  margin-bottom: 0;
+}
+.ldCoverage {
+  margin: 28px 0 12px;
+}
+.ldProgress {
+  display: grid;
+  grid-template-columns: 1fr 1fr 130px;
+  gap: 8px 18px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.ldProgress b {
+  font-weight: 510;
+  text-align: right;
+  font-size: 13px;
+}
+.ldProgress small {
+  grid-column: 1/-1;
+}
+.ldProgress progress {
+  appearance: none;
+  accent-color: var(--accent);
+  width: 100%;
+  height: 6px;
+  border: none;
+  overflow: hidden;
+  background: var(--edge);
+  border-radius: 6px;
+}
+.ldProgress progress::-webkit-progress-bar {
+  background: var(--edge);
+}
+.ldProgress progress::-webkit-progress-value {
+  background: var(--accent);
+}
+@container (max-width:650px) {
+  .ldTop,
+  .ldPair,
+  .ldProfile {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .ldProfile label {
+    max-width: 100%;
+    width: 100%;
+  }
+  .ldTop {
+    margin-bottom: 14px;
+  }
+  .ldSteps {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .ldSteps button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .ldCompare {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .ldCompare li a {
+    min-height: 43px;
+  }
+  .ldSwitch {
+    max-width: 100%;
+  }
+  .ldSwitch button {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .ldPair {
+    margin: 18px 0 13px;
+    gap: 10px;
+  }
+  .ldBody {
+    padding-top: 21px;
+  }
+  .ldLinks > div {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .ldRows > div {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .ldProgress {
+    grid-template-columns: 1fr auto;
+  }
+  .ldProgress progress {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .ldCoverage .ldLine {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .ldActions {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .ldActions .ldAsk {
+    order: 3;
+    width: 100%;
+  }
+  .lead button.ldPrimary {
+    font-size: 13px;
+    padding: 11px 14px;
+  }
+  .lead {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lead * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -149,6 +149,7 @@ export type Run = {
   id: string;
   question: { text: string; case: string; view: string };
   result?: {
+    plugin?: string;
     autonomy?: import("./plugins/ai_visibility/Autonomous").Autonomy;
     evaluation?: EvaluationRecord;
     reminders?: Record<string, string>;

@@ -47,9 +47,23 @@ The [PR workflow](.github/workflows/pr-checks.yml) checks the candidate merge in
 
 After dependencies are installed, run `make check` and then `make smoke` locally. The smoke test serves the compiled frontend from FastAPI, records and reopens a reviewed answer in temporary SQLite, and checks that the offline agent can find it. It uses synthetic data and needs no provider credentials.
 
+### Walk through the ecommerce decision
+
+The [guided Grind case](http://127.0.0.1:8774/?lead=shortlist) opens on a fresh demo. It works without a research database from an earlier session.
+
+1. **Shortlist** — Compare the first three organic results for two versions of the same UK shopper question. Switch to **Evening coffee** to see why home composting alone cannot explain the result. Four recorded answers from 17 December 2026 cannot establish a visibility rate.
+2. **Buying link** — Follow the recommendation to its saved destination. Compare the shared page with the Decaf variant in HTML recorded the next day. What the shopper actually saw remains an open question. Product links open today’s external pages.
+3. **Decision** — Try a hypothetical feed URL. Check who should act, what to test and when to stop. **Download case brief** saves the observations, selected scenario and proposed checks locally. The actual merchant export is still missing.
+
+**Ask about this case** drafts a question for a chat limited to the recorded example. Send it to see the answer. The offline route covers shortlists, links, the test and the limits of the evidence. Follow-ups stay in the case. Choose **New project chat** to leave it.
+
+[My project](http://127.0.0.1:8774/?lead=project) shows the current shopper, reviewed coverage and next action. Switch to Vertuo to explore a wrong-machine control. The guided observations never fill planned slots. Other projects open directly on their own evidence. Expand **Analysis tools** for individual modules.
+
+To repeat the desktop and mobile walkthrough against a temporary database, run `node --test frontend/lead.test.mjs` after building the app, with Playwright Chromium installed.
+
 ### Try the Grind campaign
 
-Start with **Prioritise research questions** in a new chat or **Brief**. Choose a shopper and send the draft to turn the brief into [ranked research objectives](docs/research-objectives.md). Inspect the evidence behind each question, what would resolve it and which checks can proceed. The plan uses saved evidence only. Individual checks open as separate drafts.
+Start with **Prioritise research questions** in a [new chat](http://127.0.0.1:8774/?new=1) or **Brief**. Choose a shopper and send the draft to turn the brief into [ranked research objectives](docs/research-objectives.md). Inspect the evidence behind each question, what would resolve it and which checks can proceed. The plan uses saved evidence only. Individual checks open as separate drafts.
 
 Choose **Prepare combined run** on a current plan to [investigate multiple questions together](docs/multi-objective-research.md). The follow-up defaults to saved evidence. Up to four checks are shared across all ready questions. A public page allowance lets even the local planner contact eligible sites when you send.
 
