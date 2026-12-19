@@ -35,7 +35,7 @@ def public_url(value):
             if not ip_address(host).is_global:
                 return None
         except ValueError:
-            pass  # A hostname. The server never fetches these links.
+            pass  # Product reads separately validate the route and pin public DNS.
         return str(url)
     except ValueError:
         return None
@@ -96,6 +96,44 @@ async def search(key, prompt):
         ],
         "max_tokens": 1200,
     }
+    return parse_result(await completion(key, payload), parse)
+
+
+async def assess(key, instructions, facts, schema):
+    """A separate, tool-free call. Pass only the approved experiment and page facts."""
+    import json
+
+    payload = {
+        "model": ROUTER_ID,
+        "provider": {"only": ["openai"], "allow_fallbacks": False},
+        "messages": [
+            {"role": "system", "content": instructions},
+            {"role": "user", "content": json.dumps(facts, ensure_ascii=False)},
+        ],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "investigation", "strict": True, "schema": schema},
+        },
+        "max_tokens": 2200,
+    }
+
+    def structured(body):
+        result = body["choices"][0]
+        if result["finish_reason"] != "stop":
+            raise SearchFailure("The assessment was incomplete.")
+        return json.loads(result["message"]["content"])
+
+    return parse_result(await completion(key, payload), structured)
+
+
+def parse_result(body, parser):
+    try:
+        return parser(body)
+    except (TypeError, ValueError, KeyError, IndexError, AttributeError, RecursionError):
+        raise SearchFailure("The provider returned an unreadable result.") from None
+
+
+async def completion(key, payload):
     try:
         async with (
             asyncio.timeout(75),
@@ -117,9 +155,9 @@ async def search(key, prompt):
                         402: "Check your OpenRouter credits or key limit.",
                         403: "OpenRouter denied this request. Check your access.",
                         429: "OpenRouter rate limit reached. Try again later.",
-                    }.get(response.status_code, "OpenRouter could not complete this search.")
+                    }.get(response.status_code, "OpenRouter could not complete this request.")
                 )
-            return parse(response.json())
+            return response.json()
     except (
         TimeoutError,
         httpx.HTTPError,
@@ -130,5 +168,5 @@ async def search(key, prompt):
         AttributeError,
     ):
         raise SearchFailure(
-            "No usable search result was received. Check provider activity before retrying."
+            "No usable response was received. Check provider activity before retrying."
         ) from None

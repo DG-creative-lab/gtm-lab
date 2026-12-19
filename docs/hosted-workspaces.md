@@ -26,6 +26,8 @@ Connecting alone sends no shopper prompt. A live turn can make up to five paid m
 
 An in-progress request reserves that shopper question. A failed request or an interrupted reservation older than three minutes requires an explicit retry. Check provider activity first because a previous attempt may already have used credits. Hosted reviewers can also record redacted consumer answers themselves and run local wording checks. The disposable password pilot stays offline.
 
+After accepting a web result, a reviewer can separately approve [an offer investigation](evidence-investigation.md). This sends the approved question, public brand, item, market, answer and public listing excerpts through OpenRouter. The maximum is two paid model requests, one Exa search and eight direct public listing reads. Direct merchant reads originate from the app server. Merchant pages may differ by location or block access. The offline analyst can discuss the saved investigation after disconnection.
+
 If a paid turn ends before its result is saved, a new paid turn in that chat requires confirmation. Check the previous result and provider usage before sending again, or switch to Offline.
 
 **Connection lifetime.** OpenRouter uses S256 PKCE. The popup returns a short-lived code to the initiating tab. Only that tab can present the pending ticket and matching state through the signed-in page. The server exchanges the code and keeps the resulting key in process memory. The tab receives an opaque handle bound to that login. A pending ticket expires after ten minutes and a connected handle after one hour at most. Keep one app process. A server restart drops OpenRouter connections and leaves saved workspaces intact.

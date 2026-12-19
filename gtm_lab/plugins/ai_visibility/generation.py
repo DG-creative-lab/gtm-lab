@@ -259,6 +259,19 @@ def summary(study, case, entries, prompt=None):
         lines.append(
             "I have no reviewed findings yet. In the project brief, choose Observed answer to measure a platform, Web search for a separate paid experiment, or Copy simulation to test wording locally."
         )
+    from .investigation import narrative, review
+
+    investigations = [
+        review(r)["investigation"]
+        for r in accepted
+        if r.get("investigation", {}).get("status") == "complete"
+    ]
+    for report in investigations[:2]:
+        lines.append(narrative(report))
+    if accepted and not investigations:
+        lines.append(
+            "Open campaign evidence to investigate the cited offers and design a test. This requires separate approval."
+        )
     remaining = [
         task
         for key, task in study.plan.items()
@@ -285,5 +298,16 @@ def summary(study, case, entries, prompt=None):
                 "claim": "OpenRouter search citation · unverified offer",
             }
             for i, url in enumerate(dict.fromkeys(u for r in web for u in r["citations"]))
+        ]
+        + [
+            {
+                "id": report["id"] + page["id"],
+                "url": page["url"],
+                "label": page["id"] + " · " + page["title"],
+                "claim": "Direct read · " + page["time"],
+            }
+            for report in investigations[:2]
+            for page in report["pages"]
+            if page["status"] == "read"
         ],
     }

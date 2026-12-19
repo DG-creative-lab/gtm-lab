@@ -33,6 +33,7 @@ from gtm_lab.plugins.ai_visibility import (
     feedback,
     generation,
     intent,
+    investigation,
     lead,
     merchant,
     objectives,
@@ -887,7 +888,10 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
     @app.post("/api/projects/{project}/evidence")
     async def evidence(
         project: str,
-        action: generation.Search | generation.Simulation | generation.Decision,
+        action: generation.Search
+        | generation.Simulation
+        | generation.Decision
+        | investigation.Investigate,
         request: Request,
     ):
         view = await run_in_threadpool(scope, project)
@@ -924,6 +928,16 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
                 if len(handles) != 1 or request.headers.getlist("authorization"):
                     raise HTTPException(403, "Connect OpenRouter for web search.")
                 credential = router.key(session(request), handles[0])
+                if isinstance(action, investigation.Investigate):
+                    pending = investigation.reserve(study, action, prior)
+                    reserved = {**prior, "investigation": pending}
+                    await run_in_threadpool(view.save_experiment, key, reserved, prior)
+                    report = await investigation.investigate(
+                        credential, study.data.brief, prior, pending
+                    )
+                    result = {**prior, "investigation": report}
+                    await run_in_threadpool(view.save_experiment, key, result, reserved)
+                    return result
                 reserved = {**generation.pending(study, action, task, prior), "key": key}
                 await run_in_threadpool(view.save_experiment, key, reserved, prior)
                 prior = reserved
