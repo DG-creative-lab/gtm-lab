@@ -36,6 +36,7 @@ import { Investigation, Mark, Prose, TurnChecks } from "./Investigation";
 import type { Feedback } from "./workspace";
 import { Workspace, Run, Route, post, ModelCall } from "./workspace";
 import { suggestions, shopperFor } from "./plugins/ai_visibility/study";
+import { CampaignEvidence } from "./plugins/ai_visibility/CampaignEvidence";
 import { Queue } from "./plugins/ai_visibility/ReviewQueue";
 import {
   Findings,
@@ -207,6 +208,7 @@ function Answer({
   tools,
   run,
   show,
+  openEvidence,
   showRecord,
   campaign,
   decision,
@@ -227,6 +229,7 @@ function Answer({
   run: Run;
   save: (verdict: Feedback["verdict"], lesson: string | null) => Promise<void>;
   show: (id: string) => void;
+  openEvidence?: () => void;
   showRecord: (slot: string) => void;
   campaign: Campaign;
   decision?: () => void;
@@ -475,6 +478,9 @@ function Answer({
                 <strong>{label}</strong> · {q}
               </p>
             ))}
+          {a.campaign_evidence && openEvidence && (
+            <button onClick={openEvidence}>Open campaign evidence →</button>
+          )}
           {a.response_task && (
             <button onClick={() => show(a.response_task!)}>
               Open generated questions →
@@ -1500,7 +1506,35 @@ function App() {
     );
   const models = { ...routeLabels, personal: data.model.name };
   const active = project.active;
-  const hasResponseView = !!recordSlot || Object.keys(data.tasks).length > 0;
+  const guidedEvidence =
+    (!data.pilot || data.hosted) && !data.campaign.replication;
+  const guidedSlot =
+    guidedEvidence &&
+    ["ChatGPT Search", "Google AI Mode", "Meta Muse"].includes(
+      data.plan[slot]?.surface,
+    ) &&
+    (!data.merchant || data.hosted);
+  const hasResponseView =
+    !!recordSlot ||
+    (!guidedSlot && !!data.merchant && Object.keys(data.tasks).length > 0);
+  const evidencePanel = (initial?: string) => (
+    <CampaignEvidence
+      key={pid + ":" + initial}
+      data={data!}
+      initial={initial}
+      handle={
+        connection && "handle" in connection ? connection.handle : undefined
+      }
+      connect={() => open("Model")}
+      refresh={refreshCurrentWorkspace}
+      discuss={(shopper) => {
+        fresh(
+          "Inspect responses for this shopper. Explain where each finding comes from. Separate observed answers, web experiments and copy simulations. What should I check next?",
+        );
+        setBuyer(shopper);
+      }}
+    />
+  );
   const start = page === "Chat" && !history.length && !busy;
   const tools: Record<string, string> = {
     case_shortlists: "Recorded shortlists",
@@ -2270,6 +2304,11 @@ function App() {
             <div className="measure feed">
               {history.map((r) => (
                 <Answer
+                  openEvidence={
+                    active && guidedEvidence
+                      ? () => go("Project brief")
+                      : undefined
+                  }
                   experiments={
                     active && data.replication?.frozen && !busy
                       ? {
@@ -2928,7 +2967,9 @@ function App() {
                   <button onClick={() => go("Evidence")}>
                     <ArrowLeft /> Evidence
                   </button>
-                  {active ? (
+                  {active && guidedSlot ? (
+                    evidencePanel(slot)
+                  ) : active && data.plan[slot] && !data.pilot ? (
                     <Queue
                       key={pid}
                       data={data}
@@ -2937,13 +2978,18 @@ function App() {
                       refresh={refreshCurrentWorkspace}
                     />
                   ) : (
-                    <p>Activate AI Visibility to review answers.</p>
+                    <p>
+                      {active
+                        ? "Open the project brief to check the planned questions and available sources."
+                        : "Activate AI Visibility to review answers."}
+                    </p>
                   )}
                 </>
               )}
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
+                  {active && guidedEvidence && evidencePanel()}
                   {active && (
                     <button
                       className="primary"

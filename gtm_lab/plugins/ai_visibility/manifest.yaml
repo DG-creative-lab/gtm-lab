@@ -8,7 +8,7 @@ skills:
     description: Follow the current brief through evidence checks to a decision, stop at gaps and hand the next action to its owner.
   - id: shopper_queries
     label: Shopper query design
-    description: Derive realistic unbranded UK buying tasks and matched controls from the approved intent.
+    description: Derive unbranded shopper questions from product, market and buying criteria.
   - id: recommendation_intelligence
     label: Cross-platform recommendations
     description: Compare identical questions across consumer assistants. Distinguish brand rank, explicit choice, verified offer, conflicting cards and controls.
@@ -124,7 +124,7 @@ tools:
     skill: campaign_orchestration
   - id: generate_queries
     label: Generate shopper queries
-    description: Produce comparable discovery questions for UK decaf pod shoppers without naming the brand or a retailer.
+    description: Show the approved unbranded question and any eligible controlled variants for this campaign.
     skill: shopper_queries
   - id: analyse_shopper_occasions
     label: Analyse shopper occasions
@@ -168,7 +168,7 @@ tools:
     skill: recommendation_intelligence
   - id: inspect_responses
     label: Inspect responses
-    description: Find new product links and compare captured and current catalogue matches in reviewed responses. Preserve organic rank and role.
+    description: Explain campaign evidence and its sources, including reviewed OpenRouter web experiments, copy simulations and separately observed answers. Inspect reviewed catalogue matches when available.
     skill: response_attribution
   - id: resolve_products
     label: Compare product identities

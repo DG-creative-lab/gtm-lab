@@ -39,6 +39,13 @@ class Visibility:
                 + study.board.stamp
                 + revision(study.merchant)
                 + decisions.digest(study.decisions)
+                + "".join(
+                    sorted(
+                        row["id"]
+                        for row in study.experiments
+                        if row["status"] in {"accepted", "complete"}
+                    )
+                )
                 + self.instructions
                 + MANIFEST.model_dump_json()
             ).encode()
@@ -86,6 +93,7 @@ class Visibility:
                 self.study, entries, comparison["observations"] if comparison else []
             ),
             "tasks": tasks(self.study),
+            "experiments": self.study.experiments,
             "discovery": board,
             "protocols": protocol_overview(self.study.merchant),
             "merchant": readiness(self.study),

@@ -176,6 +176,51 @@ try {
     await page.reload();
     await model.waitFor();
     assert.equal(await model.innerText(), "Offline");
+    await page.goto(base + "/?new=1");
+    await page.locator("header .breadcrumb").click();
+    await page
+      .getByRole("dialog", { name: "Projects" })
+      .getByRole("button", { name: "New project", exact: true })
+      .click();
+    await page
+      .getByLabel("Campaign brief or question")
+      .fill(
+        "Brand: Field\nProduct: Field binoculars\nMarket: Ireland\nAudience: Birders\nBehaviour: low weight\nGoal: Test discovery\nPlatforms: ChatGPT Search, Meta Muse, Google AI Mode",
+      );
+    await click("Review scope");
+    await click("Suggest a shopper question");
+    const question = await page
+      .getByLabel(/First shopper question/)
+      .inputValue();
+    assert(question.includes("binoculars") && !question.includes("Field"));
+    await click("Preview plan");
+    await click("Approve & create project");
+    await click("Set up OpenRouter");
+    await select("OpenRouter");
+    await click("Connect OpenRouter");
+    await click("Run one paid search");
+    await page.getByText("Field binoculars are an option.").waitFor();
+    await click("Accept for analysis");
+    await page
+      .getByText(/0 platform answers · 1 accepted web result/)
+      .waitFor();
+    await page.reload();
+    await click("Observed answer");
+    assert.equal(
+      await page.getByLabel("Planned observation").locator("option").count(),
+      3,
+    );
+    await click("Discuss findings");
+    assert.equal(await model.innerText(), "Offline");
+    await click("Send message");
+    await page
+      .locator("p.response")
+      .filter({ hasText: /Field appeared by name in 1 of 1/ })
+      .waitFor();
+    await click("Open campaign evidence →");
+    await page
+      .getByText(/0 platform answers · 1 accepted web result/)
+      .waitFor();
     await page.goto(base + "/?lead=shortlist");
     await page.locator(".lead h1").waitFor();
   }

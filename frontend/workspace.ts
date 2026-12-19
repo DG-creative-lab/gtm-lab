@@ -110,6 +110,7 @@ export type Report = {
   merchant?: import("./plugins/ai_visibility/Merchant").MerchantData;
   competition?: CompetitionData;
   matches?: string[];
+  campaign_evidence?: boolean;
   response_task?: string;
   queries?: Record<string, string>;
   strategy?: Strategy;
@@ -246,6 +247,7 @@ export type Workspace = {
   tools: { id: string; label: string; description: string; skill: string }[];
   plan: Record<string, Slot>;
   revision: string;
+  experiments?: import("./plugins/ai_visibility/CampaignEvidence").Trial[];
   entries: Entry[];
   history: Run[];
   knowledge: {

@@ -106,7 +106,8 @@ def visitor_gate(origin, parsed, lifespan, expire=None, *, hosted=False):
                 hosted
                 and request.method == "POST"
                 and re.fullmatch(
-                    r"/api/projects/[^/]+/chats/[^/]+/[0-9a-fA-F-]{36}", request.url.path
+                    r"/api/projects/[^/]+/(?:chats/[^/]+/[0-9a-fA-F-]{36}|evidence)",
+                    request.url.path,
                 )
             )
         ):

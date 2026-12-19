@@ -22,7 +22,9 @@ const methods: Record<string, string> = {
   "ChatGPT Dots":
     "Private study only. Obtain permission and disclose the research before sending a fictional task.",
 };
-export function methodFor(name: string) {
+export function methodFor(name: string, reports = false) {
+  if (!reports && name.startsWith("Google"))
+    return name === "Google AI Mode" ? "Manual capture" : "Separate study";
   if (name === "Google AI Mode") return "Manual or SerpApi";
   if (name === "Google AI Overviews") return "Panel or SerpApi";
   if (name === "ChatGPT Dots") return "Consent required";
@@ -73,6 +75,7 @@ export function Platforms({
   retryWorkspace?: () => void;
 }) {
   const tasks = Object.entries(data.tasks);
+  const reports = !!data.merchant && !data.pilot;
   const active = new Set([
     ...tasks.map(([, t]) => t.surface),
     ...Object.values(data.plan).map((t) => t.surface),
@@ -195,7 +198,8 @@ export function Platforms({
           <b>01 · Choose</b>Pick platforms in Review scope.
         </li>
         <li>
-          <b>02 · Collect</b>Run a question yourself or use a Google report.
+          <b>02 · Collect</b>Ask the approved question in each selected
+          platform.
         </li>
         <li>
           <b>03 · Review</b>Check the answer and links before counting it.
@@ -203,8 +207,10 @@ export function Platforms({
       </ol>
       <p className="smallSource">
         The chat model explains evidence. Selecting it never runs a shopper
-        search. Provider samples and exploratory answers stay separate from
-        planned reviews.
+        search.{" "}
+        {(data.pilot && !data.hosted) || data.campaign.replication
+          ? "Provider samples and exploratory answers stay separate from planned reviews."
+          : "Open Project brief to run a separate OpenRouter experiment or compare two versions of product copy."}
       </p>
       {platforms.map((name) => {
         const group = tasks.filter(([, t]) => t.surface === name);
@@ -238,13 +244,18 @@ export function Platforms({
             <div>
               <div className="ldKicker">
                 {configured ? "In this project" : "Available for a new project"}{" "}
-                · {methodFor(name)}
+                · {methodFor(name, reports)}
               </div>
               <h3>{name}</h3>
               <p>
-                {methods[name] || "Review the questions in your approved plan."}
+                {google && !reports
+                  ? name === "Google AI Mode"
+                    ? "Record the first answer in AI Mode manually."
+                    : "Keep search panels in a separate study."
+                  : methods[name] ||
+                    "Review the questions in your approved plan."}
               </p>
-              {google && (
+              {google && reports && (
                 <small>
                   Import UK English JSON or choose a live search with your key ·{" "}
                   {name === "Google AI Mode" ? "1 request" : "up to 2 requests"}
@@ -278,8 +289,8 @@ export function Platforms({
               )}
               {configured && !group.length && (
                 <small>
-                  Open the project brief to review the scope. Automated question
-                  templates are available for UK Grind decaf pods.
+                  This platform has no approved question. Check the project
+                  brief before collecting answers.
                 </small>
               )}
             </div>

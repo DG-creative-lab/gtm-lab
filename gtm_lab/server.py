@@ -16,6 +16,7 @@ from pydantic import Field, StrictBool
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from gtm_lab.adapters import web_experiment
 from gtm_lab.adapters.google_answers import sample
 from gtm_lab.adapters.models import MODEL_ID, MODEL_LABEL, ROUTER_ID, live
 from gtm_lab.adapters.openrouter import CALLBACK, Connections, callback
@@ -30,6 +31,7 @@ from gtm_lab.plugins.ai_visibility import (
     collection,
     decisions,
     feedback,
+    generation,
     intent,
     lead,
     merchant,
@@ -122,7 +124,7 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
             if request.scope["endpoint"] not in {workspace, lead_review, example}:
                 raise HTTPException(404)
             return
-        if hosted and request.scope["endpoint"] == connection:
+        if hosted and request.scope["endpoint"] in {connection, evidence, record}:
             return
         if request.scope["endpoint"] not in {
             chat_new,
@@ -835,6 +837,8 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
         study = plugin.study
         if not spec["active"]:
             raise Conflict("Activate AI Visibility first.")
+        if not collection.supported(study.data.brief):
+            raise Conflict("Use the planned answer review for this campaign.")
         contract = {
             "analyse": collection.Preview,
             "review": collection.Submission,
@@ -869,11 +873,73 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
             message = exc.errors()[0]["msg"] if hasattr(exc, "errors") else str(exc)
             raise HTTPException(422, message) from exc
 
+    @app.post("/api/projects/{project}/evidence")
+    async def evidence(
+        project: str,
+        action: generation.Search | generation.Simulation | generation.Decision,
+        request: Request,
+    ):
+        view = await run_in_threadpool(scope, project)
+        spec, plugin = await run_in_threadpool(setup, view)
+        study = plugin.study
+        if not spec["active"]:
+            raise Conflict("Activate AI Visibility first.")
+        try:
+            task = generation.question(study, action)
+            key = generation.identity(task, action)
+            prior = next((r for r in study.experiments if r["key"] == key), None)
+            if isinstance(action, generation.Simulation):
+                if prior:
+                    return prior
+                result = {**generation.simulate(study, action, task), "key": key}
+            elif isinstance(action, generation.Decision):
+                if not prior or prior["status"] != "review" or action.run != prior["id"]:
+                    raise Conflict("Refresh the experiment before reviewing.")
+                result = {
+                    **prior,
+                    "status": "accepted" if action.action == "accept" else "rejected",
+                }
+            else:
+                handles = request.headers.getlist("x-gtm-connection")
+                if len(handles) != 1 or request.headers.getlist("authorization"):
+                    raise HTTPException(403, "Connect OpenRouter for web search.")
+                credential = router.key(session(request), handles[0])
+                reserved = {**generation.pending(study, action, task, prior), "key": key}
+                await run_in_threadpool(view.save_experiment, key, reserved, prior)
+                prior = reserved
+                try:
+                    response = await web_experiment.search(credential, action.prompt)
+                    if generation.sensitive(response["text"]) or any(
+                        generation.sensitive(u) for u in response["sources"]
+                    ):
+                        raise web_experiment.SearchFailure(
+                            "Sensitive result withheld. Review the question."
+                        )
+                    result = {
+                        **reserved,
+                        **response,
+                        "status": "review",
+                        "mention": generation.mentions(
+                            study.data.brief["brand"], generation.answer_text(response["text"])
+                        ),
+                    }
+                except web_experiment.SearchFailure as exc:
+                    result = {**reserved, "status": "failed", "message": str(exc)}
+            await run_in_threadpool(view.save_experiment, key, result, prior)
+            return result
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     @app.post("/api/review")
     def record(capture: Capture, project: str = store.default_project):
         view = scope(project)
         spec, plugin = setup(view)
         study = plugin.study
+        if hosted and (
+            study.plan.get(capture.slot, {}).get("surface") not in generation.QUEUE
+            or generation.sensitive(capture.model_dump_json())
+        ):
+            raise HTTPException(422, "Use a redacted consumer answer for an approved platform.")
         if study.data.replication:
             raise Conflict("Use the planned review with recorded session conditions.")
         if not study.plan or not spec["active"]:

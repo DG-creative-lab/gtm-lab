@@ -45,6 +45,11 @@ def finish(self, operation, result):
             raise OSError("Simulated result save failure")
     return save(self, operation, result)
 
+async def web_search(key,prompt):
+    assert key == "sk-or-v1-" + "b" * 64 and "Field" not in prompt
+    return {"text":"Field binoculars are an option.", "model":"test","engine":"Exa","sources":["https://example.com/optics"]}
+
+server.web_experiment.search = web_search
 openrouter.exchange = exchange
 server.live = live
 PostgresStore.finish = finish

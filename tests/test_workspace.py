@@ -4045,7 +4045,8 @@ def test_non_grind_objectives_preserve_claims_and_open_planned_baseline(client):
     items = {item["key"]: item for item in response["report"]["agenda"]}
     assert "claims" in items
     assert items["baseline"]["slot"] == "T1" and items["baseline"]["route"] == "capture"
-    assert not workspace["tasks"] and "T1" in workspace["plan"]
+    assert workspace["tasks"]["T1"]["prompt"] == workspace["plan"]["T1"]["prompt"]
+    assert set(workspace["tasks"]) == set(workspace["plan"])
     assert "Fernwick" not in json.dumps(client.get("/api/workspace").json()["objectives"])
 
 
@@ -4077,7 +4078,9 @@ def test_non_grind_objective_opens_own_planned_capture(client, case):
     item = next(item for item in result["report"]["agenda"] if item["key"] == case)
     assert item["route"] == "capture"
     assert item["slot"] == ("W1" if case == "safety" else "T1")
-    assert item["slot"] in workspace["plan"] and workspace["tasks"] == {}
+    task = workspace["tasks"][item["slot"]]
+    assert task["track"] == "Planned"
+    assert task["case"] == workspace["plan"][item["slot"]]["case"]
     if case == "baseline":
         row = rows[0]
         capture = {
@@ -5217,3 +5220,140 @@ def test_experiment_guard_distinguishes_seed_from_first_saved_catalogue(tmp_path
     assert store.merchant_snapshot("study") == {"n": 1}
     store.save_merchant("study", "a", "c", {"n": 3}, catalogue_guard=("study", "revised"))
     assert store.merchant_snapshot("study") == {"n": 3}
+
+
+def test_fresh_evidence_with_review_and_real_baseline(client, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    from gtm_lab.adapters import web_experiment as web
+
+    prompt = "Which compact binoculars can I buy for birding in Ireland?"
+    intake = {
+        "text": f"Brand: Field\nProduct: Binoculars\nMarket: IE\nAudience: Birders\nBehaviour: Travel light\nGoal: Check discovery\nPlatforms: Meta Muse, ChatGPT Search, Google AI Mode\nQuestion: {prompt}"
+    }
+    spec = {
+        "name": "Field study",
+        "intake": intake,
+        "scope": client.post("/api/planning/clarify", json=intake).json()["values"],
+    }
+    revision = client.post("/api/planning/preview", json=spec).json()["revision"]
+    pid = client.post(
+        "/api/planning/approve", json={**spec, "revision": revision, "approved": True}
+    ).json()["id"]
+
+    def workspace():
+        return client.get("/api/workspace?project=" + pid).json()
+
+    def report():
+        result = events(
+            send(
+                client,
+                new(client, pid),
+                "Inspect responses for this shopper. Explain where each finding comes from. Separate observed answers, web experiments and copy simulations. What should I check next?",
+                pid,
+            )
+        )[-1]["result"]
+        return result["report"]
+
+    study = workspace()
+    assert len(study["tasks"]) == len(study["plan"]) == 3
+    assert "Grind" not in json.dumps(study["tasks"])
+    slot, other, _ = study["plan"]
+    path = f"/api/projects/{pid}/evidence"
+    base = {"slot": slot, "revision": study["revision"], "prompt": prompt}
+    calls = []
+
+    async def exchange(code, verifier):
+        return "sk-or-v1-" + "a" * 64
+
+    async def search(key, question):
+        assert key == "sk-or-v1-" + "a" * 64 and question == prompt
+        calls.append(question)
+        if len(calls) == 1:
+            raise web.SearchFailure("No web citations")
+        return {
+            "text": "Try Field pocket optics.",
+            "sources": ["https://example.com/optics"],
+            "model": "demo",
+            "engine": "Exa",
+        }
+
+    monkeypatch.setattr("gtm_lab.adapters.openrouter.exchange", exchange)
+    monkeypatch.setattr(web, "search", search)
+    start = client.post("/api/openrouter/start", json={}).json()
+    state = parse_qs(urlsplit(start["url"]).query)["state"][0]
+    handle = client.post(
+        "/api/openrouter/complete",
+        json={"ticket": start["ticket"], "state": state, "code": "one-time"},
+    ).json()["handle"]
+    headers = {"X-GTM-Connection": handle}
+    search_body = {**base, "action": "search", "approved": True}
+    assert client.post(path, json=search_body).status_code == 403
+    for invalid in [
+        {"approved": False},
+        {"approved": 1},
+        {"prompt": prompt + "!"},
+        {"revision": "0" * 64},
+        {"slot": "wrong"},
+    ]:
+        assert client.post(path, json=search_body | invalid, headers=headers).status_code == 422
+    assert not calls
+    failed = client.post(path, json=search_body, headers=headers).json()
+    assert failed["status"] == "failed"
+    assert client.post(path, json=search_body, headers=headers).status_code == 422
+    trial = client.post(path, json=search_body | {"retry_of": failed["id"]}, headers=headers).json()
+    assert trial["status"] == "review" and trial["mention"]
+    assert client.post(path, json=search_body | {"slot": other}, headers=headers).status_code == 422
+    assert len(calls) == 2 and report()["experiments"] == []
+    decision = {**base, "action": "accept", "run": trial["id"]}
+    assert client.post(path, json=decision).json()["status"] == "accepted"
+    assert client.post(path, json=decision).status_code == 409
+    accepted = report()
+    assert (
+        "1 of 1" in accepted["answer"]
+        and accepted["experiments"][0]["citations"] == trial["sources"]
+    )
+    sim = {
+        **base,
+        "action": "simulate",
+        "current": "Optics",
+        "proposed": "Compact optics",
+        "requirement": "compact",
+    }
+    row = client.post(path, json=sim).json()
+    assert not row["before"] and row["after"] and row == client.post(path, json=sim).json()
+    assert workspace()["coverage"]["reviewed"] == 0 and not workspace()["entries"]
+    assert len(report()["experiments"]) == 2
+    data = {
+        "slot": slot,
+        "prompt": prompt,
+        "text": "Brand missing.",
+        "observed_at": "2025-10-01T12:00:00Z",
+        "setup": "IE, clean session",
+        "review": {"label": "absent", "note": "No Field in top three."},
+    }
+    assert client.post("/api/review?project=" + pid, json=data).status_code == 200
+    assert workspace()["coverage"]["reviewed"] == 1
+    assert "No Field in top three." in report()["answer"]
+    assert client.get("/api/workspace").json()["experiments"] == []
+
+
+def test_experiment_requires_completed_web_citations():
+    from gtm_lab.adapters.web_experiment import SearchFailure, parse
+
+    message = {"content": "See https://invented.example", "annotations": []}
+    result = {"choices": [{"message": message, "finish_reason": "stop"}]}
+    with pytest.raises(SearchFailure):
+        parse(result)
+    for url in [
+        "http://127.0.0.1/",
+        "javascript:alert(1)",
+        "https://a:b@example.org",
+        "https://example.org/test",
+        "https://example.org/test",
+    ]:
+        message["annotations"].append({"type": "url_citation", "url_citation": {"url": url}})
+    assert parse(result)["sources"] == ["https://example.org/test"]
+    result["usage"] = {"server_tool_use": {"web_search_requests": 0}}
+    with pytest.raises(SearchFailure):
+        parse(result)
