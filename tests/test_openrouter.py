@@ -10,7 +10,7 @@ import httpx2 as httpx
 import pytest
 from fastapi import HTTPException
 
-from gtm_lab.adapters import openrouter
+from gtm_lab.adapters import openrouter, web_experiment
 
 
 def test_exchange_and_expiry(monkeypatch):
@@ -82,3 +82,30 @@ def test_logout_during_exchange(monkeypatch):
         assert not connections.entries
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    ("status", "metadata", "guidance"),
+    [
+        (403, {"limit_source": "openrouter_key_limit"}, "remaining spending limit"),
+        (402, {"limit_source": "openrouter_key_limit"}, "remaining spending limit"),
+        (403, {}, "Check your access"),
+    ],
+)
+def test_web_search_uses_structured_budget_errors(monkeypatch, status, metadata, guidance):
+    client = httpx.AsyncClient
+
+    def respond(request):
+        assert str(request.url) == "https://openrouter.ai/api/v1/chat/completions"
+        return httpx.Response(
+            status,
+            json={"error": {"code": status, "message": "private-marker", "metadata": metadata}},
+        )
+
+    def make_client(**kwargs):
+        return client(**kwargs, transport=httpx.MockTransport(respond))
+
+    monkeypatch.setattr(httpx, "AsyncClient", make_client)
+    with pytest.raises(web_experiment.SearchFailure, match=guidance) as failure:
+        asyncio.run(web_experiment.search("simulated-key", "What fits this shopper?"))
+    assert "private-marker" not in str(failure.value)

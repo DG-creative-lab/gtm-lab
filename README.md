@@ -12,6 +12,18 @@ The platform brings together agents, domain-specific skills, research tools, con
 
 [Private demo and release plan](docs/mvp-demo.md) · [Delivery checkpoint](docs/implementation-plan.md#delivery-checkpoint--18-december-2026) · [Run the demo](#run-the-demo) · [Add a campaign](docs/onboarding.md) · [Architecture](docs/architecture.md) · [Evaluation and memory](docs/observability.md) · [Original research](docs/research.pdf)
 
+## Collect evidence for a new product
+
+Start a new project and enter the brand, product, market, audience, buying behaviour and goal. Add or draft an unbranded shopper question, select ChatGPT Search, Meta Muse or Google AI Mode and approve the plan. In the local demo or invite-only hosted workspace, open **Project brief → Campaign evidence**.
+
+| Source | How to use it | What the result means |
+| --- | --- | --- |
+| Web search | Connect OpenRouter through the popup. Confirm one paid request, inspect the text and citations, then accept or exclude it. | A model’s answer using web search. The same question for the same shopper shares one experiment across platforms. A brand name match alone cannot establish endorsement. |
+| Observed answer | Use the exact question on the chosen platform. Paste the redacted first answer, record session details and review the finding. | Only this step adds an observation to the planned consumer baseline. |
+| Copy simulation | Compare two drafts against one required phrase locally. | A literal wording check. It cannot estimate ranking or sales. |
+
+Choose **Discuss findings** and send the drafted question. Offline analysis uses saved findings at no cost. A connected live analyst uses separate paid requests. Ask “Where does this data come from?” to return to the evidence. The recorded Grind study and its specialist catalogue rules remain separate.
+
 ## Plan a visibility campaign
 
 Follow the [Grind workflow](docs/visibility-campaign.md) from a campaign brief to a matched retest. Open the [interactive walkthrough](docs/visibility-walkthrough.html) locally in a browser to explore how the available evidence changes the decision. The [collection guide](docs/visibility-platforms.md) covers ChatGPT Search, Meta Muse, a personal dot and Google AI Overviews.
@@ -49,7 +61,7 @@ After dependencies are installed, run `make check` and then `make smoke` locally
 
 ### Returning reviewers
 
-Use [hosted workspaces](docs/hosted-workspaces.md) for an invited review across visits. A personal access code restores that reviewer's projects, evidence and chat history after sign-out or a server restart. The hosted service uses PostgreSQL and starts offline. Reviewers can choose **Connect AI** and approve OpenRouter in a popup or supply their own OpenAI API key for live analysis of saved evidence. Live collection remains disabled. The [Render configuration](render.yaml) expects a separate Neon database. Local development needs no hosted credentials.
+Use [hosted workspaces](docs/hosted-workspaces.md) for an invited review across visits. A personal access code restores that reviewer's projects, evidence and chat history after sign-out or a server restart. The hosted service uses PostgreSQL and starts offline. Reviewers can choose **Connect AI** and approve OpenRouter in a popup or supply their own OpenAI API key for live analysis of saved evidence. A separate, confirmed OpenRouter search can generate a web experiment for an approved question. Consumer platform answers still need manual collection. The [Render configuration](render.yaml) expects a separate Neon database. Local development needs no hosted credentials.
 
 ### Private visitor demo
 
@@ -76,7 +88,7 @@ To repeat the desktop and mobile walkthrough against a temporary database, run `
 Open [AI platforms](http://127.0.0.1:8774/?platforms=1) from the scan, project brief or sidebar. The guide shows four historical ChatGPT Search answers. The bundled project plans 12 ChatGPT Search and 12 Google AI Mode answers. The counts for other observations appear separately.
 
 1. **Choose platforms** — To change the mix, choose **Plan with Meta Muse** or **Choose platforms for a new project**, then **Review scope**. Select one or more platforms, check the first shopper question and approve the plan. The original campaign stays intact.
-2. **Collect** — Approval prepares questions locally. Open **Planned questions** or **Exploratory questions** for the chosen platform. For manual collection, run the exact question in an authorised session and paste the redacted first response and links. Google tasks also accept a matching UK English SerpApi export or an explicit live request using your own key.
+2. **Collect** — Approval prepares questions locally. Open **Planned questions** or **Exploratory questions** for the chosen platform. For manual collection, run the exact question in an authorised session and paste the redacted first response and links. In the local UK decaf study, Google tasks also accept a matching UK English SerpApi export or an explicit live request using your own key.
 3. **Review** — Check the matches and save a finding. Only reviewed planned consumer answers advance baseline coverage. **Ask about [platform]** summarises the selected source across the project’s shoppers. The chat model setting controls analysis. Changing it never collects shopper responses.
 
 The header follows the displayed case, project or collection task. **Resume a chat** reopens an earlier conversation with its own evidence scope. Refresh restores the queue selection, case step and hypothetical feed choice. Keep unsaved edits separately. See [collection methods and limits](docs/response-collection.md).

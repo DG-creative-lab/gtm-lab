@@ -254,7 +254,16 @@ separate from the reviewed baseline. Never infer rankings or sales from a missin
         ]
         personal = sum(r["surface"] == collection.DOTS for r in current_trials)
         trials = len(current_trials) - personal
-        report = Tools(self.study, question, rows).inspect_responses()
+        from .feedback import reconcile
+
+        report = collection.response_report(
+            self.study, rows, reconcile(self.study, rows, self.study.board)
+        )
+        if not self.study.merchant:
+            report["matches"] = [
+                f"{r['review']['label']} · {r['review']['note']}"
+                for r in self.study.indexed(rows).values()
+            ]
         report["title"] = f"{self.surface} · Project evidence"
         status = (
             f"{done} of {planned} planned answers reviewed across all shoppers."

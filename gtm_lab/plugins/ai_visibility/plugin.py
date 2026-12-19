@@ -39,6 +39,13 @@ class Visibility:
                 + study.board.stamp
                 + revision(study.merchant)
                 + decisions.digest(study.decisions)
+                + "".join(
+                    sorted(
+                        row["id"]
+                        for row in study.experiments
+                        if row["status"] in {"accepted", "complete"}
+                    )
+                )
                 + self.instructions
                 + MANIFEST.model_dump_json()
             ).encode()
@@ -52,10 +59,19 @@ class Visibility:
         return assess_output(events, answer, dataset=self.study.data.brief.get("dataset", ""))
 
     def context(self, question):
-        return self.study.context(self.study.case_for(question.case))
+        context = self.study.context(self.study.case_for(question.case))
+        if question.evidence:
+            context = {
+                **context,
+                "approved_question": self.study.plan[question.evidence.slot]["prompt"],
+            }
+        return context
 
     def tools(self, question, reviewed):
-        return bind(self.study, question, reviewed, self.manifest.tools)
+        tools = self.manifest.tools
+        if question.evidence:
+            tools = [tool for tool in tools if tool.id == "inspect_responses"]
+        return bind(self.study, question, reviewed, tools)
 
     def coverage(self, entries):
         return coverage(self.study, entries)
@@ -86,6 +102,7 @@ class Visibility:
                 self.study, entries, comparison["observations"] if comparison else []
             ),
             "tasks": tasks(self.study),
+            "experiments": self.study.experiments,
             "discovery": board,
             "protocols": protocol_overview(self.study.merchant),
             "merchant": readiness(self.study),

@@ -220,9 +220,9 @@ export function Planner({
           </p>
           <StrategyView plan={preview.plan} />
           <p>
-            After approval open AI platforms to see the prepared questions and
-            capture answers. No searches run during setup. Changes to listings
-            need a separate decision.
+            After approval, open the project brief to choose how to gather
+            evidence. Setup runs no searches. You decide whether to change a
+            listing.
           </p>
         </>
       ) : review ? (
@@ -284,14 +284,50 @@ export function Planner({
           </fieldset>
           <p className="sub">
             Select the platforms to study. Approval prepares questions locally.
-            Dots and Google AI Overviews stay separate from planned reviews.
-            SerpApi reports use an import or an explicit request with your key.
+            Dots and Google AI Overviews stay separate from planned reviews. Add
+            an unbranded question to enable evidence collection for ChatGPT
+            Search, Meta Muse or Google AI Mode.
           </p>
           {field(
             "question",
             "First shopper question, without the brand",
             800,
             true,
+          )}
+          {scope.item && scope.market && !scope.question?.trim() && (
+            <button
+              type="button"
+              onClick={() => {
+                const brand = scope.brand?.trim();
+                const product = brand
+                  ? (scope.item || "")
+                      .replace(
+                        new RegExp(
+                          brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+                          "gi",
+                        ),
+                        "",
+                      )
+                      .trim()
+                  : scope.item;
+                setScope({
+                  ...scope,
+                  question:
+                    "Which " +
+                    (product || "products") +
+                    " would you recommend in " +
+                    scope.market +
+                    "?" +
+                    (scope.behaviour
+                      ? " My priorities are " +
+                        scope.behaviour.replace(/[.?!]+$/, "") +
+                        "."
+                      : ""),
+                });
+              }}
+            >
+              Suggest a shopper question
+            </button>
           )}
           <label>
             Expected product fit
@@ -323,7 +359,7 @@ export function Planner({
             onChange={(e) => setText(e.target.value)}
             rows={text.length > 300 ? 10 : 5}
             disabled={busy}
-            placeholder="How can we improve AI visibility for Grind?"
+            placeholder="Which product, market and shopper should we investigate?"
           />
           <input
             type="file"

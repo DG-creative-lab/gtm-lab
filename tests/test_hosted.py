@@ -642,3 +642,83 @@ def test_concurrent_catalogue_changes_have_one_winner(accounts):
     with ThreadPoolExecutor(max_workers=2) as executor:
         winners = [v for v in executor.map(write, ["first", "second"]) if v]
     assert winners == [PostgresStore(connections, owner).discovery_snapshot("race")]
+
+
+def test_reviewer_web_evidence_is_separate_and_persistent(accounts, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    async def exchange(code, verifier):
+        return "sk-or-v1-" + "c" * 64
+
+    async def search(key, prompt):
+        assert key == "sk-or-v1-" + "c" * 64
+        return {
+            "text": "Sample only.",
+            "sources": ["https://example.org/offer"],
+            "model": "demo",
+            "engine": "Exa",
+        }
+
+    monkeypatch.setattr("gtm_lab.adapters.openrouter.exchange", exchange)
+    monkeypatch.setattr("gtm_lab.adapters.web_experiment.search", search)
+    alice, bob = accounts[2]
+    with client() as c:
+        login(c, alice)
+        intake = {
+            "text": "Brand: Delta\nProduct: Chalk\nMarket: UK\nGoal: Check visibility\nBehaviour: Indoor use\nAudience: Climbers\nPlatforms: ChatGPT Search\nQuestion: What chalk is good for indoor bouldering in the UK?"
+        }
+        spec = {
+            "name": "Indoor",
+            "intake": intake,
+            "scope": c.post("/api/planning/clarify", json=intake).json()["values"],
+        }
+        revision = c.post("/api/planning/preview", json=spec).json()["revision"]
+        pid = c.post(
+            "/api/planning/approve", json={**spec, "revision": revision, "approved": True}
+        ).json()["id"]
+        url = URL + "?project=" + pid
+        workspace = c.get(url).json()
+        slot, row = next(iter(workspace["plan"].items()))
+        params = {"slot": slot, "revision": workspace["revision"], "prompt": row["prompt"]}
+        path = f"/api/projects/{pid}/evidence"
+        start = c.post("/api/openrouter/start", json={}).json()
+        state = parse_qs(urlsplit(start["url"]).query)["state"][0]
+        handle = c.post(
+            "/api/openrouter/complete",
+            json={"ticket": start["ticket"], "state": state, "code": "once"},
+        ).json()["handle"]
+        headers = {"X-GTM-Connection": handle}
+        trial = c.post(
+            path, json={**params, "action": "search", "approved": True}, headers=headers
+        ).json()
+        assert trial["status"] == "review"
+        assert (
+            c.post(path, json={**params, "action": "reject", "run": trial["id"]}).json()["status"]
+            == "rejected"
+        )
+        answer = {
+            "slot": slot,
+            "prompt": row["prompt"],
+            "text": "Demo capture",
+            "observed_at": "2025-06-01T00:00:00Z",
+            "setup": "UK",
+            "review": {"label": "absent", "note": "No brand."},
+        }
+        assert (
+            c.post(
+                "/api/review?project=" + pid, json=answer | {"text": "a@example.org"}
+            ).status_code
+            == 422
+        )
+        assert c.post("/api/review?project=" + pid, json=answer).status_code == 200
+    with client() as c:
+        login(c, alice)
+        stored = c.get(url).json()
+        assert (
+            stored["experiments"][0]["status"] == "rejected" and stored["coverage"]["reviewed"] == 1
+        )
+        assert handle not in str(stored)
+        logout(c)
+        login(c, bob)
+        assert c.get(url).status_code == 404
+        assert not c.get(URL).json()["experiments"]

@@ -4,29 +4,6 @@ from time import monotonic
 
 from pydantic_ai.capabilities import Hooks
 
-OPENROUTER_SPENDING = (
-    "This request exceeds the OpenRouter key’s remaining spending limit. "
-    "Check the key’s budget or switch to Offline."
-)
-
-
-def openrouter_key_limit(error, route):
-    if route != "openrouter":
-        return False
-    code = "openrouter_key_limit"
-    if getattr(error, "provider_error_code", None) == code:
-        return True
-    body = getattr(error, "body", None)
-    if not isinstance(body, dict):
-        return False
-    details = body.get("error", body)
-    if not isinstance(details, dict):
-        return False
-    metadata = details.get("metadata")
-    return details.get("code") == code or (
-        isinstance(metadata, dict) and metadata.get("limit_source") == code
-    )
-
 
 def activity_hook(calls, emit, *, summaries=False):
     started = monotonic()

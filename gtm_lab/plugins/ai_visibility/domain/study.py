@@ -17,8 +17,10 @@ class Study:
         merchant=None,
         project=None,
         decisions=None,
+        experiments=None,
     ):
         self.project = project
+        self.experiments = experiments or []
         self.decisions = decisions or []
         self.merchant = (merchant or merchant_reference()) if supported(campaign.brief) else None
         self.board = Board.model_validate_json(discovery) if discovery else initial(campaign.brief)

@@ -8,6 +8,11 @@ from .discovery import supported
 def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
+    if getattr(question, "evidence", None) or re.search(
+        r"where (?:did|does|is|are) (?:this|the|our|these) (?:data|evidence|results|findings) (?:come |coming )?from|campaign evidence|(?:openrouter|web) (?:search results?|experiment)|copy simulation",
+        q,
+    ):
+        return None if "inspect_responses" in used else "inspect_responses"
     compare = supported(study.data.brief)
     # Scope qualifiers come from this project's brief, never from arbitrary request text.
     scopes = [

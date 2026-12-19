@@ -113,9 +113,21 @@ class Tools:
         return compare(self.study, self.reviewed, compact=True)
 
     def inspect_responses(self):
-        return response_report(
+        from ..generation import summary
+
+        if self.question.evidence:
+            prompt = self.study.plan[self.question.evidence.slot]["prompt"]
+            return summary(self.study, self.case, self.reviewed, prompt)
+        if not self.study.merchant:
+            return summary(self.study, self.case, self.reviewed)
+        report = response_report(
             self.study, self.reviewed, reconcile(self.study, self.reviewed, self.study.board)
         )
+        if self.study.experiments:
+            more = summary(self.study, self.case, self.reviewed)
+            report["answer"] += "\n" + more["answer"]
+            report["experiments"] = more["experiments"]
+        return report
 
     def plan_campaign(self):
         return planning_report(self.study, self.stats)

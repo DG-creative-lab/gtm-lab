@@ -6,11 +6,13 @@ export function Queue({
   id,
   setId,
   refresh,
+  allowedSlots,
 }: {
   data: Workspace;
   id: string;
   setId: (id: string) => void;
   refresh: () => Promise<void>;
+  allowedSlots?: string[];
 }) {
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
@@ -65,13 +67,16 @@ export function Queue({
           setId(e.target.value);
         }}
       >
-        {Object.entries(data.plan).map(([key, r]) => (
-          <option key={key} value={key}>
-            {data.entries.some((x) => x.slot === key) ? "✓ " : ""}
-            {key} · {r.surface} · {data.campaign.profiles[r.case].label} ·{" "}
-            {r.repeat}
-          </option>
-        ))}
+        {(allowedSlots || Object.keys(data.plan)).map((key) => {
+          const r = data.plan[key];
+          return (
+            <option key={key} value={key}>
+              {data.entries.some((x) => x.slot === key) ? "✓ " : ""}
+              {key} · {r.surface} · {data.campaign.profiles[r.case].label} ·{" "}
+              {r.repeat}
+            </option>
+          );
+        })}
       </select>
       <p className="prompt">{row.prompt}</p>
       {entry ? (

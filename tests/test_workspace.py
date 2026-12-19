@@ -4045,7 +4045,8 @@ def test_non_grind_objectives_preserve_claims_and_open_planned_baseline(client):
     items = {item["key"]: item for item in response["report"]["agenda"]}
     assert "claims" in items
     assert items["baseline"]["slot"] == "T1" and items["baseline"]["route"] == "capture"
-    assert not workspace["tasks"] and "T1" in workspace["plan"]
+    assert workspace["tasks"]["T1"]["prompt"] == workspace["plan"]["T1"]["prompt"]
+    assert set(workspace["tasks"]) == set(workspace["plan"])
     assert "Fernwick" not in json.dumps(client.get("/api/workspace").json()["objectives"])
 
 
@@ -4077,7 +4078,9 @@ def test_non_grind_objective_opens_own_planned_capture(client, case):
     item = next(item for item in result["report"]["agenda"] if item["key"] == case)
     assert item["route"] == "capture"
     assert item["slot"] == ("W1" if case == "safety" else "T1")
-    assert item["slot"] in workspace["plan"] and workspace["tasks"] == {}
+    task = workspace["tasks"][item["slot"]]
+    assert task["track"] == "Planned"
+    assert task["case"] == workspace["plan"][item["slot"]]["case"]
     if case == "baseline":
         row = rows[0]
         capture = {
@@ -5217,3 +5220,286 @@ def test_experiment_guard_distinguishes_seed_from_first_saved_catalogue(tmp_path
     assert store.merchant_snapshot("study") == {"n": 1}
     store.save_merchant("study", "a", "c", {"n": 3}, catalogue_guard=("study", "revised"))
     assert store.merchant_snapshot("study") == {"n": 3}
+
+
+def test_fresh_evidence_with_review_and_real_baseline(client, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    from gtm_lab.adapters import web_experiment as web
+
+    prompt = "Which compact binoculars can I buy for birding in Ireland?"
+    intake = {
+        "text": f"Brand: Field\nProduct: Binoculars\nMarket: IE\nAudience: Birders\nBehaviour: Travel light\nGoal: Check discovery\nPlatforms: Meta Muse, ChatGPT Search, Google AI Mode\nQuestion: {prompt}"
+    }
+    spec = {
+        "name": "Field study",
+        "intake": intake,
+        "scope": client.post("/api/planning/clarify", json=intake).json()["values"],
+    }
+    revision = client.post("/api/planning/preview", json=spec).json()["revision"]
+    pid = client.post(
+        "/api/planning/approve", json={**spec, "revision": revision, "approved": True}
+    ).json()["id"]
+
+    def workspace():
+        return client.get("/api/workspace?project=" + pid).json()
+
+    def report():
+        result = events(
+            send(
+                client,
+                new(client, pid),
+                "Inspect responses for this shopper. Explain where each finding comes from. Separate observed answers, web experiments and copy simulations. What should I check next?",
+                pid,
+            )
+        )[-1]["result"]
+        return result["report"]
+
+    study = workspace()
+    assert len(study["tasks"]) == len(study["plan"]) == 3
+    assert "Grind" not in json.dumps(study["tasks"])
+    slot, other, _ = study["plan"]
+    path = f"/api/projects/{pid}/evidence"
+    base = {"slot": slot, "revision": study["revision"], "prompt": prompt}
+    calls = []
+
+    async def exchange(code, verifier):
+        return "sk-or-v1-" + "a" * 64
+
+    async def search(key, question):
+        assert key == "sk-or-v1-" + "a" * 64 and question == prompt
+        calls.append(question)
+        if len(calls) == 1:
+            raise web.SearchFailure("No web citations")
+        return {
+            "text": "Try Field pocket optics.",
+            "sources": ["https://example.com/optics"],
+            "model": "demo",
+            "engine": "Exa",
+        }
+
+    monkeypatch.setattr("gtm_lab.adapters.openrouter.exchange", exchange)
+    monkeypatch.setattr(web, "search", search)
+    start = client.post("/api/openrouter/start", json={}).json()
+    state = parse_qs(urlsplit(start["url"]).query)["state"][0]
+    handle = client.post(
+        "/api/openrouter/complete",
+        json={"ticket": start["ticket"], "state": state, "code": "one-time"},
+    ).json()["handle"]
+    headers = {"X-GTM-Connection": handle}
+    search_body = {**base, "action": "search", "approved": True}
+    assert client.post(path, json=search_body).status_code == 403
+    for invalid in [
+        {"approved": False},
+        {"approved": 1},
+        {"prompt": prompt + "!"},
+        {"revision": "0" * 64},
+        {"slot": "wrong"},
+    ]:
+        assert client.post(path, json=search_body | invalid, headers=headers).status_code == 422
+    assert not calls
+    failed = client.post(path, json=search_body, headers=headers).json()
+    assert failed["status"] == "failed"
+    assert client.post(path, json=search_body, headers=headers).status_code == 422
+    trial = client.post(path, json=search_body | {"retry_of": failed["id"]}, headers=headers).json()
+    assert trial["status"] == "review" and trial["mention"]
+    assert client.post(path, json=search_body | {"slot": other}, headers=headers).status_code == 422
+    assert len(calls) == 2 and report()["experiments"] == []
+    decision = {**base, "action": "accept", "run": trial["id"]}
+    assert client.post(path, json=decision).json()["status"] == "accepted"
+    assert client.post(path, json=decision).status_code == 409
+    accepted = report()
+    assert (
+        "1 of 1" in accepted["answer"]
+        and accepted["experiments"][0]["citations"] == trial["sources"]
+    )
+    sim = {
+        **base,
+        "action": "simulate",
+        "current": "Optics",
+        "proposed": "Compact optics",
+        "requirement": "compact",
+    }
+    row = client.post(path, json=sim).json()
+    assert not row["before"] and row["after"] and row == client.post(path, json=sim).json()
+    assert workspace()["coverage"]["reviewed"] == 0 and not workspace()["entries"]
+    assert len(report()["experiments"]) == 2
+    data = {
+        "slot": slot,
+        "prompt": prompt,
+        "text": "Brand missing.",
+        "observed_at": "2025-10-01T12:00:00Z",
+        "setup": "IE, clean session",
+        "review": {"label": "absent", "note": "No Field in top three."},
+    }
+    assert client.post("/api/review?project=" + pid, json=data).status_code == 200
+    assert workspace()["coverage"]["reviewed"] == 1
+    assert "No Field in top three." in report()["answer"]
+    assert client.get("/api/workspace").json()["experiments"] == []
+
+
+def test_experiment_requires_completed_web_citations():
+    from gtm_lab.adapters.web_experiment import SearchFailure, parse
+
+    message = {"content": "See https://invented.example", "annotations": []}
+    result = {"choices": [{"message": message, "finish_reason": "stop"}]}
+    with pytest.raises(SearchFailure):
+        parse(result)
+    for url in [
+        "http://127.0.0.1/",
+        "javascript:alert(1)",
+        "https://a:b@example.org",
+        "https://example.org/test",
+        "https://example.org/test",
+    ]:
+        message["annotations"].append({"type": "url_citation", "url_citation": {"url": url}})
+    assert parse(result)["sources"] == ["https://example.org/test"]
+    assert parse(result)["searches"] is None
+    result["usage"] = {"server_tool_use_details": {"web_search_requests": 1}}
+    assert parse(result)["searches"] == 1
+    result["usage"]["server_tool_use_details"]["web_search_requests"] = 0
+    with pytest.raises(SearchFailure):
+        parse(result)
+
+
+def test_campaign_brand_match_uses_visible_markdown_label():
+    from gtm_lab.plugins.ai_visibility.generation import answer_text, mentions
+
+    url = "https://example.org/offer(v2(nested))/Field"
+    for label, expected in [("the retailer", False), ("Field", True)]:
+        visible = answer_text(f"See [{label}]({url}) for details.")
+        assert visible == f"See {label} for details."
+        assert mentions("Field", visible) is expected
+
+
+def test_campaign_web_tally_uses_all_scoped_answers_with_bounded_excerpts():
+    from gtm_lab.plugins.ai_visibility.generation import summary
+
+    study = default_plugin().study
+    case = study.data.default_case
+    study.experiments = [
+        {
+            "case": case,
+            "origin": "web",
+            "status": "accepted" if i < 5 else "rejected",
+            "time": f"2025-10-0{i + 1}T12:00:00Z",
+            "prompt": f"Approved question {i}?",
+            "model": "test-model",
+            "mention": i != 0,
+            "text": f"Answer {i}.",
+            "sources": [f"https://example.org/{i}"],
+        }
+        for i in range(6)
+    ]
+    result = summary(study, case, [])
+    assert "4 of 5 reviewed API answers" in result["answer"]
+    assert len(result["experiments"]) == len(result["sources"]) == 4
+    assert "Answer 0." not in result["answer"]
+    scoped = summary(study, case, [], "Approved question 0?")
+    assert "0 of 1 reviewed API answers" in scoped["answer"]
+    assert [r["untrusted_answer"] for r in scoped["experiments"]] == ["Answer 0."]
+
+
+def test_discussing_campaign_evidence_keeps_approved_question(client, tmp_path):
+    first = "Which binoculars are useful for birding in Ireland?"
+    second = "Which binoculars are useful for astronomy in Ireland?"
+    campaign = {
+        "brief": {"brand": "Field", "item": "Binoculars", "market": "Ireland"},
+        "profiles": {"buyer": {"label": "New buyer"}},
+        "default_case": "buyer",
+        "plan": {
+            "one": {"case": "buyer", "surface": "ChatGPT Search", "prompt": first, "repeat": 1},
+            "two": {"case": "buyer", "surface": "Google AI Mode", "prompt": first, "repeat": 1},
+            "three": {"case": "buyer", "surface": "ChatGPT Search", "prompt": second, "repeat": 2},
+            "four": {"case": "buyer", "surface": "Meta Muse", "prompt": second, "repeat": 1},
+        },
+    }
+    project = client.post(
+        "/api/projects", json={"name": "Two approved questions", "campaign": campaign}
+    ).json()["id"]
+    revision = client.get("/api/workspace", params={"project": project}).json()["revision"]
+    path = f"/api/projects/{project}/evidence"
+
+    def simulate(slot, prompt, requirement):
+        response = client.post(
+            path,
+            json={
+                "revision": revision,
+                "action": "simulate",
+                "slot": slot,
+                "prompt": prompt,
+                "requirement": requirement,
+                "current": "Binoculars",
+                "proposed": requirement + " binoculars",
+            },
+        )
+        assert response.status_code == 200
+        return response.json()
+
+    compact = simulate("one", first, "compact")
+    assert simulate("two", first, "compact") == compact
+    astronomy = simulate("three", second, "stargazing")
+    assert astronomy["id"] != compact["id"]
+
+    # Equivalent older records can still be present under platform-specific keys.
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED).scoped(project)
+    stale = {
+        **compact,
+        "key": "0" * 64,
+        "id": str(uuid4()),
+        "task": "two",
+        "time": "2020-01-01T00:00:00Z",
+    }
+    store.save_experiment(stale["key"], stale)
+    assert simulate("one", first, "compact")["id"] == stale["id"]
+
+    for slot, prompt, note in (
+        ("one", first, "Birding capture."),
+        ("three", second, "Astronomy capture."),
+    ):
+        assert (
+            client.post(
+                "/api/review",
+                params={"project": project},
+                json={
+                    "slot": slot,
+                    "prompt": prompt,
+                    "text": "Brand missing.",
+                    "observed_at": "2025-10-01T12:00:00Z",
+                    "setup": "IE, clean session",
+                    "review": {"label": "absent", "note": note},
+                },
+            ).status_code
+            == 200
+        )
+
+    thread = new(client, project)
+    chat = f"/api/projects/{project}/chats/{thread}/"
+    text = "Inspect campaign evidence and suggest a next observation."
+    reference = {"slot": "three", "revision": revision}
+    result = events(client.post(chat + str(uuid4()), json={"text": text, "evidence": reference}))[
+        -1
+    ]["result"]
+    report = result["report"]
+    assert [item["question"] for item in report["experiments"]] == [second]
+    assert all(
+        word in report["answer"]
+        for word in [second, "stargazing", "Astronomy capture.", "Meta Muse"]
+    )
+    assert all(
+        word not in report["answer"]
+        for word in [first, "compact", "Birding capture.", "Google AI Mode"]
+    )
+    workspace = client.get("/api/workspace", params={"project": project, "thread": thread}).json()
+    assert workspace["history"][0]["question"]["evidence"] == reference
+    assert len(workspace["experiments"]) == 2
+    assert (
+        client.post(
+            chat + str(uuid4()),
+            json={"text": text, "evidence": {**reference, "revision": "0" * 64}},
+        ).status_code
+        == 422
+    )
+    general = events(client.post(chat + str(uuid4()), json={"text": text}))[-1]["result"]["report"]
+    assert {item["question"] for item in general["experiments"]} == {first, second}
+    assert general["answer"].count("“compact”") == 1

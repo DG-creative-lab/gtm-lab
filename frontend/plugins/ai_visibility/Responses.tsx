@@ -268,8 +268,9 @@ export function Responses({
         </button>
       </div>
       <p className="sub">
-        UK · Decaf pods · {data.coverage.reviewed} of {data.coverage.planned}{" "}
-        planned answers reviewed
+        {data.knowledge.brief.market} · {data.knowledge.brief.item} ·{" "}
+        {data.coverage.reviewed} of {data.coverage.planned} planned answers
+        reviewed
       </p>
       {!showRecords && task && (
         <p className="rcRoute">
@@ -988,7 +989,7 @@ function Capture({
                       </div>
                     )}
                     <label>
-                      Grind in the first three options
+                      {data.knowledge.brief.brand} in the first three options
                       <select name="label" required defaultValue="">
                         <option value="" disabled>
                           Choose a finding

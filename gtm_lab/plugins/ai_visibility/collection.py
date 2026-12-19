@@ -128,8 +128,6 @@ def single_original_tenpack(brief, *, pack_item=None):
 def tasks(study):
     """Approved prompts never change. Generated prompts have their own observation IDs."""
     b = study.data.brief
-    if not supported(b):
-        return {}
     result = {}
     for key, slot in study.plan.items():
         profile = study.data.profiles[slot["case"]]
@@ -140,6 +138,8 @@ def tasks(study):
             "track": "Planned",
             "guidance": GUIDANCE.get(slot["surface"], "Record the actual session and settings."),
         }
+    if not supported(b):
+        return result
     surfaces = [s.strip() for s in b.get("platforms", "").split(",") if s.strip()]
     if not surfaces:
         surfaces = list(dict.fromkeys(slot["surface"] for slot in study.plan.values()))
@@ -591,7 +591,11 @@ def query_report(study):
     if not generated:
         return {
             "title": "Shopper questions",
-            "answer": "Use the approved questions for this project. The generator supports UK Grind decaf pod campaigns.",
+            "answer": "Use this exact question across the approved platforms. Record each first answer separately."
+            if prompts
+            else "Approve an unbranded question in the campaign planner to start collecting.",
+            "queries": {v["surface"] + " · " + k: v["prompt"] for k, v in prompts.items()},
+            **({"response_task": next(iter(prompts))} if prompts else {}),
         }
     questions = {}
     for task in generated.values():

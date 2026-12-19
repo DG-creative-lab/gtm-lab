@@ -548,6 +548,28 @@ class WorkspaceQueries:
             for i, q, r, t, seq, verdict, lesson in rows
         ]
 
+    def experiments(self, revision):
+        # A separate key namespace keeps trials out of all capture/coverage queries.
+        prefix = "@experiments:" + self.project + "/"
+        with self.db() as db:
+            rows = db.execute(
+                "SELECT data FROM captures WHERE substr(slot,1,instr(slot,'/'))=?",
+                (prefix,),
+            ).fetchall()
+        return [value for (raw,) in rows if (value := json.loads(raw))["revision"] == revision]
+
+    def save_experiment(self, key, row, expected=None):
+        # Transactional compare-and-set reserves the paid call before any network I/O.
+        slot = "@experiments:" + self.project + "/" + key
+        with self.db(write=True) as db:
+            old = db.execute("SELECT data FROM captures WHERE slot=?", (slot,)).fetchone()
+            if (old[0] if old else None) != (encode(expected) if expected else None):
+                raise Conflict("Experiment changed. Refresh the project before continuing.")
+            if old:
+                db.execute("UPDATE captures SET data=? WHERE slot=?", (encode(row), slot))
+            else:
+                db.execute("INSERT INTO captures(slot,data) VALUES (?,?)", (slot, encode(row)))
+
     def add(self, row, *, catalogue_guard=None):
         with self.db(write=True) as db:
             if catalogue_guard is not None:
