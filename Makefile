@@ -1,4 +1,4 @@
-.PHONY: setup run check check-backend check-frontend smoke build demo storefront pilot pilot-bundle diagnosis blend-regression
+.PHONY: check-hosted setup run check check-backend check-frontend smoke build demo storefront pilot pilot-bundle diagnosis blend-regression
 setup:
 	uv sync --locked --python 3.14
 	cd frontend && npm ci --ignore-scripts --no-fund --no-audit
@@ -36,7 +36,7 @@ check-backend:
 	.venv/bin/pytest -q
 
 check-frontend:
-	cd frontend && ./node_modules/.bin/prettier --check index.html EvaluationHub.tsx Investigation.tsx Onboarding.tsx src.tsx campaign.ts workspace.ts plugins style.css landing.mjs landing.test.mjs lead.test.mjs storefront.mjs decision.test.mjs variant-probe.mjs variant-probe.test.mjs diagnosis.mjs blend-regression.mjs blend-policy.mjs blend-policy.d.mts
+	cd frontend && ./node_modules/.bin/prettier --check index.html EvaluationHub.tsx Investigation.tsx Onboarding.tsx src.tsx campaign.ts workspace.ts plugins style.css landing.mjs landing.test.mjs lead.test.mjs hosted.test.mjs storefront.mjs decision.test.mjs variant-probe.mjs variant-probe.test.mjs diagnosis.mjs blend-regression.mjs blend-policy.mjs blend-policy.d.mts
 	$(MAKE) build
 	cd frontend && node --test variant-probe.test.mjs landing.test.mjs decision.test.mjs lead.test.mjs
 
@@ -44,3 +44,7 @@ smoke:
 	.venv/bin/ruff check tests/smoke_workspace.py
 	.venv/bin/ruff format --check tests/smoke_workspace.py
 	.venv/bin/pytest -q tests/smoke_workspace.py
+
+check-hosted:
+	@test -n "$$GTM_TEST_DATABASE_URL" || { echo "Set a local GTM_TEST_DATABASE_URL ending in _test"; exit 1; }
+	.venv/bin/pytest -q tests/test_hosted.py tests/smoke_hosted.py

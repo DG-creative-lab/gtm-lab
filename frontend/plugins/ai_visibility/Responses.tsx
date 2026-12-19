@@ -1,3 +1,4 @@
+import { workspaceFetch } from "../../workspace";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Copy, Plus, X, Download, Check } from "lucide-react";
 import type { Workspace } from "../../workspace";
@@ -465,7 +466,7 @@ function Capture({
     .filter(Boolean);
   const payload = { task: id, prompt: task.prompt };
   async function send(action: string, body: object, key = "") {
-    const response = await fetch(base + action, {
+    const response = await workspaceFetch(base + action, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

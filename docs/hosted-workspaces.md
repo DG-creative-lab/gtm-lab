@@ -1,0 +1,67 @@
+# Invite-only workspaces on PostgreSQL
+
+The hosted app runs the recorded Grind case and the offline analyst. Each access code opens one reviewer's saved projects, chat history and evidence. Use a separate code for every person. A code is a reusable credential, so anyone who obtains it can return to that workspace. There is no public sign-up, email recovery or administrative browser endpoint.
+
+## Choose the mode
+
+| Start command | Identity and state |
+| --- | --- |
+| `make demo` | Local operator with a persistent SQLite file under `.local/`. Keep this service on loopback. |
+| `make pilot` | Shared password, disposable SQLite workspace per visit. Restart, expiry or sign-out ends the visit. |
+| `python -m gtm_lab hosted serve` | Personal code, PostgreSQL-backed session and saved workspace. Signing out revokes the current session. Another login with that code restores the workspace. |
+
+The PostgreSQL path is for a small invited group using public or fictional material. Each new reviewer gets the same bundled Grind example with empty personal history. The application never imports an operator's SQLite file. Live models, personal API keys, automated collection, merchant changes and operator evaluation exports remain disabled. A saved research checkpoint can survive a restart. This does not enable unattended research while the service sleeps.
+
+## Set up Neon
+
+1. Create a dedicated [Neon project](https://neon.com/pricing) near the service region. The supplied [Render Blueprint](../render.yaml) uses Frankfurt. Keep test and production databases separate. Use a role dedicated to this app with permission to create schemas in its database. No superuser privileges are needed.
+2. Use a PostgreSQL connection URL with the database name and TLS. A pooled Neon endpoint is suitable. Only transaction-scoped locks and settings are used. The driver upgrades remote `sslmode=require` to `verify-full` with system roots by default. Preserve the connection's channel binding setting. See [Neon TLS](https://neon.com/docs/connect/connect-securely) and [connection pooling](https://neon.com/docs/connect/connection-pooling).
+3. Store the URL in the host's secret settings as `GTM_DATABASE_URL`. Keep it out of the repository, browser bundle, tickets and chat. For administration on your Mac, use a trusted shell. The following zsh prompt hides input and avoids placing the URL in shell history.
+
+```sh
+uv sync --locked --python 3.14 --extra hosted
+read -rs 'GTM_DATABASE_URL?Neon connection URL: '
+export GTM_DATABASE_URL
+.venv/bin/python -m gtm_lab hosted migrate
+.venv/bin/python -m gtm_lab hosted invite reviewer-01
+unset GTM_DATABASE_URL
+```
+
+An invitation prints a random 256-bit code once. Use a private terminal, store the result in a password manager and deliver it separately from the URL. Choose pseudonymous aliases. Create a different account for rehearsals. Reuse the same database for redeploys.
+
+## Operate the service
+
+Create the free web service from the reviewed branch using the Blueprint. Automatic deploys are turned off. Set the secret when prompted. The [native build](../scripts/build_hosted.sh) installs locked dependencies and verifies an extracted visitor package. It publishes a fresh directory under `.local/hosted`. Run the app from that directory to keep the operator UI and unrelated exports outside the served tree.
+
+| Render setting | Value |
+| --- | --- |
+| Build | `bash scripts/build_hosted.sh` |
+| Start | `cd .local/hosted && exec ../../.venv/bin/python -m gtm_lab hosted serve --host 0.0.0.0` |
+| Health check | `/login` |
+| Origin | Defaults to [RENDER_EXTERNAL_URL](https://render.com/docs/environment-variables). For a dedicated custom domain set `GTM_ORIGIN` to the exact HTTPS origin, without a trailing slash. Preserve the Host and Origin headers. |
+| Port | The launcher reads `PORT`. Keep the backend behind the HTTPS proxy. |
+
+The personal-code service does not use `GTM_DEMO_PASSWORD`. No model credentials are needed. Keep request bodies, cookies and connection details out of logs. Use per-client rate limits and request size limits at the edge where available. Ten failed logins in a rolling minute temporarily block all sign-ins. This small pilot has a shared throttle. A verified session lasts two hours from sign-in. If it expires, reopen the app and use the same code.
+
+[Render Free](https://render.com/docs/free) can take about a minute to resume after 15 minutes without inbound traffic. The database may also need to wake up. Open the sign-in page and run a rehearsal shortly before a scheduled demonstration. For an asynchronous review, include a first-load note and a screenshot in the invitation. A sleeping service retains committed results in Neon. An interrupted turn may need review. Unsaved drafts can be lost. Do not promise instant availability.
+
+Before sending the URL, use two separate browser profiles. Confirm that the same code restores a saved chat after sign-out and after a restart, a different code cannot open that URL, expiry requires sign-in and the guided report and export work. Verify the actual HTTPS cookie, proxy and cold start. Keep a local fallback for the walkthrough.
+
+## Access lifecycle
+
+Run these commands from a trusted workstation with the database secret set as above. Substitute the intended alias.
+
+| Action | Effect |
+| --- | --- |
+| `hosted rotate reviewer-01` | Prints a replacement code and revokes existing sessions. Retains data and can reactivate a revoked alias. |
+| `hosted revoke reviewer-01` | Invalidates the code and all sessions. Keeps the workspace for controlled recovery. |
+| `hosted purge reviewer-01` | Requires prior revocation. Permanently drops that workspace and its account from the active database. |
+
+Prefix the action with `.venv/bin/python -m gtm_lab`. Revocation takes effect on subsequent requests. Previously downloaded files and content already displayed remain with the reviewer. Decide a retention period before inviting anyone. After that period revoke and purge the alias. Provider backups follow the provider's own retention settings.
+
+## Storage and tests
+
+- [Access](../gtm_lab/workspace/access.py) migrates the account and session tables under a transaction lock. Each invite creates a randomly named PostgreSQL schema in the same transaction. The database stores hashes of the high-entropy codes and cookies. No workspace identifier supplied by a browser selects the schema.
+- [The PostgreSQL adapter](../gtm_lab/adapters/postgres.py) sets a transaction-local search path using the authenticated UUID. The pool resets this context at transaction end. Guarded changes use a workspace lock. Chat operations acquire a separate transaction lock per workspace and chat. Application credentials have privileges across these schemas, so the server and database role remain trusted. This is for invited reviewers, with no shared team memberships or enterprise isolation guarantees.
+- [Shared queries](../gtm_lab/adapters/relational.py) retain evidence guards and operation identities. PostgreSQL adds explicit row ordering, functions for JSON and slot lookups and generated keys. Version 1 provisions new schemas. Future schema changes must migrate existing workspaces, including revoked accounts, before advancing the migration version.
+- To run the integration suite, set `GTM_TEST_DATABASE_URL` to a dedicated disposable loopback PostgreSQL database with a name ending in `_test`. Never set this to a hosted workspace. Run `bash scripts/build_hosted.sh`, then `(cd frontend && npx playwright-core install chromium)`, `make check-frontend` and `make check-hosted`. The latter runs the database cases and restarts a local server in a Chromium journey using temporary reviewer accounts. The database tests skip during regular SQLite development when the variable is absent.

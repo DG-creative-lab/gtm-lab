@@ -1,3 +1,4 @@
+import { workspaceFetch } from "../../workspace";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -641,7 +642,7 @@ export default function Lead(controls: Controls) {
   useEffect(() => {
     const controller = new AbortController();
     fail(undefined);
-    fetch(
+    workspaceFetch(
       "/api/projects/" +
         encodeURIComponent(pid) +
         "/lead?case=" +

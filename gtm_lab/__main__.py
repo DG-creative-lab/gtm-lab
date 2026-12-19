@@ -25,6 +25,15 @@ def main():
     pilot.add_argument("--port", type=int, default=8780)
     pilot.add_argument("--origin", help="Exact public HTTPS origin behind a TLS reverse proxy")
     pilot.add_argument("--host", choices=["127.0.0.1", "0.0.0.0"], default="127.0.0.1")
+    hosted = sub.add_parser("hosted", help="Private PostgreSQL reviewer workspaces")
+    actions = hosted.add_subparsers(dest="action", required=True)
+    actions.add_parser("migrate")
+    for action in ("invite", "revoke", "rotate", "purge"):
+        admin = actions.add_parser(action)
+        admin.add_argument("alias")
+    web = actions.add_parser("serve")
+    web.add_argument("--host", choices=["127.0.0.1", "0.0.0.0"], default="127.0.0.1")
+    web.add_argument("--port", type=int, default=None)
     serve = sub.add_parser("serve")
     serve.add_argument(
         "--personal", action="store_true", help="Allow explicitly selected local OpenAI requests"
@@ -43,6 +52,17 @@ def main():
     sub.add_parser("import-serp").add_argument("file", type=Path)
     sub.add_parser("history")
     args = parser.parse_args()
+    if args.cmd == "hosted":
+        try:
+            from .hosted import command
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"psycopg", "psycopg_pool"}:
+                raise
+            parser.error("Install the hosted extra with uv sync --locked --extra hosted.")
+        try:
+            return command(args)
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.cmd == "pilot":
         import uvicorn
 

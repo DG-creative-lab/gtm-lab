@@ -106,7 +106,9 @@ class PilotFiles(StaticFiles):
         return await super().get_response(path, scope)
 
 
-def create_app(harness, *, personal=False, pilot_origin=None):
+def create_app(harness, *, personal=False, pilot_origin=None, hosted=False):
+    if hosted and not pilot_origin:
+        raise ValueError("Hosted workspaces require the visitor policy.")
     if pilot_origin and personal:
         raise ValueError("No personal credentials in a visitor workspace.")
 
@@ -206,6 +208,7 @@ def create_app(harness, *, personal=False, pilot_origin=None):
             "checks": view.overview_checks(),
             "personal": bool(owner),
             "pilot": bool(pilot_origin),
+            "hosted": hosted,
             "model": {"name": MODEL_LABEL, "openai": MODEL_ID, "openrouter": ROUTER_ID},
         }
 

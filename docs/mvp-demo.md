@@ -2,6 +2,8 @@
 
 **Goal** — Give an invited Grind ecommerce lead five minutes to decide which UK decaf offer deserves a test, inspect the evidence and leave with an owner and a retest rule. The local prototype supports this conversation. The integrated candidate still needs release review, content clearance, hosting and an independent trial.
 
+**Choose the visitor experience.** This checklist describes the disposable, shared-password pilot. For a reviewer who should resume work after a restart or another visit, use the [hosted PostgreSQL runbook](hosted-workspaces.md). The recorded evidence and commercial acceptance criteria apply to both modes. Hosted sign-out ends the session and retains the workspace.
+
 ## What the lead can do now
 
 | Question | Evidence available in a fresh visit | Decision boundary |

@@ -1,3 +1,4 @@
+import { workspaceFetch } from "./workspace";
 import { VariantProbe } from "./plugins/ai_visibility/VariantProbe";
 import { Reassessment } from "./plugins/ai_visibility/Reassessment";
 import { Replication } from "./plugins/ai_visibility/Replication";
@@ -886,7 +887,7 @@ function App() {
   const workspaceError =
     "Couldn’t load the workspace. Check the local server and retry.";
   async function fetchWorkspace(p: string, t: string): Promise<Workspace> {
-    const res = await fetch(
+    const res = await workspaceFetch(
       "/api/workspace?" +
         (p ? "project=" + encodeURIComponent(p) : "") +
         (t ? "&thread=" + encodeURIComponent(t) : ""),
@@ -1368,7 +1369,7 @@ function App() {
       };
       if (connection && connection.route === route)
         headers.Authorization = "Bearer " + connection.key;
-      const res = await fetch(base + "/" + t + "/" + operation, {
+      const res = await workspaceFetch(base + "/" + t + "/" + operation, {
         method: "POST",
         headers,
         body: JSON.stringify(unchanged ? { ...request, retry: true } : request),
@@ -2006,7 +2007,7 @@ function App() {
         {data.pilot ? (
           <form action="/logout" method="post">
             <button className="row" disabled={busy}>
-              Sign out and reset
+              {data.hosted ? "Sign out of workspace" : "Sign out and reset"}
             </button>
           </form>
         ) : (
@@ -3039,7 +3040,9 @@ function App() {
         )}
         <footer>
           {data.pilot
-            ? "Private demo · Temporary session"
+            ? data.hosted
+              ? "Private workspace · Saved"
+              : "Private demo · Temporary session"
             : "Independent DEPT® interview prototype"}{" "}
           <span>·</span>{" "}
           {route === "offline"

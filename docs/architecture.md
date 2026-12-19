@@ -4,6 +4,8 @@ GTM Lab is a local modular monolith. One installed plugin, AI Visibility, runs i
 
 The [private pilot](mvp-demo.md) uses an isolated temporary workspace for each visitor. It limits available routes and runs the offline analyst. The visitor build omits the evaluation dashboard. Its [packaging script](../scripts/package_pilot.py) lists the case data and files required for replay verification.
 
+[Hosted reviewer workspaces](hosted-workspaces.md) share the offline visitor policy. The access service maps each session to a PostgreSQL schema, so two people can use the same Grind project ID independently. The local operator and disposable pilot continue to use SQLite. The two adapters share campaign, history and evidence queries.
+
 ## Where changes belong
 
 | Responsibility | Owner | Examples |
@@ -98,7 +100,7 @@ The tools already execute inside the process. A separate command package would a
 | Investigate another brand today | [Create a project](onboarding.md) with its own brief, sources, shopper profiles and questions. Keep client inputs in the campaign snapshot. | Switch between the two projects. Check the brief, evidence, chat history and active tools for each. |
 | Extend AI Visibility | Implement a tool handler, add the manifest entry and update the browser prompt, offline routing and tests. | Check the tool against both the Grind campaign and an unrelated brief with missing inputs. |
 | Install a second service in future | Implement the [plugin contract](../gtm_lab/harness/ports.py), connect it in [bootstrap](../gtm_lab/bootstrap.py), add per-plugin activation and provide compatible inputs, checks and views. The current host still assumes AI Visibility in several places. | Run both services in one project. Disabling one should leave the other available. Check that neither recalls the other's answers or reminders. |
-| Host multiple tenants in future | Define who owns each workspace, authenticate users and enforce membership on every read and write. Scope stored records, exports, credentials and [review history](observability.md) to the authorised tenant. | Test two tenants with overlapping project names. Attempt direct access using the other tenant's IDs, repeat after revoking membership and check that recall and operation replay respect the same boundaries. |
+| Add multi-user client accounts | Extend the single-reviewer model with explicit team membership and roles for shared workspaces. Scope stored records, exports, credentials and [review history](observability.md) to the authorised tenant. | Test two tenants with overlapping project names. Attempt direct access using the other tenant's IDs, repeat after revoking membership and check that recall and operation replay respect the same boundaries. |
 
 Restart the service after editing bundled skills. The revision includes campaign data, the manifest, analyst instructions and fingerprints of installed skills. Bump the manifest version for changes in code behaviour.
 
@@ -108,7 +110,7 @@ The [discovery tests](../tests/test_discovery.py) cover selective disclosure, du
 
 ## Merchant evidence
 
-The [merchant comparison](merchant-readiness.md) joins a separate project and campaign snapshot with reviewed catalogue rows. Only the operator can refresh the three fixed pages or compare an export. The host checks the evidence revision again during the SQLite write. The plugin fingerprint includes the merchant snapshot, so a new check invalidates prior analyst context without changing the catalogue stamp or historical observations. The read-only tool, hypothesis generator and workspace share the same destination check.
+The [merchant comparison](merchant-readiness.md) joins a separate project and campaign snapshot with reviewed catalogue rows. Only the operator can refresh the three fixed pages or compare an export. The host checks the evidence revision again during the storage transaction. The plugin fingerprint includes the merchant snapshot, so a new check invalidates prior analyst context without changing the catalogue stamp or historical observations. The read-only tool, hypothesis generator and workspace share the same destination check.
 
 ### Commerce protocols
 
