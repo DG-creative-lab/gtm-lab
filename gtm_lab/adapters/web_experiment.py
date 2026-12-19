@@ -1,6 +1,7 @@
 """A single explicit shopper request. No analyst history, brand hints or merchant actions."""
 
 import asyncio
+from contextlib import suppress
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
@@ -8,6 +9,7 @@ import httpx2 as httpx
 from pydantic import HttpUrl, TypeAdapter
 
 from .models import ROUTER_ID
+from .openrouter import OPENROUTER_SPENDING, key_limit
 
 URL = TypeAdapter(HttpUrl)
 INSTRUCTIONS = (
@@ -105,6 +107,10 @@ async def search(key, prompt):
                 json=payload,
             )
             if response.status_code != 200:
+                if response.status_code in {402, 403}:
+                    with suppress(ValueError):
+                        if key_limit(response.json()):
+                            raise SearchFailure(OPENROUTER_SPENDING)
                 raise SearchFailure(
                     {
                         401: "Reconnect OpenRouter before trying again.",

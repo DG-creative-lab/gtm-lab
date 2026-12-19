@@ -202,6 +202,8 @@ const routeLabels: Record<Route, string> = {
   openai: "OpenAI · BYOK",
   openrouter: "OpenRouter",
 };
+const evidenceDiscussion =
+  "Inspect the campaign evidence for the selected question. Separate observed answers, web experiments and copy simulations. What should I check next?";
 function Answer({
   experiments,
   citations,
@@ -700,6 +702,8 @@ function App() {
     [name, setName] = useState(
       localStorage.getItem("profile") || "Local admin",
     );
+  const contextBuyer =
+    (evidenceQuestion && data?.plan[evidenceQuestion.slot]?.case) || buyer;
   const input = useRef<HTMLTextAreaElement>(null),
     scroll = useRef<HTMLDivElement>(null),
     latestNavigation = useRef(0),
@@ -1137,11 +1141,13 @@ function App() {
       setDraft(
         failed?.request.text ||
           (draftMode
-            ? guided
-              ? casePrompt(leadLocation(params))
-              : scoped
-                ? platformQuestion(scoped)
-                : ""
+            ? linkedEvidence
+              ? evidenceDiscussion
+              : guided
+                ? casePrompt(leadLocation(params))
+                : scoped
+                  ? platformQuestion(scoped)
+                  : ""
             : ""),
       );
       setAdaptive(
@@ -1317,7 +1323,7 @@ function App() {
       return;
     }
     const selected = evidenceQuestion
-      ? data!.plan[evidenceQuestion.slot]?.case || buyer
+      ? contextBuyer
       : adaptive === "guided" || adaptive === "platform"
         ? data!.campaign.default_case
         : typeof adaptive === "object"
@@ -1568,11 +1574,7 @@ function App() {
       connect={() => open("Model")}
       refresh={refreshCurrentWorkspace}
       discuss={(slot) => {
-        fresh(
-          "Inspect the campaign evidence for the selected question. Separate observed answers, web experiments and copy simulations. What should I check next?",
-          false,
-          { slot, revision: data.revision },
-        );
+        fresh(evidenceDiscussion, false, { slot, revision: data.revision });
       }}
     />
   );
@@ -1691,7 +1693,7 @@ function App() {
       {!adaptive && (
         <div className="scopeLine">
           Project evidence · {project.name} ·{" "}
-          {data.campaign.profiles[buyer]?.label}
+          {data.campaign.profiles[contextBuyer]?.label}
           {evidenceQuestion && (
             <>
               {" · "}
@@ -1700,7 +1702,10 @@ function App() {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => setEvidenceQuestion(undefined)}
+                onClick={() => {
+                  setBuyer(contextBuyer);
+                  setEvidenceQuestion(undefined);
+                }}
               >
                 Clear question
               </button>
@@ -3266,8 +3271,9 @@ function App() {
                 <label>
                   Shopper context
                   <select
-                    value={buyer}
+                    value={contextBuyer}
                     disabled={
+                      !!evidenceQuestion ||
                       typeof adaptive === "object" ||
                       adaptive === "guided" ||
                       adaptive === "platform"
@@ -3292,8 +3298,9 @@ function App() {
                 </select>
               </label>
               <p className="sub">
-                Naming a single shopper in your message updates the selection.
-                Changes apply to the next message.
+                {evidenceQuestion
+                  ? "The approved question sets the shopper. Clear the question in the composer to choose another."
+                  : "Naming a single shopper in your message updates the selection. Changes apply to the next message."}
               </p>
               <button className="primary" onClick={close}>
                 Done

@@ -7,7 +7,9 @@ from hashlib import sha256
 from pydantic_ai import Agent, ModelRetry, RunContext, Tool, UsageLimits
 from pydantic_ai.exceptions import UsageLimitExceeded
 
-from .activity import OPENROUTER_SPENDING, activity_hook, openrouter_key_limit
+from gtm_lab.adapters.openrouter import OPENROUTER_SPENDING, model_key_limit
+
+from .activity import activity_hook
 from .evaluation import Trace, reminders
 from .memory import recall
 from .ports import Plugin, Question, Store
@@ -164,7 +166,7 @@ class Harness:
             result.update(
                 status="incomplete",
                 message=OPENROUTER_SPENDING
-                if openrouter_key_limit(error, route)
+                if model_key_limit(error, route)
                 else {
                     401: "The provider declined this key. Check the connection.",
                     429: "Provider quota or rate limit reached. Check the account or switch to offline.",

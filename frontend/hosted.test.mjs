@@ -214,6 +214,9 @@ try {
       3,
     );
     await click("Discuss findings");
+    await page.reload();
+    await message.waitFor();
+    assert.match(await message.inputValue(), /Inspect the campaign evidence/);
     assert.equal(await model.innerText(), "Offline");
     await click("Send message");
     await page

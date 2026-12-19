@@ -7,9 +7,10 @@ from inspect import isawaitable
 from pydantic import Field
 from pydantic_ai import Agent, UsageLimits
 
+from gtm_lab.adapters.openrouter import OPENROUTER_SPENDING, model_key_limit
 from gtm_lab.contracts import Value
 
-from .activity import OPENROUTER_SPENDING, activity_hook, openrouter_key_limit
+from .activity import activity_hook
 from .evaluation import Trace
 from .skills import revision
 
@@ -225,7 +226,7 @@ async def execute(
         result.update(
             error=type(error).__name__,
             message=OPENROUTER_SPENDING
-            if openrouter_key_limit(error, route)
+            if model_key_limit(error, route)
             else "Planning interrupted. Completed checks are preserved. No decision was issued.",
         )
     if hasattr(mission, "checkpoint"):
