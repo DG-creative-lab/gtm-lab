@@ -57,6 +57,21 @@ try {
       exact: true,
     });
     const message = page.getByLabel("Message", { exact: true });
+    const savedHistory = async () => {
+      await page.waitForFunction(
+        () => !document.querySelector("button.model")?.disabled,
+      );
+      const thread = new URL(page.url()).searchParams.get("chat");
+      return page.evaluate(async (thread) => {
+        const r = await fetch("/api/workspace?thread=" + thread, {
+          headers: {
+            "X-GTM-Page": document.querySelector('meta[name="gtm-page"]')
+              .content,
+          },
+        });
+        return (await r.json()).history;
+      }, thread);
+    };
     const send = async (provider) => {
       const result = page.waitForResponse(
         (r) =>
@@ -75,19 +90,7 @@ try {
       assert.equal(Boolean(headers.authorization), provider === "openai");
       assert(!JSON.stringify(headers).includes("sk-or-v1-"));
       assert(!response.request().postData().includes("sk-"));
-      await page.waitForFunction(
-        () => !document.querySelector("button.model")?.disabled,
-      );
-      const url = new URL(page.url());
-      const history = await page.evaluate(async (thread) => {
-        const r = await fetch("/api/workspace?thread=" + thread, {
-          headers: {
-            "X-GTM-Page": document.querySelector('meta[name="gtm-page"]')
-              .content,
-          },
-        });
-        return (await r.json()).history;
-      }, url.searchParams.get("chat"));
+      const history = await savedHistory();
       assert(
         history.some(
           (r) =>
@@ -134,6 +137,42 @@ try {
     await click("Use OpenAI · BYOK");
     await message.fill("Which link opened House?");
     await send("openai");
+    const draft = "Check that link again.";
+    const attempts = [];
+    const draftRequest = (request) =>
+      request.method() === "POST" &&
+      request.url().includes("/chats/") &&
+      request.postDataJSON().text === draft;
+    const track = (request) => {
+      if (draftRequest(request)) attempts.push(request);
+    };
+    const attempt = async (label) => {
+      const response = page.waitForResponse((r) => draftRequest(r.request()));
+      await click(label);
+      return response;
+    };
+    page.on("request", track);
+    await message.fill(draft);
+    const interrupted = await attempt("Send message");
+    await page.getByText(/Unable to confirm completion/).waitFor();
+    const recovered = await attempt("Send message");
+    assert.equal(recovered.url(), interrupted.url());
+    const confirm = "Confirm new paid turn";
+    await page.getByRole("button", { name: confirm, exact: true }).waitFor();
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await click(confirm);
+    assert.equal(attempts.length, 2);
+    page.once("dialog", (dialog) => dialog.accept());
+    const completed = await attempt(confirm);
+    assert.notEqual(completed.url(), interrupted.url());
+    assert.equal(completed.request().postDataJSON().confirm_new_paid, true);
+    const operation = new URL(completed.url()).pathname.split("/").at(-1);
+    assert.equal(
+      (await savedHistory()).find((run) => run.id === operation)?.result
+        ?.status,
+      "complete",
+    );
+    page.off("request", track);
     await page.reload();
     await model.waitFor();
     assert.equal(await model.innerText(), "Offline");

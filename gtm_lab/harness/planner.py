@@ -9,7 +9,7 @@ from pydantic_ai import Agent, UsageLimits
 
 from gtm_lab.contracts import Value
 
-from .activity import activity_hook
+from .activity import OPENROUTER_SPENDING, activity_hook, openrouter_key_limit
 from .evaluation import Trace
 from .skills import revision
 
@@ -62,7 +62,9 @@ def planning_request(plugin, question, model, *, route, mode, installed):
     }
 
 
-async def execute(mission, store, key, model=None, *, route="offline", emit=None):
+async def execute(
+    mission, store, key, model=None, *, route="offline", emit=None, confirm_new_paid=False
+):
     plugin = mission.plugin
     installed = getattr(mission, "skills", plugin.skills)
     mode = getattr(mission, "mode", "autonomous")
@@ -72,7 +74,9 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
     name, version = request["model"], request["version"]
     if hasattr(mission, "run_scope"):
         request["scope"] = mission.run_scope
-    prior = store.start(key, request, evidence_digest=mission.snapshot)
+    prior = store.start(
+        key, request, evidence_digest=mission.snapshot, confirm_new_paid=confirm_new_paid
+    )
     if prior is not None:
         return prior
     trace = Trace(emit)
@@ -220,7 +224,9 @@ async def execute(mission, store, key, model=None, *, route="offline", emit=None
     except Exception as error:  # noqa: BLE001 - withhold provider errors and untrusted output
         result.update(
             error=type(error).__name__,
-            message="Planning interrupted. Completed checks are preserved. No decision was issued.",
+            message=OPENROUTER_SPENDING
+            if openrouter_key_limit(error, route)
+            else "Planning interrupted. Completed checks are preserved. No decision was issued.",
         )
     if hasattr(mission, "checkpoint"):
         result["autonomy"]["checkpoint"] = mission.checkpoint(result)

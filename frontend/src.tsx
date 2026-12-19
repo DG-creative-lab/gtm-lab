@@ -110,6 +110,7 @@ type FailedQuestion = {
   operation: string;
   error: string;
   needsFreshRun: boolean;
+  confirmPaid?: boolean;
 };
 
 function chatKey(project: string, thread: string) {
@@ -1311,6 +1312,14 @@ function App() {
     };
     const key = chatKey(pid, thread);
     const retry = failedQuestions.current.get(key);
+    const confirmPaid = route !== "offline" && retry?.confirmPaid === true;
+    if (
+      confirmPaid &&
+      !window.confirm(
+        "The previous turn may have used paid requests. Send a new turn that can use up to five more?",
+      )
+    )
+      return;
     const unchanged =
       retry &&
       !retry.needsFreshRun &&
@@ -1336,6 +1345,7 @@ function App() {
     let t = thread;
     let failure = "";
     let needsFreshRun = false;
+    let needsPaidConfirmation = false;
     try {
       const base = "/api/projects/" + pid + "/chats";
       if (!t) {
@@ -1376,7 +1386,11 @@ function App() {
       const res = await workspaceFetch(base + "/" + t + "/" + operation, {
         method: "POST",
         headers,
-        body: JSON.stringify(unchanged ? { ...request, retry: true } : request),
+        body: JSON.stringify({
+          ...request,
+          ...(unchanged ? { retry: true } : {}),
+          ...(confirmPaid ? { confirm_new_paid: true } : {}),
+        }),
       });
       if (res.status === 401 && data?.pilot) window.location.replace("/login");
       if (res.status === 410 && route === "openrouter") {
@@ -1410,7 +1424,9 @@ function App() {
           if (!line) continue;
           const event = JSON.parse(line);
           if (event.error) {
-            needsFreshRun = event.code === "retry_evidence_changed";
+            needsPaidConfirmation = event.code === "confirm_new_paid";
+            needsFreshRun =
+              needsPaidConfirmation || event.code === "retry_evidence_changed";
             throw Error(event.error);
           }
           if (event.result) completed = true;
@@ -1448,6 +1464,7 @@ function App() {
           operation,
           error: failure,
           needsFreshRun,
+          confirmPaid: needsPaidConfirmation,
         });
         const currentView = workspaceView.current;
         if (currentView.project === pid && currentView.thread === t) {
@@ -1586,10 +1603,14 @@ function App() {
         </span>
       </button>
     ));
-  const sendLabel = failedQuestions.current.get(chatKey(pid, thread))
-    ?.needsFreshRun
-    ? "Run with current evidence"
-    : "Send message";
+  const failed = failedQuestions.current.get(chatKey(pid, thread));
+  const sendLabel = failed?.confirmPaid
+    ? route === "offline"
+      ? "Send message"
+      : "Confirm new paid turn"
+    : failed?.needsFreshRun
+      ? "Run with current evidence"
+      : "Send message";
   const composer = active ? (
     <div className="composer">
       {!adaptive && (

@@ -7,7 +7,7 @@ from hashlib import sha256
 from pydantic_ai import Agent, ModelRetry, RunContext, Tool, UsageLimits
 from pydantic_ai.exceptions import UsageLimitExceeded
 
-from .activity import activity_hook
+from .activity import OPENROUTER_SPENDING, activity_hook, openrouter_key_limit
 from .evaluation import Trace, reminders
 from .memory import recall
 from .ports import Plugin, Question, Store
@@ -21,7 +21,16 @@ class Harness:
         self.offline_model = offline_model
         self.store = store
 
-    async def ask(self, key: str, question: Question, model=None, *, emit=None, route=None):
+    async def ask(
+        self,
+        key: str,
+        question: Question,
+        model=None,
+        *,
+        emit=None,
+        route=None,
+        confirm_new_paid=False,
+    ):
         name = model.model_name if model is not None else "offline-policy-v1"
         request = {"question": question.model_dump(), "version": self.version, "model": name}
         if route:
@@ -30,7 +39,10 @@ class Harness:
         reviewed = self.store.captures()
         evidence = json.dumps({"history": history, "reviewed": reviewed}, sort_keys=True)
         prior = self.store.start(
-            key, request, evidence_digest=sha256(evidence.encode()).hexdigest()
+            key,
+            request,
+            evidence_digest=sha256(evidence.encode()).hexdigest(),
+            confirm_new_paid=confirm_new_paid,
         )
         if prior is not None:
             return prior
@@ -148,7 +160,9 @@ class Harness:
             # Never store transport exceptions, user keys or model output as diagnostic prose.
             result.update(
                 status="incomplete",
-                message={
+                message=OPENROUTER_SPENDING
+                if openrouter_key_limit(error, route)
+                else {
                     401: "The provider declined this key. Check the connection.",
                     429: "Provider quota or rate limit reached. Check the account or switch to offline.",
                     402: "Check your provider credits and spending limit before retrying.",

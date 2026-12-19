@@ -3,6 +3,7 @@
 import asyncio
 import json
 import re
+from contextlib import suppress
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -11,13 +12,14 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import Field
+from pydantic import Field, StrictBool
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from gtm_lab.adapters.google_answers import sample
 from gtm_lab.adapters.models import MODEL_ID, MODEL_LABEL, ROUTER_ID, live
 from gtm_lab.adapters.openrouter import CALLBACK, Connections, callback
+from gtm_lab.adapters.relational import ConfirmNewPaidTurn
 from gtm_lab.adapters.sqlite import Conflict, RetryEvidenceChanged
 from gtm_lab.bootstrap import load_plugin
 from gtm_lab.contracts import Value
@@ -85,6 +87,7 @@ class Turn(Question):
     page_limit: int | None = Field(default=None, strict=True, ge=0, le=4)
     route: Literal["offline", "personal", "openai", "openrouter"] = "offline"
     retry: bool = False
+    confirm_new_paid: StrictBool = False
 
 
 def personal_key():
@@ -540,7 +543,8 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
             case = plugin.study.case_for(turn.case)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
-        model = None
+        provider = "openai" if turn.route == "personal" else turn.route
+        key = None
         auth = request.headers.getlist("authorization")
         handles = request.headers.getlist("x-gtm-connection")
         if (
@@ -558,16 +562,17 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
         if turn.route == "personal":
             if not owner:
                 raise HTTPException(403, "Local model access is disabled.")
-            model = live("openai", key=owner)
+            key = owner
         elif handles:
-            model = live("openrouter", key=router.key(session(request), handles[0]))
+            key = router.key(session(request), handles[0])
         elif turn.route != "offline":
             raw = request.headers.get("authorization", "")
             if not re.fullmatch(r"Bearer sk-[A-Za-z0-9_-]{20,512}", raw) or (
                 raw.startswith("Bearer sk-or-") != (turn.route == "openrouter")
             ):
                 raise HTTPException(400 if hosted else 401, "Connect a key for this provider.")
-            model = live(turn.route, key=raw[7:])
+            key = raw[7:]
+        model = live(provider, key=key) if key is not None and not hosted else None
         question = Question(text=turn.text, case=case, view=turn.view)
         replay = None
         if turn.mode == "selection" and not source_selection.reference(plugin.study):
@@ -660,8 +665,11 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
         updates = asyncio.Queue()
 
         async def run_turn(emit):
+            turn_model = model
             try:
                 with view.claim_turn(retry=turn.retry) as claimed:
+                    if hosted and key is not None:
+                        turn_model = live(provider, key=key)
                     if replay is not None:
                         answer = replay
                     elif turn.mode not in ("chat", "guided", "platform"):
@@ -730,26 +738,36 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
                             mission,
                             claimed,
                             str(operation),
-                            model,
+                            turn_model,
                             emit=emit,
                             route=turn.route,
+                            confirm_new_paid=turn.confirm_new_paid,
                         )
                     else:
                         engine = Harness(plugin, claimed, harness.offline_model)
                         answer = await engine.ask(
                             str(operation),
                             question,
-                            model,
+                            turn_model,
                             emit=emit,
                             route=turn.route,
+                            confirm_new_paid=turn.confirm_new_paid,
                         )
                 emit({"result": answer})
             except RetryEvidenceChanged as exc:
                 emit({"error": str(exc), "code": "retry_evidence_changed"})
+            except ConfirmNewPaidTurn as exc:
+                emit({"error": str(exc), "code": "confirm_new_paid"})
             except Conflict as exc:
                 emit({"error": str(exc)})
             except Exception:  # noqa: BLE001 - keep provider diagnostics private
                 emit({"error": "Unable to confirm completion. Check this chat before resending."})
+            finally:
+                # The hosted worker owns both the turn and the SDK client's I/O.
+                client = getattr(turn_model, "client", None)
+                if client is not None:
+                    with suppress(Exception):  # A cleanup failure does not change the saved result.
+                        await client.close()
 
         async def run():
             try:

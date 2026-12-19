@@ -22,6 +22,7 @@ import runpy
 from gtm_lab import server
 from gtm_lab.adapters import openrouter
 from gtm_lab.adapters.models import offline
+from gtm_lab.adapters.postgres import PostgresStore
 
 async def exchange(code, verifier):
     assert code == "approved" and len(verifier) == 43
@@ -33,8 +34,20 @@ def live(route, *, key):
     steps = iter(["case_destination", None])
     return offline(lambda: next(steps))
 
+save = PostgresStore.finish
+openai_results = 0
+
+def finish(self, operation, result):
+    global openai_results
+    if result.get("route") == "openai":
+        openai_results += 1
+        if openai_results == 2:
+            raise OSError("Simulated result save failure")
+    return save(self, operation, result)
+
 openrouter.exchange = exchange
 server.live = live
+PostgresStore.finish = finish
 runpy.run_module("gtm_lab", run_name="__main__")
 """
 

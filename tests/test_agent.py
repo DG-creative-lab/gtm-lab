@@ -427,7 +427,18 @@ def test_native_tool_request_with_mock_transport(harness, monkeypatch, route):
             assert packet["max_tokens"] == 1300
 
 
-def test_unavailable_openrouter_endpoint_is_actionable_and_private(harness, monkeypatch):
+@pytest.mark.parametrize(
+    ("status", "metadata", "guidance"),
+    [
+        (404, {}, "No matching model endpoint"),
+        (403, {}, "This account cannot use the selected model"),
+        (403, {"limit_source": "openrouter_key_limit"}, "remaining spending limit"),
+        (402, {"limit_source": "openrouter_key_limit"}, "remaining spending limit"),
+    ],
+)
+def test_openrouter_rejection_is_actionable_and_private(
+    harness, monkeypatch, status, metadata, guidance
+):
     import httpx
     import openai
 
@@ -435,7 +446,8 @@ def test_unavailable_openrouter_endpoint_is_actionable_and_private(harness, monk
 
     def rejected(request):
         return httpx.Response(
-            404, json={"error": {"code": 404, "message": "No endpoints found private-marker"}}
+            status,
+            json={"error": {"code": status, "message": "private-marker", "metadata": metadata}},
         )
 
     def client(**kwargs):
@@ -453,5 +465,5 @@ def test_unavailable_openrouter_endpoint_is_actionable_and_private(harness, monk
         )
     )
     assert result["status"] == "incomplete" and not result["events"]
-    assert "No matching model endpoint" in result["message"]
+    assert guidance in result["message"]
     assert "private-marker" not in json.dumps(result)
