@@ -8,7 +8,7 @@ The plan defines the platforms and required observations. The comparison include
 
 Only profiles marked Fits contribute to headline metrics. Controls remain available for reviewing conditional answers and incompatible recommendations. Count each suitable answer at most once per measure.
 
-- **Top three** requires an organic recommendation with a recorded rank from 1 to 3 and an explicit brand-and-product title in the reviewed excerpt. A contextual brand mention, merchant byline, citation, brand URL or paid placement cannot establish that rank; unsupported wording remains unresolved.
+- **Top three** requires an organic recommendation with a recorded rank from 1 to 3 and an explicit brand-and-product title in the reviewed excerpt. For the UK Grind case, a short “10 Pod Box” title naming House Decaf or Dark Decaf also qualifies with its matching direct variant link. A contextual mention, byline, citation, generic brand URL or paid placement alone cannot establish that rank.
 - **First pick** requires the reviewed pick flag. A conditional list can have no universal choice.
 - **Verified offer** requires a verified review, a qualifying attributed brand-and-product recommendation in the top three, and a reviewed source linked to that same offer. Current reviewed listing evidence must still support the product identity and the task’s purchase terms. Legacy observations without enough attribution, source or listing evidence remain unverified; a missing attributable excerpt also leaves the recorded position unresolved. An unresolved count includes suitable answers with no known brand position unless absence was explicitly reviewed.
 
@@ -21,3 +21,13 @@ The offline router gives explicit platform comparisons priority over the earlier
 Next checks prioritise incompatible endorsements, missing or misaligned evidence, suspicious labels, exact offers and controlled repetition. Verify the sample before acting on an apparent preference effect. A different session or order can produce a different result.
 
 Run `make check smoke` to verify the comparison and workspace using offline fixtures.
+
+Use [Plan a replication](cross-platform-replication.md) to freeze a separate schedule. The ordinary comparison continues to show all matched answers, including sessions excluded from replication estimates.
+
+## Grind UK pilot replay · 18 December 2026
+
+The local pilot contained 12 operator-reviewed answers and 33 organic recommendations. Six answers were eligible. Grind appeared three times, won one pick and had one verified offer. The Muse card labelled GRIND Basketball led to the Ocado coffee page. The exact variant remained unresolved. The two Google cards showed different prices from the linked catalogue entries.
+
+A fresh analyst chat with no supplied picks or conflicts chose compare_recommendations. It used two model requests and one tool read, reported the six picks correctly, distinguished provenance and flagged all three discrepancies. This was one bounded test on existing evidence, with unrelated tool results restricted. It did not test autonomous collection or establish a stable market ranking.
+
+Run `make check` for regression tests. The [comparison tests](../tests/test_recommendations.py) use invented fixtures. The local answers, account information and model transcript are excluded from version control.

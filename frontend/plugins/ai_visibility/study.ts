@@ -42,6 +42,24 @@ export function suggestions(campaign: Campaign) {
   const brand = campaign.brief.brand;
   const requests: Record<string, string> = {
     generate_queries: "Generate realistic shopper queries for this campaign.",
+    analyse_shopper_occasions:
+      "Compare shopper occasions. How does adding after dinner change the first Grind blend, the winner and the attributes mentioned on each platform? What should we test next?",
+    test_product_content:
+      "Run the product content and recommendation experiment. Separate certification prominence, purchase clarity and the after-dinner occasion. Use the reviewed evidence and show what remains untested.",
+    optimise_variant_citations:
+      "Optimise variant citations for Grind. Does Torrié always rank first for compostable pods? Compare the choices, product evidence and exact links. Show what a change in citations could achieve.",
+    estimate_commercial_impact:
+      "Estimate the commercial impact. How many Grind recommendations would lead to the correct blend before and after the proposed fix? Show the assumptions, exclusions and campaign priorities.",
+    validate_blend_repair:
+      "Can you fix both decaf links in the local reproduction without breaking saved preferences or other blends? Compare the interventions, run through regression results and recommend a staging check.",
+    diagnose_storefront:
+      "Diagnose the storefront. Why might both decaf links open regular House? Compare archived evidence and local reproductions, then choose the most informative staging check.",
+    select_experiment:
+      "Which experiment should we select to validate the variant landing hypothesis? Explain which blends opened, any limitations, and what to do next.",
+    reconcile_recommendations:
+      "Reconcile cross-platform evidence. Reassess catalogue matches for the newly discovered variants, explain what stayed frozen and suggest hypotheses with supporting answers and tests.",
+    assess_replication:
+      "Assess recommendation repeatability across platforms. How much confidence do we have in the paired results, what could bias them and what should we do next?",
     compare_recommendations:
       "Compare recommendations across platforms for the same shopper questions. Show the picks, brand ranks, verified offers, card conflicts and the next test.",
     inspect_responses:

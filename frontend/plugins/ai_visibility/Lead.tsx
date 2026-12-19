@@ -90,6 +90,7 @@ type Controls = {
   capture: (slot: string) => void;
   showRecord: (slot: string) => void;
   askCase: () => void;
+  occasions: () => void;
   discuss: (question: "review" | "priorities", shopper: string) => void;
   resume: (chat: string) => void;
   busy: boolean;
@@ -724,6 +725,18 @@ export default function Lead(controls: Controls) {
           </button>
         </div>
       </div>
+      {(sample || data.campaign.replication?.factor === "occasion") && (
+        <button
+          className="ldText"
+          onClick={controls.occasions}
+          disabled={controls.busy}
+        >
+          <MessageSquareText />
+          {sample
+            ? "Explore shopper occasions · Recorded study"
+            : "Explore shopper occasions"}
+        </button>
+      )}
       {saved.warning && <p role="status">{saved.warning}</p>}
       {showcase && sample ? (
         <>

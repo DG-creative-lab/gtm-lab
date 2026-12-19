@@ -28,6 +28,7 @@ type Feed = {
   unknown?: string[];
 };
 export type MerchantData = {
+  variant_probe?: { state: string; advice: string };
   landing_result?: LandingResult | null;
   urls: Record<Target, string>;
   pages: Record<Target, PageCheck>;
@@ -159,7 +160,10 @@ export function Merchant({
           UTC
         </small>
         {project && (
-          <button disabled={!!busy} onClick={() => run("scan")}>
+          <button
+            disabled={!!busy || data.variant_probe?.state === "restricted"}
+            onClick={() => run("scan")}
+          >
             <RefreshCw />
             {busy === "scan" ? "Checking…" : "Check 3 pages"}
           </button>
@@ -236,7 +240,8 @@ export function Merchant({
       )}
       <h3>Controlled landing experiment</h3>
       {data.landing_result && <LandingEvidence result={data.landing_result} />}
-      {project && (
+      {data.variant_probe && <p>{data.variant_probe.advice}</p>}
+      {project && data.variant_probe?.state !== "restricted" && (
         <details className="landingPlan">
           <summary>Review the eight-visit protocol</summary>
           <p>

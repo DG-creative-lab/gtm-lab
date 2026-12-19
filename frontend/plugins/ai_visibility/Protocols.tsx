@@ -57,6 +57,7 @@ function download(data: ProtocolData) {
 export function Protocols({
   data,
   project,
+  readOnly = false,
   revision,
   refresh,
   ask,
@@ -64,11 +65,13 @@ export function Protocols({
 }: {
   data: ProtocolData;
   project?: string;
+  readOnly?: boolean;
   revision?: string;
   refresh?: () => Promise<void>;
   ask?: () => void;
   merchant?: () => void;
 }) {
+  const canCheck = !!project && !readOnly;
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
@@ -125,8 +128,9 @@ export function Protocols({
       <div className="mrControls">
         <small>
           {data.origin} · {data.checked.slice(0, 16).replace("T", " ")} UTC
+          {readOnly && " · Read only"}
         </small>
-        {project && (
+        {canCheck && (
           <button disabled={busy} onClick={scan}>
             <RefreshCw />
             {busy ? "Checking Grind…" : "Check Grind catalogue"}
@@ -359,9 +363,10 @@ export function Protocols({
             cannot create a basket or place an order.
           </p>
           <small>
-            Export the evidence to inspect response fingerprints. A new check
-            replaces this project’s previous protocol results. Website checks
-            and feed comparisons have their own dates.
+            Export the evidence to inspect response fingerprints.{" "}
+            {canCheck &&
+              "A new check replaces this project’s previous protocol results. "}
+            Website checks and feed comparisons have their own dates.
           </small>
         </>
       )}

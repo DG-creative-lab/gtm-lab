@@ -164,16 +164,21 @@ class SQLiteStore:
             ).fetchone()
             return json.loads(row[0]) if row else None
 
-    def save_merchant(self, campaign, previous, stamp, state, *, merge=None):
+    def save_merchant(self, campaign, previous, stamp, state, *, merge=None, catalogue_guard=None):
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             active = db.execute(
                 "SELECT active FROM projects WHERE id=?", (self.project,)
             ).fetchone()[0]
-            # A merge only completes a landing run authorised before collection started.
+            # Merge callbacks only complete checks authorised before collection started.
             # Preserve that evidence even if the plugin was disabled in the meantime.
             if not active and merge is None:
                 raise Conflict("Activate AI Visibility first.")
+            if (
+                catalogue_guard is not None
+                and (campaign, self.discovery_stamp(db, campaign)) != catalogue_guard
+            ):
+                raise Conflict("Catalogue changed. Reload before starting an experiment.")
             if merge:
                 current = db.execute(
                     "SELECT snapshot FROM merchant_audits WHERE project=? AND campaign=?",

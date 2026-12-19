@@ -120,6 +120,15 @@ def listings(board):
     return sorted(rows, key=lambda r: r["kind"] != "Retailer")
 
 
+def variant_listings(board):
+    """Expose parent and selector consistently after a separately reviewed exact URL wins."""
+    for item in listings(board):
+        if item.get("base_url"):
+            yield {**item, "url": item["base_url"], "variant_url": item["url"]}
+        else:
+            yield item
+
+
 def deduplicate_variant_pages(board, rows):
     """Keep the exact URL review and combine barcode evidence for the same variant."""
     reviewed_urls = {page.url for page in board.pages if page.finding}

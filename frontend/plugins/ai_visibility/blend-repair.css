@@ -1,0 +1,41 @@
+.br .brPreview {
+  background: var(--hover);
+  border-radius: 12px;
+  padding: 16px;
+  line-height: 1.7;
+}
+.brPreview > strong {
+  display: block;
+  font-size: 22px;
+  letter-spacing: -0.035em;
+}
+.brActions,
+.brScore > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.br .brActions button,
+.dx button.brLaunch {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  font: inherit;
+  padding: 9px 12px;
+  margin-top: 10px;
+}
+.br .brActions button:hover:not(:disabled),
+.dx button.brLaunch:hover:not(:disabled) {
+  background: var(--hover);
+}
+.brScore {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.brScore > div {
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.brScore small {
+  margin-top: 3px;
+}

@@ -141,12 +141,24 @@ def is_torrie(m):
     """Accept a reviewed exact product link, not an arbitrary occurrence of a brand."""
     if destination(m) != TORRIE or m["result"]["state"] in {"Conflict", "Ambiguous"}:
         return False
-    text = m["quote"].casefold()
+    return names_torrie(m)
+
+
+def names_torrie(m):
+    """A reviewed title can name the competitor without citing its product URL."""
+    text = re.sub(r"https?://\S+", "", m["quote"].casefold())
     return bool(
         re.search(r"\btorri[eé]\b", text)
         and re.search(r"\bdecaf(?:feinated)?\b", text)
         and not re.search(r"\b(?:vertuo|grind|beans|ground coffee)\b", text)
-        and all(n == "10" for n in re.findall(r"\b(\d+)[ -]*(?:pods?|capsules?|pack)\b", text))
+        and all(
+            n == "10"
+            for counts in re.findall(
+                r"\b(\d+)[ -]*(?:pods?|capsules?|pack)\b|\bpack of (\d+)\b", text
+            )
+            for n in counts
+            if n
+        )
     )
 
 

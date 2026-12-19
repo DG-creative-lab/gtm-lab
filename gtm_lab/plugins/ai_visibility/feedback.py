@@ -59,7 +59,7 @@ def proposal(page, selector=""):
 
 
 def destination(m):
-    if m["link"]:
+    if m.get("link"):
         return canonical(m["link"])
     urls = links(m["quote"])
     if len(urls) == 1:
@@ -114,7 +114,7 @@ def reconcile(study, entries, board):
                     "before": m["result"]["state"],
                     "after": now["state"],
                     "observed": row["observed_at"],
-                    "catalogue": row["catalogue"],
+                    "catalogue": row.get("catalogue", ""),
                 }
             )
         result["current"][row["slot"]] = current

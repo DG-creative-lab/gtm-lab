@@ -1,0 +1,103 @@
+{
+  "scores": {
+    "baseline": {
+      "total": {
+        "House Decaf": 138,
+        "Dark Decaf": 138,
+        "Other blends": 2622,
+        "Shared page": 138,
+        "Invalid link": 828,
+        "Tracked links": 276
+      },
+      "passed": {
+        "House Decaf": 23,
+        "Dark Decaf": 23,
+        "Other blends": 486,
+        "Shared page": 78,
+        "Invalid link": 588,
+        "Tracked links": 46
+      },
+      "example": {
+        "link": "House Decaf",
+        "saved": null,
+        "mode": "initial",
+        "at": "Initial render",
+        "expected": "House Decaf",
+        "seen": "House"
+      }
+    },
+    "startup": {
+      "total": {
+        "House Decaf": 138,
+        "Dark Decaf": 138,
+        "Other blends": 2622,
+        "Shared page": 138,
+        "Invalid link": 828,
+        "Tracked links": 276
+      },
+      "passed": {
+        "House Decaf": 23,
+        "Dark Decaf": 23,
+        "Other blends": 552,
+        "Shared page": 138,
+        "Invalid link": 828,
+        "Tracked links": 46
+      },
+      "example": {
+        "link": "House Decaf",
+        "saved": null,
+        "mode": "initial",
+        "at": "Initial render",
+        "expected": "House Decaf",
+        "seen": "House"
+      }
+    },
+    "render": {
+      "total": {
+        "House Decaf": 138,
+        "Dark Decaf": 138,
+        "Other blends": 2622,
+        "Shared page": 138,
+        "Invalid link": 828,
+        "Tracked links": 276
+      },
+      "passed": {
+        "House Decaf": 72,
+        "Dark Decaf": 72,
+        "Other blends": 1374,
+        "Shared page": 78,
+        "Invalid link": 588,
+        "Tracked links": 156
+      },
+      "example": {
+        "link": "House Decaf",
+        "saved": "House",
+        "mode": "preference",
+        "at": "Startup",
+        "expected": "House Decaf",
+        "seen": "House"
+      }
+    },
+    "render+startup": {
+      "total": {
+        "House Decaf": 138,
+        "Dark Decaf": 138,
+        "Other blends": 2622,
+        "Shared page": 138,
+        "Invalid link": 828,
+        "Tracked links": 276
+      },
+      "passed": {
+        "House Decaf": 138,
+        "Dark Decaf": 138,
+        "Other blends": 2622,
+        "Shared page": 138,
+        "Invalid link": 828,
+        "Tracked links": 276
+      },
+      "example": null
+    }
+  },
+  "browser": "145.0.7632.6",
+  "digest": "6f63e243d5c3408f13eb4186b6855071ede571a2da0dcd297b9f604191afe110"
+}

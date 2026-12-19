@@ -1,0 +1,504 @@
+{
+  "browser": "145.0.7632.6",
+  "digest": "0ed329781194dc3754b3b59642ff70be138bd61a570cbc3d46982bc0ba0f5b65",
+  "traces": {
+    "initial": [
+      {
+        "arm": "house",
+        "saved": null,
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": null,
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": null,
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      }
+    ],
+    "reset": [
+      {
+        "arm": "house",
+        "saved": null,
+        "states": [
+          "House",
+          "House Decaf",
+          "House"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House",
+        "states": [
+          "House",
+          "House Decaf",
+          "House"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House Decaf",
+          "House"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": null,
+        "states": [
+          "House",
+          "Dark Decaf",
+          "House"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House",
+        "states": [
+          "House",
+          "Dark Decaf",
+          "House"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "Dark Decaf",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": null,
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House Decaf",
+          "House"
+        ]
+      }
+    ],
+    "preference": [
+      {
+        "arm": "house",
+        "saved": null,
+        "states": [
+          "House",
+          "House Decaf",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House Decaf",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": null,
+        "states": [
+          "House",
+          "Dark Decaf",
+          "Dark Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House Decaf",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": null,
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House Decaf",
+          "House Decaf"
+        ]
+      }
+    ],
+    "late": [
+      {
+        "arm": "house",
+        "saved": null,
+        "states": [
+          "House",
+          "House",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": null,
+        "states": [
+          "House",
+          "House",
+          "Dark Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "Dark Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House",
+          "Dark Decaf"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": null,
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House",
+          "House Decaf"
+        ]
+      }
+    ],
+    "link": [
+      {
+        "arm": "house",
+        "saved": null,
+        "states": [
+          "House",
+          "House Decaf",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House",
+        "states": [
+          "House",
+          "House Decaf",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House Decaf",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": null,
+        "states": [
+          "House",
+          "Dark Decaf",
+          "Dark Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House",
+        "states": [
+          "House",
+          "Dark Decaf",
+          "Dark Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "Dark Decaf",
+          "Dark Decaf"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": null,
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House Decaf",
+          "House Decaf"
+        ]
+      }
+    ],
+    "aligned": [
+      {
+        "arm": "house",
+        "saved": null,
+        "states": [
+          "House Decaf",
+          "House Decaf",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House",
+        "states": [
+          "House Decaf",
+          "House Decaf",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "house",
+        "saved": "House Decaf",
+        "states": [
+          "House Decaf",
+          "House Decaf",
+          "House Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": null,
+        "states": [
+          "Dark Decaf",
+          "Dark Decaf",
+          "Dark Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House",
+        "states": [
+          "Dark Decaf",
+          "Dark Decaf",
+          "Dark Decaf"
+        ]
+      },
+      {
+        "arm": "dark",
+        "saved": "House Decaf",
+        "states": [
+          "Dark Decaf",
+          "Dark Decaf",
+          "Dark Decaf"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": null,
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House",
+        "states": [
+          "House",
+          "House",
+          "House"
+        ]
+      },
+      {
+        "arm": "shared",
+        "saved": "House Decaf",
+        "states": [
+          "House",
+          "House Decaf",
+          "House Decaf"
+        ]
+      }
+    ]
+  }
+}

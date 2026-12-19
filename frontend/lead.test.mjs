@@ -343,6 +343,37 @@ test(
     await p
       .getByText(/Import a UK English Google AI Overviews result/)
       .waitFor();
+    await p.goto(base + "?platforms=1");
+    await p.getByText("Plan a replication", { exact: true }).click();
+    await p.getByLabel("Rounds per platform").selectOption({ label: "2" });
+    await p
+      .getByLabel("Same access on all platforms")
+      .selectOption("signed in");
+    await p.getByLabel(/I checked that only/).check();
+    await p.getByText("16 first answers", { exact: true }).waitFor();
+    await checkLayout();
+    await click("Create replication study");
+    await p.getByText("Replication and confidence", { exact: true }).waitFor();
+    await p.reload();
+    await checkLayout();
+    await click("Open R01-001 · Original");
+    await p.getByText(/Round 1 · signed in/).waitFor();
+    await p
+      .getByLabel("First response", { exact: true })
+      .fill("I would choose a different coffee.");
+    await click("Check catalogue matches");
+    await p.getByLabel("Actual sign-in state").selectOption("signed in");
+    await p
+      .getByLabel("Fresh conversation and same settings")
+      .selectOption("matched");
+    // Leave the unsaved test text behind. The demo queue should still be empty.
+    await click("AI platforms");
+    await click("Ask about confidence");
+    await click("Send message");
+    await p
+      .getByText(/Collection in progress/)
+      .first()
+      .waitFor();
     assert.deepEqual(errors, []);
 
     const workspace = await (

@@ -12,10 +12,11 @@ from .collection import match as match_offer
 from .discovery import canonical, supported
 from .feedback import destination, reconcile
 from .identity import listings
+from .merchant_pages import DARK, HOUSE
 from .planning import QUEUE
 
 # Bump whenever the calculation or interpretation of a comparison changes.
-COMPARISON_ALGORITHM = "cross-platform-recommendations-v4"
+COMPARISON_ALGORITHM = "cross-platform-recommendations-v6"
 
 
 def _card(text, quote):
@@ -69,6 +70,9 @@ def _brand_product_title(quote, brand):
     excerpt can be narrowed to the product title without changing the saved answer.
     """
     text = re.sub(r"https?://\S+", "", quote).strip().strip("*_")
+    # Merchant title segments and pack separators are not sentence boundaries.
+    text = re.sub(r"\s*\|\s*", " ", text).removesuffix("…")
+    text = re.sub(r",\s*(?=\d+\s+pods?\b)", " ", text, flags=re.IGNORECASE)
     # An alternative can follow an affirmative product; assess only the named pick.
     text = re.split(r"\b(?:instead of|rather than)\b", text, maxsplit=1, flags=re.IGNORECASE)[
         0
@@ -122,6 +126,25 @@ def _session(setup):
     return next(iter(found)) if len(found) == 1 else "uncontrolled"
 
 
+def _linked_box(quote, url, brand):
+    """A short box label needs the exact corresponding Grind selector."""
+    if brand.casefold() != "grind" or url not in (HOUSE, DARK):
+        return False
+    # Only credit a self-contained title, not a title followed by unknown prose.
+    title = quote.strip().removesuffix(".")
+    blend = "house" if url == HOUSE else "dark"
+    return bool(
+        re.fullmatch(
+            rf"10 pod box \({blend} decaf\)"
+            r"(?:\s+at £\d+(?:\.\d{2})? for 10 direct from grind|\ngrind\.co\.uk · grind\.co\.uk)?",
+            title,
+            re.IGNORECASE,
+        )
+    ) and not re.search(
+        r"\b(?:not|never|avoid|instead|rather|or)\b", _expand_negation(quote), re.IGNORECASE
+    )
+
+
 def _product(line, text, brand):
     quote = line["quote"]
     result = line["result"]
@@ -130,9 +153,14 @@ def _product(line, text, brand):
         r"(?<!\w)" + re.escape(brand) + r"(?!\w)", re.sub(r"https?://\S+", "", quote), re.IGNORECASE
     )
     disputed = _brand_disputed(quote, brand)
-    attributed = _brand_product_title(quote, brand)
-    target = not disputed and attributed
     url = canonical(line["link"]) if line.get("link") else ""
+    attributed = _brand_product_title(quote, brand) or _linked_box(quote, url, brand)
+    # A choice between two blends of the same brand leaves the blend unknown.
+    if brand.casefold() == "grind" and re.fullmatch(
+        r"grind (?:house|dark) decaf or (?:house|dark) decaf", quote, re.IGNORECASE
+    ):
+        attributed, disputed = True, False
+    target = not disputed and attributed
     issues = ["Brand recommendation is displaced or ambiguous"] if disputed else []
     if named and not attributed and not disputed:
         issues.append("Brand is not clearly attributed to the recommended product")
@@ -155,8 +183,12 @@ def _product(line, text, brand):
             if not shown:
                 continue
             displayed = "£" + shown[1]
-            if re.fullmatch(r"[\w &'’.-]{1,40}", shown[2]):
-                displayed += " · " + shown[2]
+            seller = shown[2].strip()
+            if seller == "& more prices":
+                following = part[shown.end() :].splitlines()
+                seller = following[0].removesuffix("& more").strip() if following else ""
+            if re.fullmatch(r"[\w &'’.-]{1,40}", seller) and re.search(r"[A-Za-z]", seller):
+                displayed += " · " + seller
             for offer in result["candidates"]:
                 if (
                     offer["url"].rstrip("/") == url.rstrip("/")
@@ -235,7 +267,7 @@ def _answer(key, row, brand, current, brief, task):
         "slot": key,
         "surface": row["surface"],
         "observed": row["observed_at"],
-        "session": session,
+        "session": row.get("conditions", {}).get("session", session),
         "review": label,
         "rank": min(ranks, default=None),
         "picked": any(p["pick"] for p in targets),
@@ -432,6 +464,10 @@ def compare(study, entries, *, compact=False):
         summary += "Plan the same question on at least two consumer platforms."
     else:
         summary += "No complete matched set for suitable shoppers yet. Missing answers are unknown."
+    warning = ""
+    if study.data.replication:
+        warning = "Includes matched reviews regardless of protocol deviations. Use the replication report for confidence estimates. "
+        summary = warning + summary
     if synthetic:
         summary = evidence + ". " + summary
     result = {
@@ -445,7 +481,8 @@ def compare(study, entries, *, compact=False):
         "platforms": stats,
         "blocks": blocks,
         "tests": tests,
-        "limits": "Compare like sessions and repeat before drawing conclusions. A visible name does not establish the variant or offer. Controls and incomplete sets stay outside totals.",
+        "limits": warning
+        + "Compare like sessions and repeat before drawing conclusions. A visible name does not establish the variant or offer. Controls and incomplete sets stay outside totals.",
     }
     if compact:
         # Keep the model payload bounded for large campaigns. Totals always use the full ledger.

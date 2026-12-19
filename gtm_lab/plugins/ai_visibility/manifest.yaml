@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 24
+version: 33
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -12,6 +12,33 @@ skills:
   - id: recommendation_intelligence
     label: Cross-platform recommendations
     description: Compare identical questions across consumer assistants. Distinguish brand rank, explicit choice, verified offer, conflicting cards and controls.
+  - id: shopper_occasions
+    label: Shopper occasions
+    description: Compare named blends, winners and attribute wording across purchase occasions. Distinguish matched observations from future tests.
+  - id: content_experiments
+    label: Product content experiments
+    description: Test prominence of certification, purchase terms and the after-dinner occasion separately. Distinguish local reviewer choices from measured platform picks.
+  - id: variant_citations
+    label: Variant representation and citations
+    description: Benchmark Torrié on matched questions, explain stated preferences and design variant-specific link experiments.
+  - id: commercial_impact
+    label: Commercial impact estimation
+    description: Replay reviewed product links, distinguish recommendations from distinct answers and prioritise campaign tests.
+  - id: blend_regression
+    label: Storefront repair validation
+    description: Design a local selector fix and reject any candidate that breaks another blend, saved choice, form value or unavailable offer.
+  - id: storefront_diagnosis
+    label: Storefront diagnosis
+    description: Trace variant selection from archived HTML through simulated startup and distinguish plausible causes from confirmed observations.
+  - id: hypothesis_validation
+    label: Hypothesis validation
+    description: Prioritise eligible tests and interpret observed decaf landing selections, gaps and access stops against the approved protocol.
+  - id: catalogue_reassessment
+    label: Catalogue reassessment
+    description: Reconcile new product variants across platforms against reviewed catalogue revisions and design tests without rewriting consumer evidence.
+  - id: replication_analysis
+    label: Experiment replication
+    description: Review paired rounds, session controls, repeatability and uncertainty within each platform.
   - id: response_attribution
     label: Response attribution
     description: Separate actual reviewed endorsements, exclusions, placements and catalogue matches.
@@ -99,6 +126,42 @@ tools:
     label: Generate shopper queries
     description: Produce comparable discovery questions for UK decaf pod shoppers without naming the brand or a retailer.
     skill: shopper_queries
+  - id: analyse_shopper_occasions
+    label: Analyse shopper occasions
+    description: Compare neutral and after-dinner first Grind blends, ranks, winners and stated attributes on each platform. Use the recorded replay in the guided project. Plan the unmeasured morning comparison.
+    skill: shopper_occasions
+  - id: test_product_content
+    label: Test product content and recommendations
+    description: Design controlled Grind and Torrié product-card comparisons and a neutral versus after-dinner replication. Score completed studies and report local decisions separately. No searches or publication.
+    skill: content_experiments
+  - id: optimise_variant_citations
+    label: Optimise variant citations
+    description: Compare Torrié and Grind ranks, picks, cited destinations and merchant evidence in a paired study. Draft supported variant records and simulate exact-link adoption without publishing.
+    skill: variant_citations
+  - id: estimate_commercial_impact
+    label: Estimate commercial impact
+    description: Count correct-blend landings before and after the local repair on a frozen Grind study. Separate shared links, explicit picks and exclusions. Recommend campaign actions without predicting sales.
+    skill: commercial_impact
+  - id: validate_blend_repair
+    label: Test a local blend repair
+    description: Choose a minimal storefront intervention from a verified local Chromium replay for both Grind decaf links, saved choices and all ten-pack blends. No deployment or public requests.
+    skill: blend_regression
+  - id: diagnose_storefront
+    label: Diagnose a wrong blend
+    description: Explain why Grind decaf links might show House. Compare dated product state, local browser timelines and project observations. No public visits.
+    skill: storefront_diagnosis
+  - id: select_experiment
+    label: Select and assess an experiment
+    description: Choose a feasible validation from reviewed hypotheses. Read the frozen variant landing plan or saved fresh-session results for House and Dark Decaf. No public reads.
+    skill: hypothesis_validation
+  - id: reconcile_recommendations
+    label: Reassess catalogue matches
+    description: Reconcile cross-platform evidence after variant discovery, compare captured and current listings by arm, identify conflicts and propose falsifiable hypotheses for a frozen paired study.
+    skill: catalogue_reassessment
+  - id: assess_replication
+    label: Replication and confidence
+    description: Assess repeatability of cross-platform recommendations. Show the paired design, order, missing rounds, incompatible endorsements, agreement, confidence intervals and next step.
+    skill: replication_analysis
   - id: compare_recommendations
     label: Compare recommendations
     description: Compare reviewed shopper recommendations across platforms, including composting changes, product names, ranks, picks, seller and card discrepancies, controls and next tests.

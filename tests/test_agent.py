@@ -357,12 +357,21 @@ def test_native_tool_request_with_mock_transport(harness, monkeypatch, route):
     assert result["status"] == "complete", (result, len(calls))
     assert len(calls) == 2 and result["events"][0]["tool"] == "check_sources"
     names = [t.get("function", t)["name"] for t in calls[0]["tools"]]
-    assert len(names) == 29 and set(names) == {
+    assert len(names) == 38 and set(names) == {
         "discover_sources",
         "verify_coverage",
         "generate_queries",
         "inspect_responses",
         "compare_recommendations",
+        "assess_replication",
+        "analyse_shopper_occasions",
+        "test_product_content",
+        "optimise_variant_citations",
+        "estimate_commercial_impact",
+        "validate_blend_repair",
+        "diagnose_storefront",
+        "select_experiment",
+        "reconcile_recommendations",
         "discover_candidates",
         "compare_candidate_coverage",
         "validate_simulation",

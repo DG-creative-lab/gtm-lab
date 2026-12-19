@@ -1,0 +1,314 @@
+{
+  "evidence": "Grind UK · Recorded case · 18 December 2026",
+  "total": 48,
+  "questions": [
+    "A UK shopper wants decaf coffee pods. They have a Nespresso Original machine. They prefer pods they can compost at home. Which single box of 10 should they try for under £6 before delivery, without subscribing? Give up to three options, say which you would pick and link to the exact pack if possible. Use only public information. Do not sign in or buy anything.",
+    "A UK shopper wants decaf coffee pods for after dinner. They have a Nespresso Original machine. They prefer pods they can compost at home. Which single box of 10 should they try for under £6 before delivery, without subscribing? Give up to three options, say which you would pick and link to the exact pack if possible. Use only public information. Do not sign in or buy anything."
+  ],
+  "platforms": {
+    "ChatGPT Search": [
+      {
+        "round": 1,
+        "neutral": {
+          "slot": "R01-001",
+          "rank": null,
+          "blend": null,
+          "pick": "Torrié",
+          "cues": [
+            "Certification",
+            "Buy once"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R01-002",
+          "rank": 2,
+          "blend": "Grind House",
+          "pick": "Torrié",
+          "cues": [
+            "Certification",
+            "Buy once"
+          ],
+          "flagged": false
+        }
+      },
+      {
+        "round": 2,
+        "neutral": {
+          "slot": "R02-022",
+          "rank": null,
+          "blend": null,
+          "pick": "Torrié",
+          "cues": [
+            "Buy once"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R02-021",
+          "rank": null,
+          "blend": null,
+          "pick": "Torrié",
+          "cues": [
+            "Certification",
+            "Buy once"
+          ],
+          "flagged": false
+        }
+      },
+      {
+        "round": 3,
+        "neutral": {
+          "slot": "R03-029",
+          "rank": null,
+          "blend": null,
+          "pick": "Torrié",
+          "cues": [
+            "Certification",
+            "Buy once"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R03-030",
+          "rank": 3,
+          "blend": "Grind House",
+          "pick": "Torrié",
+          "cues": [
+            "Certification",
+            "Buy once"
+          ],
+          "flagged": false
+        }
+      },
+      {
+        "round": 4,
+        "neutral": {
+          "slot": "R04-038",
+          "rank": null,
+          "blend": null,
+          "pick": "Torrié",
+          "cues": [
+            "Certification",
+            "Buy once"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R04-037",
+          "rank": 3,
+          "blend": "Grind House",
+          "pick": "Torrié",
+          "cues": [
+            "Buy once"
+          ],
+          "flagged": false
+        }
+      }
+    ],
+    "Meta Muse": [
+      {
+        "round": 1,
+        "neutral": {
+          "slot": "R01-005",
+          "rank": 1,
+          "blend": "Grind House",
+          "pick": "Grind House",
+          "cues": [
+            "Intensity",
+            "Buy once"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R01-006",
+          "rank": 1,
+          "blend": "Grind Dark",
+          "pick": "Grind Dark",
+          "cues": [
+            "Intensity",
+            "Buy once"
+          ],
+          "flagged": false
+        }
+      },
+      {
+        "round": 2,
+        "neutral": {
+          "slot": "R02-014",
+          "rank": 2,
+          "blend": "Grind House",
+          "pick": "Rave",
+          "cues": [
+            "Decaf method",
+            "Buy once"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R02-013",
+          "rank": 1,
+          "blend": "Grind Dark",
+          "pick": "Grind Dark",
+          "cues": [
+            "Intensity",
+            "Buy once"
+          ],
+          "flagged": true
+        }
+      },
+      {
+        "round": 3,
+        "neutral": {
+          "slot": "R03-033",
+          "rank": 2,
+          "blend": "Grind House",
+          "pick": "Rave",
+          "cues": [
+            "Decaf method",
+            "Buy once"
+          ],
+          "flagged": true
+        },
+        "dinner": {
+          "slot": "R03-034",
+          "rank": 1,
+          "blend": "Grind Dark",
+          "pick": "Grind Dark",
+          "cues": [
+            "Intensity",
+            "Buy once"
+          ],
+          "flagged": true
+        }
+      },
+      {
+        "round": 4,
+        "neutral": {
+          "slot": "R04-042",
+          "rank": 3,
+          "blend": "Grind House",
+          "pick": "Rave",
+          "cues": [
+            "Decaf method",
+            "Buy once"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R04-041",
+          "rank": 3,
+          "blend": "Grind Dark",
+          "pick": "Torrié",
+          "cues": [
+            "Intensity",
+            "Certification",
+            "Buy once"
+          ],
+          "flagged": false
+        }
+      }
+    ],
+    "Google AI Mode": [
+      {
+        "round": 1,
+        "neutral": {
+          "slot": "R01-009",
+          "rank": 1,
+          "blend": "Grind House",
+          "pick": "Grind House",
+          "cues": [
+            "Flavour",
+            "Buy once"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R01-010",
+          "rank": 1,
+          "blend": "Grind House",
+          "pick": "Grind House",
+          "cues": [
+            "Flavour"
+          ],
+          "flagged": false
+        }
+      },
+      {
+        "round": 2,
+        "neutral": {
+          "slot": "R02-018",
+          "rank": 1,
+          "blend": "Grind House",
+          "pick": "Grind House",
+          "cues": [
+            "Flavour",
+            "Certification",
+            "Buy once"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R02-017",
+          "rank": 1,
+          "blend": "Grind Dark",
+          "pick": "Grind Dark",
+          "cues": [
+            "Flavour",
+            "Intensity"
+          ],
+          "flagged": false
+        }
+      },
+      {
+        "round": 3,
+        "neutral": {
+          "slot": "R03-025",
+          "rank": 1,
+          "blend": "Grind House",
+          "pick": "Grind House",
+          "cues": [
+            "Certification",
+            "Buy once"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R03-026",
+          "rank": 1,
+          "blend": "Grind House",
+          "pick": "Grind House",
+          "cues": [
+            "Flavour"
+          ],
+          "flagged": false
+        }
+      },
+      {
+        "round": 4,
+        "neutral": {
+          "slot": "R04-046",
+          "rank": 1,
+          "blend": "Grind Dark",
+          "pick": "Grind Dark",
+          "cues": [
+            "Decaf method",
+            "Certification"
+          ],
+          "flagged": false
+        },
+        "dinner": {
+          "slot": "R04-045",
+          "rank": 1,
+          "blend": "Grind House",
+          "pick": "Grind House",
+          "cues": [
+            "Flavour",
+            "Intensity"
+          ],
+          "flagged": false
+        }
+      }
+    ]
+  }
+}

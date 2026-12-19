@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -20,6 +21,10 @@ def main():
     parser.add_argument("--db", type=Path, default=default_database())
     parser.add_argument("--project", help="Use a saved project ID")
     sub = parser.add_subparsers(dest="cmd", required=True)
+    pilot = sub.add_parser("pilot", help="Password-protected offline visitor demo")
+    pilot.add_argument("--port", type=int, default=8780)
+    pilot.add_argument("--origin", help="Exact public HTTPS origin behind a TLS reverse proxy")
+    pilot.add_argument("--host", choices=["127.0.0.1", "0.0.0.0"], default="127.0.0.1")
     serve = sub.add_parser("serve")
     serve.add_argument(
         "--personal", action="store_true", help="Allow explicitly selected local OpenAI requests"
@@ -38,6 +43,22 @@ def main():
     sub.add_parser("import-serp").add_argument("file", type=Path)
     sub.add_parser("history")
     args = parser.parse_args()
+    if args.cmd == "pilot":
+        import uvicorn
+
+        from .pilot import pilot_app
+
+        origin = args.origin or f"http://127.0.0.1:{args.port}"
+        if args.host != "127.0.0.1" and not origin.startswith("https://"):
+            parser.error(
+                "A non-loopback pilot requires an HTTPS --origin and private proxy network."
+            )
+        try:
+            app = pilot_app(origin, os.environ.get("GTM_DEMO_PASSWORD", ""))
+        except ValueError as exc:
+            parser.error(str(exc))
+        uvicorn.run(app, host=args.host, port=args.port, proxy_headers=False, access_log=False)
+        return
     store = SQLiteStore(args.db, seed=SEED)
     if args.project and args.project != store.default_project:
         if args.cmd == "serve":

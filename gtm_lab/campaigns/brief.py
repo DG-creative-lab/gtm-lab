@@ -5,7 +5,7 @@ from datetime import date
 from hashlib import sha256
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import AwareDatetime, Field, model_validator
 
 from gtm_lab.contracts import Key, Name, Text, Value
 from gtm_lab.knowledge_base.references import Document, Source
@@ -41,7 +41,19 @@ class Slot(Value):
     repeat: int = Field(ge=1, le=100, strict=True)
 
 
+class Replication(Value):
+    factor: Literal["occasion"] | None = Field(default=None, exclude_if=lambda v: v is None)
+    source_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    frozen_at: AwareDatetime
+    baseline: Key
+    variant: Key
+    rounds: int = Field(ge=2, le=12, multiple_of=2, strict=True)
+    session: Literal["signed in", "signed out"]
+
+
 class Campaign(Value):
+    # Omit the new field from old snapshots to preserve capture revisions.
+    replication: Replication | None = Field(default=None, exclude_if=lambda v: v is None)
     brief: dict[Name, Text] = Field(min_length=1, max_length=16)
     as_of: date | None = None
     documents: list[Document] = Field(default_factory=list, max_length=8)

@@ -76,16 +76,19 @@ function Rank({ row }: { row: Result }) {
 export function ShopperIntent({
   data,
   project,
+  readOnly = false,
   revision,
   refresh,
   ask,
 }: {
   data: Intent;
   project?: string;
+  readOnly?: boolean;
   revision?: string;
   refresh?: () => Promise<void>;
   ask?: () => void;
 }) {
+  const canEdit = !!project && !readOnly;
   const [arm, setArm] = useState<Arm>("composting");
   const [index, select] = useState(1);
   const [busy, setBusy] = useState("");
@@ -156,7 +159,8 @@ export function ShopperIntent({
             {data.origin} · {first.at.slice(0, 19).replace("T", " ")} UTC
           </small>
         )}
-        {project && (
+        {readOnly && <small>Read only</small>}
+        {canEdit && (
           <button disabled={!!busy} onClick={() => submit()}>
             <RefreshCw />
             {busy === "intent"
@@ -308,7 +312,7 @@ export function ShopperIntent({
           “{reading.reason}” {reading.alternative}
         </p>
         <small>{reading.unknown}</small>
-        {project && (
+        {canEdit && (
           <>
             <h3>Review this interpretation</h3>
             <small>
@@ -369,7 +373,7 @@ export function ShopperIntent({
           </a>{" "}
           informed how we separate the shopper’s words from the proposed task.
         </p>
-        {project && (
+        {canEdit && (
           <p>
             {first && "Export before repeating to keep the current run. "}
             Only the fixed queries go to Grind. A complete run replaces the last

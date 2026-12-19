@@ -130,6 +130,7 @@ export function Discoverability({
   data,
   showRecord,
   project,
+  readOnly = false,
   revision,
   refresh,
   ask,
@@ -137,10 +138,12 @@ export function Discoverability({
   data: Experiment;
   showRecord: (slot: string) => void;
   project?: string;
+  readOnly?: boolean;
   revision?: string;
   refresh?: () => Promise<void>;
   ask?: () => void;
 }) {
+  const canCheck = !!project && !readOnly;
   const [pairIndex, setPair] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -194,8 +197,9 @@ export function Discoverability({
         <small>
           {data.origin} ·{" "}
           {data.pairs[0].original.at.slice(0, 19).replace("T", " ")} UTC
+          {readOnly && " · Read only"}
         </small>
-        {project && (
+        {canCheck && (
           <button disabled={busy} onClick={rerun}>
             <RefreshCw />
             {busy ? "Checking both pairs…" : "Repeat 4 searches"}
@@ -350,7 +354,7 @@ export function Discoverability({
             ? "Each question returned identical response hashes across the two runs."
             : "At least one response hash changed between runs."}
         </p>
-        {project && (
+        {canCheck && (
           <small>
             Repeating replaces the project’s previous experiment after all four
             searches succeed. Export this run first to keep a copy. ChatGPT

@@ -321,7 +321,15 @@ def match(line, items):
         return outcome("Brand only", "The brand alone does not identify a product.")
     # A linked alternative on a multi-blend brand page can omit the brand name.
     linked_alternative = (
-        line.role == "Mention"
+        (
+            line.role == "Mention"
+            or (
+                line.role == "Recommended"
+                and len(direct) == 1
+                and direct[0].get("variant_url") in clean
+                and re.fullmatch(r"\d+ pod box \((?:house|dark) decaf\)", text.strip())
+            )
+        )
         and any(r["kind"] == "Brand" for r in direct)
         and re.search(r"\b(?:dark|house) (?:blend )?decaf\b", text)
     )
@@ -419,7 +427,13 @@ class Preview(Value):
         return self
 
 
+class Conditions(Value):
+    session: Literal["signed in", "signed out", "unknown"]
+    settings: Literal["matched", "changed", "unknown"]
+
+
 class Submission(Preview):
+    conditions: Conditions | None = None
     lines: list[Line] = Field(max_length=30)
     observed_at: AwareDatetime
     setup: str = Field(min_length=1, max_length=500)
@@ -531,12 +545,17 @@ def record(study, data):
     ):
         raise ValueError("Check the shopper and expected machine fit.")
     if data.task in study.plan and task["surface"] not in (DOTS, OVERVIEW):
+        protocol = study.data.replication
+        if protocol and (not data.conditions or data.observed_at <= protocol.frozen_at):
+            raise ValueError("Record the actual conditions and a time after the study was frozen.")
         row = study.review(
             Capture(
                 slot=data.task,
                 **data.model_dump(include={"prompt", "text", "observed_at", "setup", "review"}),
             )
         )
+        if protocol:
+            row["conditions"] = data.conditions.model_dump()
     else:
         row = {
             **task,

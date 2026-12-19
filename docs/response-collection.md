@@ -61,4 +61,4 @@ The [adapter](../gtm_lab/adapters/google_answers.py) keeps search identifiers, p
 
 ## Limits and validation
 
-The module uses a single locked review per question ID. Set up a fresh study for another wave. There is no automatic collection from signed-in consumer accounts. No synthetic answer is shipped as field evidence. Run `make check` to exercise routing, selection, seller and barcode conflicts, permissions, storage isolation and the mocked two-request Overview path.
+The module uses a single locked review per question ID. Use [Plan a replication](cross-platform-replication.md) for a separate paired study. Each planned review in that project also needs the actual sign-in state and confirmation of whether the conversation was fresh and settings matched. There is no automatic collection from signed-in consumer accounts. No synthetic answer is shipped as field evidence. Run `make check` to exercise routing, selection, seller and barcode conflicts, permissions, storage isolation and the mocked two-request Overview path.

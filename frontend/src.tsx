@@ -1,3 +1,6 @@
+import { VariantProbe } from "./plugins/ai_visibility/VariantProbe";
+import { Reassessment } from "./plugins/ai_visibility/Reassessment";
+import { Replication } from "./plugins/ai_visibility/Replication";
 import { Recommendations } from "./plugins/ai_visibility/Recommendations";
 import { Platforms } from "./plugins/ai_visibility/Platforms";
 import Lead, { casePrompt, leadLocation } from "./plugins/ai_visibility/Lead";
@@ -27,7 +30,6 @@ import { Investigation, Mark, Prose, TurnChecks } from "./Investigation";
 import type { Feedback } from "./workspace";
 import { Workspace, Run, Route, post, ModelCall } from "./workspace";
 import { suggestions, shopperFor } from "./plugins/ai_visibility/study";
-import { Responses } from "./plugins/ai_visibility/Responses";
 import { Queue } from "./plugins/ai_visibility/ReviewQueue";
 import {
   Findings,
@@ -129,7 +131,31 @@ function agendaUnavailable(run: Run, history: Run[]) {
   return true;
 }
 
-const EvaluationHub = lazy(() => import("./EvaluationHub"));
+const Responses = lazy(() =>
+  import("./plugins/ai_visibility/Responses").then((m) => ({
+    default: m.Responses,
+  })),
+);
+const Diagnosis = lazy(() =>
+  import("./plugins/ai_visibility/Diagnosis").then((m) => ({
+    default: m.Diagnosis,
+  })),
+);
+const Occasions = lazy(() => import("./plugins/ai_visibility/Occasions"));
+const ContentExperiment = lazy(
+  () => import("./plugins/ai_visibility/ContentExperiment"),
+);
+const VariantCitations = lazy(
+  () => import("./plugins/ai_visibility/VariantCitations"),
+);
+const CommercialImpact = lazy(
+  () => import("./plugins/ai_visibility/CommercialImpact"),
+);
+const BlendRepair = lazy(() => import("./plugins/ai_visibility/BlendRepair"));
+const EvaluationHub =
+  import.meta.env.MODE === "pilot"
+    ? null
+    : lazy(() => import("./EvaluationHub"));
 type Page =
   | "AI platforms"
   | "Visibility scan"
@@ -166,6 +192,10 @@ const routeLabels: Record<Route, string> = {
   openrouter: "OpenRouter · BYOK",
 };
 function Answer({
+  experiments,
+  citations,
+  impact,
+  repair,
   save,
   tools,
   run,
@@ -205,6 +235,10 @@ function Answer({
   comparisonRefresh?: "pending" | "failed";
   retryComparisonWorkspace?: () => void;
   model: Workspace["model"];
+  repair?: () => void;
+  impact?: () => void;
+  citations?: () => void;
+  experiments?: import("./plugins/ai_visibility/ContentExperiment").Actions;
 }) {
   const [copied, setCopied] = useState(false);
   const r = run.result,
@@ -341,6 +375,51 @@ function Answer({
           {a.slot && (r?.commentary || a.prompt) && (
             <p className="prompt">{a.prompt || a.answer}</p>
           )}
+          {a.replication && <Replication data={a.replication} />}
+          {a.diagnosis && (
+            <Suspense fallback={<p role="status">Loading diagnosis…</p>}>
+              <Diagnosis data={a.diagnosis} repair={repair} />
+            </Suspense>
+          )}
+          {a.repair && (
+            <Suspense fallback={<p role="status">Loading local repair…</p>}>
+              <BlendRepair data={a.repair} impact={impact} />
+            </Suspense>
+          )}
+          {a.impact && (
+            <Suspense
+              fallback={<p role="status">Loading commercial impact…</p>}
+            >
+              <CommercialImpact data={a.impact} citations={citations} />
+            </Suspense>
+          )}
+          {a.citations && (
+            <Suspense
+              fallback={<p role="status">Loading variant citations…</p>}
+            >
+              <VariantCitations
+                data={a.citations}
+                experiment={experiments?.ask}
+              />
+            </Suspense>
+          )}
+          {a.occasions && (
+            <Suspense
+              fallback={<p role="status">Loading shopper occasions…</p>}
+            >
+              <Occasions data={a.occasions} />
+            </Suspense>
+          )}
+          {a.contentExperiment && (
+            <Suspense fallback={<p role="status">Loading content tests…</p>}>
+              <ContentExperiment
+                data={a.contentExperiment}
+                actions={experiments}
+              />
+            </Suspense>
+          )}
+          {a.probe && <VariantProbe data={a.probe} />}
+          {a.reassessment && <Reassessment data={a.reassessment} />}
           {a.comparison && (
             <Recommendations
               data={a.comparison}
@@ -812,6 +891,7 @@ function App() {
         (p ? "project=" + encodeURIComponent(p) : "") +
         (t ? "&thread=" + encodeURIComponent(t) : ""),
     );
+    if (res.status === 401) window.location.replace("/login");
     if (!res.ok) throw Error();
     return res.json();
   }
@@ -900,7 +980,7 @@ function App() {
         setScan(loc);
       }
       if (init) {
-        if (params.has("evaluation")) destination = "Evaluation";
+        if (!next.pilot && params.has("evaluation")) destination = "Evaluation";
         else if (next.project.active && params.has("platforms"))
           destination = "AI platforms";
         else if (params.has("brief")) destination = "Project brief";
@@ -1166,7 +1246,11 @@ function App() {
     if (!text || busy || !project?.active) return;
     if (/sk-[a-zA-Z0-9_-]{20,}/.test(text)) {
       setDraft("");
-      setError("Use the model menu for keys. That message wasn’t sent.");
+      setError(
+        data?.pilot
+          ? "Credentials are disabled in this demo."
+          : "Use the model menu for keys. That message wasn’t sent.",
+      );
       return;
     }
     if (
@@ -1256,6 +1340,8 @@ function App() {
         const res = await post(base, {
           title: Array.from(text).slice(0, 68).join(""),
         });
+        if (res.status === 401 && data?.pilot)
+          window.location.replace("/login");
         if (!res.ok) throw Error("Couldn’t start a chat.");
         t = (await res.json()).id;
         if (origin === workspaceView.current) {
@@ -1287,6 +1373,7 @@ function App() {
         headers,
         body: JSON.stringify(unchanged ? { ...request, retry: true } : request),
       });
+      if (res.status === 401 && data?.pilot) window.location.replace("/login");
       if (!res.ok || !res.body)
         throw Error(
           res.status === 409
@@ -1432,7 +1519,11 @@ function App() {
       (data?.comparison?.platforms.length ?? 0) >= 2
     ) {
       if (refreshState?.project === pid) return;
-      return fresh(requests.compare_recommendations);
+      return fresh(
+        data?.replication?.rounds
+          ? requests.assess_replication
+          : requests.compare_recommendations,
+      );
     }
     fresh(requests.orchestrate_campaign);
     setBuyer(scan.shopper || data!.campaign.default_case);
@@ -1605,7 +1696,7 @@ function App() {
           aria-label="Choose model"
           title={route === "offline" ? "No API spend" : "Uses API credits"}
           className="model"
-          disabled={busy}
+          disabled={busy || data.pilot}
           onClick={() => open("Model")}
         >
           {models[route]}
@@ -1878,16 +1969,18 @@ function App() {
                 </span>
               </button>
             )}
-            <button
-              className={"row " + (page === "Evaluation" ? "selected" : "")}
-              onClick={() => {
-                setEvalView("project");
-                go("Evaluation");
-              }}
-            >
-              <FlaskConical />
-              Agent evaluation
-            </button>
+            {!data.pilot && (
+              <button
+                className={"row " + (page === "Evaluation" ? "selected" : "")}
+                onClick={() => {
+                  setEvalView("project");
+                  go("Evaluation");
+                }}
+              >
+                <FlaskConical />
+                Agent evaluation
+              </button>
+            )}
           </details>
         </nav>
         <div className="lists">
@@ -1910,18 +2003,26 @@ function App() {
             <p className="hint">Your first chat will appear here.</p>
           )}
         </div>
-        <button
-          className="profile"
-          aria-label="Profile and settings"
-          onClick={() => open("Settings")}
-        >
-          <span className="avatar">{initials}</span>
-          <span>
-            {name}
-            <small>Local workspace</small>
-          </span>
-          <ChevronsUpDown />
-        </button>
+        {data.pilot ? (
+          <form action="/logout" method="post">
+            <button className="row" disabled={busy}>
+              Sign out and reset
+            </button>
+          </form>
+        ) : (
+          <button
+            className="profile"
+            aria-label="Profile and settings"
+            onClick={() => open("Settings")}
+          >
+            <span className="avatar">{initials}</span>
+            <span>
+              {name}
+              <small>Local workspace</small>
+            </span>
+            <ChevronsUpDown />
+          </button>
+        )}
       </aside>
       <div className="work">
         <header>
@@ -2005,6 +2106,13 @@ function App() {
             <FileText />
             <span className="wide">Brief</span>
           </button>
+          {data.pilot && (
+            <form action="/logout" method="post">
+              <button disabled={busy} aria-label="Sign out">
+                Sign out
+              </button>
+            </form>
+          )}
           <button
             title="Toggle theme"
             aria-label="Toggle theme"
@@ -2067,11 +2175,23 @@ function App() {
                     <span>Prioritise research questions</span>
                     <ArrowUpRight />
                   </button>
-                  <button onClick={() => fresh(requests.autonomous, true)}>
-                    <ScanSearch />
-                    <span>Plan and run campaign checks</span>
-                    <ArrowUpRight />
-                  </button>
+                  {!data.pilot && (
+                    <button onClick={() => fresh(requests.autonomous, true)}>
+                      <ScanSearch />
+                      <span>Plan and run campaign checks</span>
+                      <ArrowUpRight />
+                    </button>
+                  )}
+                  {(pid === data.default_project ||
+                    data.campaign.replication?.factor === "occasion") && (
+                    <button
+                      onClick={() => fresh(requests.analyse_shopper_occasions)}
+                    >
+                      <FlaskConical />
+                      <span>Compare shopper occasions and blends</span>
+                      <ArrowUpRight />
+                    </button>
+                  )}
                   {pid === data.default_project && !data.strategy && (
                     <button onClick={() => startCampaign("", true)}>
                       <ClipboardList />
@@ -2106,6 +2226,33 @@ function App() {
             <div className="measure feed">
               {history.map((r) => (
                 <Answer
+                  experiments={
+                    active && data.replication?.frozen && !busy
+                      ? {
+                          project: pid,
+                          saved: data.contentReview,
+                          ask: () => fresh(requests.test_product_content),
+                          refresh: refreshCurrentWorkspace,
+                          created: (id) =>
+                            navigate(id, "", false, "AI platforms"),
+                        }
+                      : undefined
+                  }
+                  citations={
+                    active && data.replication?.frozen && !busy
+                      ? () => fresh(requests.optimise_variant_citations)
+                      : undefined
+                  }
+                  impact={
+                    active && data.replication?.frozen && !busy
+                      ? () => fresh(requests.estimate_commercial_impact)
+                      : undefined
+                  }
+                  repair={
+                    active && !busy
+                      ? () => fresh(requests.validate_blend_repair)
+                      : undefined
+                  }
                   tools={tools}
                   currentComparison={data.comparison}
                   comparisonRefresh={
@@ -2343,6 +2490,17 @@ function App() {
                   shopper={scan.shopper || data.campaign.default_case}
                   analyse={askPlatform}
                   compare={() => fresh(requests.compare_recommendations)}
+                  assess={() => fresh(requests.assess_replication)}
+                  choose={() => fresh(requests.select_experiment)}
+                  diagnose={() => fresh(requests.diagnose_storefront)}
+                  repair={() => fresh(requests.validate_blend_repair)}
+                  impact={() => fresh(requests.estimate_commercial_impact)}
+                  citations={() => fresh(requests.optimise_variant_citations)}
+                  content={() => fresh(requests.test_product_content)}
+                  occasions={() => fresh(requests.analyse_shopper_occasions)}
+                  reconcile={() => fresh(requests.reconcile_recommendations)}
+                  refresh={refreshCurrentWorkspace}
+                  created={(id) => navigate(id, "", false, "AI platforms")}
                   plan={(name) => {
                     const original = data.campaign.documents.find(
                       (d) => d.title === "Original campaign request",
@@ -2390,6 +2548,7 @@ function App() {
                       setScan(next);
                     }}
                     askCase={askCase}
+                    occasions={() => fresh(requests.analyse_shopper_occasions)}
                     capture={showSlot}
                     showRecord={showRecord}
                     resume={(chat) => {
@@ -2411,7 +2570,7 @@ function App() {
                   />
                 )
               )}
-              {page === "Evaluation" && (
+              {EvaluationHub && !data.pilot && page === "Evaluation" && (
                 <Suspense fallback={<p role="status">Loading evaluations…</p>}>
                   <EvaluationHub
                     data={data}
@@ -2499,6 +2658,7 @@ function App() {
               {(page === "Digital coverage" || page === "Product matching") &&
                 (active ? (
                   <Discovery
+                    pilot={data.pilot}
                     key={pid}
                     open={showRecord}
                     matching={page === "Product matching"}
@@ -2608,6 +2768,7 @@ function App() {
                   <ShopperIntent
                     key={pid}
                     project={pid}
+                    readOnly={data.pilot}
                     data={data.intent}
                     revision={data.merchant.revision}
                     refresh={refreshCurrentWorkspace}
@@ -2621,6 +2782,7 @@ function App() {
                   <Discoverability
                     key={pid}
                     project={pid}
+                    readOnly={data.pilot}
                     data={data.experiment}
                     revision={data.merchant.revision}
                     refresh={refreshCurrentWorkspace}
@@ -2635,6 +2797,7 @@ function App() {
                   <Protocols
                     key={pid}
                     project={pid}
+                    readOnly={data.pilot}
                     data={data.protocols}
                     revision={data.merchant.revision}
                     refresh={refreshCurrentWorkspace}
@@ -2645,7 +2808,7 @@ function App() {
               {page === "Merchant readiness" && active && data.merchant && (
                 <Merchant
                   key={pid}
-                  project={pid}
+                  project={data.pilot ? undefined : pid}
                   data={data.merchant}
                   saved={() => void refreshWorkspace(pid)}
                   research={
@@ -2654,10 +2817,14 @@ function App() {
                       : undefined
                   }
                   ask={() => fresh(requests.inspect_merchant_readiness)}
-                  simulate={() => {
-                    setEvalView("storefront");
-                    go("Evaluation");
-                  }}
+                  simulate={
+                    data.pilot
+                      ? undefined
+                      : () => {
+                          setEvalView("storefront");
+                          go("Evaluation");
+                        }
+                  }
                   discuss={() => fresh(requests.simulate_storefront)}
                 />
               )}
@@ -2686,24 +2853,31 @@ function App() {
                 <Evidence data={data} open={() => showSlot(slot)} />
               )}
               {page === "Capture queue" && active && hasResponseView && (
-                <Responses
-                  key={pid}
-                  data={data}
-                  initial={slot}
-                  recordSlot={recordSlot}
-                  clearRecord={() => setRecordSlot("")}
-                  chooseSlot={(id) => {
-                    setSlot(id);
-                    if (Object.hasOwn(data.plan, id) && scan.step === "project")
-                      setScan({ ...scan, shopper: data.plan[id].case });
-                  }}
-                  history={records}
-                  showHistory={setRecords}
-                  platforms={() => go("AI platforms")}
-                  refresh={refreshCurrentWorkspace}
-                  discover={() => go("Digital coverage")}
-                  inspect={() => fresh(requests.inspect_responses)}
-                />
+                <Suspense
+                  fallback={<p role="status">Loading capture queue…</p>}
+                >
+                  <Responses
+                    key={pid}
+                    data={data}
+                    initial={slot}
+                    recordSlot={recordSlot}
+                    clearRecord={() => setRecordSlot("")}
+                    chooseSlot={(id) => {
+                      setSlot(id);
+                      if (
+                        Object.hasOwn(data.plan, id) &&
+                        scan.step === "project"
+                      )
+                        setScan({ ...scan, shopper: data.plan[id].case });
+                    }}
+                    history={records}
+                    showHistory={setRecords}
+                    platforms={() => go("AI platforms")}
+                    refresh={refreshCurrentWorkspace}
+                    discover={() => go("Digital coverage")}
+                    inspect={() => fresh(requests.inspect_responses)}
+                  />
+                </Suspense>
               )}
               {page === "Capture queue" && (!active || !hasResponseView) && (
                 <>
@@ -2762,7 +2936,7 @@ function App() {
                       Research live product links <ArrowUpRight />
                     </button>
                   )}
-                  {active && (
+                  {active && !data.pilot && (
                     <button
                       className="primary"
                       onClick={() => fresh(requests.autonomous, true)}
@@ -2864,7 +3038,10 @@ function App() {
           </button>
         )}
         <footer>
-          Independent DEPT® interview prototype <span>·</span>{" "}
+          {data.pilot
+            ? "Private demo · Temporary session"
+            : "Independent DEPT® interview prototype"}{" "}
+          <span>·</span>{" "}
           {route === "offline"
             ? "Offline tools"
             : route === "personal"
@@ -2970,6 +3147,7 @@ function App() {
           {modal === "Model" && (
             <>
               {(Object.keys(models) as Route[])
+                .filter((x) => !data.pilot || x === "offline")
                 .filter((x) => x !== "personal" || data.personal)
                 .map((id) => (
                   <button

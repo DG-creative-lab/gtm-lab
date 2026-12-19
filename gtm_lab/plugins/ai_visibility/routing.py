@@ -16,6 +16,81 @@ def route(study, question, observations, previous=None):
         if isinstance((value := study.data.brief.get(key)), str) and value.strip()
     ]
     scope = "(?:" + "|".join(scopes) + ")" if scopes else r"(?!)"
+    # Explicit query generation and campaign orchestration retain their established
+    # routing precedence even when the request names one of the newer studies.
+    established_action = re.search(
+        r"orchestrat\w*.*campaign|campaign orchestration|\bcampaign\s+end.to.end\b|brief to (?:a |the )?decision",
+        q,
+    ) or re.match(
+        r"(?:(?:please|can you|could you|would you|will you|help me)\s+)*"
+        r"(?:generate|draft|write|create|suggest|prepare)\s+"
+        r"(?:(?:a|an|the|some|few|several|new|short|small|\d+)\s+)*"
+        r"(?:(?:list|set|batch|series|handful|pair)\s+of\s+)?"
+        r"(?:(?:realistic|sample|unbranded|cross[ -]platform|shopper|shopping|new)\s+)*"
+        r"(?:queries|questions|prompts)\b",
+        q.strip(),
+    )
+    if not established_action:
+        if re.search(
+            r"shopper occasions?|shopping occasion(?:s| replay)|first grind blend|occasion.{0,35}(?:attribute|blend|flavour)|(?:blend|flavou?r|intensity|rave).{0,50}(?:occasion|after[- ]dinner|morning)|(?:after[- ]dinner|morning).{0,50}(?:blend|flavou?r|intensity|rave)",
+            q,
+        ):
+            return None if "analyse_shopper_occasions" in used else "analyse_shopper_occasions"
+        if re.search(
+            r"product content|content (?:and recommendation )?experiments?|occasion (?:test|study|experiment|results)|(?:after[- ]dinner|neutral prompt|certification prominence|purchase clarity).*(?:test|study|experiment|impact|compare)|(?:test|compar\w*|experiment).*(?:after[- ]dinner|certification prominence|purchase clarity|one.off terms)",
+            q,
+        ):
+            return None if "test_product_content" in used else "test_product_content"
+        if re.search(
+            r"variant[- ]specific (?:product )?(?:representation|citations?)|citation optimi[sz]|(?:optimi[sz]|improv|exact|variant).*citations?|shared (?:links?|citations?).*(?:exact|variant)",
+            q,
+        ) or (
+            study
+            and study.data.replication
+            and re.search(r"\btorri[eé]\b", q)
+            and re.search(r"rank|always|first|top|compost|citation|benchmark", q)
+        ):
+            return None if "optimise_variant_citations" in used else "optimise_variant_citations"
+        if re.search(r"(?:commercial|business|campaign) impact", q) or (
+            re.search(r"how many|before and after|impact|uplift|campaign recommendation", q)
+            and re.search(r"correct blend|right blend|landings?|blend repair|fix|decaf links?", q)
+        ):
+            return None if "estimate_commercial_impact" in used else "estimate_commercial_impact"
+        if re.search(
+            r"regression (?:validation|test|check)|intervention design and regression", q
+        ) or (
+            re.search(r"\b(?:fix\w*|repair\w*|regressions?|patch\w*|without breaking)\b", q)
+            and re.search(r"blend|storefront|decaf|variant|selector|saved preference", q)
+        ):
+            return None if "validate_blend_repair" in used else "validate_blend_repair"
+        if re.search(
+            r"storefront diagnos|(?:root[- ]cause|local reproduc|reproduc\w*|why|diagnos\w*|debug|trace).*(?:blend|storefront|regular house|variant link|decaf link|selector)|(?:storefront|blend|variant|selector).*?(?:root[- ]cause|local reproduc)",
+            q,
+        ):
+            return None if "diagnose_storefront" in used else "diagnose_storefront"
+        if (
+            study
+            and study.data.replication
+            and re.search(
+                r"hypothes\w* validation|validat\w*.*hypothes|experiment selection|(?:choose|select|which|next).*experiment|variant landing|(?:decaf|blend|variant|link|selector).*?(?:open|land|correct|display|select)|(?:verify|check|validate|test).*?(?:blend|selector|destination|landing|variant link)",
+                q,
+            )
+        ):
+            return None if "select_experiment" in used else "select_experiment"
+        if re.search(
+            r"(?:reassess|re-score|rescore).*?(?:platform|recommendation|variant|catalog|replicat|listing)|reconcil\w*.*(?:platform|variant|catalog|recommendation)|cross.platform.*(?:evidence reconciliation|hypothes)|(?:new|updated|discovered) (?:grind )?variants?",
+            q,
+        ) or (
+            study
+            and study.data.replication
+            and re.search(r"hypothes|catalog(?:ue)? (?:change|update)|reconcil|reassess|rescore", q)
+        ):
+            return None if "reconcile_recommendations" in used else "reconcile_recommendations"
+        if re.search(
+            r"\breplication\b|repeatability|repeatable|counterbalanc|confidence intervals?|paired rounds?|(?:confidence|stable|stability|reliab\w*|replicate|repeat)\b.*(?:recommendations?|platforms?|preferences?|experiment)|(?:recommendations?|platforms?|preference).*(?:confidence|stable|stability|reliable|repeatable)",
+            q,
+        ) and not re.search(r"\bucp\b|retrieval simulation|retailer confidence", q):
+            return None if "assess_replication" in used else "assess_replication"
     if re.search(
         r"orchestrat\w*.*campaign|campaign orchestration|\bcampaign\s+end.to.end\b|brief to (?:a |the )?decision",
         q,

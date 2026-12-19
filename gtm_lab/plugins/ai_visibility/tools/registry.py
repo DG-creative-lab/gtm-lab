@@ -3,7 +3,7 @@
 from gtm_lab.harness.ports import Capability
 from gtm_lab.knowledge_base import references
 
-from .. import candidate_coverage, decisions, orchestration
+from .. import candidate_coverage, decisions, orchestration, reassessment, replication
 from ..collection import query_report, response_report
 from ..competitors import report
 from ..discoverability import report as experiment_report
@@ -11,7 +11,18 @@ from ..discovery import research_report, supported, verification_report
 from ..domain.study import Study
 from ..evaluators import fit
 from ..evaluators.coverage import coverage
-from ..experiments import interventions, storefront, wording
+from ..experiments import (
+    blend_repair,
+    citations,
+    commercial,
+    content,
+    diagnosis,
+    interventions,
+    occasions,
+    storefront,
+    variant_probe,
+    wording,
+)
 from ..feedback import reconcile
 from ..holdout import report as validation_report
 from ..identity import resolution_report
@@ -70,6 +81,33 @@ class Tools:
 
     def generate_queries(self):
         return query_report(self.study)
+
+    def analyse_shopper_occasions(self):
+        return occasions.report(self.study, self.reviewed)
+
+    def test_product_content(self):
+        return content.report(self.study, self.reviewed)
+
+    def optimise_variant_citations(self):
+        return citations.report(self.study, self.reviewed)
+
+    def estimate_commercial_impact(self):
+        return commercial.report(self.study, self.reviewed)
+
+    def validate_blend_repair(self):
+        return blend_repair.report(self.study, self.reviewed)
+
+    def diagnose_storefront(self):
+        return diagnosis.report(self.study, self.reviewed)
+
+    def select_experiment(self):
+        return variant_probe.report(self.study, self.reviewed)
+
+    def reconcile_recommendations(self):
+        return reassessment.report(self.study, self.reviewed, compact=True)
+
+    def assess_replication(self):
+        return replication.report(self.study, self.reviewed, compact=True)
 
     def compare_recommendations(self):
         return compare(self.study, self.reviewed, compact=True)
@@ -140,7 +178,7 @@ class Tools:
     def next_capture(self):
         seen = self.study.indexed(self.reviewed)
         for key, slot in self.study.plan.items():
-            if key not in seen and slot["case"] == self.case:
+            if key not in seen and (self.study.data.replication or slot["case"] == self.case):
                 return {
                     "title": f"{key} · {slot['surface']}",
                     "answer": slot["prompt"],
@@ -166,6 +204,15 @@ HANDLERS = {
         Tools.generate_queries,
         Tools.inspect_responses,
         Tools.compare_recommendations,
+        Tools.assess_replication,
+        Tools.analyse_shopper_occasions,
+        Tools.test_product_content,
+        Tools.optimise_variant_citations,
+        Tools.estimate_commercial_impact,
+        Tools.validate_blend_repair,
+        Tools.diagnose_storefront,
+        Tools.select_experiment,
+        Tools.reconcile_recommendations,
         Tools.plan_campaign,
         Tools.discover_sources,
         Tools.verify_coverage,

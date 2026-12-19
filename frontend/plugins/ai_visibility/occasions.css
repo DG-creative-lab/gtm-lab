@@ -1,0 +1,83 @@
+.occasion .ocSwitch {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.occasion .ocSwitch button {
+  border: 1px solid var(--edge);
+  padding: 7px 10px;
+}
+.occasion .ocSwitch [aria-pressed="true"] {
+  color: var(--em);
+  background: var(--tint);
+  border-color: transparent;
+}
+.occasion p.ocFinding {
+  color: var(--fg);
+  font-weight: 550;
+  margin: 20px 0 10px;
+}
+.occasion h3 {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  margin: 23px 0 5px;
+}
+.ocGrid {
+  display: grid;
+  grid-template-columns: min(22%, 94px) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+  padding: 11px 0;
+}
+.ocLabels {
+  font-size: 13px;
+  color: var(--quiet);
+  margin-top: 6px;
+}
+.ocStat b {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.ocBar {
+  display: flex;
+  gap: 3px;
+  margin: 4px 0 3px;
+}
+.ocBar i {
+  flex: 1;
+  height: 5px;
+  background: var(--edge);
+  border-radius: 4px;
+}
+.ocBar .hit {
+  background: var(--accent);
+}
+.ocRow strong,
+.ocRow div span,
+.ocRow > span small {
+  display: block;
+}
+.ocRow div span {
+  margin: 2px 0 6px;
+}
+.ocRow > span,
+.ocStat > span {
+  color: var(--quiet);
+}
+.ocCue {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+}
+.occasion .ocRow small {
+  font-size: 12px;
+}
+.occasion details summary {
+  color: var(--em);
+}
+.occasion ol {
+  padding-inline-start: 22px;
+}
