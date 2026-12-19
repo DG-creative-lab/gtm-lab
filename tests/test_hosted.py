@@ -31,14 +31,24 @@ def reviewers():
     assert info["host"].startswith("/") or info["host"] in {"127.0.0.1", "localhost"}
     with pool(DSN) as connections:
         access.migrate(connections)
-        labels = [uuid4().hex, uuid4().hex]
-        codes = [access.manage(connections, "invite", label) for label in labels]
+        # The throttle is shared across the entire disposable database.
+        with connections.connection() as db:
+            db.execute("DELETE FROM gtm_access.failures")
+        labels, codes = [], []
         try:
+            for _ in range(2):
+                label = uuid4().hex
+                codes.append(access.manage(connections, "invite", label))
+                labels.append(label)
             yield connections, labels, codes
         finally:
-            for label in labels:
-                access.manage(connections, "revoke", label)
-                access.manage(connections, "purge", label)
+            try:
+                for label in labels:
+                    access.manage(connections, "revoke", label)
+                    access.manage(connections, "purge", label)
+            finally:
+                with connections.connection() as db:
+                    db.execute("DELETE FROM gtm_access.failures")
 
 
 @pytest.fixture
@@ -170,12 +180,13 @@ def test_slow_chat_storage_does_not_block_health(accounts, monkeypatch):
 
     claim_turn = PostgresStore.claim_turn
     review_answer = PostgresStore.review_answer
-    started, release = Event(), Event()
+    started, release, reviewing = Event(), Event(), Event()
 
     @contextmanager
     def slow_claim(self, *, retry=False):
-        started.set()
-        assert release.wait(10)
+        if not reviewing.is_set():
+            started.set()
+            assert release.wait(10)
         with claim_turn(self, retry=retry) as claimed:
             yield claimed
 
@@ -212,12 +223,50 @@ def test_slow_chat_storage_does_not_block_health(accounts, monkeypatch):
         )
         started.clear()
         release.clear()
+        reviewing.set()
         review = executor.submit(
             c.post,
             f"{BASE}/chats/{chat}/reviews/{operation}",
             json={"verdict": "ready", "expected_seq": 0},
         )
         assert check_health_while_pending(review).json()["verdict"] == "ready"
+
+
+def test_answer_feedback_cannot_change_recall_during_chat_on_another_app(accounts, monkeypatch):
+    from gtm_lab.adapters.postgres import PostgresStore
+
+    _, _, (code, _) = accounts
+    active = str(uuid4())
+    history = PostgresStore.history
+    recalled, release = Event(), Event()
+
+    def hold_after_recall(self, limit=30, *, before=None):
+        entries = history(self, limit, before=before)
+        if before == active:
+            recalled.set()
+            assert release.wait(10)
+        return entries
+
+    monkeypatch.setattr(PostgresStore, "history", hold_after_recall)
+    with client() as c, client() as peer, ThreadPoolExecutor(max_workers=1) as executor:
+        token = login(c, code)
+        peer.cookies.set(COOKIE, token, domain="review.example", path="/")
+        peer.headers["x-gtm-page"] = c.headers["x-gtm-page"]
+        chat = c.post(BASE + "/chats", json={"title": "Shared turn guard"}).json()["id"]
+        path = f"{BASE}/chats/{chat}"
+        previous = uuid4()
+        question = {"text": "Compare shopper occasions and the first Grind blend"}
+        assert "analyse_shopper_occasions" in c.post(f"{path}/{previous}", json=question).text
+        review = f"{path}/reviews/{previous}"
+        feedback = {"verdict": "revise", "expected_seq": 0}
+        answer = executor.submit(c.post, f"{path}/{active}", json=question)
+        try:
+            assert recalled.wait(5)
+            assert peer.post(review, json=feedback).status_code == 409
+        finally:
+            release.set()
+        assert "analyse_shopper_occasions" in answer.result(timeout=5).text
+        assert peer.post(review, json=feedback).json()["verdict"] == "revise"
 
 
 @pytest.mark.parametrize("action", ["rotate", "revoke"])

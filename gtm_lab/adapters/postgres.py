@@ -165,6 +165,11 @@ class PostgresStore(WorkspaceQueries):
             finally:
                 self._decision = None
 
+    def review_answer(self, key, verdict, lesson, expected_seq):
+        # Pause feedback writes while any app instance is using this chat's recall.
+        with self.claim_turn():
+            return super().review_answer(key, verdict, lesson, expected_seq)
+
     @contextmanager
     def claim_turn(self, *, retry=False):
         # A transaction-level claim also works behind Neon transaction pooling.
