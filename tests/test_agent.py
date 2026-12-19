@@ -417,4 +417,41 @@ def test_native_tool_request_with_mock_transport(harness, monkeypatch, route):
         )
         assert "private-placeholder" not in json.dumps(result)
     else:
-        assert calls[0]["provider"]["allow_fallbacks"] is False
+        for packet in calls:
+            assert packet["provider"] == {
+                "only": ["openai"],
+                "allow_fallbacks": False,
+                "require_parameters": False,
+            }
+            assert packet["parallel_tool_calls"] is False
+            assert packet["max_tokens"] == 1300
+
+
+def test_unavailable_openrouter_endpoint_is_actionable_and_private(harness, monkeypatch):
+    import httpx
+    import openai
+
+    original = openai.AsyncOpenAI
+
+    def rejected(request):
+        return httpx.Response(
+            404, json={"error": {"code": 404, "message": "No endpoints found private-marker"}}
+        )
+
+    def client(**kwargs):
+        return original(
+            **kwargs, http_client=httpx.AsyncClient(transport=httpx.MockTransport(rejected))
+        )
+
+    monkeypatch.setattr(openai, "AsyncOpenAI", client)
+    result = asyncio.run(
+        harness.ask(
+            "unavailable",
+            Question(text="Check the links", case="B"),
+            live("openrouter", key="mock-key"),
+            route="openrouter",
+        )
+    )
+    assert result["status"] == "incomplete" and not result["events"]
+    assert "No matching model endpoint" in result["message"]
+    assert "private-marker" not in json.dumps(result)

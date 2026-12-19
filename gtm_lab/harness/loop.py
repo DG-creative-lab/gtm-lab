@@ -151,7 +151,9 @@ class Harness:
                 message={
                     401: "The provider declined this key. Check the connection.",
                     429: "Provider quota or rate limit reached. Check the account or switch to offline.",
+                    402: "Check your provider credits and spending limit before retrying.",
                     403: "This account cannot use the selected model.",
+                    404: "No matching model endpoint. Check provider access or switch to Offline.",
                 }.get(getattr(error, "status_code", 0), "Run interrupted. No automatic retry."),
                 error=type(error).__name__,
             )
