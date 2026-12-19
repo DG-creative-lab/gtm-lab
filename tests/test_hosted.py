@@ -2,7 +2,10 @@
 
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from threading import Event
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -64,6 +67,10 @@ def login(c, code):
     return token
 
 
+def logout(c, page=None):
+    return c.post("/logout", data={"page": c.headers["x-gtm-page"] if page is None else page})
+
+
 def test_restart_and_isolation(accounts):
     _, _, (alice, bob) = accounts
     with client() as c:
@@ -118,7 +125,11 @@ def test_restart_and_isolation(accounts):
         assert c.get(URL, params={"project": project}).status_code == 404
         assert c.get(URL, params={"thread": chat}).status_code == 404
         assert c.post(path, json=question).status_code == 404
-        assert c.post("/logout").status_code == 303
+        for stale in (page, ""):
+            rejected = logout(c, stale)
+            assert rejected.status_code == 401 and "set-cookie" not in rejected.headers
+            assert c.get(URL).status_code == 200
+        assert logout(c).status_code == 303
         assert c.get(URL).status_code == 401
         login(c, alice)
         assert c.get(URL, params={"thread": chat}).json()["history"] == original
@@ -135,7 +146,8 @@ def test_access_lifecycle(accounts):
     with client() as c:
         token = login(c, code)
         workspace = access.resolve(connections, token)
-        assert c.post("/logout").status_code == 303
+        signed_out = logout(c)
+        assert signed_out.status_code == 303 and "set-cookie" not in signed_out.headers
         assert not access.resolve(connections, token)
         token = login(c, code)
         with connections.connection() as db:
@@ -151,6 +163,108 @@ def test_access_lifecycle(accounts):
         access.manage(connections, "revoke", alias)
         assert c.get(URL).status_code == 401
         assert c.post("/login", data={"password": new}).status_code == 401
+
+
+def test_slow_chat_storage_does_not_block_health(accounts, monkeypatch):
+    from gtm_lab.adapters.postgres import PostgresStore
+
+    claim_turn = PostgresStore.claim_turn
+    review_answer = PostgresStore.review_answer
+    started, release = Event(), Event()
+
+    @contextmanager
+    def slow_claim(self, *, retry=False):
+        started.set()
+        assert release.wait(10)
+        with claim_turn(self, retry=retry) as claimed:
+            yield claimed
+
+    def slow_review(self, *args):
+        started.set()
+        assert release.wait(10)
+        return review_answer(self, *args)
+
+    monkeypatch.setattr(PostgresStore, "claim_turn", slow_claim)
+    monkeypatch.setattr(PostgresStore, "review_answer", slow_review)
+    _, _, (code, _) = accounts
+    with client() as c, ThreadPoolExecutor(max_workers=2) as executor:
+
+        def check_health_while_pending(pending):
+            try:
+                assert started.wait(5)
+                health = executor.submit(c.get, "/login").result(timeout=3)
+                assert health.status_code == 200 and not pending.done()
+            finally:
+                release.set()
+            return pending.result(timeout=5)
+
+        login(c, code)
+        chat = c.post(BASE + "/chats", json={"title": "Slow claim"}).json()["id"]
+        operation = uuid4()
+        answer = executor.submit(
+            c.post,
+            f"{BASE}/chats/{chat}/{operation}",
+            json={"text": "Compare shopper occasions and the first Grind blend"},
+        )
+        assert "analyse_shopper_occasions" in check_health_while_pending(answer).text
+        assert c.get(URL, params={"thread": chat}).json()["history"][0]["result"]["status"] == (
+            "complete"
+        )
+        started.clear()
+        release.clear()
+        review = executor.submit(
+            c.post,
+            f"{BASE}/chats/{chat}/reviews/{operation}",
+            json={"verdict": "ready", "expected_seq": 0},
+        )
+        assert check_health_while_pending(review).json()["verdict"] == "ready"
+
+
+@pytest.mark.parametrize("action", ["rotate", "revoke"])
+def test_expiry_cleanup_does_not_deadlock_code_changes(accounts, action):
+    from gtm_lab.workspace import access
+
+    connections, (alias, _), (code, _) = accounts
+    _, expired = access.enter(connections, code, "")
+    with connections.connection() as db:
+        db.execute(
+            "UPDATE gtm_access.sessions SET expires=now() WHERE token_hash=%s",
+            (access.digest(expired),),
+        )
+    cleaned, locked = Event(), Event()
+
+    def observed_pool(after):
+        @contextmanager
+        def connection():
+            with connections.connection() as db:
+
+                def execute(query, *args):
+                    result = db.execute(query, *args)
+                    after(query)
+                    return result
+
+                yield SimpleNamespace(execute=execute, transaction=db.transaction)
+
+        return SimpleNamespace(connection=connection)
+
+    def after_cleanup(query):
+        if query == "DELETE FROM gtm_access.sessions WHERE expires <= now()":
+            cleaned.set()
+            assert locked.wait(5)
+
+    def after_reviewer_lock(query):
+        if "FOR UPDATE" in query:
+            locked.set()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        login_attempt = executor.submit(access.enter, observed_pool(after_cleanup), code, expired)
+        assert cleaned.wait(5)
+        change = executor.submit(access.manage, observed_pool(after_reviewer_lock), action, alias)
+        new_code = change.result(timeout=8)
+        assert login_attempt.result(timeout=8) == (401, None)
+    assert access.resolve(connections, expired) is None
+    if action == "rotate":
+        assert access.enter(connections, new_code, "")[0] == 303
 
 
 def test_transactions_guards_and_research_resume(accounts):

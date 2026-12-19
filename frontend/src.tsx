@@ -1,4 +1,4 @@
-import { workspaceFetch } from "./workspace";
+import { pageToken, workspaceFetch } from "./workspace";
 import { VariantProbe } from "./plugins/ai_visibility/VariantProbe";
 import { Reassessment } from "./plugins/ai_visibility/Reassessment";
 import { Replication } from "./plugins/ai_visibility/Replication";
@@ -2006,6 +2006,7 @@ function App() {
         </div>
         {data.pilot ? (
           <form action="/logout" method="post">
+            {pageToken && <input type="hidden" name="page" value={pageToken} />}
             <button className="row" disabled={busy}>
               {data.hosted ? "Sign out of workspace" : "Sign out and reset"}
             </button>
@@ -2109,6 +2110,9 @@ function App() {
           </button>
           {data.pilot && (
             <form action="/logout" method="post">
+              {pageToken && (
+                <input type="hidden" name="page" value={pageToken} />
+              )}
               <button disabled={busy} aria-label="Sign out">
                 Sign out
               </button>

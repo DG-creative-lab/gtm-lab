@@ -15,7 +15,7 @@ from .adapters.models import offline
 from .adapters.postgres import PostgresStore, pool
 from .bootstrap import default_plugin
 from .harness import Harness
-from .pilot import LOGIN, TTL, check_origin, login_secret, visitor_gate
+from .pilot import LOGIN, TTL, check_origin, form_value, visitor_gate
 from .server import create_app
 from .workspace import access
 
@@ -23,6 +23,10 @@ SIGN_IN = LOGIN.replace("Demo password", "Personal access code").replace(
     "Your temporary workspace resets after two hours or when you sign out.",
     "Your projects and chats are saved. Sign in again with the same code after two hours. Keep your code private.",
 )
+
+
+def page_token(token):
+    return access.digest("page:" + token).hex()
 
 
 def hosted_app(origin, dsn):
@@ -57,12 +61,12 @@ def hosted_app(origin, dsn):
         return PlainTextResponse("Workspace unavailable. Please try again shortly.", 503)
 
     @app.get("/login")
-    def login():
+    async def login():
         return HTMLResponse(SIGN_IN.replace("ERROR", ""))
 
     @app.post("/login")
     async def enter(request: Request):
-        supplied = await login_secret(request)
+        supplied = await form_value(request, "password")
         status, token = await run_in_threadpool(
             access.enter, connections, supplied, request.cookies.get(cookie, "")
         )
@@ -80,11 +84,13 @@ def hosted_app(origin, dsn):
         return response
 
     @app.post("/logout")
-    def leave(request: Request):
-        access.leave(connections, request.cookies.get(cookie, ""))
-        response = RedirectResponse("/login", 303)
-        response.delete_cookie(cookie, secure=secure, httponly=True, samesite="strict")
-        return response
+    async def leave(request: Request):
+        token = request.cookies.get(cookie, "")
+        if not token or await form_value(request, "page") != page_token(token):
+            return PlainTextResponse("Reopen your workspace", 401)
+        await run_in_threadpool(access.leave, connections, token)
+        # Revocation invalidates this token. A delayed cookie deletion could erase a newer login.
+        return RedirectResponse("/login", 303)
 
     async def workspace(scope, receive, send):
         if scope["type"] != "http":
@@ -101,7 +107,7 @@ def hosted_app(origin, dsn):
         else:
             # Bind API requests to the signed-in page. A tab left open across an
             # account change must never read or submit data as the next reviewer.
-            page = access.digest("page:" + token).hex()
+            page = page_token(token)
             if entry:
                 response = HTMLResponse(
                     index.replace("</head>", f'<meta name="gtm-page" content="{page}"></head>')

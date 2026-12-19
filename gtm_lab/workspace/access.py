@@ -91,9 +91,11 @@ def manage(connections, action, label):
 
 def enter(connections, code, previous):
     with connections.connection() as conn:
+        # Release session locks before acquiring the reviewer lock used by code rotation.
+        with conn.transaction():
+            conn.execute("DELETE FROM gtm_access.sessions WHERE expires <= now()")
         conn.execute("SELECT pg_advisory_xact_lock(197351,2)")
         conn.execute("DELETE FROM gtm_access.failures WHERE attempt <= now()-interval '1 minute'")
-        conn.execute("DELETE FROM gtm_access.sessions WHERE expires <= now()")
         if conn.execute("SELECT count(*) FROM gtm_access.failures").fetchone()[0] >= 10:
             return 429, None
         row = conn.execute(

@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from gtm_lab.adapters.google_answers import sample
@@ -485,6 +486,11 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False):
             str(operation), question.model_copy(update={"case": case})
         )
 
+    def chat_context(project, thread):
+        view = scope(project, thread)
+        spec, plugin = setup(view)
+        return view, spec, plugin
+
     @app.post("/api/projects/{project}/chats/{thread}/{operation}")
     async def chat(project: str, thread: str, operation: UUID, turn: Turn, request: Request):
         if pilot_origin and (
@@ -493,8 +499,10 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False):
             raise HTTPException(
                 403, "Live research and model connections are disabled for the demo."
             )
-        view = scope(project, thread)
-        spec, plugin = setup(view)
+        if hosted:
+            view, spec, plugin = await run_in_threadpool(chat_context, project, thread)
+        else:
+            view, spec, plugin = chat_context(project, thread)
         if not spec["active"]:
             raise Conflict("Activate AI Visibility in this project first.")
         if turn.mode == "research" and not research.eligible(plugin.study):
@@ -606,7 +614,7 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False):
                 raise Conflict("The recorded case is unavailable.") from exc
         updates = asyncio.Queue()
 
-        async def run():
+        async def run_turn(emit):
             try:
                 with view.claim_turn(retry=turn.retry) as claimed:
                     if replay is not None:
@@ -678,7 +686,7 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False):
                             claimed,
                             str(operation),
                             model,
-                            emit=updates.put_nowait,
+                            emit=emit,
                             route=turn.route,
                         )
                     else:
@@ -687,18 +695,33 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False):
                             str(operation),
                             question,
                             model,
-                            emit=updates.put_nowait,
+                            emit=emit,
                             route=turn.route,
                         )
-                updates.put_nowait({"result": answer})
+                emit({"result": answer})
             except RetryEvidenceChanged as exc:
-                updates.put_nowait({"error": str(exc), "code": "retry_evidence_changed"})
+                emit({"error": str(exc), "code": "retry_evidence_changed"})
             except Conflict as exc:
-                updates.put_nowait({"error": str(exc)})
+                emit({"error": str(exc)})
             except Exception:  # noqa: BLE001 - keep provider diagnostics private
-                updates.put_nowait(
-                    {"error": "Unable to confirm completion. Check this chat before resending."}
-                )
+                emit({"error": "Unable to confirm completion. Check this chat before resending."})
+
+        async def run():
+            try:
+                if hosted:
+                    # Run the offline turn and its synchronous storage on a worker.
+                    # Only the ASGI loop writes to the stream queue.
+                    loop = asyncio.get_running_loop()
+
+                    def hosted_turn():
+                        def emit(event):
+                            loop.call_soon_threadsafe(updates.put_nowait, event)
+
+                        asyncio.run(run_turn(emit))
+
+                    await asyncio.to_thread(hosted_turn)
+                else:
+                    await run_turn(updates.put_nowait)
             finally:
                 running.discard(thread)
                 updates.put_nowait(None)
@@ -724,12 +747,18 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False):
 
     @app.post("/api/projects/{project}/chats/{thread}/reviews/{operation}")
     async def review_answer(project: str, thread: str, operation: UUID, review: AnswerReview):
-        view = scope(project, thread)
+        view = await run_in_threadpool(scope, project, thread) if hosted else scope(project, thread)
         if thread in running:
             raise Conflict("Wait for the active turn before changing recall.")
-        return view.review_answer(
-            str(operation), review.verdict, review.lesson, review.expected_seq
-        )
+        args = (str(operation), review.verdict, review.lesson, review.expected_seq)
+        if not hosted:
+            return view.review_answer(*args)
+        # Keep the same-chat guard held while the hosted write is in flight.
+        running.add(thread)
+        try:
+            return await run_in_threadpool(view.review_answer, *args)
+        finally:
+            running.discard(thread)
 
     @app.post("/api/projects/{project}/responses/{action}")
     def response_collection(

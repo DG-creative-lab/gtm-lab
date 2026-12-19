@@ -256,7 +256,7 @@ export type Workspace = {
   coverage: { reviewed: number; planned: number; rows: Count[] };
 };
 // A saved tab cannot carry a draft into a subsequent reviewer's workspace.
-const pageToken = document.querySelector<HTMLMetaElement>(
+export const pageToken = document.querySelector<HTMLMetaElement>(
   'meta[name="gtm-page"]',
 )?.content;
 if (pageToken) {

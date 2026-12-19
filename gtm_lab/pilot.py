@@ -70,7 +70,7 @@ def check_origin(origin):
     return parsed
 
 
-async def login_secret(request):
+async def form_value(request, name):
     if request.headers.get("content-type") != "application/x-www-form-urlencoded":
         raise HTTPException(415)
     body = bytearray()
@@ -82,7 +82,7 @@ async def login_secret(request):
         fields = parse_qs(body.decode(), max_num_fields=1, errors="strict")
     except ValueError:
         raise HTTPException(400) from None
-    return fields.get("password", [""])[0]
+    return fields.get(name, [""])[0]
 
 
 def visitor_gate(origin, parsed, lifespan, expire=None):
@@ -159,7 +159,7 @@ def pilot_app(origin: str, password: str, *, clock=time.monotonic):
 
     @app.post("/login")
     async def enter(request: Request):
-        supplied = await login_secret(request)
+        supplied = await form_value(request, "password")
         while failures and failures[0] <= clock() - 60:
             failures.popleft()
         if len(failures) >= 10:

@@ -6,10 +6,11 @@ const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
 const { base, codes } = JSON.parse((await lines.next()).value);
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/*", (route) => {
+  await context.route("**/*", (route) => {
     if (
       route
         .request()
@@ -22,11 +23,11 @@ try {
   });
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
-  const login = async (code) => {
-    await page.getByLabel("Personal access code").fill(code);
-    await click("Sign in");
-    await page.locator(".lead h1").waitFor();
-    await page.getByText(/Private workspace · Saved/).waitFor();
+  const login = async (code, tab = page) => {
+    await tab.getByLabel("Personal access code").fill(code);
+    await tab.getByRole("button", { name: "Sign in", exact: true }).click();
+    await tab.locator(".lead h1").waitFor();
+    await tab.getByText(/Private workspace · Saved/).waitFor();
   };
   await page.goto(base);
   await login(codes[0]);
@@ -42,8 +43,15 @@ try {
   await results.waitFor();
   await results.getByRole("button", { name: "Meta Muse" }).click();
   assert.equal(await results.locator(".ocRow").count(), 4);
+  const next = await context.newPage();
+  next.on("pageerror", (error) => errors.push(error.message));
+  await next.goto(base + "/login");
+  await login(codes[1], next);
+  const staleLogout = page.waitForResponse(base + "/logout");
   await click("Sign out");
-  await login(codes[1]);
+  assert.equal((await staleLogout).status(), 401);
+  await next.reload();
+  await next.locator(".lead h1").waitFor();
   await page.goto(saved);
   await page
     .getByText(
