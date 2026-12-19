@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, urlsplit
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
 from .adapters.models import offline
@@ -52,7 +52,7 @@ class Visit:
             self.directory.cleanup()
 
 
-def pilot_app(origin: str, password: str, *, clock=time.monotonic):
+def check_origin(origin):
     parsed = urlsplit(origin)
     secure = parsed.scheme == "https"
     if (
@@ -67,6 +67,54 @@ def pilot_app(origin: str, password: str, *, clock=time.monotonic):
         or parsed.port == 0
     ):
         raise ValueError("Set an exact HTTPS origin or use HTTP on loopback only.")
+    return parsed
+
+
+async def form_value(request, name):
+    if request.headers.get("content-type") != "application/x-www-form-urlencoded":
+        raise HTTPException(415)
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 4096:
+            raise HTTPException(413)
+        body.extend(chunk)
+    try:
+        fields = parse_qs(body.decode(), max_num_fields=1, errors="strict")
+    except ValueError:
+        raise HTTPException(400) from None
+    return fields.get(name, [""])[0]
+
+
+def visitor_gate(origin, parsed, lifespan, expire=None):
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    @app.middleware("http")
+    async def perimeter(request: Request, call_next):
+        if expire:
+            expire()
+        if request.headers.getlist("host") != [parsed.netloc]:
+            response = PlainTextResponse("Invalid host", 400)
+        elif request.method != "GET" and request.headers.getlist("origin") != [origin]:
+            response = PlainTextResponse("Invalid origin", 403)
+        elif request.headers.get("authorization") or request.headers.get("x-serpapi-key"):
+            response = PlainTextResponse("Demo runs offline", 403)
+        else:
+            response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        if "Content-Security-Policy" not in response.headers:
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+            )
+        return response
+
+    return app
+
+
+def pilot_app(origin: str, password: str, *, clock=time.monotonic):
+    parsed = check_origin(origin)
+    secure = parsed.scheme == "https"
     if not 16 <= len(password.strip()) <= 256 or len(set(password)) < 6:
         raise ValueError("Set GTM_DEMO_PASSWORD to a random secret of at least 16 characters.")
     secret = password.encode()
@@ -97,27 +145,7 @@ def pilot_app(origin: str, password: str, *, clock=time.monotonic):
                 visit.close()
             sessions.clear()
 
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-
-    @app.middleware("http")
-    async def perimeter(request: Request, call_next):
-        expire()
-        if request.headers.getlist("host") != [parsed.netloc]:
-            response = PlainTextResponse("Invalid host", 400)
-        elif request.method != "GET" and request.headers.getlist("origin") != [origin]:
-            response = PlainTextResponse("Invalid origin", 403)
-        elif request.headers.get("authorization") or request.headers.get("x-serpapi-key"):
-            response = PlainTextResponse("Demo runs offline", 403)
-        else:
-            response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["Referrer-Policy"] = "same-origin"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        if "Content-Security-Policy" not in response.headers:
-            response.headers["Content-Security-Policy"] = (
-                "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
-            )
-        return response
+    app = visitor_gate(origin, parsed, lifespan, expire)
 
     def form(message="", status=200):
         return HTMLResponse(
@@ -131,22 +159,12 @@ def pilot_app(origin: str, password: str, *, clock=time.monotonic):
 
     @app.post("/login")
     async def enter(request: Request):
-        if request.headers.get("content-type") != "application/x-www-form-urlencoded":
-            return PlainTextResponse("Expected a sign-in form", 415)
-        body = bytearray()
-        async for chunk in request.stream():
-            if len(body) + len(chunk) > 4096:
-                return PlainTextResponse("Form too large", 413)
-            body.extend(chunk)
-        try:
-            fields = parse_qs(body.decode(), max_num_fields=1, errors="strict")
-        except ValueError:
-            return form("Check your demo password.", 400)
+        supplied = await form_value(request, "password")
         while failures and failures[0] <= clock() - 60:
             failures.popleft()
         if len(failures) >= 10:
             return form("Please try again in a minute.", 429)
-        if not secrets.compare_digest(fields.get("password", [""])[0].encode(), secret):
+        if not secrets.compare_digest(supplied.encode(), secret):
             failures.append(clock())
             return form("Check your demo password.", 401)
         old = sessions.pop(request.cookies.get(cookie, ""), None)

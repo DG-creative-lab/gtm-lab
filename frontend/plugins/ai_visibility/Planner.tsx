@@ -1,3 +1,4 @@
+import { workspaceFetch } from "../../workspace";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Upload, FileText } from "lucide-react";
 import { methodFor } from "./Platforms";
@@ -79,7 +80,7 @@ export function StrategyView({ plan }: { plan: Strategy }) {
 }
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const url = "/api/planning/" + path;
-  const response = await (body ? post(url, body) : fetch(url));
+  const response = await (body ? post(url, body) : workspaceFetch(url));
   const data = await response.json();
   if (!response.ok) {
     const error = data.detail;

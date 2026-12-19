@@ -40,7 +40,7 @@ jobs:
             case "$path" in
               README.md|docs/*) ;;
               evaluations/blend_regression.py|evaluations/programme_run.json|evaluations/chatgpt-holdout-v1-cards.json|frontend/public/terra-*.json|frontend/public/storefront-study.json|frontend/storefront.mjs|frontend/landing.mjs|frontend/variant-probe.mjs|frontend/diagnosis.mjs|frontend/blend-policy.mjs|frontend/blend-regression.mjs) backend=true; workspace=true ;;
-              tests/smoke_pilot.py|tests/test_pilot.py|tests/decision_browser_fixture.py) backend=true; workspace=true ;;
+              tests/test_hosted.py|tests/smoke_hosted.py|tests/smoke_pilot.py|tests/test_pilot.py|tests/decision_browser_fixture.py) backend=true; workspace=true ;;
               frontend/*|tests/smoke_workspace.py) workspace=true ;;
               tests/*|evaluations/*) backend=true ;;
               *) backend=true; workspace=true ;;
@@ -59,7 +59,7 @@ jobs:
 
       - name: Install Python dependencies
         if: steps.impact.outputs.backend == 'true' || steps.impact.outputs.workspace == 'true'
-        run: uv sync --locked --python 3.14
+        run: uv sync --locked --python 3.14 --extra hosted
 
       - name: Check Python and run the regression suite
         if: steps.impact.outputs.backend == 'true'
@@ -91,6 +91,16 @@ jobs:
         if: steps.impact.outputs.workspace == 'true'
         run: make smoke
 
-      - name: Verify the isolated private demo archive
+      - name: Build the isolated private demo archive
         if: steps.impact.outputs.workspace == 'true'
-        run: make pilot-bundle
+        run: bash scripts/build_hosted.sh
+
+      - name: Exercise persistent workspaces across process restarts
+        if: steps.impact.outputs.workspace == 'true'
+        run: |
+          docker run --detach --name gtm-test -e POSTGRES_PASSWORD=ci-local -e POSTGRES_DB=gtm_test -p 127.0.0.1:5439:5432 postgres:17
+          for attempt in {1..30}; do
+            if docker exec gtm-test pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          GTM_TEST_DATABASE_URL=postgresql://postgres:ci-local@127.0.0.1:5439/gtm_test make check-hosted

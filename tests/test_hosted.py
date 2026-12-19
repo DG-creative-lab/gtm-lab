@@ -1,0 +1,420 @@
+"""Run with GTM_TEST_DATABASE_URL pointing at a disposable local PostgreSQL database."""
+
+import os
+import re
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from threading import Event
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+DSN = os.environ.get("GTM_TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(not DSN, reason="Use make check-hosted with local PostgreSQL")
+ORIGIN = "https://review.example"
+COOKIE = "__Host-gtm_reviewer"
+BASE = "/api/projects/grind"
+URL = "/api/workspace"
+
+
+@contextmanager
+def reviewers():
+    from psycopg.conninfo import conninfo_to_dict
+
+    from gtm_lab.adapters.postgres import pool
+    from gtm_lab.workspace import access
+
+    info = conninfo_to_dict(DSN)
+    assert info["dbname"].endswith("_test")
+    assert info["host"].startswith("/") or info["host"] in {"127.0.0.1", "localhost"}
+    with pool(DSN) as connections:
+        access.migrate(connections)
+        # The throttle is shared across the entire disposable database.
+        with connections.connection() as db:
+            db.execute("DELETE FROM gtm_access.failures")
+        labels, codes = [], []
+        try:
+            for _ in range(2):
+                label = uuid4().hex
+                codes.append(access.manage(connections, "invite", label))
+                labels.append(label)
+            yield connections, labels, codes
+        finally:
+            try:
+                for label in labels:
+                    access.manage(connections, "revoke", label)
+                    access.manage(connections, "purge", label)
+            finally:
+                with connections.connection() as db:
+                    db.execute("DELETE FROM gtm_access.failures")
+
+
+@pytest.fixture
+def accounts():
+    with reviewers() as value:
+        yield value
+
+
+def client():
+    from gtm_lab.hosted import hosted_app
+
+    return TestClient(
+        hosted_app(ORIGIN, DSN), base_url=ORIGIN, headers={"origin": ORIGIN}, follow_redirects=False
+    )
+
+
+def login(c, code):
+    result = c.post("/login", data={"password": code})
+    assert result.status_code == 303
+    for flag in ("HttpOnly", "Secure", "SameSite=strict"):
+        assert flag in result.headers["set-cookie"]
+    token = c.cookies[COOKIE]
+    page = c.get("/")
+    assert code not in page.text and token not in page.text
+    c.headers["x-gtm-page"] = re.search('name="gtm-page" content="([0-9a-f]+)"', page.text)[1]
+    return token
+
+
+def logout(c, page=None):
+    return c.post("/logout", data={"page": c.headers["x-gtm-page"] if page is None else page})
+
+
+def test_restart_and_isolation(accounts):
+    _, _, (alice, bob) = accounts
+    with client() as c:
+        assert c.get("/").status_code == 303
+        assert c.get(URL).status_code == 401
+        assert c.get("/dept.svg").status_code == 401
+        assert (
+            c.post(
+                "/login", data={"password": alice}, headers={"origin": "https://other.example"}
+            ).status_code
+            == 403
+        )
+        assert c.post("/login", data={"password": "guess"}).status_code == 401
+        token = login(c, alice)
+        page = c.headers["x-gtm-page"]
+        workspace = c.get(URL).json()
+        assert workspace["hosted"] and workspace["pilot"] and not workspace["personal"]
+        assert c.get(BASE + "/lead").json()["example"]
+        assert c.get("/api/storefront-study").status_code == 404
+        assert c.post(BASE + "/discovery", json={}).status_code == 403
+        project = c.post(
+            "/api/projects", json={"name": "Alice's project", "template": "grind"}
+        ).json()["id"]
+        chat = c.post(BASE + "/chats", json={"title": "Alice only"}).json()["id"]
+        path = BASE + "/chats/" + chat + "/" + str(uuid4())
+        question = {"text": "Compare shopper occasions and the first Grind blend"}
+        assert c.post(path, json={**question, "route": "personal"}).status_code == 403
+        answer = c.post(path, json=question)
+        assert answer.status_code == 200 and "analyse_shopper_occasions" in answer.text
+        original = c.get(URL, params={"thread": chat}).json()["history"]
+        assert len(original) == 1 and original[0]["result"]["status"] == "complete"
+
+    with client() as c:
+        c.cookies.set(COOKIE, token, domain="review.example", path="/")
+        assert c.get(URL).status_code == 401
+        c.headers["x-gtm-page"] = page
+        assert c.get(URL, params={"thread": chat}).json()["history"] == original
+        assert (
+            c.get(URL, params={"project": project}).json()["project"]["name"] == "Alice's project"
+        )
+        assert c.post(path, json=question).status_code == 200
+        assert len(c.get(URL, params={"thread": chat}).json()["history"]) == 1
+        login(c, bob)
+        assert c.get(URL, headers={"x-gtm-page": page}).status_code == 401
+        assert (
+            c.post(
+                BASE + "/chats", json={"title": "stale"}, headers={"x-gtm-page": page}
+            ).status_code
+            == 401
+        )
+        assert "Alice" not in c.get(URL).text
+        assert c.get(URL, params={"project": project}).status_code == 404
+        assert c.get(URL, params={"thread": chat}).status_code == 404
+        assert c.post(path, json=question).status_code == 404
+        for stale in (page, ""):
+            rejected = logout(c, stale)
+            assert rejected.status_code == 401 and "set-cookie" not in rejected.headers
+            assert c.get(URL).status_code == 200
+        assert logout(c).status_code == 303
+        assert c.get(URL).status_code == 401
+        login(c, alice)
+        assert c.get(URL, params={"thread": chat}).json()["history"] == original
+
+
+def test_access_lifecycle(accounts):
+    from gtm_lab.workspace import access
+
+    connections, (alias, _), (code, _) = accounts
+    with pytest.raises(ValueError):
+        access.manage(connections, "invite", alias)
+    with pytest.raises(ValueError):
+        access.manage(connections, "purge", alias)
+    with client() as c:
+        token = login(c, code)
+        workspace = access.resolve(connections, token)
+        signed_out = logout(c)
+        assert signed_out.status_code == 303 and "set-cookie" not in signed_out.headers
+        assert not access.resolve(connections, token)
+        token = login(c, code)
+        with connections.connection() as db:
+            db.execute(
+                "UPDATE gtm_access.sessions SET expires=now() WHERE workspace=%s", (workspace,)
+            )
+        assert c.get(URL).status_code == 401
+        login(c, code)
+        new = access.manage(connections, "rotate", alias)
+        assert c.get(URL).status_code == 401
+        assert c.post("/login", data={"password": code}).status_code == 401
+        assert access.resolve(connections, login(c, new)) == workspace
+        access.manage(connections, "revoke", alias)
+        assert c.get(URL).status_code == 401
+        assert c.post("/login", data={"password": new}).status_code == 401
+
+
+def test_slow_chat_storage_does_not_block_health(accounts, monkeypatch):
+    from gtm_lab.adapters.postgres import PostgresStore
+
+    claim_turn = PostgresStore.claim_turn
+    review_answer = PostgresStore.review_answer
+    started, release, reviewing = Event(), Event(), Event()
+
+    @contextmanager
+    def slow_claim(self, *, retry=False):
+        if not reviewing.is_set():
+            started.set()
+            assert release.wait(10)
+        with claim_turn(self, retry=retry) as claimed:
+            yield claimed
+
+    def slow_review(self, *args):
+        started.set()
+        assert release.wait(10)
+        return review_answer(self, *args)
+
+    monkeypatch.setattr(PostgresStore, "claim_turn", slow_claim)
+    monkeypatch.setattr(PostgresStore, "review_answer", slow_review)
+    _, _, (code, _) = accounts
+    with client() as c, ThreadPoolExecutor(max_workers=2) as executor:
+
+        def check_health_while_pending(pending):
+            try:
+                assert started.wait(5)
+                health = executor.submit(c.get, "/login").result(timeout=3)
+                assert health.status_code == 200 and not pending.done()
+            finally:
+                release.set()
+            return pending.result(timeout=5)
+
+        login(c, code)
+        chat = c.post(BASE + "/chats", json={"title": "Slow claim"}).json()["id"]
+        operation = uuid4()
+        answer = executor.submit(
+            c.post,
+            f"{BASE}/chats/{chat}/{operation}",
+            json={"text": "Compare shopper occasions and the first Grind blend"},
+        )
+        assert "analyse_shopper_occasions" in check_health_while_pending(answer).text
+        assert c.get(URL, params={"thread": chat}).json()["history"][0]["result"]["status"] == (
+            "complete"
+        )
+        started.clear()
+        release.clear()
+        reviewing.set()
+        review = executor.submit(
+            c.post,
+            f"{BASE}/chats/{chat}/reviews/{operation}",
+            json={"verdict": "ready", "expected_seq": 0},
+        )
+        assert check_health_while_pending(review).json()["verdict"] == "ready"
+
+
+def test_answer_feedback_cannot_change_recall_during_chat_on_another_app(accounts, monkeypatch):
+    from gtm_lab.adapters.postgres import PostgresStore
+
+    _, _, (code, _) = accounts
+    active = str(uuid4())
+    history = PostgresStore.history
+    recalled, release = Event(), Event()
+
+    def hold_after_recall(self, limit=30, *, before=None):
+        entries = history(self, limit, before=before)
+        if before == active:
+            recalled.set()
+            assert release.wait(10)
+        return entries
+
+    monkeypatch.setattr(PostgresStore, "history", hold_after_recall)
+    with client() as c, client() as peer, ThreadPoolExecutor(max_workers=1) as executor:
+        token = login(c, code)
+        peer.cookies.set(COOKIE, token, domain="review.example", path="/")
+        peer.headers["x-gtm-page"] = c.headers["x-gtm-page"]
+        chat = c.post(BASE + "/chats", json={"title": "Shared turn guard"}).json()["id"]
+        path = f"{BASE}/chats/{chat}"
+        previous = uuid4()
+        question = {"text": "Compare shopper occasions and the first Grind blend"}
+        assert "analyse_shopper_occasions" in c.post(f"{path}/{previous}", json=question).text
+        review = f"{path}/reviews/{previous}"
+        feedback = {"verdict": "revise", "expected_seq": 0}
+        answer = executor.submit(c.post, f"{path}/{active}", json=question)
+        try:
+            assert recalled.wait(5)
+            assert peer.post(review, json=feedback).status_code == 409
+        finally:
+            release.set()
+        assert "analyse_shopper_occasions" in answer.result(timeout=5).text
+        assert peer.post(review, json=feedback).json()["verdict"] == "revise"
+
+
+@pytest.mark.parametrize("action", ["rotate", "revoke"])
+def test_expiry_cleanup_does_not_deadlock_code_changes(accounts, action):
+    from gtm_lab.workspace import access
+
+    connections, (alias, _), (code, _) = accounts
+    _, expired = access.enter(connections, code, "")
+    with connections.connection() as db:
+        db.execute(
+            "UPDATE gtm_access.sessions SET expires=now() WHERE token_hash=%s",
+            (access.digest(expired),),
+        )
+    cleaned, locked = Event(), Event()
+
+    def observed_pool(after):
+        @contextmanager
+        def connection():
+            with connections.connection() as db:
+
+                def execute(query, *args):
+                    result = db.execute(query, *args)
+                    after(query)
+                    return result
+
+                yield SimpleNamespace(execute=execute, transaction=db.transaction)
+
+        return SimpleNamespace(connection=connection)
+
+    def after_cleanup(query):
+        if query == "DELETE FROM gtm_access.sessions WHERE expires <= now()":
+            cleaned.set()
+            assert locked.wait(5)
+
+    def after_reviewer_lock(query):
+        if "FOR UPDATE" in query:
+            locked.set()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        login_attempt = executor.submit(access.enter, observed_pool(after_cleanup), code, expired)
+        assert cleaned.wait(5)
+        change = executor.submit(access.manage, observed_pool(after_reviewer_lock), action, alias)
+        new_code = change.result(timeout=8)
+        assert login_attempt.result(timeout=8) == (401, None)
+    assert access.resolve(connections, expired) is None
+    if action == "rotate":
+        assert access.enter(connections, new_code, "")[0] == 303
+
+
+def test_transactions_guards_and_research_resume(accounts):
+    from gtm_lab.adapters.postgres import PostgresStore
+    from gtm_lab.adapters.relational import Conflict
+    from gtm_lab.workspace.access import enter, resolve
+    from gtm_lab.workspace.projects import NewProject
+
+    connections, _, codes = accounts
+    owners = [resolve(connections, enter(connections, x, "")[1]) for x in codes]
+    a, b = [PostgresStore(connections, owner) for owner in owners]
+    peer = PostgresStore(connections, owners[0])
+    with a.claim_turn(), b.claim_turn(), pytest.raises(Conflict), peer.claim_turn():
+        pass
+    with peer.claim_turn():
+        pass
+    a.save_discovery("v", None, "stamp", "{}")
+    with pytest.raises(Conflict):
+        peer.save_discovery("v", None, "new", "{}")
+    a.save_merchant("v", None, "one", {"products": []})
+    with pytest.raises(Conflict):
+        peer.save_merchant("v", "stale", "two", {})
+    assert b.merchant_snapshot("v") is None
+    with a.decision_writer() as append:
+        assert a.captures() == []
+        append("v", {"approved": True})
+    assert peer.decision_history("v") == [{"approved": True}]
+    assert not b.decision_history("v")
+    assert a.add({"slot": "1"}, catalogue_guard=("v", "stamp"))
+    assert b.add({"slot": "1", "other": True})
+    assert a.captures() == [{"slot": "1"}]
+    child = a.scoped(a.create_project(NewProject(name="p", template="grind"), "{}"))
+    child.add({"slot": "1", "child": True})
+    assert child.captures() == [{"slot": "1", "child": True}]
+    assert a.captures() == [{"slot": "1"}]
+    result = {
+        "status": "complete",
+        "evaluation": {"output": {"state": "ready", "lessons": []}, "workflow": {"a": True}},
+    }
+    for key, mode, parent in [
+        ("a", "objectives", None),
+        ("b", "programme", "a"),
+        ("c", "resume", "b"),
+    ]:
+        request = {
+            "mode": mode,
+            "question": {"text": "q"},
+            "scope": {"parent": parent},
+            "version": "v",
+        }
+        a.start(key, request)
+        a.finish(key, result)
+    assert peer.research_head()["id"] == "c" and not peer.research_head()["blocked"]
+    assert a.recent_research() == "archive"
+    assert len(a.history(-1)) == 3
+    assert a.history(1, before="c")[0]["id"] == "b"
+    assert a.chats()[0]["version"] == "v"
+    assert a.overview_checks()["workflow"] == 3
+    assert a.review_answer("a", "revise", None, 0)["seq"] == 1
+    assert peer.research_head()["blocked"]
+    assert not b.research_head() and b.history() == []
+    with pytest.raises(Conflict):
+        peer.review_answer("a", "ready", None, 0)
+
+
+def test_neon_endpoint_validation():
+    from psycopg.conninfo import conninfo_to_dict
+
+    from gtm_lab.adapters.postgres import pool
+
+    with pytest.raises(ValueError):
+        pool("")
+    with pytest.raises(ValueError):
+        pool("postgresql://invalid.example/gtm?sslmode=disable")
+    connections = pool("postgresql://example.invalid/gtm?sslmode=require&channel_binding=require")
+    params = conninfo_to_dict(connections.conninfo)
+    assert params["sslmode"] == "verify-full" and params["sslrootcert"] == "system"
+    assert params["channel_binding"] == "require"
+
+
+def test_concurrent_catalogue_changes_have_one_winner(accounts):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from gtm_lab.adapters.postgres import PostgresStore
+    from gtm_lab.adapters.relational import Conflict
+    from gtm_lab.workspace.access import enter, resolve
+
+    connections, _, codes = accounts
+    owner = resolve(connections, enter(connections, codes[0], "")[1])
+    ready = Barrier(2, timeout=10)
+
+    def write(stamp):
+        store = PostgresStore(connections, owner)
+        ready.wait()
+        try:
+            store.save_discovery("race", None, stamp, stamp)
+            return stamp
+        except Conflict:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        winners = [v for v in executor.map(write, ["first", "second"]) if v]
+    assert winners == [PostgresStore(connections, owner).discovery_snapshot("race")]

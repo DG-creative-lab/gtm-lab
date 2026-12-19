@@ -1,3 +1,4 @@
+import { workspaceFetch } from "../../workspace";
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import "./storefront.css";
@@ -99,7 +100,7 @@ export function Storefront() {
   const [error, fail] = useState(false);
   const [input, set] = useState<Inputs>(initial);
   useEffect(() => {
-    fetch("/api/storefront-study")
+    workspaceFetch("/api/storefront-study")
       .then(async (response) => {
         if (!response.ok) throw Error();
         const data = await response.json();

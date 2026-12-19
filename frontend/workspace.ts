@@ -232,6 +232,7 @@ export type Workspace = {
   chats: Chat[];
   personal: boolean;
   pilot?: boolean;
+  hosted?: boolean;
   default_project: string;
   templates: Record<string, string>;
   model: { name: string; openai: string; openrouter: string };
@@ -254,8 +255,33 @@ export type Workspace = {
   };
   coverage: { reviewed: number; planned: number; rows: Count[] };
 };
+// A saved tab cannot carry a draft into a subsequent reviewer's workspace.
+export const pageToken = document.querySelector<HTMLMetaElement>(
+  'meta[name="gtm-page"]',
+)?.content;
+if (pageToken) {
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.reload();
+  });
+}
+
+export async function workspaceFetch(url: string, options: RequestInit = {}) {
+  if (!pageToken) return fetch(url, options);
+  const target = new URL(url, window.location.href);
+  if (
+    target.origin !== window.location.origin ||
+    !target.pathname.startsWith("/api/")
+  )
+    throw new Error("Expected a workspace request.");
+  const headers = new Headers(options.headers);
+  headers.set("X-GTM-Page", pageToken);
+  const response = await fetch(url, { ...options, headers, redirect: "error" });
+  if (response.status === 401) window.location.replace("/login");
+  return response;
+}
+
 export const post = (url: string, data: unknown) =>
-  fetch(url, {
+  workspaceFetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),

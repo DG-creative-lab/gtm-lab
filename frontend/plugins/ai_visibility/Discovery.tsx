@@ -1,3 +1,4 @@
+import { workspaceFetch } from "../../workspace";
 import { LinkedOffers, type Feedback } from "./LinkedOffers";
 import { useState } from "react";
 import {
@@ -126,7 +127,7 @@ export function Discovery({
     setError("");
     setStatus("");
     try {
-      const res = await fetch("/api/projects/" + id + "/discovery", {
+      const res = await workspaceFetch("/api/projects/" + id + "/discovery", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

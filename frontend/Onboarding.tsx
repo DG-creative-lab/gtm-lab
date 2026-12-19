@@ -1,3 +1,4 @@
+import { workspaceFetch } from "./workspace";
 import { useState, FormEvent } from "react";
 
 async function readFile(file: File, limit: number) {
@@ -109,7 +110,7 @@ export function Onboarding({
         template,
         count,
       );
-      const res = await fetch("/api/projects", {
+      const res = await workspaceFetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

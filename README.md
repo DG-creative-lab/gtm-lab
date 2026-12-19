@@ -8,7 +8,7 @@ The platform brings together agents, domain-specific skills, research tools, con
 
 **AI Visibility Scan** is the first offering. The [Grind discovery brief](data/examples/grind-discovery.md) is the first pilot. It asks whether AI assistants recommend a product to the people it suits. Recommending the same coffee pods to two different shoppers can help one and mislead the other.
 
-**Current scope** — One local owner, multiple projects and one installed plugin. This interview prototype explores how an agency such as DEPT® could deliver services across brands. The project is independent of both DEPT® and Grind.
+**Current scope** — One installed plugin supports multiple projects. Local owners use SQLite. Invited reviewers can return to separate hosted PostgreSQL workspaces. This interview prototype explores how an agency such as DEPT® could deliver services across brands. The project is independent of both DEPT® and Grind.
 
 [Private demo and release plan](docs/mvp-demo.md) · [Delivery checkpoint](docs/implementation-plan.md#delivery-checkpoint--18-december-2026) · [Run the demo](#run-the-demo) · [Add a campaign](docs/onboarding.md) · [Architecture](docs/architecture.md) · [Evaluation and memory](docs/observability.md) · [Original research](docs/research.pdf)
 
@@ -27,7 +27,7 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | 38 skills, 37 read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
-**Multi-tenancy is planned.** Today a project organises research. All projects share the same access rights. Before clients can use a hosted workspace, the service needs authenticated membership, tenant-level checks on every read and write, and isolation tests covering evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
+**Shared team workspaces are planned.** Each hosted reviewer has an isolated workspace and can access all projects within it. The local operator retains access to every local project. Before teams share a client workspace, add membership and role checks for each read and write, including evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
 
 ## Run the demo
 
@@ -46,6 +46,10 @@ Open [the local demo](http://127.0.0.1:8774/). It starts offline with its own da
 The [PR workflow](.github/workflows/pr-checks.yml) checks the candidate merge into main when a PR opens, updates, reopens or is edited. This includes retargeting to main. Documentation-only changes skip dependency installation. Python test and evaluation changes run the Python suite. Frontend changes build and smoke-test the workspace and verify the extracted visitor package. Public evaluation snapshots, backend runtime, Python dependencies and shared configuration run both sets of checks.
 
 After dependencies are installed, run `make check` and then `make smoke` locally. The smoke test serves the compiled frontend from FastAPI, records and reopens a reviewed answer in temporary SQLite, and checks that the offline agent can find it. It uses synthetic data and needs no provider credentials.
+
+### Returning reviewers
+
+Use [hosted workspaces](docs/hosted-workspaces.md) for an invited review across visits. A personal access code restores that reviewer's projects, evidence and chat history after sign-out or a server restart. The hosted service uses PostgreSQL and keeps the offline demo restrictions. The [Render configuration](render.yaml) expects a separate Neon database. Local development needs no hosted credentials.
 
 ### Private visitor demo
 
