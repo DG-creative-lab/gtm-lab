@@ -36,7 +36,7 @@ check-backend:
 	.venv/bin/pytest -q
 
 check-frontend:
-	cd frontend && ./node_modules/.bin/prettier --check index.html EvaluationHub.tsx Investigation.tsx Onboarding.tsx src.tsx campaign.ts workspace.ts plugins style.css landing.mjs landing.test.mjs lead.test.mjs hosted.test.mjs storefront.mjs decision.test.mjs variant-probe.mjs variant-probe.test.mjs diagnosis.mjs blend-regression.mjs blend-policy.mjs blend-policy.d.mts
+	cd frontend && ./node_modules/.bin/prettier --check index.html EvaluationHub.tsx Investigation.tsx Onboarding.tsx ModelChooser.tsx src.tsx campaign.ts workspace.ts plugins style.css landing.mjs landing.test.mjs lead.test.mjs hosted.test.mjs storefront.mjs decision.test.mjs variant-probe.mjs variant-probe.test.mjs diagnosis.mjs blend-regression.mjs blend-policy.mjs blend-policy.d.mts
 	$(MAKE) build
 	cd frontend && node --test variant-probe.test.mjs landing.test.mjs decision.test.mjs lead.test.mjs
 

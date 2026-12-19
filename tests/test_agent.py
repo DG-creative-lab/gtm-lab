@@ -417,4 +417,53 @@ def test_native_tool_request_with_mock_transport(harness, monkeypatch, route):
         )
         assert "private-placeholder" not in json.dumps(result)
     else:
-        assert calls[0]["provider"]["allow_fallbacks"] is False
+        for packet in calls:
+            assert packet["provider"] == {
+                "only": ["openai"],
+                "allow_fallbacks": False,
+                "require_parameters": False,
+            }
+            assert packet["parallel_tool_calls"] is False
+            assert packet["max_tokens"] == 1300
+
+
+@pytest.mark.parametrize(
+    ("status", "metadata", "guidance"),
+    [
+        (404, {}, "No matching model endpoint"),
+        (403, {}, "This account cannot use the selected model"),
+        (403, {"limit_source": "openrouter_key_limit"}, "remaining spending limit"),
+        (402, {"limit_source": "openrouter_key_limit"}, "remaining spending limit"),
+    ],
+)
+def test_openrouter_rejection_is_actionable_and_private(
+    harness, monkeypatch, status, metadata, guidance
+):
+    import httpx
+    import openai
+
+    original = openai.AsyncOpenAI
+
+    def rejected(request):
+        return httpx.Response(
+            status,
+            json={"error": {"code": status, "message": "private-marker", "metadata": metadata}},
+        )
+
+    def client(**kwargs):
+        return original(
+            **kwargs, http_client=httpx.AsyncClient(transport=httpx.MockTransport(rejected))
+        )
+
+    monkeypatch.setattr(openai, "AsyncOpenAI", client)
+    result = asyncio.run(
+        harness.ask(
+            "unavailable",
+            Question(text="Check the links", case="B"),
+            live("openrouter", key="mock-key"),
+            route="openrouter",
+        )
+    )
+    assert result["status"] == "incomplete" and not result["events"]
+    assert guidance in result["message"]
+    assert "private-marker" not in json.dumps(result)

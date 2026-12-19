@@ -1,5 +1,7 @@
 """Run with GTM_TEST_DATABASE_URL pointing at a disposable local PostgreSQL database."""
 
+import asyncio
+import json
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -79,6 +81,228 @@ def login(c, code):
 
 def logout(c, page=None):
     return c.post("/logout", data={"page": c.headers["x-gtm-page"] if page is None else page})
+
+
+def test_reviewer_provider_access(accounts, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    from gtm_lab.adapters import openrouter
+    from gtm_lab.adapters.models import offline
+
+    calls = []
+    router_key = "sk-or-v1-" + "b" * 64
+    direct_key = "sk-" + "a" * 32
+
+    async def exchange(code, verifier):
+        assert code == "one-time" and len(verifier) == 43
+        return router_key
+
+    def provider(route, *, key):
+        calls.append((route, key))
+        step = iter(["case_destination", None])
+        return offline(lambda: next(step))
+
+    monkeypatch.setattr(openrouter, "exchange", exchange)
+    monkeypatch.setattr("gtm_lab.server.live", provider)
+    base = "/api/openrouter/"
+    with client() as c:
+        assert c.post(base + "start", json={}).status_code == 401
+        assert (
+            c.get("/openrouter/callback/opaque?code=example").headers["referrer-policy"]
+            == "no-referrer"
+        )
+        alice, bob = accounts[2]
+        login(c, alice)
+        assert c.post(base + "start", json={}, headers={"X-GTM-Page": "stale"}).status_code == 401
+        assert (
+            c.post(base + "start", json={}, headers={"Origin": "https://other.example"}).status_code
+            == 403
+        )
+        start = c.post(base + "start", json={}).json()
+        params = parse_qs(urlsplit(start["url"]).query)
+        assert params["callback_url"][0].startswith(ORIGIN + "/openrouter/callback/")
+        payload = {"ticket": start["ticket"], "state": params["state"][0], "code": "one-time"}
+        assert c.post(base + "complete", json={**payload, "state": "wrong"}).status_code == 400
+        complete = c.post(base + "complete", json=payload)
+        assert router_key not in complete.text
+        handle = complete.json()["handle"]
+        assert c.post(base + "complete", json=payload).status_code == 410
+        chat = c.post(BASE + "/chats", json={"title": "Guided"}).json()["id"]
+
+        def ask(route, headers, mode="guided"):
+            return c.post(
+                BASE + "/chats/" + chat + "/" + str(uuid4()),
+                headers=headers,
+                json={"route": route, "text": "Which link?", "mode": mode},
+            )
+
+        direct = {"Authorization": "Bearer " + direct_key}
+        connected = {"X-GTM-Connection": handle}
+        assert c.get(URL, headers=direct).status_code == 403
+        assert ask("openai", {}).status_code == 400
+        assert ask("openai", {"Authorization": "Bearer " + router_key}).status_code == 400
+        assert ask("openrouter", direct).status_code == 403
+        assert ask("openai", connected).status_code == 403
+        assert ask("openrouter", connected | direct).status_code == 403
+        assert ask("openai", direct, "research").status_code == 403
+        assert ask("openrouter", connected, "selection").status_code == 403
+        assert ask("personal", {}).status_code == 403
+        assert not calls
+        for provider_id, headers in [("openai", direct), ("openrouter", connected)]:
+            response = ask(provider_id, headers)
+            assert response.status_code == 200
+            assert "case_destination" in response.text
+            for secret in (handle, router_key, direct_key):
+                assert (
+                    secret not in response.text
+                    and secret not in c.get(URL, params={"thread": chat}).text
+                )
+        assert calls == [("openai", direct_key), ("openrouter", router_key)]
+        # Another browser with the same invitation still has a different login.
+        token, page = c.cookies[COOKIE], c.headers["x-gtm-page"]
+        for reviewer in [alice, bob]:
+            c.cookies.clear()
+            login(c, reviewer)
+            other = c.post(BASE + "/chats", json={"title": "Other"}).json()["id"]
+            assert (
+                c.post(
+                    BASE + "/chats/" + other + "/" + str(uuid4()),
+                    headers=connected,
+                    json={"route": "openrouter", "text": "Test"},
+                ).status_code
+                == 410
+            )
+            assert logout(c).status_code == 303
+        c.cookies.clear()
+        c.cookies.set(COOKIE, token)
+        c.headers["x-gtm-page"] = page
+        assert c.post(base + "disconnect", json={"handle": handle}).status_code == 200
+        assert ask("openrouter", connected).status_code == 410
+        assert len(calls) == 2
+
+
+def test_interrupted_paid_turn_requires_a_confirmed_new_operation(accounts, monkeypatch):
+    from gtm_lab.adapters.models import offline
+    from gtm_lab.adapters.postgres import PostgresStore
+
+    original = str(uuid4())
+    finish = PostgresStore.finish
+    calls = []
+
+    def fail_original(self, key, result):
+        if key == original:
+            assert result["requests"] == 5
+            raise OSError("Simulated result save failure")
+        finish(self, key, result)
+
+    def provider(route, *, key):
+        steps = iter(["case_destination"] * 4 + [None])
+
+        def call():
+            calls.append(route)
+            return next(steps)
+
+        return offline(call)
+
+    monkeypatch.setattr(PostgresStore, "finish", fail_original)
+    monkeypatch.setattr("gtm_lab.server.live", provider)
+    with client() as c:
+        login(c, accounts[2][0])
+        chat = c.post(BASE + "/chats", json={"title": "Paid budget"}).json()["id"]
+        path = f"{BASE}/chats/{chat}/"
+        paid = {"route": "openai", "text": "Which link?", "mode": "guided"}
+        auth = {"Authorization": "Bearer sk-" + "a" * 32}
+
+        def ask(operation, **options):
+            return c.post(path + operation, headers=auth, json=paid | options)
+
+        assert "Unable to confirm completion" in ask(original).text
+        assert len(calls) == 5
+        fresh = str(uuid4())
+        assert "confirm_new_paid" in ask(original, retry=True, confirm_new_paid=True).text
+        assert "confirm_new_paid" in ask(fresh).text
+        assert len(calls) == 5
+        assert (
+            "case_destination" in c.post(path + str(uuid4()), json=paid | {"route": "offline"}).text
+        )
+        assert "confirm_new_paid" in ask(fresh).text
+        completed = ask(fresh, confirm_new_paid=True)
+        assert "case_destination" in completed.text and len(calls) == 10
+        assert json.loads(ask(fresh, retry=True).text)["result"]["requests"] == 5
+        assert len(calls) == 10
+
+
+@pytest.mark.parametrize("reject", [False, True])
+def test_hosted_sdk_client_closes_on_its_worker_loop(accounts, monkeypatch, reject):
+    import httpx
+    import openai
+
+    sdk = openai.AsyncOpenAI
+    requested, closed = [], []
+
+    async def respond(request):
+        requested.append(asyncio.get_running_loop())
+        if reject:
+            return httpx.Response(403, json={"error": {"message": "Rejected"}})
+        output = (
+            [
+                {
+                    "id": "fc_1",
+                    "type": "function_call",
+                    "call_id": "call_1",
+                    "name": "case_destination",
+                    "arguments": "{}",
+                    "status": "completed",
+                }
+            ]
+            if len(requested) == 1
+            else [
+                {
+                    "id": "msg_1",
+                    "type": "message",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [{"type": "output_text", "text": "Done", "annotations": []}],
+                }
+            ]
+        )
+        return httpx.Response(
+            200,
+            json={
+                "id": "resp_1",
+                "object": "response",
+                "created_at": 1775000000,
+                "status": "completed",
+                "model": json.loads(request.content)["model"],
+                "output": output,
+                "tools": [],
+                "tool_choice": "auto",
+                "parallel_tool_calls": False,
+            },
+        )
+
+    class Transport(httpx.MockTransport):
+        async def aclose(self):
+            closed.append(asyncio.get_running_loop())
+            await super().aclose()
+
+    def provider(**kwargs):
+        return sdk(**kwargs, http_client=httpx.AsyncClient(transport=Transport(respond)))
+
+    monkeypatch.setattr(openai, "AsyncOpenAI", provider)
+    with client() as c:
+        login(c, accounts[2][0])
+        chat = c.post(BASE + "/chats", json={"title": "SDK lifecycle"}).json()["id"]
+        response = c.post(
+            f"{BASE}/chats/{chat}/{uuid4()}",
+            headers={"Authorization": "Bearer sk-" + "a" * 32},
+            json={"route": "openai", "text": "Which link?", "mode": "guided"},
+        )
+        result = json.loads(response.text.splitlines()[-1])["result"]
+        assert result["status"] == ("incomplete" if reject else "complete")
+        assert len(requested) == (1 if reject else 2)
+        assert closed == [requested[0]]
+        assert all(loop is closed[0] for loop in requested)
 
 
 def test_restart_and_isolation(accounts):

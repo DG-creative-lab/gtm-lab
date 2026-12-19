@@ -39,7 +39,12 @@ class Plugin(Protocol):
 
 class Store(Protocol):
     def start(
-        self, key: str, request: dict, *, evidence_digest: str | None = None
+        self,
+        key: str,
+        request: dict,
+        *,
+        evidence_digest: str | None = None,
+        confirm_new_paid: bool = False,
     ) -> dict | None: ...
     def reserve_selection_read(self, key: str, limit: int) -> None: ...
     def finish(self, key: str, result: dict) -> None: ...

@@ -15,13 +15,51 @@ from test_hosted import DSN, reviewers
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Stub only the external boundaries in the child serving the first browser session.
+# The second launch uses the unmodified package and checks restart behaviour.
+WITH_PROVIDERS = """
+import runpy
+from gtm_lab import server
+from gtm_lab.adapters import openrouter
+from gtm_lab.adapters.models import offline
+from gtm_lab.adapters.postgres import PostgresStore
+
+async def exchange(code, verifier):
+    assert code == "approved" and len(verifier) == 43
+    return "sk-or-v1-" + "b" * 64
+
+def live(route, *, key):
+    expected = {"openai": "sk-" + "a" * 32, "openrouter": "sk-or-v1-" + "b" * 64}
+    assert key == expected[route]
+    steps = iter(["case_destination", None])
+    return offline(lambda: next(steps))
+
+save = PostgresStore.finish
+openai_results = 0
+
+def finish(self, operation, result):
+    global openai_results
+    if result.get("route") == "openai":
+        openai_results += 1
+        if openai_results == 2:
+            raise OSError("Simulated result save failure")
+    return save(self, operation, result)
+
+openrouter.exchange = exchange
+server.live = live
+PostgresStore.finish = finish
+runpy.run_module("gtm_lab", run_name="__main__")
+"""
+
+
 @contextmanager
-def service(port):
+def service(port, *, providers=False):
     base = f"http://127.0.0.1:{port}"
     env = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR", "LANG") if key in os.environ}
     env.update(GTM_DATABASE_URL=DSN, GTM_ORIGIN=base)
+    app = ["-c", WITH_PROVIDERS] if providers else ["-m", "gtm_lab"]
     process = subprocess.Popen(
-        [sys.executable, "-m", "gtm_lab", "hosted", "serve", "--port", str(port)],
+        [sys.executable, *app, "hosted", "serve", "--port", str(port)],
         cwd=ROOT / ".local/hosted",
         env=env,
     )
@@ -60,7 +98,7 @@ def exercise_restart(codes):
         text=True,
     ) as browser:
         try:
-            with service(port) as base:
+            with service(port, providers=True) as base:
                 print(json.dumps({"base": base, "codes": codes}), file=browser.stdin, flush=True)
                 assert browser.stdout.readline().strip() == "restart"
             with service(port):

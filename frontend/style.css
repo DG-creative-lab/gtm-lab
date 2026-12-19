@@ -736,6 +736,21 @@ dialog .between {
 dialog h2 {
   font-size: 21px;
 }
+.modelChoices .sub,
+.modelChoices .routerConnect {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--quiet);
+}
+.modelChoices .primary {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+}
+.modelChoices small {
+  line-height: 1.45;
+}
 .choice > span:first-of-type {
   white-space: normal;
 }

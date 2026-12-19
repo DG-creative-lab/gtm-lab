@@ -1,3 +1,8 @@
+import {
+  ModelChooser,
+  useConnectionCleanup,
+  type ModelConnection,
+} from "./ModelChooser";
 import { pageToken, workspaceFetch } from "./workspace";
 import { VariantProbe } from "./plugins/ai_visibility/VariantProbe";
 import { Reassessment } from "./plugins/ai_visibility/Reassessment";
@@ -105,6 +110,7 @@ type FailedQuestion = {
   operation: string;
   error: string;
   needsFreshRun: boolean;
+  confirmPaid?: boolean;
 };
 
 function chatKey(project: string, thread: string) {
@@ -190,7 +196,7 @@ const routeLabels: Record<Route, string> = {
   offline: "Offline",
   personal: "OpenAI",
   openai: "OpenAI · BYOK",
-  openrouter: "OpenRouter · BYOK",
+  openrouter: "OpenRouter",
 };
 function Answer({
   experiments,
@@ -676,9 +682,7 @@ function App() {
     [view, setView] = useState("lead"),
     [query, setQuery] = useState(""),
     [route, setRoute] = useState<Route>("offline"),
-    [choice, setChoice] = useState<Route>("offline"),
-    [connection, setConnection] = useState<{ route: Route; key: string }>(),
-    [secret, setSecret] = useState(""),
+    [connection, setConnection] = useState<ModelConnection>(),
     [side, setSide] = useState(window.innerWidth > 760),
     [light, setLight] = useState(
       localStorage.getItem("appearance") === "light",
@@ -791,10 +795,10 @@ function App() {
     adaptive,
     recordSlot,
   ]);
+  useConnectionCleanup(connection);
   function close() {
     setModal("None");
     setQuery("");
-    setSecret("");
   }
   function hide() {
     if (window.innerWidth <= 760) setSide(false);
@@ -813,10 +817,8 @@ function App() {
     if (m === "New project")
       setSetup({ initial: "", platform: "", example: false, advanced: false });
     hide();
-    setChoice(route);
     setModal(m);
     setQuery("");
-    setSecret("");
   }
   function go(p: Page) {
     hide();
@@ -1248,7 +1250,7 @@ function App() {
     if (/sk-[a-zA-Z0-9_-]{20,}/.test(text)) {
       setDraft("");
       setError(
-        data?.pilot
+        data?.pilot && !data.hosted
           ? "Credentials are disabled in this demo."
           : "Use the model menu for keys. That message wasn’t sent.",
       );
@@ -1310,6 +1312,14 @@ function App() {
     };
     const key = chatKey(pid, thread);
     const retry = failedQuestions.current.get(key);
+    const confirmPaid = route !== "offline" && retry?.confirmPaid === true;
+    if (
+      confirmPaid &&
+      !window.confirm(
+        "The previous turn may have used paid requests. Send a new turn that can use up to five more?",
+      )
+    )
+      return;
     const unchanged =
       retry &&
       !retry.needsFreshRun &&
@@ -1335,6 +1345,7 @@ function App() {
     let t = thread;
     let failure = "";
     let needsFreshRun = false;
+    let needsPaidConfirmation = false;
     try {
       const base = "/api/projects/" + pid + "/chats";
       if (!t) {
@@ -1367,14 +1378,28 @@ function App() {
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
       };
-      if (connection && connection.route === route)
-        headers.Authorization = "Bearer " + connection.key;
+      if (connection && connection.route === route) {
+        if ("handle" in connection)
+          headers["X-GTM-Connection"] = connection.handle;
+        else headers.Authorization = "Bearer " + connection.key;
+      }
       const res = await workspaceFetch(base + "/" + t + "/" + operation, {
         method: "POST",
         headers,
-        body: JSON.stringify(unchanged ? { ...request, retry: true } : request),
+        body: JSON.stringify({
+          ...request,
+          ...(unchanged ? { retry: true } : {}),
+          ...(confirmPaid ? { confirm_new_paid: true } : {}),
+        }),
       });
       if (res.status === 401 && data?.pilot) window.location.replace("/login");
+      if (res.status === 410 && route === "openrouter") {
+        setConnection(undefined);
+        setRoute("offline");
+        throw Error(
+          "OpenRouter expired or disconnected. Reconnect in Choose model before resending.",
+        );
+      }
       if (!res.ok || !res.body)
         throw Error(
           res.status === 409
@@ -1399,7 +1424,9 @@ function App() {
           if (!line) continue;
           const event = JSON.parse(line);
           if (event.error) {
-            needsFreshRun = event.code === "retry_evidence_changed";
+            needsPaidConfirmation = event.code === "confirm_new_paid";
+            needsFreshRun =
+              needsPaidConfirmation || event.code === "retry_evidence_changed";
             throw Error(event.error);
           }
           if (event.result) completed = true;
@@ -1437,6 +1464,7 @@ function App() {
           operation,
           error: failure,
           needsFreshRun,
+          confirmPaid: needsPaidConfirmation,
         });
         const currentView = workspaceView.current;
         if (currentView.project === pid && currentView.thread === t) {
@@ -1575,10 +1603,14 @@ function App() {
         </span>
       </button>
     ));
-  const sendLabel = failedQuestions.current.get(chatKey(pid, thread))
-    ?.needsFreshRun
-    ? "Run with current evidence"
-    : "Send message";
+  const failed = failedQuestions.current.get(chatKey(pid, thread));
+  const sendLabel = failed?.confirmPaid
+    ? route === "offline"
+      ? "Send message"
+      : "Confirm new paid turn"
+    : failed?.needsFreshRun
+      ? "Run with current evidence"
+      : "Send message";
   const composer = active ? (
     <div className="composer">
       {!adaptive && (
@@ -1697,7 +1729,7 @@ function App() {
           aria-label="Choose model"
           title={route === "offline" ? "No API spend" : "Uses API credits"}
           className="model"
-          disabled={busy || data.pilot}
+          disabled={busy || (data.pilot && !data.hosted)}
           onClick={() => open("Model")}
         >
           {models[route]}
@@ -2004,6 +2036,13 @@ function App() {
             <p className="hint">Your first chat will appear here.</p>
           )}
         </div>
+        {data.hosted && (
+          <button className="row" disabled={busy} onClick={() => open("Model")}>
+            <KeyRound />
+            {route === "offline" ? "Connect AI" : models[route]}
+            <ChevronRight />
+          </button>
+        )}
         {data.pilot ? (
           <form action="/logout" method="post">
             {pageToken && <input type="hidden" name="page" value={pageToken} />}
@@ -3152,91 +3191,21 @@ function App() {
             </>
           )}
           {modal === "Model" && (
-            <>
-              {(Object.keys(models) as Route[])
-                .filter((x) => !data.pilot || x === "offline")
-                .filter((x) => x !== "personal" || data.personal)
-                .map((id) => (
-                  <button
-                    key={id}
-                    className={
-                      "row choice " + (choice === id ? "selected" : "")
-                    }
-                    onClick={() => {
-                      setChoice(id);
-                      setSecret("");
-                    }}
-                  >
-                    <span>
-                      {models[id]}
-                      <small>
-                        {id === "offline"
-                          ? "Topic matching · no API calls"
-                          : id === "personal"
-                            ? "OpenAI · uses the local development key"
-                            : data.model.name + " · use your own key"}
-                      </small>
-                    </span>
-                    {choice === id && <Check />}
-                  </button>
-                ))}
-              {choice !== "offline" && (
-                <p className="sub">
-                  Each message can use up to five API requests. The provider
-                  receives your message, the brief and reference documents, up
-                  to four recent turns on this connection and relevant tool
-                  results. If the provider supplies a written reasoning summary,
-                  it is saved with this chat.
-                </p>
-              )}
-              {(choice === "openai" || choice === "openrouter") && (
-                <label>
-                  {connection?.route === choice
-                    ? "Replace session key (optional)"
-                    : "Session API key"}
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    value={secret}
-                    placeholder="Kept in memory until reload"
-                    onChange={(e) => setSecret(e.target.value.trim())}
-                  />
-                </label>
-              )}
-              <button
-                className="primary"
-                disabled={
-                  (choice === "openai" || choice === "openrouter") &&
-                  (!connection || connection.route !== choice || !!secret) &&
-                  !/^sk-[A-Za-z0-9_-]{20,512}$/.test(secret)
-                }
-                onClick={() => {
-                  setRoute(choice);
-                  localStorage.setItem(
-                    "preferredRoute",
-                    choice === "personal" ? "personal" : "offline",
-                  );
-                  if (secret) setConnection({ route: choice, key: secret });
-                  else if (choice !== connection?.route)
-                    setConnection(undefined);
-                  close();
-                }}
-              >
-                Use {models[choice]}
-              </button>
-              {connection && (
-                <button
-                  onClick={() => {
-                    setConnection(undefined);
-                    setRoute("offline");
-                    localStorage.setItem("preferredRoute", "offline");
-                    close();
-                  }}
-                >
-                  Disconnect key
-                </button>
-              )}
-            </>
+            <ModelChooser
+              data={data}
+              models={models}
+              route={route}
+              connection={connection}
+              select={(id, next) => {
+                setConnection(next);
+                setRoute(id);
+                localStorage.setItem(
+                  "preferredRoute",
+                  id === "personal" ? "personal" : "offline",
+                );
+                close();
+              }}
+            />
           )}
           {modal === "Settings" && (
             <>

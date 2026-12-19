@@ -12,6 +12,7 @@ from psycopg_pool import PoolTimeout
 from starlette.concurrency import run_in_threadpool
 
 from .adapters.models import offline
+from .adapters.openrouter import CALLBACK, Connections, callback
 from .adapters.postgres import PostgresStore, pool
 from .bootstrap import default_plugin
 from .harness import Harness
@@ -34,13 +35,17 @@ def hosted_app(origin, dsn):
     secure = parsed.scheme == "https"
     cookie = "__Host-gtm_reviewer" if secure else "gtm_local_reviewer"
     connections = pool(dsn)
+    router = Connections()
     index = (Path(__file__).parents[1] / "frontend/dist/index.html").read_text(encoding="utf-8")
 
     @lru_cache(maxsize=12)
     def application(workspace):
         store = PostgresStore(connections, workspace)
         return create_app(
-            Harness(default_plugin(), store, offline), pilot_origin=origin, hosted=True
+            Harness(default_plugin(), store, offline),
+            pilot_origin=origin,
+            hosted=True,
+            router=router,
         )
 
     @asynccontextmanager
@@ -53,7 +58,8 @@ def hosted_app(origin, dsn):
             application.cache_clear()
             await run_in_threadpool(connections.close)
 
-    app = visitor_gate(origin, parsed, lifespan)
+    app = visitor_gate(origin, parsed, lifespan, hosted=True)
+    app.get(CALLBACK)(callback)
 
     @app.exception_handler(psycopg.Error)
     @app.exception_handler(PoolTimeout)
@@ -77,6 +83,7 @@ def hosted_app(origin, dsn):
             return HTMLResponse(
                 SIGN_IN.replace("ERROR", f"<strong role='alert'>{message}</strong>"), status
             )
+        router.forget(page_token(request.cookies.get(cookie, "")))
         response = RedirectResponse("/?lead=shortlist", 303)
         response.set_cookie(
             cookie, token, secure=secure, httponly=True, samesite="strict", max_age=TTL
@@ -89,6 +96,7 @@ def hosted_app(origin, dsn):
         if not token or await form_value(request, "page") != page_token(token):
             return PlainTextResponse("Reopen your workspace", 401)
         await run_in_threadpool(access.leave, connections, token)
+        router.forget(page_token(token))
         # Revocation invalidates this token. A delayed cookie deletion could erase a newer login.
         return RedirectResponse("/login", 303)
 
@@ -121,7 +129,7 @@ def hosted_app(origin, dsn):
                 response = PlainTextResponse("Reopen your workspace", 401)
             else:
                 inner = application(owner)
-                await inner({**scope, "scheme": parsed.scheme}, receive, send)
+                await inner({**scope, "scheme": parsed.scheme, "gtm_page": page}, receive, send)
                 return
         await response(scope, receive, send)
 

@@ -5,6 +5,8 @@ from contextlib import contextmanager
 from copy import copy
 from uuid import uuid4
 
+PAID_ROUTES = ("personal", "openai", "openrouter")
+
 
 def encode(obj):
     return json.dumps(obj, sort_keys=True, ensure_ascii=False, allow_nan=False)
@@ -18,6 +20,14 @@ class RetryEvidenceChanged(Conflict):
     def __init__(self):
         super().__init__(
             "Workspace evidence changed since this question was submitted. Send the draft again to run with the current evidence."
+        )
+
+
+class ConfirmNewPaidTurn(Conflict):
+    def __init__(self):
+        super().__init__(
+            "The previous paid turn may have used provider requests. "
+            "Confirm a new paid turn or switch to Offline."
         )
 
 
@@ -242,8 +252,9 @@ class WorkspaceQueries:
             return saved
         return None
 
-    def start(self, key, request, *, evidence_digest=None):
+    def start(self, key, request, *, evidence_digest=None, confirm_new_paid=False):
         resume = request.get("scope", {}).get("parent") if request.get("mode") == "resume" else None
+        paid = request.get("route") in PAID_ROUTES
         encoded = encode(request)
         with self.db(write=True) as db:
             if (
@@ -267,6 +278,8 @@ class WorkspaceQueries:
                     if saved.get("status") == "abandoned":
                         raise Conflict("This interrupted continuation was discarded.")
                     return saved
+                if paid:
+                    raise ConfirmNewPaidTurn
                 if not self._retry_interrupted:
                     raise Conflict("Pending or interrupted request. Inspect before repeating.")
                 if changed_version or stored_digest != evidence_digest:
@@ -278,6 +291,14 @@ class WorkspaceQueries:
                     if not head or head["id"] != resume or head["blocked"]:
                         raise Conflict("Research changed. Reload the saved report.")
                 return None
+            if paid and not confirm_new_paid:
+                last_paid = db.execute(
+                    "SELECT result FROM runs WHERE chat=? AND json_extract(request,'$.route') "
+                    "IN (?,?,?) ORDER BY rowid DESC LIMIT 1",
+                    (self.thread, *PAID_ROUTES),
+                ).fetchone()
+                if last_paid and last_paid[0] is None:
+                    raise ConfirmNewPaidTurn
             if resume:
                 head = self._research_head(db)
                 if not head or head["id"] != resume or head["blocked"]:

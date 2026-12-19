@@ -58,7 +58,10 @@ def live(route, *, key=None):
                 "openrouter_provider": {
                     "only": ["openai"],
                     "allow_fallbacks": False,
-                    "require_parameters": True,
+                    # OpenAI's route does not advertise parallel_tool_calls.
+                    # Keep requesting sequential calls without filtering out that
+                    # endpoint. The harness enforces sequencing and tool limits.
+                    "require_parameters": False,
                 }
             },
         )

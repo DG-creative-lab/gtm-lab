@@ -117,6 +117,8 @@ def test_pilot_isolation_offline_agent_and_session_rotation(visitor):
     for endpoint in ("merchant", "discovery", "variant-probe", "responses/google"):
         assert c.post(path + "/" + endpoint, json={}).status_code == 403
     assert c.get(URL, headers={"authorization": "Bearer test"}).status_code == 403
+    assert c.post("/api/openrouter/start", json={}).status_code == 403
+    assert c.get("/openrouter/callback/opaque").status_code == 404
     r = ask()
     assert r.status_code == 200
     result = json.loads(r.text.splitlines()[-1])["result"]
