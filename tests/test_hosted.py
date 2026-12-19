@@ -81,6 +81,104 @@ def logout(c, page=None):
     return c.post("/logout", data={"page": c.headers["x-gtm-page"] if page is None else page})
 
 
+def test_reviewer_provider_access(accounts, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    from gtm_lab.adapters import openrouter
+    from gtm_lab.adapters.models import offline
+
+    calls = []
+    router_key = "sk-or-v1-" + "b" * 64
+    direct_key = "sk-" + "a" * 32
+
+    async def exchange(code, verifier):
+        assert code == "one-time" and len(verifier) == 43
+        return router_key
+
+    def provider(route, *, key):
+        calls.append((route, key))
+        step = iter(["case_destination", None])
+        return offline(lambda: next(step))
+
+    monkeypatch.setattr(openrouter, "exchange", exchange)
+    monkeypatch.setattr("gtm_lab.server.live", provider)
+    base = "/api/openrouter/"
+    with client() as c:
+        assert c.post(base + "start", json={}).status_code == 401
+        assert (
+            c.get("/openrouter/callback/opaque?code=example").headers["referrer-policy"]
+            == "no-referrer"
+        )
+        alice, bob = accounts[2]
+        login(c, alice)
+        assert c.post(base + "start", json={}, headers={"X-GTM-Page": "stale"}).status_code == 401
+        assert (
+            c.post(base + "start", json={}, headers={"Origin": "https://other.example"}).status_code
+            == 403
+        )
+        start = c.post(base + "start", json={}).json()
+        params = parse_qs(urlsplit(start["url"]).query)
+        assert params["callback_url"][0].startswith(ORIGIN + "/openrouter/callback/")
+        payload = {"ticket": start["ticket"], "state": params["state"][0], "code": "one-time"}
+        assert c.post(base + "complete", json={**payload, "state": "wrong"}).status_code == 400
+        complete = c.post(base + "complete", json=payload)
+        assert router_key not in complete.text
+        handle = complete.json()["handle"]
+        assert c.post(base + "complete", json=payload).status_code == 410
+        chat = c.post(BASE + "/chats", json={"title": "Guided"}).json()["id"]
+
+        def ask(route, headers, mode="guided"):
+            return c.post(
+                BASE + "/chats/" + chat + "/" + str(uuid4()),
+                headers=headers,
+                json={"route": route, "text": "Which link?", "mode": mode},
+            )
+
+        direct = {"Authorization": "Bearer " + direct_key}
+        connected = {"X-GTM-Connection": handle}
+        assert c.get(URL, headers=direct).status_code == 403
+        assert ask("openai", {}).status_code == 400
+        assert ask("openai", {"Authorization": "Bearer " + router_key}).status_code == 400
+        assert ask("openrouter", direct).status_code == 403
+        assert ask("openai", connected).status_code == 403
+        assert ask("openrouter", connected | direct).status_code == 403
+        assert ask("openai", direct, "research").status_code == 403
+        assert ask("openrouter", connected, "selection").status_code == 403
+        assert ask("personal", {}).status_code == 403
+        assert not calls
+        for provider_id, headers in [("openai", direct), ("openrouter", connected)]:
+            response = ask(provider_id, headers)
+            assert response.status_code == 200
+            assert "case_destination" in response.text
+            for secret in (handle, router_key, direct_key):
+                assert (
+                    secret not in response.text
+                    and secret not in c.get(URL, params={"thread": chat}).text
+                )
+        assert calls == [("openai", direct_key), ("openrouter", router_key)]
+        # Another browser with the same invitation still has a different login.
+        token, page = c.cookies[COOKIE], c.headers["x-gtm-page"]
+        for reviewer in [alice, bob]:
+            c.cookies.clear()
+            login(c, reviewer)
+            other = c.post(BASE + "/chats", json={"title": "Other"}).json()["id"]
+            assert (
+                c.post(
+                    BASE + "/chats/" + other + "/" + str(uuid4()),
+                    headers=connected,
+                    json={"route": "openrouter", "text": "Test"},
+                ).status_code
+                == 410
+            )
+            assert logout(c).status_code == 303
+        c.cookies.clear()
+        c.cookies.set(COOKIE, token)
+        c.headers["x-gtm-page"] = page
+        assert c.post(base + "disconnect", json={"handle": handle}).status_code == 200
+        assert ask("openrouter", connected).status_code == 410
+        assert len(calls) == 2
+
+
 def test_restart_and_isolation(accounts):
     _, _, (alice, bob) = accounts
     with client() as c:

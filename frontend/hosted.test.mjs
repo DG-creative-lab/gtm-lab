@@ -31,6 +31,116 @@ try {
   };
   await page.goto(base);
   await login(codes[0]);
+  async function exerciseConnections() {
+    let approvals = 0;
+    await context.route("https://openrouter.ai/auth?*", async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      assert.equal(params.get("code_challenge_method"), "S256");
+      const target = new URL(params.get("callback_url"));
+      assert.equal(target.origin, base);
+      assert(target.pathname.startsWith("/openrouter/callback/"));
+      if (approvals++ === 0) target.searchParams.set("error", "access_denied");
+      else {
+        target.searchParams.set("state", params.get("state"));
+        target.searchParams.set("code", "approved");
+      }
+      await route.fulfill({
+        contentType: "text/html",
+        body: `<script>location.replace(${JSON.stringify(target.href)})</script>`,
+      });
+    });
+    const chooser = page.getByRole("dialog", { name: "Choose model" });
+    const select = (name) =>
+      chooser.locator("button.choice").filter({ hasText: name }).click();
+    const model = page.getByRole("button", {
+      name: "Choose model",
+      exact: true,
+    });
+    const message = page.getByLabel("Message", { exact: true });
+    const send = async (provider) => {
+      const result = page.waitForResponse(
+        (r) =>
+          r.request().method() === "POST" &&
+          r.url().includes("/chats/") &&
+          r.request().postDataJSON().route === provider,
+      );
+      await click("Send message");
+      const response = await result;
+      assert.equal(response.status(), 200);
+      const headers = await response.request().allHeaders();
+      assert.equal(
+        Boolean(headers["x-gtm-connection"]),
+        provider === "openrouter",
+      );
+      assert.equal(Boolean(headers.authorization), provider === "openai");
+      assert(!JSON.stringify(headers).includes("sk-or-v1-"));
+      assert(!response.request().postData().includes("sk-"));
+      await page.waitForFunction(
+        () => !document.querySelector("button.model")?.disabled,
+      );
+      const url = new URL(page.url());
+      const history = await page.evaluate(async (thread) => {
+        const r = await fetch("/api/workspace?thread=" + thread, {
+          headers: {
+            "X-GTM-Page": document.querySelector('meta[name="gtm-page"]')
+              .content,
+          },
+        });
+        return (await r.json()).history;
+      }, url.searchParams.get("chat"));
+      assert(
+        history.some(
+          (r) =>
+            r.result?.route === provider &&
+            r.result?.status === "complete" &&
+            r.result.events[0].tool === "case_destination",
+        ),
+      );
+      assert(!JSON.stringify(history).includes("sk-or-v1-"));
+      assert(!JSON.stringify(history).includes("sk-" + "a".repeat(32)));
+      const stored =
+        JSON.stringify(await context.storageState({ indexedDB: true })) +
+        (await page.evaluate(() => JSON.stringify(sessionStorage)));
+      assert(
+        !stored.includes(headers["x-gtm-connection"] || "sk-" + "a".repeat(32)),
+      );
+    };
+    await click("Connect AI");
+    await select("OpenRouter");
+    assert.equal(await chooser.locator("input[type=password]").count(), 0);
+    await click("Connect OpenRouter");
+    await chooser.getByText(/Approval cancelled/).waitFor();
+    await click("Connect OpenRouter");
+    await chooser.waitFor({ state: "hidden" });
+    await click("Ask about the guided case");
+    assert.equal(await model.innerText(), "OpenRouter");
+    await message.fill("What did the Decaf link show?");
+    await send("openrouter");
+    await click("Choose model");
+    const discard = page.waitForResponse(base + "/api/openrouter/disconnect");
+    await click("Disconnect OpenRouter");
+    assert.equal((await discard).status(), 200);
+    assert.equal(await model.innerText(), "Offline");
+    await click("Choose model");
+    await select("OpenAI · BYOK");
+    const key = chooser.getByLabel("Session API key");
+    await key.fill("sk-or-v1-" + "b".repeat(64));
+    assert(
+      await chooser
+        .getByRole("button", { name: "Use OpenAI · BYOK" })
+        .isDisabled(),
+    );
+    await key.fill("sk-" + "a".repeat(32));
+    await click("Use OpenAI · BYOK");
+    await message.fill("Which link opened House?");
+    await send("openai");
+    await page.reload();
+    await model.waitFor();
+    assert.equal(await model.innerText(), "Offline");
+    await page.goto(base + "/?lead=shortlist");
+    await page.locator(".lead h1").waitFor();
+  }
+  await exerciseConnections();
   await page.getByRole("button", { name: /Explore shopper occasions/ }).click();
   await click("Send message");
   const results = page.getByRole("region", { name: "Shopper occasions" });

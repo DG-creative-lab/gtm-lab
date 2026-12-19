@@ -1,6 +1,6 @@
 # Invite-only workspaces on PostgreSQL
 
-The hosted app runs the recorded Grind case and the offline analyst. Each access code opens one reviewer's saved projects, chat history and evidence. Use a separate code for every person. A code is a reusable credential, so anyone who obtains it can return to that workspace. There is no public sign-up, email recovery or administrative browser endpoint.
+The hosted app opens the recorded Grind case with the offline analyst selected. Reviewers can opt into live analysis using their own provider accounts. Each access code opens one reviewer's saved projects, chat history and evidence. Use a separate code for every person. A code is a reusable credential, so anyone who obtains it can return to that workspace. There is no public sign-up, email recovery or administrative browser endpoint.
 
 ## Choose the mode
 
@@ -10,7 +10,23 @@ The hosted app runs the recorded Grind case and the offline analyst. Each access
 | `make pilot` | Shared password, disposable SQLite workspace per visit. Restart, expiry or sign-out ends the visit. |
 | `python -m gtm_lab hosted serve` | Personal code, PostgreSQL-backed session and saved workspace. Signing out revokes the current session. Another login with that code restores the workspace. |
 
-The PostgreSQL path is for a small invited group using public or fictional material. Each new reviewer gets the same bundled Grind example with empty personal history. The application never imports an operator's SQLite file. Live models, personal API keys, automated collection, merchant changes and operator evaluation exports remain disabled. A saved research checkpoint can survive a restart. This does not enable unattended research while the service sleeps.
+The PostgreSQL path is for a small invited group using public or fictional material. Each new reviewer gets the same bundled Grind example with empty personal history. The application never imports an operator's SQLite file. The operator’s model credentials, automated collection, merchant changes and operator evaluation exports remain unavailable. A saved research checkpoint can survive a restart. This does not enable unattended research while the service sleeps.
+
+## Connect a model
+
+Sign in with a personal access code. Select **Connect AI** in the sidebar or **Choose model** in chat. A provider connection is optional and separate from workspace access.
+
+- **Offline** runs the saved evidence tools for free. The shared-password pilot always uses this mode.
+- **OpenRouter** opens the [OpenRouter approval screen](https://openrouter.ai/docs/guides/overview/auth/oauth). Choose the account and check the spending limit and expiry. GTM Lab suggests $1 and one hour. The reviewer can change both. No password or API key needs to be copied into GTM Lab. Allow pop-ups for the site. If the window closes before approval, cancel in the dialog and try again.
+- **OpenAI** accepts a reviewer’s API key in the password field. The tab sends it in the Authorization header on each live turn. The provider checks the key on the first request. Never paste credentials in a chat or brief.
+
+Connecting alone sends no shopper prompt. A live turn can make up to five paid model requests and four tool calls. The provider receives the question, relevant campaign materials and findings, and potentially four recent turns. OpenRouter routes to OpenAI. Use only public or fictional inputs. The chat saves the answer, tool results and any displayed reasoning summary. The request count is a per-turn limit. Set a spending limit with the provider. Live analysis covers saved evidence in project chat, the guided case, platform reviews and objective planning. It cannot initiate new shopper searches or merchant visits.
+
+**Connection lifetime.** OpenRouter uses S256 PKCE. The popup returns a short-lived code to the initiating tab. Only that tab can present the pending ticket and matching state through the signed-in page. The server exchanges the code and keeps the resulting key in process memory. The tab receives an opaque handle bound to that login. A pending ticket expires after ten minutes and a connected handle after one hour at most. Keep one app process. A server restart drops OpenRouter connections and leaves saved workspaces intact.
+
+Disconnect, reload or sign out to return to Offline. Closing a tab requests cleanup on a best-effort basis. An interrupted connection may remain in server memory until expiry. Disconnecting does not cancel an in-flight request or revoke a key at the provider. Use OpenRouter’s key settings to revoke a grant. No provider keys or connection handles belong in PostgreSQL or browser storage.
+
+**Deployment check.** Use the exact HTTPS origin and preserve the callback path `/openrouter/callback/<channel>` and query parameters. The public callback page only relays a code to the tab. It cannot access workspace data. Keep callback queries, Authorization, X-GTM-Connection, X-GTM-Page, cookies and request bodies out of logs. Permit outbound HTTPS to `openrouter.ai` and `api.openai.com`. No shared service key is required. Rehearse approval, denial, a guided answer and sign-out with a test account before inviting reviewers. The automated suite simulates provider traffic.
 
 ## Set up Neon
 
@@ -41,7 +57,7 @@ Create the free web service from the reviewed branch using the Blueprint. Automa
 | Origin | Defaults to [RENDER_EXTERNAL_URL](https://render.com/docs/environment-variables). For a dedicated custom domain set `GTM_ORIGIN` to the exact HTTPS origin, without a trailing slash. Preserve the Host and Origin headers. |
 | Port | The launcher reads `PORT`. Keep the backend behind the HTTPS proxy. |
 
-The personal-code service does not use `GTM_DEMO_PASSWORD`. No model credentials are needed. Keep request bodies, cookies and connection details out of logs. Use per-client rate limits and request size limits at the edge where available. Ten failed logins in a rolling minute temporarily block all sign-ins. This small pilot has a shared throttle. A verified session lasts two hours from sign-in. If it expires, reopen the app and use the same code.
+The personal-code service does not use `GTM_DEMO_PASSWORD`. Do not set operator model credentials on the host. Keep request bodies, cookies and connection details out of logs. Use per-client rate limits and request size limits at the edge where available. Ten failed logins in a rolling minute temporarily block all sign-ins. This small pilot has a shared throttle. A verified session lasts two hours from sign-in. If it expires, reopen the app and use the same code.
 
 [Render Free](https://render.com/docs/free) can take about a minute to resume after 15 minutes without inbound traffic. The database may also need to wake up. Open the sign-in page and run a rehearsal shortly before a scheduled demonstration. For an asynchronous review, include a first-load note and a screenshot in the invitation. A sleeping service retains committed results in Neon. An interrupted turn may need review. Unsaved drafts can be lost. Do not promise instant availability.
 

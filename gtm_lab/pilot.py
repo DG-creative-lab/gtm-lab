@@ -1,6 +1,7 @@
 """Single-process, password-gated pilot. No visitor ever opens an operator database."""
 
 import asyncio
+import re
 import secrets
 import time
 from collections import deque
@@ -85,7 +86,7 @@ async def form_value(request, name):
     return fields.get(name, [""])[0]
 
 
-def visitor_gate(origin, parsed, lifespan, expire=None):
+def visitor_gate(origin, parsed, lifespan, expire=None, *, hosted=False):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.middleware("http")
@@ -96,12 +97,24 @@ def visitor_gate(origin, parsed, lifespan, expire=None):
             response = PlainTextResponse("Invalid host", 400)
         elif request.method != "GET" and request.headers.getlist("origin") != [origin]:
             response = PlainTextResponse("Invalid origin", 403)
-        elif request.headers.get("authorization") or request.headers.get("x-serpapi-key"):
-            response = PlainTextResponse("Demo runs offline", 403)
+        elif request.headers.get("x-serpapi-key") or (
+            (
+                request.headers.getlist("authorization")
+                or request.headers.getlist("x-gtm-connection")
+            )
+            and not (
+                hosted
+                and request.method == "POST"
+                and re.fullmatch(
+                    r"/api/projects/[^/]+/chats/[^/]+/[0-9a-fA-F-]{36}", request.url.path
+                )
+            )
+        ):
+            response = PlainTextResponse("Credentials unavailable for this action", 403)
         else:
             response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
-        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers["X-Content-Type-Options"] = "nosniff"
         if "Content-Security-Policy" not in response.headers:
             response.headers["Content-Security-Policy"] = (

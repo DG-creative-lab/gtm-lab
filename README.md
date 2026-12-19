@@ -49,7 +49,7 @@ After dependencies are installed, run `make check` and then `make smoke` locally
 
 ### Returning reviewers
 
-Use [hosted workspaces](docs/hosted-workspaces.md) for an invited review across visits. A personal access code restores that reviewer's projects, evidence and chat history after sign-out or a server restart. The hosted service uses PostgreSQL and keeps the offline demo restrictions. The [Render configuration](render.yaml) expects a separate Neon database. Local development needs no hosted credentials.
+Use [hosted workspaces](docs/hosted-workspaces.md) for an invited review across visits. A personal access code restores that reviewer's projects, evidence and chat history after sign-out or a server restart. The hosted service uses PostgreSQL and starts offline. Reviewers can choose **Connect AI** and approve OpenRouter in a popup or supply their own OpenAI API key for live analysis of saved evidence. Live collection remains disabled. The [Render configuration](render.yaml) expects a separate Neon database. Local development needs no hosted credentials.
 
 ### Private visitor demo
 
@@ -233,7 +233,7 @@ In the lesson test, both conditions got all eight decisions right. Three explana
 
 The [Python application](gtm_lab/server.py) serves a React frontend and stores project data in SQLite. Run `make build` after frontend edits and restart the server after Python, bundled skill or knowledge changes.
 
-- **Demo** — `make demo` cannot use the owner’s connection. To try live analysis, select OpenAI or OpenRouter and enter your own key in the connection control. The browser holds it in page memory and sends it to the loopback server for each live turn. Disconnect or reload to clear it. Never enter a key in chat.
+- **Demo** — `make demo` cannot use the owner’s connection. To try live analysis, open **Choose model** in chat. Select **OpenRouter → Connect OpenRouter** to approve access in a separate window. You can also enter your own OpenAI or OpenRouter key locally. A manually entered key stays in page memory and goes to the loopback server with each live turn. Disconnect or reload to return to Offline. [Connection lifetime and billing](docs/hosted-workspaces.md#connect-a-model). Never enter a key in chat.
 - **Personal** — `make run` serves the [personal workspace](http://127.0.0.1:8773/) on port 8773. With an owner-only, Git-ignored `.env.local` containing `OPENAI_API_KEY`, live chat can be selected by default and use the owner’s credits. The database is `.local/workspace.sqlite` or the existing `.local/grind.sqlite` on older installations.
 - **Privacy** — Keep both servers private. Anyone with access to a running instance can read stored chats and use enabled connections. Close the personal server before handing over the machine. Keep client data, keys, raw captures and provider exports out of Git.
 

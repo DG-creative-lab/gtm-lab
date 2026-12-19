@@ -100,6 +100,7 @@ def main():
             host="127.0.0.1",
             port=args.port,
             proxy_headers=False,
+            access_log=False,
         )
         return
     if args.cmd == "history":
