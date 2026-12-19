@@ -1,5 +1,6 @@
 """Project-scoped evidence. A web trial or a copy test never fills a consumer slot."""
 
+import json
 import re
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -48,18 +49,24 @@ def sensitive(text):
     return re.search(r"sk-[\w-]{16,}|[\w.+-]+@[\w.-]+\.\w+|Bearer\s+\S+", text, re.IGNORECASE)
 
 
-def question(study, request):
-    task = study.plan.get(request.slot)
+def approved_question(study, slot, revision):
+    task = study.plan.get(slot)
     if (
         not task
-        or request.revision != study.revision
-        or task["prompt"] != request.prompt
+        or revision != study.revision
         or task["surface"] not in QUEUE
         or study.data.replication
     ):
         raise ValueError("Choose an approved question in this project.")
-    if sensitive(request.prompt):
+    if sensitive(task["prompt"]):
         raise ValueError("Remove personal information and credentials from the question.")
+    return task
+
+
+def question(study, request):
+    task = approved_question(study, request.slot, request.revision)
+    if task["prompt"] != request.prompt:
+        raise ValueError("Choose an approved question in this project.")
     return task
 
 
@@ -93,12 +100,24 @@ def mentions(brand, text):
 
 
 def answer_text(text):
-    # Keep the visible label of Markdown links. A tracking URL is not a brand mention.
-    return (
-        re.sub(r"https?://\S+", "", re.sub(r"\[([^\]]+)\]\(https?://[^)]+\)", r"\1", text))
-        .replace("**", "")
-        .strip()
-    )
+    # A link destination can contain balanced parentheses. Only its label is visible.
+    parts = []
+    start = 0
+    for match in re.finditer(r"\[([^\]\r\n]+)\]\(https?://", text):
+        if match.start() < start:
+            continue
+        end, depth = match.end(), 1
+        while end < len(text) and text[end] not in "\r\n" and depth:
+            if text[end] == "\\" and end + 1 < len(text):
+                end += 2
+                continue
+            depth += (text[end] == "(") - (text[end] == ")")
+            end += 1
+        if not depth:
+            parts.extend((text[start : match.start()], match[1]))
+            start = end
+    parts.append(text[start:])
+    return re.sub(r"https?://\S+", "", "".join(parts)).replace("**", "").strip()
 
 
 def simulate(study, request, task):
@@ -132,22 +151,36 @@ def simulate(study, request, task):
     }
 
 
-def identity(task, request):
-    # One web query shared by identical shopper questions across target platforms.
-    if isinstance(request, Simulation):
-        value = request.model_dump_json()
-    else:
-        value = "\n".join((request.revision, task["case"], request.prompt))
+def simulation_key(row):
+    fields = ("revision", "case", "prompt", "requirement", "current", "proposed")
+    value = json.dumps(["simulation", *(row[k] for k in fields)], ensure_ascii=False)
     return sha256(value.encode()).hexdigest()
 
 
-def brief(study, case):
+def trial_key(row):
+    return simulation_key(row) if row["origin"] == "simulation" else row["key"]
+
+
+def unique_experiments(rows):
+    # Older saves used a platform slot in the simulation key. Keep their earliest equivalent result.
+    distinct = {}
+    for row in sorted(rows, key=lambda r: (r["time"], r["id"])):
+        distinct.setdefault(trial_key(row), row)
+    return list(distinct.values())
+
+
+def identity(task, request):
+    if isinstance(request, Simulation):
+        return simulation_key({**request.model_dump(), "case": task["case"]})
+    value = "\n".join((request.revision, task["case"], request.prompt))
+    return sha256(value.encode()).hexdigest()
+
+
+def brief(experiments):
     """Only reviewed experiments can reach the analyst. Treat external text as data."""
     reports = []
-    for row in sorted(study.experiments, key=lambda r: r["time"], reverse=True):
-        if row["case"] != case:
-            continue
-        if row["status"] == "accepted":
+    for row in sorted(experiments, key=lambda r: r["time"], reverse=True):
+        if row["origin"] == "web" and row["status"] == "accepted":
             reports.append(
                 {
                     "origin": "OpenRouter web search via Exa · single API experiment",
@@ -164,6 +197,7 @@ def brief(study, case):
                 {
                     "origin": "Local literal phrase simulation",
                     "time": row["time"],
+                    "question": row["prompt"],
                     "requirement": row["requirement"],
                     "result": row["text"],
                 }
@@ -172,22 +206,39 @@ def brief(study, case):
     return [r for r in reports if "model" in r][:4] + [r for r in reports if "model" not in r][:4]
 
 
-def summary(study, case, entries):
-    rows = brief(study, case)
-    observed = [r for r in study.indexed(entries).values() if r["case"] == case]
-    web = [r for r in rows if "model" in r]
-    count = sum(r["brand_text_match"] for r in web)
-    brand = study.data.brief["brand"]
-    lines = [
-        f"{len(observed)} reviewed consumer answer{'s' if len(observed) != 1 else ''} for this shopper."
+def summary(study, case, entries, prompt=None):
+    experiments = [
+        r
+        for r in study.experiments
+        if r["case"] == case and (prompt is None or r["prompt"] == prompt)
     ]
+    rows = brief(experiments)
+    observed = [
+        r
+        for r in study.indexed(entries).values()
+        if r["case"] == case and (prompt is None or r["prompt"] == prompt)
+    ]
+    web = [r for r in rows if "model" in r]
+    accepted = [r for r in experiments if r["origin"] == "web" and r["status"] == "accepted"]
+    count = sum(r["mention"] for r in accepted)
+    brand = study.data.brief["brand"]
+    scope = "this question" if prompt is not None else "this shopper"
+    lines = [f"Approved question · {prompt}"] if prompt is not None else []
+    lines.append(
+        f"{len(observed)} reviewed consumer answer{'s' if len(observed) != 1 else ''} for {scope}."
+    )
     for r in observed[:8]:
-        lines.append(f"{r['surface']} · {r['review']['label']} · {r['review']['note']}")
+        question_label = f" · {r['prompt']}" if prompt is None else ""
+        lines.append(
+            f"{r['surface']}{question_label} · {r['review']['label']} · {r['review']['note']}"
+        )
     if web:
         lines.append(
-            f"OpenRouter web search · {brand} appeared by name in {count} of {len(web)} reviewed API answers. A name match alone cannot establish recommendation or product fit."
+            f"OpenRouter web search · {brand} appeared by name in {count} of {len(accepted)} reviewed API answers. A name match alone cannot establish recommendation or product fit."
         )
         for item in web:
+            if prompt is None:
+                lines.append(f"Web experiment question · {item['question']}")
             lead = answer_text(item["untrusted_answer"]).splitlines()
             if lead:
                 lines.append(f"Opening excerpt from the model · “{lead[0][:240]}”")
@@ -196,8 +247,9 @@ def summary(study, case, entries):
         )
     for row in rows:
         if "model" not in row:
+            question_label = f" · {row['question']}" if prompt is None else ""
             lines.append(
-                f"Local copy simulation · “{row['requirement']}” · {row['result']} Literal wording only. Verify the claim before testing it with shoppers."
+                f"Local copy simulation{question_label} · “{row['requirement']}” · {row['result']} Literal wording only. Verify the claim before testing it with shoppers."
             )
     if not study.plan:
         lines.append(
@@ -208,15 +260,17 @@ def summary(study, case, entries):
             "I have no reviewed findings yet. In the project brief, choose Observed answer to measure a platform, Web search for a separate paid experiment, or Copy simulation to test wording locally."
         )
     remaining = [
-        task["surface"]
+        task
         for key, task in study.plan.items()
         if task["case"] == case
+        and (prompt is None or task["prompt"] == prompt)
         and task["surface"] in QUEUE
         and key not in {r["slot"] for r in observed}
     ]
     if remaining:
+        task = remaining[0]
         lines.append(
-            f"Next observation · Ask the approved question in a fresh {remaining[0]} session and record the first answer. Leave it open if you have no result."
+            f"Next observation · Ask “{task['prompt']}” in a fresh {task['surface']} session and record the first answer. Leave it open if you have no result."
         )
     return {
         "title": "Where the evidence comes from",

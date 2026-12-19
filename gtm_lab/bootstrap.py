@@ -2,6 +2,7 @@
 
 from .campaigns.snapshots import initial_snapshot, load_snapshot
 from .plugins.ai_visibility.domain.study import Study
+from .plugins.ai_visibility.generation import unique_experiments
 from .plugins.ai_visibility.plugin import Visibility
 from .workspace.settings import SEED
 
@@ -23,7 +24,7 @@ def load_plugin(view):
             previous,
             project=view.project,
             decisions=view.decision_history(campaign.revision),
-            experiments=view.experiments(campaign.revision),
+            experiments=unique_experiments(view.experiments(campaign.revision)),
             discovery=view.discovery_snapshot(campaign.revision),
             merchant=view.merchant_snapshot(campaign.revision),
         )

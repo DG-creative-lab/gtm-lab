@@ -199,7 +199,10 @@ try {
     await select("OpenRouter");
     await click("Connect OpenRouter");
     await click("Run one paid search");
-    await page.getByText("Field binoculars are an option.").waitFor();
+    await page
+      .getByText("See the retailer for details.", { exact: true })
+      .waitFor();
+    await page.getByText(/1 search ·/).waitFor();
     await click("Accept for analysis");
     await page
       .getByText(/0 platform answers · 1 accepted web result/)
@@ -215,7 +218,7 @@ try {
     await click("Send message");
     await page
       .locator("p.response")
-      .filter({ hasText: /Field appeared by name in 1 of 1/ })
+      .filter({ hasText: /Field appeared by name in 0 of 1/ })
       .waitFor();
     await click("Open campaign evidence →");
     await page

@@ -44,7 +44,9 @@ def parse(body):
     usage = body.get("usage") or {}
     answer = message.get("content")
     urls = []
-    searches = (usage.get("server_tool_use") or {}).get("web_search_requests")
+    details = usage.get("server_tool_use_details", usage.get("server_tool_use"))
+    count = details.get("web_search_requests") if isinstance(details, dict) else None
+    searches = count if type(count) is int and count >= 0 else None
     for annotation in message.get("annotations") or []:
         if annotation.get("type") == "url_citation":
             url = public_url(annotation.get("url_citation", {}).get("url"))
@@ -66,7 +68,7 @@ def parse(body):
         "engine": "Exa",
         "text": answer.strip(),
         "sources": urls[:5],
-        "searches": searches if type(searches) == int else None,
+        "searches": searches,
     }
 
 

@@ -510,6 +510,8 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
 
     @app.post("/api/ask/{operation}")
     async def ask(operation: UUID, question: Question):
+        if question.evidence:
+            raise HTTPException(422, "Open a project chat to discuss an approved question.")
         _, plugin = setup(store)
         try:
             case = plugin.study.case_for(question.case)
@@ -543,6 +545,15 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
             raise Conflict("An answer is already in progress.")
         try:
             case = plugin.study.case_for(turn.case)
+            if turn.evidence:
+                if turn.mode != "chat" or (pilot_origin and not hosted):
+                    raise ValueError("Open a project chat to discuss an approved question.")
+                task = generation.approved_question(
+                    plugin.study, turn.evidence.slot, turn.evidence.revision
+                )
+                if turn.case and case != task["case"]:
+                    raise ValueError("Choose the shopper for this approved question.")
+                case = task["case"]
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         provider = "openai" if turn.route == "personal" else turn.route
@@ -575,7 +586,7 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
                 raise HTTPException(400 if hosted else 401, "Connect a key for this provider.")
             key = raw[7:]
         model = live(provider, key=key) if key is not None and not hosted else None
-        question = Question(text=turn.text, case=case, view=turn.view)
+        question = Question(text=turn.text, case=case, view=turn.view, evidence=turn.evidence)
         replay = None
         if turn.mode == "selection" and not source_selection.reference(plugin.study):
             selection_request = planning_request(
@@ -887,11 +898,20 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
         try:
             task = generation.question(study, action)
             key = generation.identity(task, action)
-            prior = next((r for r in study.experiments if r["key"] == key), None)
+            prior = next((r for r in study.experiments if generation.trial_key(r) == key), None)
             if isinstance(action, generation.Simulation):
                 if prior:
                     return prior
                 result = {**generation.simulate(study, action, task), "key": key}
+                try:
+                    await run_in_threadpool(view.save_experiment, key, result)
+                except Conflict:
+                    rows = await run_in_threadpool(view.experiments, study.revision)
+                    saved = next((r for r in rows if generation.trial_key(r) == key), None)
+                    if saved is None:
+                        raise
+                    return saved
+                return result
             elif isinstance(action, generation.Decision):
                 if not prior or prior["status"] != "review" or action.run != prior["id"]:
                     raise Conflict("Refresh the experiment before reviewing.")

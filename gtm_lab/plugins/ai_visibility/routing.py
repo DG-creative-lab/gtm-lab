@@ -8,7 +8,7 @@ from .discovery import supported
 def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
-    if re.search(
+    if getattr(question, "evidence", None) or re.search(
         r"where (?:did|does|is|are) (?:this|the|our|these) (?:data|evidence|results|findings) (?:come |coming )?from|campaign evidence|(?:openrouter|web) (?:search results?|experiment)|copy simulation",
         q,
     ):

@@ -33,10 +33,13 @@ import { Merchant } from "./plugins/ai_visibility/Merchant";
 import { Competition } from "./plugins/ai_visibility/Competition";
 import { Campaign, downloadCampaign } from "./campaign";
 import { Investigation, Mark, Prose, TurnChecks } from "./Investigation";
-import type { Feedback } from "./workspace";
+import type { EvidenceQuestion, Feedback } from "./workspace";
 import { Workspace, Run, Route, post, ModelCall } from "./workspace";
 import { suggestions, shopperFor } from "./plugins/ai_visibility/study";
-import { CampaignEvidence } from "./plugins/ai_visibility/CampaignEvidence";
+import {
+  CampaignEvidence,
+  supportsEvidence,
+} from "./plugins/ai_visibility/CampaignEvidence";
 import { Queue } from "./plugins/ai_visibility/ReviewQueue";
 import {
   Findings,
@@ -683,6 +686,7 @@ function App() {
     [steps, setSteps] = useState<string[]>([]),
     [error, setError] = useState(""),
     [slot, setSlot] = useState(""),
+    [evidenceQuestion, setEvidenceQuestion] = useState<EvidenceQuestion>(),
     [recordSlot, setRecordSlot] = useState(""),
     [buyer, setBuyer] = useState(""),
     [view, setView] = useState("lead"),
@@ -739,6 +743,13 @@ function App() {
     if (page === "Chat" && !thread) params.set("new", "1");
     if (page === "AI platforms") params.set("platforms", "1");
     if (page === "Project brief") params.set("brief", "1");
+    if (
+      (page === "Project brief" || (page === "Chat" && !thread)) &&
+      evidenceQuestion
+    ) {
+      params.set("evidenceTask", evidenceQuestion.slot);
+      params.set("evidenceRevision", evidenceQuestion.revision);
+    }
     if (page === "Evidence") params.set("evidence", "1");
     if (page === "Chat" && !thread) {
       if (adaptive === "guided") params.set("guided", "1");
@@ -800,6 +811,7 @@ function App() {
     platform,
     adaptive,
     recordSlot,
+    evidenceQuestion,
   ]);
   useConnectionCleanup(connection);
   function close() {
@@ -831,6 +843,7 @@ function App() {
     close();
     setPage(p);
     setRecordSlot("");
+    setEvidenceQuestion(undefined);
     setError("");
     scroll.current?.scrollTo(0, 0);
   }
@@ -847,12 +860,15 @@ function App() {
       | "research"
       | "selection"
       | "objectives" = false,
+    evidence?: EvidenceQuestion,
   ) {
     if (busy) return;
     go("Chat");
     const failed = text
       ? undefined
       : failedQuestions.current.get(chatKey(pid, ""));
+    const reference = failed?.request.evidence || evidence;
+    setEvidenceQuestion(reference);
     setDraft(failed?.request.text || text);
     setAdaptive(
       failed
@@ -889,7 +905,12 @@ function App() {
           : "unknown",
       );
     selectThread("");
-    setBuyer(failed?.request.case || data?.campaign.default_case || "");
+    setBuyer(
+      failed?.request.case ||
+        (reference && data?.plan[reference.slot]?.case) ||
+        data?.campaign.default_case ||
+        "",
+    );
     setTimeout(() => input.current?.focus(), 30);
   }
   const workspaceError =
@@ -1075,6 +1096,20 @@ function App() {
           next.chats.find((c) => c.id === t)?.version
         : "";
       const draftMode = init && !t && destination === "Chat";
+      const evidenceTask = init ? params.get("evidenceTask") : null;
+      const evidenceRevision = init ? params.get("evidenceRevision") : null;
+      const linkedEvidence =
+        evidenceTask &&
+        evidenceRevision === next.revision &&
+        supportsEvidence(next.plan[evidenceTask])
+          ? { slot: evidenceTask, revision: evidenceRevision }
+          : undefined;
+      if (destination === "Project brief") setEvidenceQuestion(linkedEvidence);
+      if (destination === "Chat")
+        setEvidenceQuestion(
+          failed?.request.evidence ||
+            (t ? next.history[0]?.question.evidence : linkedEvidence),
+        );
       const guided =
         !!version?.startsWith("guided-case-") ||
         !!(
@@ -1264,6 +1299,7 @@ function App() {
     }
     if (
       !adaptive &&
+      !evidenceQuestion &&
       !thread &&
       !data?.strategy &&
       /\b(?:improve|increase|measure|assess|explore|boost)\b.{0,45}\b(?:ai )?visibility\b/i.test(
@@ -1280,8 +1316,9 @@ function App() {
       open("Model");
       return;
     }
-    const selected =
-      adaptive === "guided" || adaptive === "platform"
+    const selected = evidenceQuestion
+      ? data!.plan[evidenceQuestion.slot]?.case || buyer
+      : adaptive === "guided" || adaptive === "platform"
         ? data!.campaign.default_case
         : typeof adaptive === "object"
           ? adaptive.shopper
@@ -1291,6 +1328,7 @@ function App() {
       case: selected,
       view,
       route,
+      ...(evidenceQuestion ? { evidence: evidenceQuestion } : {}),
       ...(adaptive === "guided"
         ? { scenario: feed }
         : adaptive === "platform"
@@ -1332,6 +1370,8 @@ function App() {
       retry.request.text === request.text &&
       retry.request.case === request.case &&
       retry.request.view === request.view &&
+      retry.request.evidence?.slot === request.evidence?.slot &&
+      retry.request.evidence?.revision === request.evidence?.revision &&
       retry.request.route === request.route &&
       retry.request.mode === request.mode &&
       retry.request.agenda_id === request.agenda_id &&
@@ -1510,28 +1550,29 @@ function App() {
     (!data.pilot || data.hosted) && !data.campaign.replication;
   const guidedSlot =
     guidedEvidence &&
-    ["ChatGPT Search", "Google AI Mode", "Meta Muse"].includes(
-      data.plan[slot]?.surface,
-    ) &&
+    supportsEvidence(data.plan[slot]) &&
     (!data.merchant || data.hosted);
   const hasResponseView =
     !!recordSlot ||
     (!guidedSlot && !!data.merchant && Object.keys(data.tasks).length > 0);
-  const evidencePanel = (initial?: string) => (
+  const evidencePanel = (initial?: string, capturing = false) => (
     <CampaignEvidence
-      key={pid + ":" + initial}
+      key={pid + ":" + initial + ":" + capturing}
       data={data!}
       initial={initial}
+      capturing={capturing}
+      openCapture={showSlot}
       handle={
         connection && "handle" in connection ? connection.handle : undefined
       }
       connect={() => open("Model")}
       refresh={refreshCurrentWorkspace}
-      discuss={(shopper) => {
+      discuss={(slot) => {
         fresh(
-          "Inspect responses for this shopper. Explain where each finding comes from. Separate observed answers, web experiments and copy simulations. What should I check next?",
+          "Inspect the campaign evidence for the selected question. Separate observed answers, web experiments and copy simulations. What should I check next?",
+          false,
+          { slot, revision: data.revision },
         );
-        setBuyer(shopper);
       }}
     />
   );
@@ -1651,6 +1692,20 @@ function App() {
         <div className="scopeLine">
           Project evidence · {project.name} ·{" "}
           {data.campaign.profiles[buyer]?.label}
+          {evidenceQuestion && (
+            <>
+              {" · "}
+              {data.plan[evidenceQuestion.slot]?.prompt ||
+                "Previous question"}{" "}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setEvidenceQuestion(undefined)}
+              >
+                Clear question
+              </button>
+            </>
+          )}
         </div>
       )}
       {adaptive && (
@@ -2305,8 +2360,15 @@ function App() {
               {history.map((r) => (
                 <Answer
                   openEvidence={
-                    active && guidedEvidence
-                      ? () => go("Project brief")
+                    active &&
+                    guidedEvidence &&
+                    (!r.question.evidence ||
+                      (r.question.evidence.revision === data.revision &&
+                        supportsEvidence(data.plan[r.question.evidence.slot])))
+                      ? () => {
+                          go("Project brief");
+                          setEvidenceQuestion(r.question.evidence);
+                        }
                       : undefined
                   }
                   experiments={
@@ -2968,7 +3030,7 @@ function App() {
                     <ArrowLeft /> Evidence
                   </button>
                   {active && guidedSlot ? (
-                    evidencePanel(slot)
+                    evidencePanel(slot, true)
                   ) : active && data.plan[slot] && !data.pilot ? (
                     <Queue
                       key={pid}
@@ -2989,7 +3051,9 @@ function App() {
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
-                  {active && guidedEvidence && evidencePanel()}
+                  {active &&
+                    guidedEvidence &&
+                    evidencePanel(evidenceQuestion?.slot)}
                   {active && (
                     <button
                       className="primary"

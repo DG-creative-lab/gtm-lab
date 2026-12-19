@@ -160,10 +160,16 @@ export type EvaluationRecord = {
     lessons: Record<string, string>;
   };
 };
+export type EvidenceQuestion = { slot: string; revision: string };
 export type Run = {
   feedback?: Feedback;
   id: string;
-  question: { text: string; case: string; view: string };
+  question: {
+    text: string;
+    case: string;
+    view: string;
+    evidence?: EvidenceQuestion;
+  };
   result?: {
     plugin?: string;
     autonomy?: import("./plugins/ai_visibility/Autonomous").Autonomy;

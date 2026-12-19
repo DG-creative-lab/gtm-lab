@@ -59,10 +59,19 @@ class Visibility:
         return assess_output(events, answer, dataset=self.study.data.brief.get("dataset", ""))
 
     def context(self, question):
-        return self.study.context(self.study.case_for(question.case))
+        context = self.study.context(self.study.case_for(question.case))
+        if question.evidence:
+            context = {
+                **context,
+                "approved_question": self.study.plan[question.evidence.slot]["prompt"],
+            }
+        return context
 
     def tools(self, question, reviewed):
-        return bind(self.study, question, reviewed, self.manifest.tools)
+        tools = self.manifest.tools
+        if question.evidence:
+            tools = [tool for tool in tools if tool.id == "inspect_responses"]
+        return bind(self.study, question, reviewed, tools)
 
     def coverage(self, entries):
         return coverage(self.study, entries)

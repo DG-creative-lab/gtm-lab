@@ -5354,6 +5354,152 @@ def test_experiment_requires_completed_web_citations():
     ]:
         message["annotations"].append({"type": "url_citation", "url_citation": {"url": url}})
     assert parse(result)["sources"] == ["https://example.org/test"]
-    result["usage"] = {"server_tool_use": {"web_search_requests": 0}}
+    assert parse(result)["searches"] is None
+    result["usage"] = {"server_tool_use_details": {"web_search_requests": 1}}
+    assert parse(result)["searches"] == 1
+    result["usage"]["server_tool_use_details"]["web_search_requests"] = 0
     with pytest.raises(SearchFailure):
         parse(result)
+
+
+def test_campaign_brand_match_uses_visible_markdown_label():
+    from gtm_lab.plugins.ai_visibility.generation import answer_text, mentions
+
+    url = "https://example.org/offer(v2(nested))/Field"
+    for label, expected in [("the retailer", False), ("Field", True)]:
+        visible = answer_text(f"See [{label}]({url}) for details.")
+        assert visible == f"See {label} for details."
+        assert mentions("Field", visible) is expected
+
+
+def test_campaign_web_tally_uses_all_scoped_answers_with_bounded_excerpts():
+    from gtm_lab.plugins.ai_visibility.generation import summary
+
+    study = default_plugin().study
+    case = study.data.default_case
+    study.experiments = [
+        {
+            "case": case,
+            "origin": "web",
+            "status": "accepted" if i < 5 else "rejected",
+            "time": f"2025-10-0{i + 1}T12:00:00Z",
+            "prompt": f"Approved question {i}?",
+            "model": "test-model",
+            "mention": i != 0,
+            "text": f"Answer {i}.",
+            "sources": [f"https://example.org/{i}"],
+        }
+        for i in range(6)
+    ]
+    result = summary(study, case, [])
+    assert "4 of 5 reviewed API answers" in result["answer"]
+    assert len(result["experiments"]) == len(result["sources"]) == 4
+    assert "Answer 0." not in result["answer"]
+    scoped = summary(study, case, [], "Approved question 0?")
+    assert "0 of 1 reviewed API answers" in scoped["answer"]
+    assert [r["untrusted_answer"] for r in scoped["experiments"]] == ["Answer 0."]
+
+
+def test_discussing_campaign_evidence_keeps_approved_question(client, tmp_path):
+    first = "Which binoculars are useful for birding in Ireland?"
+    second = "Which binoculars are useful for astronomy in Ireland?"
+    campaign = {
+        "brief": {"brand": "Field", "item": "Binoculars", "market": "Ireland"},
+        "profiles": {"buyer": {"label": "New buyer"}},
+        "default_case": "buyer",
+        "plan": {
+            "one": {"case": "buyer", "surface": "ChatGPT Search", "prompt": first, "repeat": 1},
+            "two": {"case": "buyer", "surface": "Google AI Mode", "prompt": first, "repeat": 1},
+            "three": {"case": "buyer", "surface": "ChatGPT Search", "prompt": second, "repeat": 2},
+            "four": {"case": "buyer", "surface": "Meta Muse", "prompt": second, "repeat": 1},
+        },
+    }
+    project = client.post(
+        "/api/projects", json={"name": "Two approved questions", "campaign": campaign}
+    ).json()["id"]
+    revision = client.get("/api/workspace", params={"project": project}).json()["revision"]
+    path = f"/api/projects/{project}/evidence"
+
+    def simulate(slot, prompt, requirement):
+        response = client.post(
+            path,
+            json={
+                "revision": revision,
+                "action": "simulate",
+                "slot": slot,
+                "prompt": prompt,
+                "requirement": requirement,
+                "current": "Binoculars",
+                "proposed": requirement + " binoculars",
+            },
+        )
+        assert response.status_code == 200
+        return response.json()
+
+    compact = simulate("one", first, "compact")
+    assert simulate("two", first, "compact") == compact
+    astronomy = simulate("three", second, "stargazing")
+    assert astronomy["id"] != compact["id"]
+
+    # Equivalent older records can still be present under platform-specific keys.
+    store = SQLiteStore(tmp_path / "work.db", seed=SEED).scoped(project)
+    stale = {
+        **compact,
+        "key": "0" * 64,
+        "id": str(uuid4()),
+        "task": "two",
+        "time": "2020-01-01T00:00:00Z",
+    }
+    store.save_experiment(stale["key"], stale)
+    assert simulate("one", first, "compact")["id"] == stale["id"]
+
+    for slot, prompt, note in (
+        ("one", first, "Birding capture."),
+        ("three", second, "Astronomy capture."),
+    ):
+        assert (
+            client.post(
+                "/api/review",
+                params={"project": project},
+                json={
+                    "slot": slot,
+                    "prompt": prompt,
+                    "text": "Brand missing.",
+                    "observed_at": "2025-10-01T12:00:00Z",
+                    "setup": "IE, clean session",
+                    "review": {"label": "absent", "note": note},
+                },
+            ).status_code
+            == 200
+        )
+
+    thread = new(client, project)
+    chat = f"/api/projects/{project}/chats/{thread}/"
+    text = "Inspect campaign evidence and suggest a next observation."
+    reference = {"slot": "three", "revision": revision}
+    result = events(client.post(chat + str(uuid4()), json={"text": text, "evidence": reference}))[
+        -1
+    ]["result"]
+    report = result["report"]
+    assert [item["question"] for item in report["experiments"]] == [second]
+    assert all(
+        word in report["answer"]
+        for word in [second, "stargazing", "Astronomy capture.", "Meta Muse"]
+    )
+    assert all(
+        word not in report["answer"]
+        for word in [first, "compact", "Birding capture.", "Google AI Mode"]
+    )
+    workspace = client.get("/api/workspace", params={"project": project, "thread": thread}).json()
+    assert workspace["history"][0]["question"]["evidence"] == reference
+    assert len(workspace["experiments"]) == 2
+    assert (
+        client.post(
+            chat + str(uuid4()),
+            json={"text": text, "evidence": {**reference, "revision": "0" * 64}},
+        ).status_code
+        == 422
+    )
+    general = events(client.post(chat + str(uuid4()), json={"text": text}))[-1]["result"]["report"]
+    assert {item["question"] for item in general["experiments"]} == {first, second}
+    assert general["answer"].count("“compact”") == 1

@@ -6,15 +6,21 @@ from typing import Literal, Protocol
 
 from pydantic import Field
 
-from gtm_lab.contracts import Value
+from gtm_lab.contracts import Key, Value
 
 from .skills import InstalledSkill
+
+
+class EvidenceQuestion(Value):
+    slot: Key
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class Question(Value):
     text: str = Field(min_length=1, max_length=800)
     case: str = Field(default="", max_length=48)
     view: Literal["lead", "analyst"] = "lead"
+    evidence: EvidenceQuestion | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 @dataclass(frozen=True)

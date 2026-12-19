@@ -115,6 +115,9 @@ class Tools:
     def inspect_responses(self):
         from ..generation import summary
 
+        if self.question.evidence:
+            prompt = self.study.plan[self.question.evidence.slot]["prompt"]
+            return summary(self.study, self.case, self.reviewed, prompt)
         if not self.study.merchant:
             return summary(self.study, self.case, self.reviewed)
         report = response_report(

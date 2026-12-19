@@ -36,6 +36,9 @@ class Harness:
         if route:
             request["route"] = route
         history = self.store.history(before=key)
+        if question.evidence:
+            reference = question.evidence.model_dump()
+            history = [row for row in history if row["question"].get("evidence") == reference]
         reviewed = self.store.captures()
         evidence = json.dumps({"history": history, "reviewed": reviewed}, sort_keys=True)
         prior = self.store.start(

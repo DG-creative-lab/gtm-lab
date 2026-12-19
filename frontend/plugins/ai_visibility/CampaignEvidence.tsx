@@ -19,6 +19,7 @@ export type Trial = Run &
         sources: string[];
         model: string;
         engine: string;
+        searches?: number | null;
         mention: boolean;
       }
     | {
@@ -31,11 +32,40 @@ export type Trial = Run &
 const modes = ["Web search", "Observed answer", "Copy simulation"] as const;
 type Mode = (typeof modes)[number];
 
+export function supportsEvidence(slot?: { surface: string }) {
+  return (
+    !!slot &&
+    ["ChatGPT Search", "Meta Muse", "Google AI Mode"].includes(slot.surface)
+  );
+}
+
+function visibleLinks(text: string) {
+  let visible = "";
+  let start = 0;
+  for (const match of text.matchAll(/\[([^\]\r\n]+)\]\(https?:\/\//g)) {
+    if (match.index < start) continue;
+    let end = match.index + match[0].length;
+    let depth = 1;
+    while (end < text.length && !/[\r\n]/.test(text[end]) && depth) {
+      if (text[end] === "\\" && end + 1 < text.length) {
+        end += 2;
+        continue;
+      }
+      if (text[end] === "(") depth++;
+      else if (text[end] === ")") depth--;
+      end++;
+    }
+    if (!depth) {
+      visible += text.slice(start, match.index) + match[1];
+      start = end;
+    }
+  }
+  return visible + text.slice(start);
+}
+
 // Treat the answer as text. Only provider annotations below become links.
 function AnswerText({ text }: { text: string }) {
-  const readable = text
-    .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g, "$1")
-    .replace(/\*\*/g, "");
+  const readable = visibleLinks(text).replace(/\*\*/g, "");
   return (
     <>
       <div className="trialText">
@@ -100,31 +130,37 @@ export function CampaignEvidence({
   discuss,
   refresh,
   initial,
+  capturing,
+  openCapture,
 }: {
   data: Workspace;
   handle?: string;
   connect: () => void;
-  discuss: (shopper: string) => void;
+  discuss: (slot: string) => void;
   refresh: () => Promise<void>;
   initial?: string;
+  capturing?: boolean;
+  openCapture: (slot: string) => void;
 }) {
   const slots = Object.entries(data.plan).filter(([, s]) =>
-    ["ChatGPT Search", "Meta Muse", "Google AI Mode"].includes(s.surface),
+    supportsEvidence(s),
   );
-  const [slot, setSlot] = useState(initial || slots[0]?.[0]);
+  const [selected, setSlot] = useState(initial);
+  const slot =
+    selected && supportsEvidence(data.plan[selected])
+      ? selected
+      : slots[0]?.[0] || "";
   const [mode, choose] = useState<Mode>(
-    initial ? "Observed answer" : "Web search",
+    capturing ? "Observed answer" : "Web search",
   );
   const [busy, wait] = useState(false);
   const [error, notify] = useState("");
   const row = data.plan[slot];
-  if (
-    !row ||
-    !slots.some(([k]) => k === slot) ||
-    data.campaign.replication ||
-    (data.pilot && !data.hosted)
-  )
+  if (!row || data.campaign.replication || (data.pilot && !data.hosted))
     return null;
+  const otherCapture = !data.pilot
+    ? Object.keys(data.plan).find((id) => !supportsEvidence(data.plan[id]))
+    : undefined;
   const trials = (data.experiments || [])
     .filter((t) => t.prompt === row.prompt && t.case === row.case)
     .sort((a, b) => b.time.localeCompare(a.time));
@@ -308,6 +344,9 @@ export function CampaignEvidence({
             <>
               <p className="sub">
                 OpenRouter · {web.model} · {web.engine} ·{" "}
+                {typeof web.searches === "number"
+                  ? `${web.searches} search${web.searches === 1 ? "" : "es"} · `
+                  : "Search count unavailable · "}
                 {new Date(web.time).toLocaleString()} ·{" "}
                 {web.status === "review" ? "Awaiting your review" : web.status}
               </p>
@@ -371,7 +410,18 @@ export function CampaignEvidence({
             the original first answer you review here. Leave the slot open if
             you have no answer.
           </p>
-          <Queue data={data} id={slot} setId={setSlot} refresh={refresh} />
+          <Queue
+            data={data}
+            id={slot}
+            setId={setSlot}
+            refresh={refresh}
+            allowedSlots={slots.map(([id]) => id)}
+          />
+          {otherCapture && (
+            <button onClick={() => openCapture(otherCapture)}>
+              Review other platform answers
+            </button>
+          )}
         </>
       )}
       {mode === "Copy simulation" && (
@@ -434,7 +484,7 @@ export function CampaignEvidence({
         <button
           className="primary"
           disabled={busy}
-          onClick={() => discuss(row.case)}
+          onClick={() => discuss(slot)}
         >
           Discuss findings <ArrowRight size={16} />
         </button>
