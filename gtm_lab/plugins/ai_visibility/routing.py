@@ -8,8 +8,19 @@ from .discovery import supported
 def route(study, question, observations, previous=None):
     q = question.text.casefold()
     used = {o["tool"] for o in observations}
+    coverage_request = re.search(
+        r"digital (?:coverage|footprint)|stockists?|in stock|availability|available|discussed|discussions?|where (?:can|do|is|are).*(?:buy|sold|sell|find|shop)|retailers?|where to buy|verify coverage",
+        q,
+    )
+    # A reference to the evidence pool can qualify a seller question.
+    # Explicit response inspection and pinned observations retain priority.
+    if "campaign evidence" in q and (
+        not coverage_request
+        or re.search(r"\b(?:inspect|show|review|open) (?:the |saved )*campaign evidence\b", q)
+    ):
+        return None if "inspect_responses" in used else "inspect_responses"
     if getattr(question, "evidence", None) or re.search(
-        r"where (?:did|does|is|are) (?:this|the|our|these) (?:data|evidence|results|findings) (?:come |coming )?from|campaign evidence|(?:openrouter|web) (?:search results?|experiment)|copy simulation",
+        r"where (?:did|does|is|are) (?:this|the|our|these) (?:data|evidence|results|findings) (?:come |coming )?from|(?:openrouter|web) (?:search results?|experiment)|copy simulation",
         q,
     ):
         return None if "inspect_responses" in used else "inspect_responses"
@@ -351,10 +362,7 @@ def route(study, question, observations, previous=None):
         path = [previous["last_tool"]]
     elif re.search(r"discover sources|search queries|find sources|research queries", q):
         path = ["discover_sources"]
-    elif re.search(
-        r"digital (?:coverage|footprint)|stockists?|in stock|availability|available|discussed|discussions?|where (?:can|do|is|are).*(?:buy|sold|sell|find|shop)|retailers?|where to buy|verify coverage",
-        q,
-    ):
+    elif coverage_request:
         path = ["discover_sources", "verify_coverage"]
     elif re.search(
         r"campaign plan|plan (?:a |the |our )?(?:campaign|study|visibility)|execution plan|improve (?:ai )?visibility",

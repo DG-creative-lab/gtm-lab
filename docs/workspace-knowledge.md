@@ -33,10 +33,14 @@ The original harness already deferred procedures. Some descriptions were short t
 | Decision | Reason |
 | --- | --- |
 | Combine source discovery and verification under [digital coverage](../gtm_lab/plugins/ai_visibility/skills/digital-coverage/SKILL.md) | Both answer where the selected product is represented. [Search guidance](../gtm_lab/plugins/ai_visibility/skills/digital-coverage/references/discover-sources.md) prepares leads. [Verification guidance](../gtm_lab/plugins/ai_visibility/skills/digital-coverage/references/verify-coverage.md) interprets reviewed evidence. Each tool still returns its own result. |
-| Keep campaign brief, research scope and campaign planning separate | Summarising a brief, identifying conflicts and designing a test have different outputs and stopping conditions. |
+| Combine brief review and research scope | Read the approved brief first. Resolve gaps or conflicting documents within the same procedure. Campaign planning remains separate because it produces a test plan. |
+| Combine measurement and capture planning | Identify missing observations and hand the operator the next unanswered prompt in one sequence. |
+| Combine copy testing, intervention design and retest planning | A proposed change needs a way to disprove its effect. Only the pilot simulation tool loads the extra paired checks. |
 | Keep representation analysis and coverage separate | A policy can establish which claims a brand approves. A dated observation is needed to show what a seller displayed. |
 | Keep simulation and validation separate | Designing a model and judging a frozen prediction use different inputs. Changing a prediction after reading the outcome would invalidate the test. |
 | Keep the four specialist research procedures scoped to their missions | The planner, programme, source selector and destination investigator have distinct budgets and completion rules. Ordinary chat should only see relevant tools. |
+
+See the [merchant challenge](merchant-challenge.md) for the comparison of prior, lean and disabled skills.
 
 ### How instructions reach the model
 

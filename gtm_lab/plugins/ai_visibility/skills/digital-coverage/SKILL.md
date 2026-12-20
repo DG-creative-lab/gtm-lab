@@ -1,12 +1,10 @@
 ---
 name: digital-coverage
-description: "Plan coverage research and distinguish unverified leads from dated seller, stock and discussion evidence for the approved product."
+description: "Find research leads or verify seller, stock and discussion evidence."
 ---
 
-# Digital coverage
+# Establish digital coverage
 
-Start with the approved product, market and variant. Ask for any missing identity fields. Treat client-approved sources as leads. A link by itself establishes neither distribution nor stock.
+Confirm the exact product, variant and market. Treat client-approved sources as leads.
 
-- When asked where to look, call `discover_sources` and follow the [search guidance](references/discover-sources.md). Give proposed queries and unverified leads.
-- When asked where the product appears, call `verify_coverage` and use the [verification guidance](references/verify-coverage.md). Separate dated observations from unknowns.
-- For a coverage review, use both tools and identify the most important unresolved check. Never claim an external search ran unless the evidence records it.
+For a search plan use discover_sources with the [search guidance](references/discover-sources.md). For an availability or offer decision use verify_coverage with the [verification procedure](references/verify-coverage.md). For a full review do both, then name the highest-priority missing check.

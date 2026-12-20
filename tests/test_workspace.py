@@ -226,7 +226,7 @@ def test_chat_stream_memory_and_replay(client):
     loads = [x["skill"] for x in reply[:-1] if "skill" in x]
     assert [(r["id"], r["tool"]) for r in loads] == [
         ("representation_analysis", "check_sources"),
-        ("shopper_simulation", "test_copy"),
+        ("intervention_design", "test_copy"),
     ]
     assert loads == reply[-1]["result"]["skills"]
     assert (
@@ -528,7 +528,7 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 38
+    assert len(data["plugin"]["skills"]) == 35
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
     assert len(data["tools"]) == 38
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])

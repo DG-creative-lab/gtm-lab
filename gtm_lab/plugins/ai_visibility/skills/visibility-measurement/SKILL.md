@@ -1,8 +1,10 @@
 ---
 name: visibility-measurement
-description: "Count reviewed recommendations and pending observations by shopper and platform when assessing visibility."
+description: "Measure reviewed answers and prepare the next missing capture."
 ---
 
-# Visibility measurement
+# Measure coverage and close gaps
 
-Use inspect_coverage to report the reviewed and planned counts by surface and shopper. Separate suitable endorsements, inappropriate endorsements, exclusions and unknowns. Never count pending imports or simulations. A missing observation leaves the outcome unknown.
+Use inspect_coverage to report reviewed and planned counts by platform and shopper. Separate suitable endorsements, inappropriate endorsements, exclusions and unknowns. Exclude simulations and pending imports. A missing answer is unknown.
+
+If collection should continue, use next_capture to give the operator the exact unanswered prompt, fresh session setup and review step. Keep discovery prompts unbranded. Stop if the plan is complete.

@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 35
+version: 36
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -37,16 +37,10 @@ skills:
     label: Digital coverage
   - id: campaign_planning
     label: Campaign planning
-  - id: campaign_brief
-    label: Campaign brief
   - id: audience_research
     label: Audience research
-  - id: product_discovery
-    label: Product discovery
   - id: representation_analysis
     label: Representation analysis
-  - id: shopper_simulation
-    label: Shopper simulation
   - id: candidate_discovery
     label: Candidate discovery
   - id: retrieval_coverage
@@ -155,7 +149,7 @@ tools:
   - id: read_brief
     label: Read project brief
     description: Read the campaign objective and audience.
-    skill: campaign_brief
+    skill: research_scope
   - id: inspect_coverage
     label: Review consumer answers
     description: Count actual reviewed recommendations by surface and case.
@@ -223,11 +217,11 @@ tools:
   - id: test_copy
     label: Test wording
     description: Compare current and proposed summaries using a deterministic fit rule.
-    skill: shopper_simulation
+    skill: intervention_design
   - id: next_capture
     label: Find the next question
     description: Find the next missing consumer question for this case.
-    skill: product_discovery
+    skill: visibility_measurement
   - id: plan_retest
     label: Plan a retest
     description: Draft the follow-up measurement and owner.

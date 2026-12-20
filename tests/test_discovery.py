@@ -66,16 +66,16 @@ def test_model_can_expand_after_evidence_without_replacing_report(engine):
     assert "Give the commercial lead" not in json.dumps(engine.store.history())
     following = []
     second = ask(engine, "next", [("read_brief", {})], following)
-    assert [s["id"] for s in second["skills"]] == ["campaign_brief"]
+    assert [s["id"] for s in second["skills"]] == ["research_scope"]
     assert all("Give the commercial lead" not in packet for packet in following)
 
 
 def test_duplicate_request_and_linked_load_only_once(engine):
     packets = []
-    load = ("load_capability", {"id": "campaign_brief"})
+    load = ("load_capability", {"id": "research_scope"})
     r = ask(engine, "dup", [load, load, ("read_brief", {})], packets)
     assert r["status"] == "complete"
-    assert r["skills"] == [{"id": "campaign_brief", "label": "Campaign brief", "tool": None}]
+    assert r["skills"] == [{"id": "research_scope", "label": "Research scope", "tool": None}]
     assert len(r["events"]) == 1
 
 
@@ -156,14 +156,14 @@ def test_model_can_start_with_a_specialist_before_picking_evidence(engine):
         "When a constraint is missing" not in packets[1]
         and "When a constraint is missing" in packets[2]
     )
-    assert [s["id"] for s in result["skills"]] == ["audience_research", "campaign_brief"]
+    assert [s["id"] for s in result["skills"]] == ["audience_research", "research_scope"]
 
 
 def test_loads_spend_the_existing_tool_budget(engine):
     packets = []
     actions = [
         ("load_capability", {"id": id_})
-        for id_ in ("campaign_brief", "presentation", "product_discovery", "audience_research")
+        for id_ in ("research_scope", "presentation", "visibility_measurement", "audience_research")
     ]
     result = ask(engine, "budget", [*actions, ("read_brief", {})], packets)
     assert result["status"] == "incomplete"
@@ -230,3 +230,32 @@ def test_skill_reference_integrity(tmp_path):
     ref.symlink_to(skill)
     with pytest.raises(ValueError):
         index_skills(tmp_path, (spec,))
+
+
+@pytest.mark.parametrize(
+    "actions,skill",
+    [
+        (["read_brief", "resolve_research_scope"], "research_scope"),
+        (["inspect_coverage", "next_capture"], "visibility_measurement"),
+        (["test_copy", "plan_retest"], "intervention_design"),
+    ],
+)
+def test_one_complete_procedure_per_workflow(engine, actions, skill):
+    packets = []
+    result = ask(engine, "procedure", [(action, {}) for action in actions], packets)
+    assert result["status"] == "complete"
+    assert [evt["tool"] for evt in result["events"]] == actions
+    assert [item["id"] for item in result["skills"]] == [skill]
+    assert not result["skill_references"]
+    assert all("Report the best eligible staging comparison" not in p for p in packets)
+    assert all(action in packets[1] for action in actions)
+
+
+def test_storefront_reference_needs_its_own_tool(engine):
+    packets = []
+    result = ask(engine, "storefront", [("simulate_interventions", {})], packets)
+    assert result["status"] == "complete"
+    assert result["skill_references"] == [
+        {"skill": "intervention_design", "tool": "simulate_interventions"}
+    ]
+    assert ["Report the best eligible staging comparison" in p for p in packets] == [False, True]

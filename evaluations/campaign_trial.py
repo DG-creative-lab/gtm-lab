@@ -86,7 +86,7 @@ def fixture():
 
 class Blind(Visibility):
     # Limit the trial to portable tools. The aggregate review would give away the decision.
-    instructions = Visibility.instructions.split("\n\nFor availability,")[0] + (
+    instructions = Visibility.instructions + (
         "\nUse only the fictional project. No external actions. You have four calls total."
     )
     allowed = (
@@ -103,12 +103,11 @@ class Blind(Visibility):
         for s in Visibility.skills
         if s.spec.id
         in {
-            "campaign_brief",
+            "research_scope",
             "visibility_measurement",
             "representation_analysis",
-            "shopper_simulation",
+            "intervention_design",
             "competitive_analysis",
-            "product_discovery",
             "campaign_planning",
             "presentation",
         }

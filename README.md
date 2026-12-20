@@ -40,7 +40,7 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | --- | --- | --- |
 | [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
 | [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | 16 shared read-only tools, 38 tools and 38 skills with the pilot, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | 16 shared read-only tools, 38 tools and 35 skills with the pilot, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
 
 In **New project**, add optional **Client notes** beside the brief. Use labels such as `Product: Trail tent` and `Market: Norway`. Review the suggestions before approving the plan. Ask the analyst “Check the research scope against my client notes” to see which details are confirmed, which conflict and what still needs a decision. [How research uses client data](docs/architecture.md#research-across-client-projects) covers provider access, permissions and the Grind pilot boundary.
