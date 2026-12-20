@@ -1,4 +1,4 @@
-> Earlier design study. See [the implementation plan](implementation-plan.md) for current delivery status. The reuse audit lists source paths relative to the original repositories.
+> Historical study from before implementation. The [README](../README.md), [architecture map](architecture.md) and [hosted runbook](hosted-workspaces.md) describe current behaviour. The reuse audit refers to the original repositories.
 
 # Grind · AI Visibility Scan
 ## How a conversation becomes a defensible retail decision
@@ -8,6 +8,14 @@
 Start with one UK campaign, one accountable ecommerce lead and one analyst. Make the user's first decision concrete. Should Grind ask its retail partner to change the short description of its decaf pods? The same product can be an excellent match, an incompatible choice or impossible to judge. That distinction drives the whole design.
 
 [Try the offline evidence exercise](grind-evidence-lab.html) · [Open the proposed 24-capture plan](../data/plan.csv) · [Read the research](research.pdf)
+
+### How the plan evolved
+
+The original test asked whether a retailer should clarify machine compatibility. The [wording exercise](grind-walkthrough.md#try-the-original-ocado-wording-test) showed that additional context could erase a difference visible in a short summary. That made it important to separate recommendation, product identity and purchase destination before proposing a change.
+
+The later prototype starts from a brief and supports several brands. A reviewer chooses a product, approves a campaign, collects evidence, examines alternatives and decides whether to stage a reversible test. The [campaign proposal](visibility-campaign.md) records the broader study design. The [visitor checklist](mvp-demo.md) preserves the handoff and rehearsal criteria.
+
+The team considered remote SQL on Vercel and a Cloudflare D1 implementation. The main questions were compatibility with the Python tool loop, streaming, execution time and database bindings. The [selected deployment configuration](../render.yaml) keeps a Python service and uses PostgreSQL for returning reviewers. SQLite remains the local store. Object storage suits exported assets. The application requires transactional writes to preserve review history and concurrent operation checks. The initial sign-in proposal gave way to per-reviewer codes for the invited pilot.
 
 ### 1. What the operator sees
 

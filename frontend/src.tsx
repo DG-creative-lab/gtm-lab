@@ -4,6 +4,10 @@ import {
   type ModelConnection,
 } from "./ModelChooser";
 import { pageToken, workspaceFetch } from "./workspace";
+import {
+  SuggestedProcedure,
+  Checklist,
+} from "./plugins/ai_visibility/Procedures";
 import { VariantProbe } from "./plugins/ai_visibility/VariantProbe";
 import { Reassessment } from "./plugins/ai_visibility/Reassessment";
 import { Replication } from "./plugins/ai_visibility/Replication";
@@ -95,6 +99,7 @@ import {
   FlaskConical,
 } from "lucide-react";
 type WorkspaceView = { project: string; thread: string };
+type ProcedureChoice = import("./workspace").ProcedureChoice;
 type TurnRequest = Run["question"] & {
   route: Route;
   mode:
@@ -113,6 +118,22 @@ type TurnRequest = Run["question"] & {
   platform?: string;
   scenario?: string;
 };
+type ProcedurePick = Run["question"] & {
+  procedure_digest: string;
+  mode: "chat" | "autonomous";
+};
+function pickFor(request?: TurnRequest): ProcedurePick | undefined {
+  if (
+    request?.procedure_digest &&
+    (request.mode === "chat" || request.mode === "autonomous")
+  )
+    return {
+      ...request,
+      procedure_digest: request.procedure_digest,
+      mode: request.mode,
+    };
+}
+
 type FailedQuestion = {
   request: TurnRequest;
   operation: string;
@@ -210,6 +231,8 @@ const routeLabels: Record<Route, string> = {
 const evidenceDiscussion =
   "Inspect the campaign evidence for the selected question. Separate observed answers, web experiments and copy simulations. What should I check next?";
 function Answer({
+  chooseProcedure,
+  teach,
   experiments,
   citations,
   impact,
@@ -237,6 +260,8 @@ function Answer({
 }: {
   tools: Record<string, string>;
   run: Run;
+  chooseProcedure?: (choice: ProcedureChoice) => void;
+  teach?: () => void;
   save: (verdict: Feedback["verdict"], lesson: string | null) => Promise<void>;
   show: (id: string) => void;
   openEvidence?: () => void;
@@ -312,6 +337,43 @@ function Answer({
         </span>
       </div>
       <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
+      {r?.procedure_match === "fallback" && (
+        <p>
+          Semantic matching is unavailable. Only keywords and explicit
+          exclusions were checked.
+        </p>
+      )}
+      {r?.procedure_match === "exception" && (
+        <p>This looks like an exception. No procedure was loaded.</p>
+      )}
+      {r?.procedure && (
+        <div className="catalogueEntry">
+          <b>{r.checklist ? "Operator checklist" : "Workspace guidance"}</b> ·{" "}
+          {r.procedure.title} · v{r.procedure.revision} ·{" "}
+          {r.procedure.sku || "All products"}
+          {r.procedure.owner_team && (
+            <span> · Responsible team · {r.procedure.owner_team}</span>
+          )}
+          {r.procedure_match === "semantic" && (
+            <span> · Matched by meaning</span>
+          )}
+          {r.procedure_match === "selected" && <span> · Selected by you</span>}
+          {r.checklist && (
+            <details>
+              <summary>Review steps · offline mode</summary>
+              <Checklist draft={r.checklist} />
+            </details>
+          )}
+        </div>
+      )}
+      {r?.proposal && campaign.library && (
+        <SuggestedProcedure
+          pin={campaign.library}
+          proposal={r.proposal}
+          source={run.id}
+        />
+      )}
+
       {checkpoint && (
         <ResearchCheckpoint
           data={checkpoint}
@@ -525,6 +587,24 @@ function Answer({
             "This operation is unfinished. Refresh to check its status."}
         </p>
       )}
+      {r?.procedure_choices && (
+        <div className="catalogueEntry">
+          {r.procedure_choices.map((choice) => (
+            <button
+              type="button"
+              disabled={!chooseProcedure}
+              key={choice.digest}
+              onClick={() => chooseProcedure?.(choice)}
+            >
+              {choice.title} · {choice.task} · v{choice.revision}
+            </button>
+          ))}
+          <p>
+            Choose a procedure to put your question back in the message box.
+            Review it before sending.
+          </p>
+        </div>
+      )}
       {r?.autonomy && (
         <AutonomousTrace
           data={r.autonomy}
@@ -542,6 +622,14 @@ function Answer({
         </button>
       )}
       <TurnChecks run={run} save={save} />
+      {teach && run.feedback?.verdict === "revise" && (
+        <div className="catalogueEntry">
+          <p>Does your team have a repeatable check for this situation?</p>
+          <button className="teachMethod" onClick={teach}>
+            Draft a procedure from your correction
+          </button>
+        </div>
+      )}
       <details className="activity" open={q.view === "analyst"}>
         <summary>
           {r?.skills?.length
@@ -684,6 +772,7 @@ function App() {
       | { parent: string; pages: number; shopper: string; snapshot?: string }
     >(false),
     [draft, setDraft] = useState(""),
+    [procedurePick, setProcedurePick] = useState<ProcedurePick>(),
     [questionInFlight, setQuestionInFlight] = useState<{
       text: string;
       view: WorkspaceView;
@@ -859,6 +948,7 @@ function App() {
   function selectThread(id: string, project = workspaceView.current.project) {
     workspaceView.current = { project, thread: id };
     setThread(id);
+    setProcedurePick(undefined);
   }
   function fresh(
     text = "",
@@ -1099,7 +1189,23 @@ function App() {
         stored &&
         next.history.some((run) => run.id === stored.operation && run.result);
       if (saved) failedQuestions.current.delete(key);
-      const failed = saved ? undefined : stored;
+      const pendingRun = t ? next.history[0] : undefined;
+      const pendingTurn = pendingRun?.pending_turn;
+      const recovered: FailedQuestion | undefined =
+        pendingRun && pendingTurn
+          ? {
+              request: { ...pendingRun.question, ...pendingTurn },
+              operation: pendingRun.id,
+              error: "Check this interrupted turn before resending.",
+              needsFreshRun: false,
+            }
+          : undefined;
+      const failed = (saved ? undefined : stored) ?? recovered;
+      if (failed === recovered && recovered) {
+        failedQuestions.current.set(key, recovered);
+        setRoute(recovered.request.route);
+      }
+      setProcedurePick(pickFor(failed?.request));
       const version = t
         ? next.history[0]?.result?.plugin ||
           next.chats.find((c) => c.id === t)?.version
@@ -1296,6 +1402,20 @@ function App() {
     if (!res?.ok) return setError("Couldn’t change the plugin setting.");
     await refreshWorkspace(pid);
   }
+  const procedureDigest =
+    procedurePick &&
+    draft === procedurePick.text &&
+    buyer === procedurePick.case &&
+    evidenceQuestion?.slot === procedurePick.evidence?.slot &&
+    evidenceQuestion?.revision === procedurePick.evidence?.revision &&
+    adaptive === (procedurePick.mode === "autonomous")
+      ? procedurePick.procedure_digest
+      : undefined;
+  const picked = procedureDigest
+    ? history
+        .flatMap((run) => run.result?.procedure_choices ?? [])
+        .find((choice) => choice.digest === procedureDigest)
+    : undefined;
   async function ask() {
     const text = draft.trim();
     if (!text || busy || !project?.active) return;
@@ -1313,6 +1433,7 @@ function App() {
       !evidenceQuestion &&
       !thread &&
       !data?.strategy &&
+      !/^draft a procedure/i.test(text) &&
       /\b(?:improve|increase|measure|assess|explore|boost)\b.{0,45}\b(?:ai )?visibility\b/i.test(
         text,
       )
@@ -1340,6 +1461,7 @@ function App() {
       view,
       route,
       ...(evidenceQuestion ? { evidence: evidenceQuestion } : {}),
+      ...(procedureDigest ? { procedure_digest: procedureDigest } : {}),
       ...(adaptive === "guided"
         ? { scenario: feed }
         : adaptive === "platform"
@@ -1381,6 +1503,7 @@ function App() {
       retry.request.text === request.text &&
       retry.request.case === request.case &&
       retry.request.view === request.view &&
+      retry.request.procedure_digest === request.procedure_digest &&
       retry.request.evidence?.slot === request.evidence?.slot &&
       retry.request.evidence?.revision === request.evidence?.revision &&
       retry.request.route === request.route &&
@@ -1398,6 +1521,7 @@ function App() {
     setQuestionInFlight({ text, view: origin, projectName: project.name });
     setCalls([]);
     setDraft("");
+    setProcedurePick(undefined);
     setSteps([]);
     let t = thread;
     let failure = "";
@@ -1527,6 +1651,7 @@ function App() {
         if (currentView.project === pid && currentView.thread === t) {
           setError(failure);
           setDraft((current) => current || text);
+          setProcedurePick(pickFor(request));
         }
       }
       setQuestionInFlight(undefined);
@@ -1695,8 +1820,36 @@ function App() {
       : "Send message";
   const composer = active ? (
     <div className="composer">
+      {procedureDigest && (
+        <div className="scopeLine">
+          {picked
+            ? picked.title + " · " + picked.task + " · v" + picked.revision
+            : "Previously selected procedure"}
+          <button type="button" onClick={() => setProcedurePick(undefined)}>
+            Clear procedure
+          </button>
+        </div>
+      )}
       {!adaptive && (
         <div className="scopeLine">
+          {data.campaign.library && !evidenceQuestion && (
+            <button
+              type="button"
+              disabled={busy}
+              className="teachMethod"
+              title="Start a reviewable procedure draft in this chat"
+              onClick={() => {
+                setDraft((text) =>
+                  /^draft a procedure/i.test(text)
+                    ? text
+                    : "Draft a procedure: " + text,
+                );
+                input.current?.focus();
+              }}
+            >
+              Draft procedure
+            </button>
+          )}
           Project evidence · {project.name} ·{" "}
           {data.campaign.profiles[contextBuyer]?.label}
           {evidenceQuestion && (
@@ -1803,7 +1956,10 @@ function App() {
               ? "Ask about " + data.knowledge.brief.brand + "’s visibility…"
               : "Ask a follow-up…"
         }
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          setProcedurePick(undefined);
+          setDraft(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
@@ -2369,6 +2525,42 @@ function App() {
             <div className="measure feed">
               {history.map((r) => (
                 <Answer
+                  chooseProcedure={
+                    active && !busy && (!draft || !!procedureDigest)
+                      ? (choice) => {
+                          setAdaptive(
+                            r.result?.autonomy?.mode === "autonomous",
+                          );
+                          setBuyer(r.question.case);
+                          setView(r.question.view);
+                          setEvidenceQuestion(r.question.evidence);
+                          setDraft(r.question.text);
+                          setProcedurePick({
+                            ...r.question,
+                            procedure_digest: choice.digest,
+                            mode:
+                              r.result?.autonomy?.mode === "autonomous"
+                                ? "autonomous"
+                                : "chat",
+                          });
+                          input.current?.focus();
+                        }
+                      : undefined
+                  }
+                  teach={
+                    active && data.campaign.library && !busy
+                      ? () => {
+                          setAdaptive(false);
+                          setEvidenceQuestion(undefined);
+                          setDraft((text) =>
+                            /^draft a procedure/i.test(text)
+                              ? text
+                              : "Draft a procedure: " + text,
+                          );
+                          input.current?.focus();
+                        }
+                      : undefined
+                  }
                   openEvidence={
                     active &&
                     guidedEvidence &&

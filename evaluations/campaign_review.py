@@ -41,7 +41,19 @@ def report(raw):
     if sha256(raw).hexdigest() != REVIEWED:
         raise ValueError("This transcript needs its own answer review.")
     run = json.loads(raw)
-    trace = checks(run)
+    # Use the catalogue from this exact transcript, before the skill consolidation.
+    trace = checks(
+        run,
+        recorded_bindings={
+            "read_brief": "campaign_brief",
+            "inspect_coverage": "visibility_measurement",
+            "check_sources": "representation_analysis",
+            "compare_offers": "competitive_analysis",
+            "test_copy": "shopper_simulation",
+            "next_capture": "product_discovery",
+            "plan_campaign": "campaign_planning",
+        },
+    )
     study, rows = fixture()
     control = asyncio.run(exercise(Visibility(study), rows, QUESTION))
     if control["status"] != "complete" or [e["tool"] for e in control["events"]] != [

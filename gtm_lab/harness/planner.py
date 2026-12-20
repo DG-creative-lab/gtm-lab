@@ -9,7 +9,9 @@ from pydantic_ai import Agent, UsageLimits
 
 from gtm_lab.adapters.openrouter import OPENROUTER_SPENDING, model_key_limit
 from gtm_lab.contracts import Value
+from gtm_lab.knowledge_base.procedures import Changed
 
+from . import procedures
 from .activity import activity_hook
 from .evaluation import Trace
 from .skills import revision
@@ -110,14 +112,18 @@ async def execute(
     observations = {}
     guidance = {}
     try:
+        advisory = await procedures.disclose(plugin, mission.question, result, mode)
         agent = (
             Agent(
                 model,
                 output_type=move_type,
-                instructions=INSTRUCTIONS,
+                instructions=INSTRUCTIONS + ("\n" + procedures.ADVISORY if advisory else ""),
                 retries=0,
                 model_settings={"max_tokens": 650, "parallel_tool_calls": False, "max_retries": 0},
-                capabilities=[activity_hook(calls, trace)],
+                capabilities=[
+                    activity_hook(calls, trace),
+                    *([procedures.guard(plugin.procedures)] if advisory else []),
+                ],
             )
             if model is not None
             else None
@@ -128,6 +134,7 @@ async def execute(
                     move = move_type.model_validate(mission.offline(observations))
                 else:
                     packet = {
+                        **advisory,
                         "campaign": mission.context,
                         "question": mission.question.text,
                         "handbook": mission.handbook,
@@ -150,6 +157,8 @@ async def execute(
                         usage_limits=UsageLimits(request_limit=1),
                     )
                     move = response.output
+                if advisory:
+                    plugin.procedures.check()
                 validate(move, tools.keys(), observations.keys())
                 if hasattr(mission, "admissible") and not mission.admissible(move, observations):
                     raise Rejected(
@@ -203,8 +212,8 @@ async def execute(
                     result.update(status="complete", report=report)
                     break
                 tool = tools[move.remaining[0]]
-                skill = skills[tool.skill]
-                if tool.skill not in guidance:
+                if tool.skill is not None and tool.skill not in guidance:
+                    skill = skills[tool.skill]
                     guidance[tool.skill] = skill.read()
                     loads.append({"id": tool.skill, "label": skill.spec.label, "tool": tool.name})
                     trace({"skill": loads[-1]})
@@ -220,7 +229,9 @@ async def execute(
                 observations[tool.name] = data
                 events.append({"tool": tool.name, "result": data})
                 trace({"tool": tool.name})
-    except Rejected as error:
+    except Changed:
+        result["message"] = "Workspace procedures changed. Prepare a fresh plan."
+    except (Rejected, procedures.Clarify) as error:
         result["message"] = str(error)
     except Exception as error:  # noqa: BLE001 - withhold provider errors and untrusted output
         result.update(

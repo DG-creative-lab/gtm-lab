@@ -1,9 +1,13 @@
 """Bind the installed plugin to one validated campaign snapshot."""
 
+from .adapters.minilm import encoder
 from .campaigns.snapshots import initial_snapshot, load_snapshot
+from .knowledge_base.procedures import Index
+from .plugins.ai_visibility.decisions import digest
 from .plugins.ai_visibility.domain.study import Study
 from .plugins.ai_visibility.generation import unique_experiments
 from .plugins.ai_visibility.plugin import Visibility
+from .plugins.ai_visibility.procedure_tasks import VERSION as DISCOVERY_VERSION
 from .workspace.settings import SEED
 
 
@@ -18,7 +22,7 @@ def default_plugin():
 
 def load_plugin(view):
     campaign, previous = load_snapshot(view)
-    return Visibility(
+    plugin = Visibility(
         Study(
             campaign,
             previous,
@@ -29,3 +33,11 @@ def load_plugin(view):
             merchant=view.merchant_snapshot(campaign.revision),
         )
     )
+    if campaign.library:
+        plugin.procedures = Index(view, campaign.library)
+        plugin.procedure_encoder = encoder
+        if plugin.procedures.entries:
+            stamp = digest([DISCOVERY_VERSION, plugin.procedures.entries])
+            plugin.study.procedure_revision = stamp
+            plugin.version += "/procedures-" + stamp
+    return plugin

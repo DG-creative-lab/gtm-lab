@@ -17,6 +17,7 @@ A campaign can reuse an approved catalogue entry without reading another campaig
 | Brand profile, catalogue, policy and research leads | Workspace owner, versioned per brand and market | A person selects one product for a campaign. The agent has no library browsing or editing tool. |
 | Brief, shopper, notes and selected product | Campaign revision | Reconcile the approved scope with supplier notes. Ask before changing assumptions. |
 | Platform answers and independently checked pages | Project evidence records | Count reviewed observations. A URL, policy or product description by itself cannot establish current stock, distribution or an AI recommendation. |
+| Approved client procedure | Workspace, brand version, task and optional SKU | Load one matching advisory checklist before the first decision. |
 | Workflow, examples and interpretation rules | Application release | Discover a procedure by its description and load the necessary guidance for the turn. |
 | Prior answers and reviewed reminders | Existing chat and revision boundaries | Apply the existing memory rules. A chat cannot promote its own conclusions into the library. |
 
@@ -33,18 +34,20 @@ The original harness already deferred procedures. Some descriptions were short t
 | Decision | Reason |
 | --- | --- |
 | Combine source discovery and verification under [digital coverage](../gtm_lab/plugins/ai_visibility/skills/digital-coverage/SKILL.md) | Both answer where the selected product is represented. [Search guidance](../gtm_lab/plugins/ai_visibility/skills/digital-coverage/references/discover-sources.md) prepares leads. [Verification guidance](../gtm_lab/plugins/ai_visibility/skills/digital-coverage/references/verify-coverage.md) interprets reviewed evidence. Each tool still returns its own result. |
-| Keep campaign brief, research scope and campaign planning separate | Summarising a brief, identifying conflicts and designing a test have different outputs and stopping conditions. |
+| Combine brief review and research scope | Read the approved brief first. Resolve gaps or conflicting documents within the same procedure. Campaign planning remains separate because it produces a test plan. |
+| Combine measurement and capture planning | Identify missing observations and hand the operator the next unanswered prompt in one sequence. |
+| Combine copy testing, intervention design and retest planning | A proposed change needs a way to disprove its effect. Only the pilot simulation tool loads the extra paired checks. |
 | Keep representation analysis and coverage separate | A policy can establish which claims a brand approves. A dated observation is needed to show what a seller displayed. |
 | Keep simulation and validation separate | Designing a model and judging a frozen prediction use different inputs. Changing a prediction after reading the outcome would invalidate the test. |
 | Keep the four specialist research procedures scoped to their missions | The planner, programme, source selector and destination investigator have distinct budgets and completion rules. Ordinary chat should only see relevant tools. |
 
+See the [merchant challenge](merchant-challenge.md) for the comparison of prior, lean and disabled skills.
+
+The [multi-step trial](investigation-comparison.md) evaluates what the planner checks after each result. [Workspace procedures](workspace-procedures.md) let a reviewer approve a client-specific method for reuse across campaigns.
+
 ### How instructions reach the model
 
-1. The [catalogue](../gtm_lab/plugins/ai_visibility/catalogue.py) registers stable internal IDs, labels and tool bindings. Each package supplies its own name and trigger description. Internal underscores map to hyphens in the directory name. The installer validates the package and fingerprints bodies and linked files at startup.
-2. A regular chat starts with the common analyst instructions, available tool definitions and short skill descriptions. The general campaign catalogue is a subset of the pilot catalogue. The four specialist missions select their procedures separately.
-3. A model can request a procedure with `load_capability` or invoke a linked tool directly. The [harness](../gtm_lab/harness/skills.py) supplies the procedure with the tool result on the next request. An explicit load spends a tool call.
-4. A Markdown link such as `references/verify-coverage.md` binds a reference to `verify_coverage` within that skill. Only the matching tool activates that reference. No additional model request or filesystem tool is needed. Each reference loads once per turn. A changed file requires a restart.
-5. The trace records skill and tool identifiers. Reference bodies stay out of the trace. The next turn starts with a fresh selection.
+The [harness loading sequence](architecture.md#progressive-skill-discovery-in-ordinary-chat) explains explicit skill requests, tool-linked references, budgets and fingerprints. For example, `verify_coverage` loads `references/verify-coverage.md` from digital coverage. A research lead cannot activate that reference or grant a network permission.
 
 This is a restricted implementation of the package format. The app uses trusted local Markdown, a 180-character description limit and direct tool-linked references. It has no general script runner or user-installed packages. A different harness would also need bindings for GTM Lab's tools.
 
@@ -52,4 +55,4 @@ This is a restricted implementation of the package format. The app uses trusted 
 
 The [two-brand trial](knowledge-evaluation.md) compares the offline reports with three live commercial decisions and tests the same SKU across separate workspaces.
 
-[Discovery tests](../tests/test_discovery.py) inspect the actual messages sent to a scripted model, including a verification-only task and the next turn. [Plugin tests](../tests/test_plugin.py) reject invalid metadata and mismatched tool links. [Workspace tests](../tests/test_workspace.py) cover reuse, stale selection, conflicting scope, tampering and archival. [Hosted tests](../tests/test_hosted.py) exercise database upgrades and isolation. The [browser test](../frontend/hosted.test.mjs) takes a new catalogue product through planning and a stubbed investigation. These checks verify routing and information boundaries. Measuring whether a live model chooses better procedures requires a separate comparison.
+[Discovery tests](../tests/test_discovery.py) inspect the actual messages sent to a scripted model, including a verification-only task and the next turn. [Plugin tests](../tests/test_plugin.py) reject invalid metadata and mismatched tool links. [Workspace tests](../tests/test_workspace.py) cover reuse, stale selection, conflicting scope, tampering and archival. [Hosted tests](../tests/test_hosted.py) exercise database upgrades and isolation. The [browser test](../frontend/hosted.test.mjs) takes a new catalogue product through planning and a stubbed investigation. These checks verify routing and information boundaries. See the [paired analyst trial](workspace-procedures.md#paired-analyst-trial) for the effect of client procedures on handoffs and [shared skill comparison](skill-comparison.md) for a separate test of the installed catalogue.

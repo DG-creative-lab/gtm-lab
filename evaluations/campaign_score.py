@@ -5,10 +5,11 @@ import json
 from .campaign_trial import QUESTION, Blind, fixture
 
 
-def checks(run):
+def checks(run, *, recorded_bindings=None):
     study, rows = fixture()
     plugin = Blind(study)
     tools = {t.name: t for t in plugin.tools(QUESTION, rows)}
+    bindings = recorded_bindings or {name: t.skill for name, t in tools.items()}
     events = run["events"]
     names = [e["tool"] for e in events]
     skills = {s["id"] for s in run["skills"]}
@@ -29,5 +30,5 @@ def checks(run):
         "Compared both versions": "test_copy" in names,
         "Inspected reviewed coverage": "inspect_coverage" in names,
         "Loaded linked guidance": bool(names)
-        and all(n in tools and tools[n].skill in skills for n in names),
+        and all(n in tools and bindings.get(n) in skills for n in names),
     }

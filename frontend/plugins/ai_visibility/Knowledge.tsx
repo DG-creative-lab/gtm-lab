@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BookOpen, Plus, ArrowLeft } from "lucide-react";
+import { Procedures } from "./Procedures";
 import { post, workspaceFetch } from "../../workspace";
 
 type Product = {
@@ -232,6 +233,7 @@ export function ProductPicker({
 export function KnowledgeLibrary({ back }: { back: () => void }) {
   const { entries, error, refresh } = useLibrary();
   const [entry, edit] = useState<Entry>();
+  const [procedures, manage] = useState<Entry>();
   const [saving, save] = useState(false);
   const [issue, show] = useState("");
   const [message, announce] = useState("");
@@ -267,6 +269,8 @@ export function KnowledgeLibrary({ back }: { back: () => void }) {
       save(false);
     }
   }
+  if (procedures)
+    return <Procedures entry={procedures} back={() => manage(undefined)} />;
   if (!entry)
     return (
       <div className="planner knowledgeEditor">
@@ -287,23 +291,27 @@ export function KnowledgeLibrary({ back }: { back: () => void }) {
           <p>Loading profiles…</p>
         ) : (
           entries.map((e) => (
-            <button
-              type="button"
-              key={e.id}
-              className="libraryRecord"
-              onClick={() => {
-                edit(e);
-                show("");
-              }}
-            >
-              <strong>
-                {e.data.brand} · {e.data.market}
-              </strong>
-              <span>
-                {e.data.products.length} product
-                {e.data.products.length === 1 ? "" : "s"} · v{e.version}
-              </span>
-            </button>
+            <div key={e.id}>
+              <button
+                type="button"
+                className="libraryRecord"
+                onClick={() => {
+                  edit(e);
+                  show("");
+                }}
+              >
+                <strong>
+                  {e.data.brand} · {e.data.market}
+                </strong>
+                <span>
+                  {e.data.products.length} product
+                  {e.data.products.length === 1 ? "" : "s"} · v{e.version}
+                </span>
+              </button>
+              <button type="button" onClick={() => manage(e)}>
+                Procedures for {e.data.brand} · {e.data.market}
+              </button>
+            </div>
           ))
         )}
         <div className="planActions">

@@ -1,10 +1,10 @@
 # Architecture map
 
-GTM Lab is a local modular monolith. One installed plugin, AI Visibility, runs investigations across multiple brand projects. Grind is the bundled example. One local owner can see every project.
+GTM Lab runs as one Python service with a React interface. The host supplies the authenticated workspace, storage, model connection and allowed effects. AI Visibility Scan is the installed plugin. Its shared tools serve new campaigns. The Grind example adds a scoped set of retail studies.
 
 The [private pilot](mvp-demo.md) uses an isolated temporary workspace for each visitor. It limits available routes and runs the offline analyst. The visitor build omits the evaluation dashboard. Its [packaging script](../scripts/package_pilot.py) lists the case data and files required for replay verification.
 
-[Hosted reviewer workspaces](hosted-workspaces.md) share the offline visitor policy. The access service maps each session to a PostgreSQL schema, so two people can use the same Grind project ID independently. The local operator and disposable pilot continue to use SQLite. The two adapters share campaign, history and evidence queries.
+[Returning reviewers](hosted-workspaces.md) start offline and can connect a personal model account. The access service maps each reviewer to a PostgreSQL schema. Two reviewers can use the same project ID independently. The local operator and disposable pilot use SQLite. Both storage adapters share [campaign, history and evidence queries](../gtm_lab/adapters/relational.py).
 
 ## Where changes belong
 
@@ -13,9 +13,9 @@ The [private pilot](mvp-demo.md) uses an isolated temporary workspace for each v
 | Harness | [harness](../gtm_lab/harness) | Model loop, plugin and store interfaces, execution budgets, memory selection and run events |
 | Workspace | [workspace](../gtm_lab/workspace) | Workspace defaults, onboarding, project and conversation selection |
 | Campaign | [campaigns](../gtm_lab/campaigns) | Validated brief, buyers, evidence plan, wording annotations, offer inputs and persisted snapshot loading |
-| Knowledge base | [knowledge_base](../gtm_lab/knowledge_base) | Reference documents, source claims and evidence excerpts from the selected campaign |
+| Knowledge base | [knowledge_base](../gtm_lab/knowledge_base) | Versioned brand profiles, policies, product snapshots, research leads and approved client procedures |
 | AI Visibility | [plugins/ai_visibility](../gtm_lab/plugins/ai_visibility) | Study, review, analysis, experiments, scoring and reporting guidance |
-| Integrations | [adapters](../gtm_lab/adapters) | SQLite, model providers and SerpApi exports and operator-initiated [Google samples](response-collection.md) |
+| Integrations | [adapters](../gtm_lab/adapters) | SQLite, PostgreSQL, local MiniLM, model providers, OpenRouter authorisation, merchant reads and [Google samples](response-collection.md) |
 | User interface | [frontend](../frontend) | React workspace, plugin controls, chat and onboarding |
 
 [Bootstrap](../gtm_lab/bootstrap.py) binds the selected snapshot to the installed plugin. [HTTP](../gtm_lab/server.py) and the [CLI](../gtm_lab/__main__.py) provide entry points. The server serves the Vite build from frontend/dist. The only browser source tree is frontend.
@@ -44,7 +44,7 @@ The capture URL carries the project, task ID and platform. A mismatch blocks the
 
 ### Which code belongs in tools?
 
-The [tool registry](../gtm_lab/plugins/ai_visibility/tools/registry.py) currently has three jobs. The `Tools` class creates a turn-specific view of the shopper, campaign and observations and implements the handlers. `HANDLERS` lists the allowed methods explicitly. `bind` exposes the subset selected by the plugin as read-only capabilities. The full pilot has 38 handlers. A fresh campaign receives 16. An evidence-specific turn can narrow this to one.
+The [handlers](../gtm_lab/plugins/ai_visibility/tools/handlers.py) implement the analyst's read-only operations. Each turn creates a `Tools` instance bound to the campaign, shopper and reviewed observations. The [registry](../gtm_lab/plugins/ai_visibility/tools/registry.py) explicitly lists callable methods in `HANDLERS` and binds the permitted subset to this instance. The full pilot exposes 38 handlers. A fresh campaign receives 16. An evidence-specific turn can narrow this to one.
 
 The file location of a function gives it no permission to run. The [catalogue](../gtm_lab/plugins/ai_visibility/catalogue.py) checks the installed manifest against the explicit list. The [plugin](../gtm_lab/plugins/ai_visibility/plugin.py) restricts the available tools and the [harness](../gtm_lab/harness/loop.py) supplies skill guidance and records calls. External research and approval remain host operations.
 
@@ -55,9 +55,9 @@ The file location of a function gives it no permission to run. The [catalogue](.
 | Shared calculation | [Recommendation comparison](../gtm_lab/plugins/ai_visibility/recommendations.py) supplies both the compact tool result and the dashboard. | Plugin analysis module |
 | Data access or external effects | The library repository resolves the selected product. The host approves a network operation. | Workspace or research ports and their adapters |
 
-A small follow-up could move the existing `Tools` class to `tools/handlers.py` and leave registration and binding in `tools/registry.py`. Keep the explicit allowlist. Preserve callers of `registry.Tools` during the change and update tests that patch handler imports. Group handlers by task only if they acquire distinct evidence assembly rules. The shared services can stay available to the UI, API and agent independently.
+To add an operation, define its method on `handlers.Tools`, register it explicitly, declare the manifest entry and link its skill. The catalogue checks installed methods and bindings at startup. Add it to the shared tools only after verifying the operation across campaigns. The registry still exposes `Tools` for existing callers. New callers that need the class directly should import it from `tools.handlers`.
 
-The [two-brand evaluation](knowledge-evaluation.md) illustrates the distinction. The live analyst combined verification and a source lookup. The offline route displayed only its last report. The difference comes from how the results are presented.
+The [two-brand evaluation](knowledge-evaluation.md) illustrates the distinction. The live analyst combined verification and a source lookup. The offline route displayed only its last report. The difference comes from how the results are presented. The [paired skills evaluation](skill-comparison.md) holds the business tools constant while switching the skill catalogue on and off.
 
 ## Clarification and approval
 
@@ -113,6 +113,10 @@ The [research mission](../gtm_lab/plugins/ai_visibility/pilots/research.py) has 
 
 The [source selection mission](../gtm_lab/plugins/ai_visibility/pilots/source_selection.py) computes a reference identifier from the project’s reviewed retailer records. It builds a fresh set of tools for each turn. Directory results can introduce additional approved retailer paths. Each observation removes every path for the site just checked. A conflict or a second corroborating site ends page access. [Evaluation and evidence limits](source-selection.md) describe the difference between selecting, verifying and approving sources.
 
+## Workspace procedural memory
+
+[Workspace procedures](workspace-procedures.md) belong to one workspace, brand version, market and optional SKU. The repository filters scope and expiry before the [plugin](../gtm_lab/plugins/ai_visibility/procedure_tasks.py) ranks titles, triggers and exceptions with the [local encoder](../gtm_lab/adapters/minilm.py). Close matches pause for a user choice. Explicit exceptions apply to selected procedures as well. An optional responsible team travels with the reviewed body and stays out of similarity scoring. The host rechecks the revision and supplies at most one advisory checklist before the first model decision. A model can draft guidance. Only a reviewer can approve it. Client procedures have no tool bindings and never enter the installed manifest.
+
 ## Progressive skill discovery in ordinary chat
 
 The [shared harness](../gtm_lab/harness/skills.py) uses [Pydantic AI on-demand capabilities](https://pydantic.dev/docs/ai/capabilities/on-demand/). A plugin supplies a tuple of indexed skills and can link an evidence handler to a skill ID. A plugin without skills passes an empty tuple. The plugin owns domain-specific routing.
@@ -129,7 +133,7 @@ The tools already execute inside the process. A separate command package would a
 
 ## Follow a question
 
-1. The operator opens a project and a chat. SQLite verifies that the chat belongs to the selected project. The host reads its snapshot and checks plugin activation before executing a turn.
+1. The operator opens a project and a chat. The scoped repository checks that the chat belongs to the selected project. The host reads its snapshot and checks plugin activation.
 2. For a wording question, the analyst can check sources and compare both variants with the same shopper and evidence. Policies enter the model as reference material. The skills and available operations come from the installation.
 3. The harness records tool events and the host displays the result. An annotated change in fit leaves reviewed consumer coverage unchanged. A human must separately review a matching answer.
 4. Repeating an operation with matching inputs replays the saved answer. A changed plugin revision conflicts with an old operation ID. Use a fresh operation and restate the question after an upgrade. Existing conversations remain readable. The agent only recalls turns with matching chat, model, route and plugin revision.
@@ -144,6 +148,14 @@ The tools already execute inside the process. A separate command package would a
 | Add multi-user client accounts | Extend the single-reviewer model with explicit team membership and roles for shared workspaces. Scope stored records, exports, credentials and [review history](observability.md) to the authorised tenant. | Test two tenants with overlapping project names. Attempt direct access using the other tenant's IDs, repeat after revoking membership and check that recall and operation replay respect the same boundaries. |
 
 Restart the service after editing bundled skills. The revision includes campaign data, the manifest, analyst instructions and fingerprints of installed skills. Bump the manifest version for changes in code behaviour.
+
+## What a live model receives
+
+Use only inputs approved for the configured provider. A live analyst turn can include the question, up to four matching earlier turns, approved campaign and brand material, shopper, relevant skills, a selected workspace procedure, reviewed reminders and evidence tool results. The latter may include product facts and research leads. Drafting a procedure can send an existing matching procedure and the operator’s correction.
+
+The planner receives a narrower task packet. Objectives use selected brief fields and evidence gaps. Combined research uses ready questions and compact findings. Autonomous planning uses the shopper and remaining plan without ordinary chat history. Product and source missions can include SKU, barcode, eligible URLs, review status and extracted public facts. The isolated shopper trial uses its own synthetic profile and product text.
+
+Ordinary analyst turns allow five model requests and four tool calls including explicit skill loads. Monetary limits depend on the provider. [Web experiments and investigations](hosted-workspaces.md#connect-a-model) have separate approvals and budgets. If interrupted, preserve the operation ID and check provider activity before initiating a new paid turn.
 
 ## Verification
 

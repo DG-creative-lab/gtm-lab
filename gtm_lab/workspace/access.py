@@ -8,10 +8,10 @@ from uuid import uuid4
 from psycopg import sql
 
 from gtm_lab.adapters.postgres import provision, schema
-from gtm_lab.adapters.relational import LIBRARY_TABLE
+from gtm_lab.adapters.relational import LIBRARY_TABLE, PROCEDURE_TABLE
 from gtm_lab.pilot import TTL
 
-VERSION = 2
+VERSION = 3
 BOOTSTRAP = """
 CREATE SCHEMA IF NOT EXISTS gtm_access;
 CREATE TABLE IF NOT EXISTS gtm_access.migrations(version integer PRIMARY KEY);
@@ -47,18 +47,20 @@ def migrate(connections):
             conn.execute(V1)
             conn.execute("INSERT INTO gtm_access.migrations VALUES (1)")
             version = 1
-        if version == 1:
+        if version > VERSION:
+            raise ValueError("Unsupported hosted database version.")
+        for number, table in [(2, LIBRARY_TABLE), (3, PROCEDURE_TABLE)]:
+            if version >= number:
+                continue
             for (workspace,) in conn.execute(
                 "SELECT workspace FROM gtm_access.reviewers"
             ).fetchall():
                 conn.execute(
                     sql.SQL("SET LOCAL search_path TO {}, pg_temp").format(schema(workspace))
                 )
-                conn.execute(LIBRARY_TABLE)
+                conn.execute(table)
             conn.execute("SET LOCAL search_path TO pg_catalog")
-            conn.execute("INSERT INTO gtm_access.migrations VALUES (2)")
-        elif version != VERSION:
-            raise ValueError("Unsupported hosted database version.")
+            conn.execute("INSERT INTO gtm_access.migrations VALUES (%s)", (number,))
 
 
 def manage(connections, action, label):

@@ -27,6 +27,7 @@ from .intent import overview as intent_overview
 from .investigation import review as review_investigation
 from .merchant import readiness, revision
 from .planning import execution_plan
+from .procedure_tasks import TOPICS, choose
 from .protocols import overview as protocol_overview
 from .recommendations import compare
 from .retrieval import overview as retrieval_overview
@@ -35,6 +36,14 @@ from .tools.registry import bind
 
 
 class Visibility:
+    def discover_procedure(self, text, mode="chat", *, authoring=False, selected=None):
+        entries = self.procedures.candidates()
+        if authoring:
+            entries = {
+                k: entries.get(k, {"title": k, "trigger": "", "exception": ""}) for k in TOPICS
+            }
+        return choose(text, mode, entries, self.procedure_encoder, selected)
+
     lessons = LESSONS
     manifest = SHARED_MANIFEST
     skills = SHARED_SKILLS

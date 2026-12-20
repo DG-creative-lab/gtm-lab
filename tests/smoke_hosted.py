@@ -36,9 +36,14 @@ def live(route, *, key):
 
 save = PostgresStore.finish
 openai_results = 0
+selected_procedure_results = 0
 
 def finish(self, operation, result):
-    global openai_results
+    global openai_results, selected_procedure_results
+    if result.get("procedure_match") == "selected":
+        selected_procedure_results += 1
+        if selected_procedure_results == 1:
+            raise OSError("Simulated selected procedure save failure")
     if result.get("route") == "openai":
         openai_results += 1
         if openai_results == 2:

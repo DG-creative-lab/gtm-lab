@@ -53,7 +53,11 @@ class Resume(Programme):
         if state is None:
             if trace["snapshot"] != mission.snapshot or previous["status"] != "complete":
                 raise ValueError("Legacy evidence cannot be reconciled.")
-        elif state["version"] != 1 or state["campaign"] != plugin.study.revision:
+        elif (
+            state["version"] != 1
+            or state["campaign"] != plugin.study.revision
+            or state.get("procedures") != getattr(plugin.study, "procedure_revision", None)
+        ):
             raise ValueError("Start a fresh agenda for the amended campaign.")
         old = (
             previous["report"]["programme"]["items"]

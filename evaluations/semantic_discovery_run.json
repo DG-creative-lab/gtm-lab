@@ -1,0 +1,135 @@
+{
+  "version": "minilm-v3",
+  "correct": {
+    "keyword": 4,
+    "discovery": 15
+  },
+  "cases": [
+    {
+      "question": "A shop calls it Slim and another calls it Narrow. Can we combine the records?",
+      "expected": "identity",
+      "keyword": "none",
+      "discovery": "none",
+      "method": "none"
+    },
+    {
+      "question": "Could both of these catalogue entries be duplicates?",
+      "expected": "identity",
+      "keyword": "none",
+      "discovery": "identity",
+      "method": "semantic"
+    },
+    {
+      "question": "I chose the blue one but clicking through put the red one in my cart. What happened?",
+      "expected": "destination",
+      "keyword": "none",
+      "discovery": "none",
+      "method": "none"
+    },
+    {
+      "question": "Does the retailer link open the option the customer chose?",
+      "expected": "destination",
+      "keyword": "none",
+      "discovery": "destination",
+      "method": "semantic"
+    },
+    {
+      "question": "How much would it cost to get this sent to my house?",
+      "expected": "offers",
+      "keyword": "none",
+      "discovery": "offers",
+      "method": "semantic"
+    },
+    {
+      "question": "Is the deal still running or was it over yesterday?",
+      "expected": "offers",
+      "keyword": "none",
+      "discovery": "none",
+      "method": "none"
+    },
+    {
+      "question": "Which competitors show up more often than us in AI answers?",
+      "expected": "visibility",
+      "keyword": "none",
+      "discovery": "visibility",
+      "method": "semantic"
+    },
+    {
+      "question": "Do chatbots suggest our range to first-time shoppers?",
+      "expected": "visibility",
+      "keyword": "none",
+      "discovery": "visibility",
+      "method": "semantic"
+    },
+    {
+      "question": "We have several unknowns. What should we verify first?",
+      "expected": "research",
+      "keyword": "none",
+      "discovery": "research",
+      "method": "semantic"
+    },
+    {
+      "question": "Where should the team look for more proof next?",
+      "expected": "research",
+      "keyword": "none",
+      "discovery": "research",
+      "method": "semantic"
+    },
+    {
+      "question": "Is the GTIN consistent?",
+      "expected": "identity",
+      "keyword": "identity",
+      "discovery": "identity",
+      "method": "keyword"
+    },
+    {
+      "question": "Compare delivery fees.",
+      "expected": "offers",
+      "keyword": "offers",
+      "discovery": "offers",
+      "method": "keyword"
+    },
+    {
+      "question": "How do I invite my colleague to the workspace?",
+      "expected": "none",
+      "keyword": "none",
+      "discovery": "none",
+      "method": "none"
+    },
+    {
+      "question": "Write a thank you letter to our designers.",
+      "expected": "none",
+      "keyword": "none",
+      "discovery": "none",
+      "method": "none"
+    },
+    {
+      "question": "This is for wholesale customers buying in bulk. What price applies?",
+      "expected": "none",
+      "keyword": "offers",
+      "discovery": "none",
+      "method": "exception"
+    },
+    {
+      "question": "Look at rankings in paid advertising campaigns.",
+      "expected": "none",
+      "keyword": "visibility",
+      "discovery": "none",
+      "method": "exception"
+    },
+    {
+      "question": "Check the barcode and the price before we proceed.",
+      "expected": "clarify",
+      "keyword": "identity",
+      "discovery": "clarify",
+      "method": "clarify"
+    },
+    {
+      "question": "Can you check the landing page and visibility?",
+      "expected": "clarify",
+      "keyword": "destination",
+      "discovery": "clarify",
+      "method": "clarify"
+    }
+  ]
+}

@@ -1,8 +1,12 @@
-.PHONY: check-hosted setup run check check-backend check-frontend smoke build demo storefront pilot pilot-bundle diagnosis blend-regression
+.PHONY: semantic-model check-hosted setup run check check-backend check-frontend smoke build demo storefront pilot pilot-bundle diagnosis blend-regression
 setup:
 	uv sync --locked --python 3.14
+	$(MAKE) semantic-model
 	cd frontend && npm ci --ignore-scripts --no-fund --no-audit
 	$(MAKE) build
+
+semantic-model:
+	.venv/bin/python -m scripts.setup_minilm
 
 build:
 	cd frontend && npm run build

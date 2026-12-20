@@ -2,6 +2,10 @@
 
 ## Start with a question or brief
 
+For a repeat client, save a [brand and product](workspace-knowledge.md) under **Projects → Knowledge base**. Choose the saved product at project creation to pin its policy and catalogue version. A brief alone works for a one-off campaign. Only linked projects can access that client’s [approved procedures](workspace-procedures.md).
+
+Optional **Client notes** support labels such as `Product: Trail tent` and `Market: Norway`. Ask “Check the research scope against my client notes” to see which claims conflict with the brief.
+
 1. Choose **New project**. Paste a question, upload UTF-8 Markdown or plain text (12,000 characters), or use [the Grind example](../data/examples/grind-discovery.md). Keep private shopper information and credentials out of the project. An optional live model turn later includes the brief and reference material.
 2. Choose **Review scope**. Local rules suggest values for labelled lines like `Product: Decaf pods` and `Market: UK`. For loose requests, check the suggested goal and brand. The form asks for missing details. Confirm the audience and shopping behaviour separately. Leave demographics unspecified if irrelevant.
 3. Choose one or more platforms. ChatGPT Search, Meta Muse and Google AI Mode can have one manual pilot slot each if you supply an unbranded question. ChatGPT Dots needs a disclosed, consented case. Google AI Overviews needs its own search sample. For the UK Grind decaf study these two appear as separate generated tasks outside the planned consumer count.
@@ -51,8 +55,8 @@ See the [data contract](../gtm_lab/campaigns/brief.py) and the [complete example
 
 ## Data and access
 
-The shared skills and tools are installed with the application. The project stores a validated snapshot of the campaign in local SQLite. The optional [workspace configuration](../data/workspace.json) supplies the initial demo project and legacy database mapping. A fresh install without it starts with a neutral project.
+The shared skills and tools are installed with the application. The workspace stores a validated campaign snapshot in SQLite locally or PostgreSQL for a returning reviewer. The optional [workspace configuration](../data/workspace.json) supplies the initial demo project and legacy database mapping. A fresh install without it starts with a neutral project.
 
-Reference text is stored locally in plain text. Use approved excerpts only, up to eight documents and 12,000 characters total. Live analyst mode sends the campaign context, including these documents, to the selected provider. Offline mode runs locally. Imported text is treated as reference material and may still influence model output. Review any generated claims.
+Reference documents are stored as plain text with the campaign. Use approved excerpts only, up to eight documents and 12,000 characters total. Live analyst mode sends the campaign context, including these documents, to the selected provider. Offline mode runs locally. Imported text is treated as reference material and may still influence model output. Review any generated claims.
 
-This prototype has one local owner. A project separates research within that workspace. A hosted version must authenticate the user and check membership for every operation. A brief cannot grant access, supply a tenant ID or install tools.
+Local databases have one owner. A [hosted access code](hosted-workspaces.md) selects one reviewer’s workspace. Projects separate studies within it. A brief cannot grant access, supply a tenant ID or install tools.

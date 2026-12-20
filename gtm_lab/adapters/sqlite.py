@@ -10,6 +10,7 @@ from gtm_lab.workspace.settings import ProjectSeed
 
 from .relational import (
     LIBRARY_TABLE,
+    PROCEDURE_TABLE,
     Conflict,
     RetryEvidenceChanged,
     RetryReadStarted,
@@ -57,6 +58,7 @@ class SQLiteStore(WorkspaceQueries):
                   title TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
             """)
             db.execute(LIBRARY_TABLE)
+            db.execute(PROCEDURE_TABLE)
             db.execute("BEGIN IMMEDIATE")
             archive = db.execute("SELECT project FROM chats WHERE id='archive'").fetchone()
             if archive and archive[0] != seed.id:

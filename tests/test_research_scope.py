@@ -99,6 +99,9 @@ def test_scope_recheck_uses_edited_identity():
         ("Generate shopper questions to clarify the research scope", "generate_queries"),
         ("Orchestrate the campaign and flag brief gaps", "orchestrate_campaign"),
         ("Check research scope against the client notes", "resolve_research_scope"),
+        ("Which retailers show availability from campaign evidence?", "discover_sources"),
+        ("Inspect campaign evidence for retailers", "inspect_responses"),
+        ("Where did the evidence come from for this retailer?", "inspect_responses"),
     ],
 )
 def test_research_scope_preserves_explicit_offline_commands(text, tool):

@@ -14,7 +14,7 @@ from gtm_lab.harness.ports import EvidenceQuestion, Question
 from gtm_lab.plugins.ai_visibility import generation, routing
 from gtm_lab.plugins.ai_visibility import investigation as inv
 from gtm_lab.plugins.ai_visibility import listing_checks as checks
-from gtm_lab.plugins.ai_visibility.tools import registry
+from gtm_lab.plugins.ai_visibility.tools import handlers
 
 BASE = "https://retailer.example/products/"
 BRIEF = {
@@ -493,9 +493,9 @@ def test_merchant_response_report_retains_feedback_and_investigation_sources(mon
         "url": BASE + "catalogue",
     }
     monkeypatch.setattr(
-        registry, "response_report", lambda *_: {"answer": "Reviewed.", "sources": [feedback]}
+        handlers, "response_report", lambda *_: {"answer": "Reviewed.", "sources": [feedback]}
     )
-    tools = registry.Tools(study, Question(text="Show the saved investigation", case=case), [])
+    tools = handlers.Tools(study, Question(text="Show the saved investigation", case=case), [])
     result = tools.inspect_responses()
     assert result["campaign_evidence"]
     assert result["sources"][0] == feedback
@@ -519,3 +519,99 @@ def test_structured_assessment_requests_no_tools_or_history(monkeypatch):
         )
     )
     assert result == FACT
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "What does the saved campaign evidence say about retailer recommendations?",
+            "inspect_responses",
+        ),
+        ("Show the saved campaign evidence about retailer recommendations.", "inspect_responses"),
+        ("Where can I buy this according to saved campaign evidence?", "discover_sources"),
+        ("Who stocks this according to saved campaign evidence?", "discover_sources"),
+        ("Which retailers were recommended in the saved campaign evidence?", "inspect_responses"),
+        (
+            "Which retailers do AI assistants say are in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers did ChatGPT say were in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers did Gemini say were in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers have stock in the Google AI Mode responses saved as campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers do you recommend as in stock according to saved campaign evidence?",
+            "discover_sources",
+        ),
+        (
+            "What does the Digital coverage panel say about retailers according to campaign evidence?",
+            "discover_sources",
+        ),
+        (
+            "Show the saved shopper responses about stock from campaign evidence.",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers were reported out of stock in our digital coverage checks according to campaign evidence?",
+            "discover_sources",
+        ),
+        (
+            "Which retailers have stock in the shopper responses we saved as campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers did chatbots previously recommend as in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers were reported out of stock in the seller checks saved as campaign evidence?",
+            "discover_sources",
+        ),
+        (
+            "Which retailers do assistants say are in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers have it in stock according to the shopper responses in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers did shoppers say had it in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers were recommended as available by assistants in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "What retailers did shoppers mention as in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers have it in stock according to the saved campaign evidence?",
+            "discover_sources",
+        ),
+        (
+            "What retailers did shoppers mention in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers have the product in stock according to the saved campaign evidence?",
+            "discover_sources",
+        ),
+    ],
+)
+def test_saved_campaign_evidence_distinguishes_inspection_from_seller_queries(text, expected):
+    study = default_plugin().study
+    assert routing.route(study, Question(text=text), []) == expected
+    pinned = EvidenceQuestion(slot="example", revision="0" * 64)
+    assert routing.route(study, Question(text=text, evidence=pinned), []) == "inspect_responses"

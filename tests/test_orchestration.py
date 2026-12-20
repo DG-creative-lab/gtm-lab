@@ -15,7 +15,7 @@ from gtm_lab.harness.ports import Question
 from gtm_lab.plugins.ai_visibility import decisions, intent
 from gtm_lab.plugins.ai_visibility.domain.study import Study
 from gtm_lab.plugins.ai_visibility.plugin import Visibility
-from gtm_lab.plugins.ai_visibility.tools.registry import Tools
+from gtm_lab.plugins.ai_visibility.tools.handlers import Tools
 
 
 def run(study, rows, case=""):

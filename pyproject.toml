@@ -9,6 +9,9 @@ dependencies = [
     "uvicorn>=0.34,<1",
     "pydantic-ai-slim[openai,openrouter]>=2.81,<3",
     "pyyaml>=6,<7",
+    "onnxruntime>=1.24,<2",
+    "tokenizers>=0.22,<1",
+    "numpy>=2.2,<3",
 ]
 
 [project.optional-dependencies]

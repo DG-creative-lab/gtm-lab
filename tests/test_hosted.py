@@ -745,7 +745,7 @@ def test_library_migration_and_workspace_isolation(accounts):
         ).fetchone()[0]
         # Recreate the pre-library schema in this disposable test account.
         db.execute(sql.SQL("DROP TABLE {}.brand_versions").format(schema(workspace)))
-        db.execute("DELETE FROM gtm_access.migrations WHERE version=2")
+        db.execute("DELETE FROM gtm_access.migrations WHERE version>=2")
     access.migrate(connections)
     path = "/api/knowledge"
     data = {
@@ -820,3 +820,56 @@ def test_hosted_analyst_reused_sku_in_distinct_workspaces(accounts):
             logout(c)
         login(c, codes[0])
         assert c.get(URL, params=private[1]).status_code == 404
+
+
+def test_workspace_procedures_across_reviewer_schemas(accounts):
+    from psycopg import sql
+
+    from evaluations.knowledge_trial import LAMP
+    from gtm_lab.adapters.postgres import schema
+    from gtm_lab.workspace import access
+
+    connections, (label, _), (alice, bob) = accounts
+    with connections.connection() as db:
+        workspace = db.execute(
+            "SELECT workspace FROM gtm_access.reviewers WHERE label=%s", (label,)
+        ).fetchone()[0]
+        db.execute(sql.SQL("DROP TABLE {}.procedure_versions").format(schema(workspace)))
+        db.execute("DELETE FROM gtm_access.migrations WHERE version=3")
+    access.migrate(connections)
+    base = "/api/knowledge/procedures/"
+    with client() as c:
+        login(c, alice)
+        ref = c.post(
+            "/api/knowledge", json={"action": "create", "approved": True, "data": LAMP}
+        ).json()
+        path = base + ref["id"] + "/1"
+        edit = {
+            "brand": ref["id"],
+            "version": 1,
+            "task": "identity",
+            "expected": 0,
+            "draft": {
+                "title": "Private handoff",
+                "trigger": "Different barcodes",
+                "task": "identity",
+                "steps": ["Ask Cedar desk"],
+                "stop": "Wait for reply",
+                "exception": "Other sizes",
+            },
+        }
+        preview = c.post(base + "preview", json=edit)
+        assert preview.status_code == 200
+        approve = preview.json() | {"approved": True}
+        assert c.get(path).json() == []
+        assert c.post(base + "approve", json=approve).status_code == 200
+        logout(c)
+        login(c, bob)
+        assert c.get(path).status_code == 409
+        assert c.post(base + "approve", json=approve).status_code == 409
+        assert c.post(base + "preview", json=edit).status_code == 409
+        logout(c)
+        login(c, alice)
+        assert "Cedar desk" in c.get(path).text
+        assert c.post(base + "approve", json=approve).json()["revision"] == 1
+        assert len(c.get(path).json()) == 1

@@ -186,6 +186,11 @@ class Programme:
         state = {
             "version": 1,
             "campaign": self.plugin.study.revision,
+            **(
+                {"procedures": self.plugin.study.procedure_revision}
+                if hasattr(self.plugin.study, "procedure_revision")
+                else {}
+            ),
             "basis": basis(self.audit, self.agenda),
         }
         if result["status"] != "complete":

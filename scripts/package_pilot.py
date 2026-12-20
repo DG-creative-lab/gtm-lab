@@ -48,6 +48,7 @@ def sources():
     yield from (
         "data/workspace.json",
         "data/pilots/grind-occasions.json",
+        "scripts/setup_minilm.py",
         "pyproject.toml",
         "uv.lock",
     )

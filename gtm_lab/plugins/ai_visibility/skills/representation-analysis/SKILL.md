@@ -1,10 +1,8 @@
 ---
 name: representation-analysis
-description: "Claim accuracy and brand policy checks. Use for saved brand profiles, product facts, commercial constraints and approved sources."
+description: "Claim accuracy and brand policy checks for the selected catalogue entry."
 ---
 
-# Representation analysis
+# Check product claims
 
-Use check_sources to compare the supplied claims with the product description and brand policies. Identify missing details or contradictions. A source link alone cannot establish what a consumer assistant saw.
-
-For a saved profile or commercial policy, call check_sources. Distinguish the pinned version and its approved source list from page checks. Quote the applicable constraint and describe its effect on the proposed action.
+Use check_sources to apply the selected SKU’s facts and versioned policy to the proposed claim. Quote the governing constraint, show the calculation when relevant and state the consequence. Identify conflicts or missing facts. Distinguish approved leads from dated page checks. A source link alone cannot show what a shopper saw.
