@@ -227,6 +227,6 @@ class Harness:
                 }.get(getattr(error, "status_code", 0), "Run interrupted. No automatic retry."),
                 error=type(error).__name__,
             )
-        result["evaluation"] = trace.assess(result, self.plugin)
+        result["evaluation"] = trace.assess(result, self.plugin, question)
         self.store.finish(key, result)
         return result

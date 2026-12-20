@@ -295,8 +295,20 @@ function Answer({
     q = run.question;
   const guided = r?.plugin?.startsWith("guided-case-");
   const shortlist = guided
-    ? r?.events.find((e) => e.tool === "case_shortlists")?.result
+    ? (r?.events.find((e) => e.tool === "case_shortlists")?.result ??
+      (a?.shortlists || a?.queries ? a : undefined))
     : undefined;
+  const decisionEvidence = guided
+    ? r?.events.find((e) => e.tool === "case_decision")?.result
+    : undefined;
+  const matches = guided
+    ? [
+        ...new Set([
+          ...(decisionEvidence?.matches ?? []),
+          ...(a?.shortlists || a?.queries ? [] : (a?.matches ?? [])),
+        ]),
+      ]
+    : a?.matches;
   const ruleCheck = r?.evaluation?.output;
   const comparisonEvents =
     r?.events.filter((event) => event.tool === "compare_recommendations") ?? [];
@@ -431,16 +443,26 @@ function Answer({
             </>
           ) : r?.commentary ? (
             <>
-              {guided && ruleCheck?.rules && ruleCheck.notes.length > 0 && (
+              {guided && (ruleCheck?.rules || decisionEvidence) && (
                 <div className="decisionWarning" role="note">
-                  <strong>Check this recommendation before acting</strong>
-                  {ruleCheck.notes.map((note) => (
-                    <p key={note}>{note}</p>
-                  ))}
+                  {!!ruleCheck?.notes.length && (
+                    <>
+                      <strong>Check this recommendation before acting</strong>
+                      {ruleCheck.notes.map((note) => (
+                        <p key={note}>{note}</p>
+                      ))}
+                    </>
+                  )}
                   <b>Agreed staging rule</b>
-                  <p>
-                    {ruleCheck.rules.stop} {ruleCheck.rules.review}
-                  </p>
+                  {ruleCheck?.rules ? (
+                    <>
+                      <p>{ruleCheck.rules.setup}</p>
+                      <p>{ruleCheck.rules.stop}</p>
+                      <p>{ruleCheck.rules.review}</p>
+                    </>
+                  ) : (
+                    <p>{decisionEvidence?.answer}</p>
+                  )}
                 </div>
               )}
               <Prose text={r.commentary} />
@@ -562,7 +584,9 @@ function Answer({
               unconfirmed={!!comparisonRefresh}
             />
           )}
-          {!guided && a.matches?.map((line, i) => <p key={i}>{line}</p>)}
+          {matches?.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
           {a.candidates && (
             <Candidates
               data={a.candidates}

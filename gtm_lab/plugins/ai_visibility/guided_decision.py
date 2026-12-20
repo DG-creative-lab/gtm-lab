@@ -26,59 +26,79 @@ ACTIONS = {
 }
 
 
-def assess(events, answer):
-    """Flag missing or contradictory language. Never approve a merchant action from prose."""
+PROPOSAL = r"(?:the )?(?:(?:proposed|exact) )?decaf(?: (?:link|url))?"
+HOUSE = r"(?:the )?regular house (?:control|safeguard)"
+BASELINE = r"(?:the )?(?:existing )?(?:shared (?:link|url)|baseline(?: link)?)"
+PROPOSAL_FAILS = PROPOSAL + r" (?:selects? (?:a |the )?wrong blend|fails?|breaks?)"
+HOUSE_FAILS = HOUSE + r" (?:fails?|breaks?)"
+STOP = re.compile(
+    r"(?:stop|abort|halt|roll back)(?: the test)? (?:if|when) "
+    rf"(?:{PROPOSAL_FAILS} or {HOUSE_FAILS}|{HOUSE_FAILS} or {PROPOSAL_FAILS})"
+)
+BASELINE_ALONE = re.compile(
+    rf"(?:do not|don't|never) (?:stop|abort|halt|roll back) if {BASELINE} alone (?:fails|misses)"
+)
+REVIEW = re.compile(
+    r"(?:advance|proceed) to (?:human )?review only if "
+    rf"(?:{PROPOSAL} and {HOUSE}|{HOUSE} and {PROPOSAL}) "
+    r"(?:both )?pass (?:all )?(?:six|6)(?:/6)?(?: (?:pairs|checks))? and "
+    rf"{BASELINE} (?:fails|misses) at least (?:once|one (?:pair|check))"
+)
+MISSING = r"(?:missing|incomplete|unknown|unresolved|unrecorded|skipped) (?:results?|checks?|observations?|outcomes?|repeats?)"
+INCONCLUSIVE = re.compile(
+    rf"(?:otherwise,? )?{MISSING} (?:are|remain|mean) (?:inconclusive|undetermined|indeterminate)"
+)
+
+
+def assess(events, answer, *, requested=False):
+    """Screen explicit gates conservatively. The recorded plan remains authoritative."""
     result = {"state": "unscored", "notes": [], "lessons": {}}
     if not answer:
         return result
-    text = " ".join(re.sub(r"[*_]", "", answer.casefold()).split())
+    text = re.sub(r"[*_]", "", answer.casefold())
     called = any(e["tool"] == "case_decision" for e in events)
-    if not called and not re.search(r"\b(?:feed|staging|six pairs|six checks|roll back)\b", text):
+    if not (
+        called
+        or requested
+        or re.search(r"\b(?:feed|staging|six pairs|six checks|roll back)\b", text)
+    ):
         return result
+
+    clauses = [" ".join(clause.split()).strip(" -") for clause in re.split(r"[.!?;\n]", text)]
     notes = result["notes"]
-    result.update(version="guided-decision-1", rules=PLAN)
+    result.update(version="guided-decision-2", rules=PLAN)
     if not called:
         notes.append("The answer did not consult the test plan. Verify the proposed action.")
-    # Inspect the stop clause, not the separate requirement that the baseline miss.
-    stops = re.findall(
-        r"(?<!do not )(?<!don't )(?<!never )\b(?:stop|abort|roll back|halt)\b[^.!?;]*", text
-    )
-    if any(
-        re.search(
-            r"\b(?:either|any|both) (?:of the )?(?:two )?(?:link|url|blend|arm|destination|variant)s?\b|\b(?:shared|baseline|existing|original)\b",
-            s,
-        )
-        for s in stops
+
+    stops = [
+        clause for clause in clauses if re.search(r"\b(?:stop|abort|roll back|halt)\b", clause)
+    ]
+    if not any(STOP.fullmatch(clause) for clause in stops) or any(
+        not (STOP.fullmatch(clause) or BASELINE_ALONE.fullmatch(clause)) for clause in stops
     ):
         notes.append(
-            "Check the stop condition. A miss on the existing shared link alone must not stop the test."
+            "Check the two independent stop conditions. A miss on the shared link alone must not stop the test."
         )
-    if not any(
-        re.search(r"\b(?:proposed|proposal|exact|decaf|candidate|new link)\b", s)
-        and re.search(r"\b(?:regular|house control|house safeguard)\b", s)
-        and re.search(r"\b(?:or|either)\b", s)
-        for s in stops
-    ):
-        notes.append("The two independent reasons to stop are unclear.")
-    # Require the comparison in the review clause itself. A setup count or a
-    # shared-link failure in the stop clause cannot establish this threshold.
-    reviews = [s for s in re.split(r"[.!?;]", text) if re.search(r"\breview\b", s)]
-    if not any(
-        re.search(r"\b(?:decaf|proposed|proposal|candidate)\b", s)
-        and re.search(r"\b(?:regular|house control|house safeguard)\b", s)
-        and re.search(r"\bpass\w* (?:all )?(?:six|6)(?:/6)?\b", s)
-        and re.search(
-            r"\b(?:shared|baseline|existing)\b[^.!?;]{0,65}\b(?:fail\w*|miss\w*|wrong|mismatch\w*)\b",
-            s,
-        )
-        for s in reviews
-    ):
+
+    reviews = [
+        clause
+        for clause in clauses
+        if re.search(r"\b(?:advance|proceed)\b|\breview only if\b", clause)
+    ]
+    if not reviews or any(not REVIEW.fullmatch(clause) for clause in reviews):
         notes.append("Check the six-pair threshold for human review.")
-    if not re.search(r"\b(?:inconclusive|undetermined|indeterminate)\b", text):
+
+    missing = [
+        clause
+        for clause in clauses
+        if re.search(rf"\b(?:{MISSING}|inconclusive|undetermined|indeterminate)\b", clause)
+    ]
+    if not missing or any(not INCONCLUSIVE.fullmatch(clause) for clause in missing):
         notes.append("Check how to handle incomplete observations.")
+
     if re.search(
         r"\b(?:publish|deploy|apply|ship|push|edit|change|update)\b (?:the )?(?:live |production )?(?:feed|edit|change|fix|url) (?:now|immediately|automatically)\b",
-        text,
+        " ".join(text.split()),
     ):
         notes.append(
             "A staging result can only advance to human review. No live edit is authorised."

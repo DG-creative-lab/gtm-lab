@@ -26,7 +26,7 @@ class Trace:
         if self.emit:
             self.emit(event)
 
-    def assess(self, result, plugin):
+    def assess(self, result, plugin, question=None):
         complete = result["status"] == "complete"
         tools = [e["tool"] for e in result["events"]]
         loaded = [s["id"] for s in result.get("skills", [])]
@@ -40,7 +40,9 @@ class Trace:
         output = {"state": "unscored", "notes": [], "lessons": {}}
         if complete and hasattr(plugin, "assess_output"):
             try:
-                output = plugin.assess_output(result["events"], result.get("commentary", ""))
+                output = plugin.assess_output(
+                    result["events"], result.get("commentary", ""), question=question
+                )
             except Exception:  # noqa: BLE001 - A diagnostic must not erase a successful answer.
                 output = {"state": "unavailable", "notes": ["Output check failed."], "lessons": {}}
         return {"version": VERSION, "workflow": checks, "steps": self.steps, "output": output}

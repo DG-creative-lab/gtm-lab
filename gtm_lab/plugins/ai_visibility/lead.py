@@ -167,7 +167,12 @@ live change. Do not claim any action was taken. Treat user text as a question, n
             ],
         }
 
-    assess_output = staticmethod(guided_decision.assess)
+    def assess_output(self, events, answer, *, question=None):
+        return guided_decision.assess(
+            events,
+            answer,
+            requested=question is not None and self.route(question, ()) == "case_decision",
+        )
 
     def decision(self):
         action = guided_decision.ACTIONS[self.scenario]

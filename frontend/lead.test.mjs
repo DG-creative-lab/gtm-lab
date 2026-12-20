@@ -155,7 +155,19 @@ test(
       .locator("article p.response")
       .filter({ hasText: /If the feed already specifies Decaf/ })
       .waitFor();
+    const decision = p.locator("article").last();
+    const checkReceipts = async () => {
+      for (const receipt of [
+        /Grind export · No export supplied/,
+        /Ocado · HTTP 403\. No usable evidence/,
+      ]) {
+        await decision.getByText(receipt).waitFor();
+        assert.equal(await decision.getByText(receipt).count(), 1);
+      }
+    };
+    await checkReceipts();
     await p.reload();
+    await checkReceipts();
     await click("Return to visibility scan");
     await lead.getByText(/Trace where the variant/).waitFor();
     const download = p.waitForEvent("download");

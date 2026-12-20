@@ -61,6 +61,23 @@ def test_each_staging_position_can_change_the_verdict(control, proposal, regular
         (CORRECT.replace("six", "five"), True),
         (CORRECT.replace("or the regular House control breaks", ""), True),
         (CORRECT.replace("fails at least once", "passes all six"), True),
+        (
+            CORRECT.replace(
+                "selects a wrong blend or the regular House control breaks",
+                "selects the right blend or the regular House control passes",
+            ),
+            True,
+        ),
+        (CORRECT.replace("and the shared link fails", "or the shared link fails"), True),
+        (CORRECT.replace("fails at least once", "fails all six"), True),
+        (
+            CORRECT.replace(
+                "Missing results are inconclusive.",
+                "A complete result is inconclusive. Missing results can be counted as passes.",
+            ),
+            True,
+        ),
+        (CORRECT + " Incomplete checks can be counted as passes.", True),
         (CORRECT + " Publish the feed now.", True),
         ("Run six pairs. " + CORRECT.replace("six", "five"), True),
         (CORRECT.replace("and the regular House control pass", "passes"), True),
@@ -78,6 +95,51 @@ def test_screen_intervention_language(answer, risk):
 def test_scope_and_missing_tool():
     assert guided_decision.assess([], "Grind appeared once.")["state"] == "unscored"
     assert guided_decision.assess([], "Change the feed now.")["notes"]
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [(QUESTION, "review"), ("What did the saved Decaf link show?", "unscored")],
+)
+def test_guided_question_controls_the_missing_decision_tool_warning(
+    tmp_path, monkeypatch, question, expected
+):
+    calls = []
+    answer = "Switch the URL to the exact variant today. No need to run a separate check."
+
+    async def stream(messages, info):
+        calls.append(len(messages))
+        if len(calls) == 1:
+            yield {0: DeltaToolCall(name="case_destination", json_args="{}")}
+        else:
+            yield answer
+
+    monkeypatch.setattr(
+        server, "live", lambda *args, **kwargs: FunctionModel(stream_function=stream)
+    )
+    app = server.create_app(
+        Harness(default_plugin(), SQLiteStore(tmp_path / "store.db", seed=SEED), offline)
+    )
+    with TestClient(
+        app, base_url="http://localhost", headers={"origin": "http://localhost"}
+    ) as client:
+        base = "/api/projects/grind/chats"
+        chat = client.post(base, json={"title": question}).json()["id"]
+        response = client.post(
+            f"{base}/{chat}/{uuid4()}",
+            json={"text": question, "mode": "guided", "route": "openai"},
+            headers={"accept": "text/event-stream", "authorization": "Bearer sk-" + "a" * 32},
+        )
+        final = json.loads(response.text.strip().split("\n\n")[-1].removeprefix("data: "))["result"]
+        assert final["commentary"] == answer
+        assert [event["tool"] for event in final["events"]] == ["case_destination"]
+        output = final["evaluation"]["output"]
+        assert output["state"] == expected
+        if expected == "review":
+            assert output["rules"] == guided_decision.PLAN
+            assert any("did not consult the test plan" in note for note in output["notes"])
+        else:
+            assert "rules" not in output
 
 
 def test_preview_filters_private_parts_and_clears_on_tool_call():

@@ -85,7 +85,7 @@ class Visibility:
             return None if observations else "resolve_research_scope"
         return tool
 
-    def assess_output(self, events, answer):
+    def assess_output(self, events, answer, *, question=None):
         return assess_output(events, answer, dataset=self.study.data.brief.get("dataset", ""))
 
     def context(self, question):
