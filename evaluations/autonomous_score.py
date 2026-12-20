@@ -12,7 +12,7 @@ from gtm_lab.harness.planner import execute
 from gtm_lab.plugins.ai_visibility.autonomous import CampaignMission
 from gtm_lab.plugins.ai_visibility.domain.study import Study
 from gtm_lab.plugins.ai_visibility.plugin import Visibility
-from gtm_lab.plugins.ai_visibility.tools.registry import Tools
+from gtm_lab.plugins.ai_visibility.tools.handlers import Tools
 from gtm_lab.workspace.settings import ProjectSeed
 
 from .autonomous_trial import ASK, RUN, fixture

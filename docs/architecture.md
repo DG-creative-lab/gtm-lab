@@ -44,7 +44,7 @@ The capture URL carries the project, task ID and platform. A mismatch blocks the
 
 ### Which code belongs in tools?
 
-The [tool registry](../gtm_lab/plugins/ai_visibility/tools/registry.py) currently has three jobs. The `Tools` class creates a turn-specific view of the shopper, campaign and observations and implements the handlers. `HANDLERS` lists the allowed methods explicitly. `bind` exposes the subset selected by the plugin as read-only capabilities. The full pilot has 38 handlers. A fresh campaign receives 16. An evidence-specific turn can narrow this to one.
+The [handlers](../gtm_lab/plugins/ai_visibility/tools/handlers.py) implement the analyst's read-only operations. Each turn creates a `Tools` instance bound to the campaign, shopper and reviewed observations. The [registry](../gtm_lab/plugins/ai_visibility/tools/registry.py) explicitly lists callable methods in `HANDLERS` and binds the permitted subset to this instance. The full pilot exposes 38 handlers. A fresh campaign receives 16. An evidence-specific turn can narrow this to one.
 
 The file location of a function gives it no permission to run. The [catalogue](../gtm_lab/plugins/ai_visibility/catalogue.py) checks the installed manifest against the explicit list. The [plugin](../gtm_lab/plugins/ai_visibility/plugin.py) restricts the available tools and the [harness](../gtm_lab/harness/loop.py) supplies skill guidance and records calls. External research and approval remain host operations.
 
@@ -55,7 +55,7 @@ The file location of a function gives it no permission to run. The [catalogue](.
 | Shared calculation | [Recommendation comparison](../gtm_lab/plugins/ai_visibility/recommendations.py) supplies both the compact tool result and the dashboard. | Plugin analysis module |
 | Data access or external effects | The library repository resolves the selected product. The host approves a network operation. | Workspace or research ports and their adapters |
 
-A small follow-up could move the existing `Tools` class to `tools/handlers.py` and leave registration and binding in `tools/registry.py`. Keep the explicit allowlist. Preserve callers of `registry.Tools` during the change and update tests that patch handler imports. Group handlers by task only if they acquire distinct evidence assembly rules. The shared services can stay available to the UI, API and agent independently.
+To add an operation, define its method on `handlers.Tools`, register it explicitly, declare the manifest entry and link its skill. The catalogue checks installed methods and bindings at startup. Add it to the shared tools only after verifying the operation across campaigns. The registry still exposes `Tools` for existing callers. New callers that need the class directly should import it from `tools.handlers`.
 
 The [two-brand evaluation](knowledge-evaluation.md) illustrates the distinction. The live analyst combined verification and a source lookup. The offline route displayed only its last report. The difference comes from how the results are presented.
 

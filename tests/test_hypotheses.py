@@ -252,7 +252,7 @@ def test_bad_trace(mutation):
 def test_campaign_review_links_the_supported_task_to_staging(campaign):
     from gtm_lab.harness.ports import Question
     from gtm_lab.plugins.ai_visibility import intent
-    from gtm_lab.plugins.ai_visibility.tools.registry import Tools
+    from gtm_lab.plugins.ai_visibility.tools.handlers import Tools
 
     study, rows = campaign
     evidence = json.loads(intent.REFERENCE.read_text())
@@ -280,7 +280,7 @@ def test_campaign_review_links_the_supported_task_to_staging(campaign):
 
 def test_orchestration_links_the_qualifying_record_when_task_is_reused(campaign):
     from gtm_lab.harness.ports import Question
-    from gtm_lab.plugins.ai_visibility.tools.registry import Tools
+    from gtm_lab.plugins.ai_visibility.tools.handlers import Tools
 
     study, rows = campaign
     other = deepcopy(rows[1])

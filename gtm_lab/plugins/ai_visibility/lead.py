@@ -9,7 +9,7 @@ from gtm_lab.harness.ports import Capability, Question
 
 from . import collection, planning, validation
 from .pilots import research
-from .tools.registry import Tools
+from .tools.handlers import Tools
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "evaluations"
 CARDS = "0b2e5f293f3817819f5b83b19b1f9e3b43fbf7daccb95b1f2c80517dbf3c56a3"

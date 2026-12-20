@@ -14,7 +14,7 @@ from gtm_lab.harness.ports import EvidenceQuestion, Question
 from gtm_lab.plugins.ai_visibility import generation, routing
 from gtm_lab.plugins.ai_visibility import investigation as inv
 from gtm_lab.plugins.ai_visibility import listing_checks as checks
-from gtm_lab.plugins.ai_visibility.tools import registry
+from gtm_lab.plugins.ai_visibility.tools import handlers
 
 BASE = "https://retailer.example/products/"
 BRIEF = {
@@ -493,9 +493,9 @@ def test_merchant_response_report_retains_feedback_and_investigation_sources(mon
         "url": BASE + "catalogue",
     }
     monkeypatch.setattr(
-        registry, "response_report", lambda *_: {"answer": "Reviewed.", "sources": [feedback]}
+        handlers, "response_report", lambda *_: {"answer": "Reviewed.", "sources": [feedback]}
     )
-    tools = registry.Tools(study, Question(text="Show the saved investigation", case=case), [])
+    tools = handlers.Tools(study, Question(text="Show the saved investigation", case=case), [])
     result = tools.inspect_responses()
     assert result["campaign_evidence"]
     assert result["sources"][0] == feedback
