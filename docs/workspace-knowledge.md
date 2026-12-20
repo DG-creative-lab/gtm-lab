@@ -50,4 +50,6 @@ This is a restricted implementation of the package format. The app uses trusted 
 
 ### Verification
 
+The [two-brand trial](knowledge-evaluation.md) compares the offline reports with three live commercial decisions and tests the same SKU across separate workspaces.
+
 [Discovery tests](../tests/test_discovery.py) inspect the actual messages sent to a scripted model, including a verification-only task and the next turn. [Plugin tests](../tests/test_plugin.py) reject invalid metadata and mismatched tool links. [Workspace tests](../tests/test_workspace.py) cover reuse, stale selection, conflicting scope, tampering and archival. [Hosted tests](../tests/test_hosted.py) exercise database upgrades and isolation. The [browser test](../frontend/hosted.test.mjs) takes a new catalogue product through planning and a stubbed investigation. These checks verify routing and information boundaries. Measuring whether a live model chooses better procedures requires a separate comparison.

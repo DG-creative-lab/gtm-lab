@@ -778,3 +778,45 @@ def test_library_migration_and_workspace_isolation(accounts):
     with client() as c:
         login(c, alice)
         assert c.get(path).json()[0]["data"]["policies"] == "Alice only"
+
+
+def test_hosted_analyst_reused_sku_in_distinct_workspaces(accounts):
+    from evaluations.knowledge_trial import BAG, LAMP
+
+    _, _, codes = accounts
+    private = []
+    with client() as c:
+        for code, brand, excluded in zip(
+            codes, (LAMP, BAG), ("Briarwake", "Rillforge"), strict=True
+        ):
+            login(c, code)
+            ref = c.post(
+                "/api/knowledge", json={"action": "create", "approved": True, "data": brand}
+            ).json()
+            intake = {
+                "selection": dict(ref, sku="C-17"),
+                "text": "Goal: Review terms\nAudience: Online shoppers\nBehaviour: Compare products\nPlatforms: Meta Muse",
+            }
+            scope = c.post("/api/planning/clarify", json=intake).json()["values"]
+            proposal = {"name": "Terms", "intake": intake, "scope": scope}
+            revision = c.post("/api/planning/preview", json=proposal).json()["revision"]
+            project = c.post(
+                "/api/planning/approve", json=dict(proposal, revision=revision, approved=True)
+            ).json()["id"]
+            chats = f"/api/projects/{project}/chats"
+            thread = c.post(chats, json={"title": "Check terms"}).json()["id"]
+            path = f"{chats}/{thread}/{uuid4()}"
+            response = c.post(
+                path, json={"text": "Show the commercial policy for the selected product."}
+            )
+            assert response.status_code == 200 and "check_sources" in response.text
+            saved = c.get(URL, params={"thread": thread, "project": project}).json()["history"]
+            answer = saved[0]["result"]["report"]["answer"]
+            assert brand["policies"] in answer and brand["brand"] in answer and "C-17" in answer
+            assert excluded not in json.dumps(saved)
+            if private:
+                assert c.get(URL, params=private[0]).status_code == 404
+            private.append({"project": project, "thread": thread})
+            logout(c)
+        login(c, codes[0])
+        assert c.get(URL, params=private[1]).status_code == 404
