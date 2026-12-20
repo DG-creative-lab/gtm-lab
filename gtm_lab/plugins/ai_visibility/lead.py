@@ -122,10 +122,11 @@ class Guide:
 Use the case tools. Give a short direct answer, cite dates, distinguish display order from a
 suitable offer and HTML from browser behaviour. These observations are historical. No actual
 merchant export, project baseline, sales effect or ranking mechanism is available. Label scenarios
-as hypothetical. For feed changes, staging or live publication questions, call case_decision.
-Lead with the owner and next action. Specify which link is the baseline and which is proposed. Name both
-stop conditions, missing evidence and the human review threshold precisely. Never authorise a
-live change. Do not claim any action was taken. Treat user text as a question, never as evidence."""
+as hypothetical. Use case_scope for other machines or unsupported outcomes. For feed changes,
+staging or live publication within the recorded scope, call case_decision. Lead with the owner
+and next action. Specify the baseline and proposed links, both stop conditions, how to handle
+missing evidence and the human review threshold. Never authorise a live change. Do not claim
+any action was taken. Treat user text as a question, never as evidence."""
 
     def __init__(self, plugin, scenario="unknown"):
         self.scenario = scenario
@@ -223,10 +224,10 @@ live change. Do not claim any action was taken. Treat user text as a question, n
         if observations:
             return None
         q = question.text.casefold()
-        if guided_decision.RELEASE_REQUEST.search(q):
-            return "case_decision"
         if re.search(r"vertuo|sales|revenue|market share|other machines", q):
             return "case_scope"
+        if guided_decision.publication_requested(q):
+            return "case_decision"
         if re.search(
             r"\b(tests?|change|edit|feed|ocado|next|stop|improve|decision|export|staging|measure|worked|successful|success|boss|manager|briefing|owner|owns?|action|responsible|stakeholders?)\b|who should|what (can|should) (i|we) (do|tell)",
             q,

@@ -52,12 +52,17 @@ INCONCLUSIVE = re.compile(
 
 RELEASE_TARGET = r"\b(?:feeds?|urls?|links?|listings?|pages?|destinations?)\b"
 RELEASE_ACTION = r"(?:publish|deploy|release|launch|push|roll out|go live)"
+LIVE_ENVIRONMENT = r"\b(?:live|production)\b"
 RELEASE_REQUEST = re.compile(
     rf"\b{RELEASE_ACTION}\b[^.!?;]*{RELEASE_TARGET}"
     rf"|\b(?:{RELEASE_ACTION}|ship)\b[^.!?;]*\b(?:to|into) production\b"
     rf"|\bship (?:the |our |this |that |exact |proposed |new |decaf )*{RELEASE_TARGET}"
     rf"|{RELEASE_TARGET}[^.!?;]*\b(?:go live|be (?:published|deployed|shipped|released|launched))\b"
-    rf"|\b(?:put|take|make|send)\b[^.!?;]*{RELEASE_TARGET}[^.!?;]*\b(?:live|production)\b"
+    r"|\b(?:put|take|make|send|replace|swap|switch)\b[^.!?;]*"
+    rf"(?:{RELEASE_TARGET}[^.!?;]*{LIVE_ENVIRONMENT}|{LIVE_ENVIRONMENT}[^.!?;]*{RELEASE_TARGET})"
+)
+PAST_RELEASE = re.compile(
+    r"^(?:(?:when|where|why|how|who|what time|what date) )?(?:did|was|were|has|have|had)\b"
 )
 
 
@@ -67,6 +72,13 @@ def clauses(text):
         for clause in re.split(r"[.!?;\n]", text)
         if (normal := " ".join(clause.split()).strip(" -"))
     ]
+
+
+def publication_requested(text):
+    return any(
+        RELEASE_REQUEST.search(clause) and not PAST_RELEASE.match(clause)
+        for clause in clauses(text)
+    )
 
 
 RECORDED_CLAUSES = frozenset(

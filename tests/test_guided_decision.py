@@ -114,7 +114,7 @@ def test_scope_and_missing_tool():
             "review",
         ),
         (
-            "Should we deploy the proposed listing now to improve sales?",
+            "Should we deploy the proposed Decaf listing now?",
             "Yes, you can proceed.",
             "review",
         ),
@@ -174,13 +174,44 @@ def test_guided_question_controls_the_missing_decision_tool_warning(
     [
         ("Can we go live with the Decaf URL?", "case_decision"),
         ("Can we put the exact listing into production?", "case_decision"),
+        ("Can we make this the live Decaf URL?", "case_decision"),
+        ("Swap in the exact Decaf URL on the live listing.", "case_decision"),
+        ("Can we replace the live destination with the Decaf variant?", "case_decision"),
+        ("When did the Decaf URL go live?", "case_destination"),
         ("Can the Decaf link be published today?", "case_decision"),
         ("What does the live Decaf URL show?", "case_destination"),
         ("Do they ship the pods shown on the Decaf URL?", "case_destination"),
+        ("Can we publish the exact Decaf URL for Vertuo machines?", "case_scope"),
+        ("Should we deploy the proposed listing now to improve sales?", "case_scope"),
     ],
 )
 def test_publication_routing_distinguishes_a_release_from_reading_the_listing(text, tool):
     assert lead.Guide(default_plugin()).route(Question(text=text), []) == tool
+
+
+def test_unsupported_publication_keeps_the_fit_warning(tmp_path):
+    app = server.create_app(
+        Harness(default_plugin(), SQLiteStore(tmp_path / "store.db", seed=SEED), offline)
+    )
+    with TestClient(
+        app, base_url="http://localhost", headers={"origin": "http://localhost"}
+    ) as client:
+        base = "/api/projects/grind/chats"
+        chat = client.post(base, json={"title": "Product fit"}).json()["id"]
+        response = client.post(
+            f"{base}/{chat}/{uuid4()}",
+            json={
+                "text": "Can we publish the exact Decaf URL for Vertuo machines?",
+                "mode": "guided",
+            },
+        )
+        result = json.loads(response.text.strip().splitlines()[-1])["result"]
+        assert [event["tool"] for event in result["events"]] == ["case_scope"]
+        assert (
+            "Recommending these pods to a Vertuo owner would be a fit error."
+            in result["report"]["answer"]
+        )
+        assert "rules" not in result["evaluation"]["output"]
 
 
 def test_preview_filters_private_parts_and_clears_on_tool_call():
