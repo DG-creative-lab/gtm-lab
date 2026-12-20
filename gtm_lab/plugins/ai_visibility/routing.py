@@ -26,7 +26,14 @@ def route(study, question, observations, previous=None):
     )
     if "campaign evidence" in q and (
         re.search(
-            r"\b(?:inspect|show|review|open|what (?:does|did)) (?:the |saved )*campaign evidence\b",
+            r"\b(?:inspect|show|review|open|what (?:does|did)) (?:the |saved )*campaign evidence\b"
+            r"|\b(?:what|which) [^.!?;]*?\b(?:"
+            r"(?:do|does|did) (?:the )?(?:saved |shopper |assistant )*"
+            r"(?:shoppers?|assistants?|models?|answers?|responses?) "
+            r"(?:say|mention|recommend|report|list)"
+            r"|(?:is|are|was|were) (?:first |explicitly )?(?:recommended|mentioned|reported))\b"
+            r"|\baccording to (?:the )?(?:saved |shopper |assistant )*"
+            r"(?:shoppers?|assistants?|models?|answers?|responses?)\b",
             q,
         )
         or not seller_request

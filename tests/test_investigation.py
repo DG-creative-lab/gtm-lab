@@ -533,6 +533,30 @@ def test_structured_assessment_requests_no_tools_or_history(monkeypatch):
         ("Who stocks this according to saved campaign evidence?", "discover_sources"),
         ("Which retailers were recommended in the saved campaign evidence?", "inspect_responses"),
         (
+            "Which retailers do assistants say are in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers have it in stock according to the shopper responses in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers did shoppers say had it in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers were recommended as available by assistants in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "What retailers did shoppers mention as in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers have it in stock according to the saved campaign evidence?",
+            "discover_sources",
+        ),
+        (
             "What retailers did shoppers mention in the saved campaign evidence?",
             "inspect_responses",
         ),
