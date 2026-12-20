@@ -57,7 +57,7 @@ The file location of a function gives it no permission to run. The [catalogue](.
 
 To add an operation, define its method on `handlers.Tools`, register it explicitly, declare the manifest entry and link its skill. The catalogue checks installed methods and bindings at startup. Add it to the shared tools only after verifying the operation across campaigns. The registry still exposes `Tools` for existing callers. New callers that need the class directly should import it from `tools.handlers`.
 
-The [two-brand evaluation](knowledge-evaluation.md) illustrates the distinction. The live analyst combined verification and a source lookup. The offline route displayed only its last report. The difference comes from how the results are presented.
+The [two-brand evaluation](knowledge-evaluation.md) illustrates the distinction. The live analyst combined verification and a source lookup. The offline route displayed only its last report. The difference comes from how the results are presented. The [paired skills evaluation](skill-comparison.md) holds the business tools constant while switching the skill catalogue on and off.
 
 ## Clarification and approval
 
