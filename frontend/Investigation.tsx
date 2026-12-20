@@ -249,9 +249,11 @@ export function TurnChecks({
       <b>Answer checks</b>
       {result.plugin?.startsWith("guided-case-") && (
         <p className="sub">
-          {record.output.rules
-            ? "The wording was screened against the staging rule. Verify the decision before acting."
-            : "Decision accuracy was not checked. The workflow checks above cover tool use and completion."}
+          {record.output.action
+            ? "The decision check covers the next action, six paired tests, safeguards and permission to publish. Review the explanation separately."
+            : record.output.rules
+              ? "The wording was screened against the staging rule. Verify the decision before acting."
+              : "Decision accuracy was not checked. The workflow checks above cover tool use and completion."}
         </p>
       )}
       {record.output.notes.map((note, i) => (

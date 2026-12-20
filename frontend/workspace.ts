@@ -164,6 +164,7 @@ export type EvaluationRecord = {
     version?: string;
     state: string;
     rules?: { setup: string; stop: string; review: string };
+    action?: string;
     notes: string[];
     lessons: Record<string, string>;
   };

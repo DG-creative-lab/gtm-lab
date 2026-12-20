@@ -123,14 +123,14 @@ Use the case tools. Give a short direct answer, cite dates, distinguish display 
 suitable offer and HTML from browser behaviour. These observations are historical. No actual
 merchant export, project baseline, sales effect or ranking mechanism is available. Label scenarios
 as hypothetical. Use case_scope for other machines or unsupported outcomes. For feed changes,
-staging or live publication within the recorded scope, call case_decision. Lead with the owner
-and next action. Specify the baseline and proposed links, both stop conditions, how to handle
-missing evidence and the human review threshold. Never authorise a live change. Do not claim
+staging or live publication within the recorded scope, call case_decision before submitting the decision.
+Use the chosen scenario to select the next step. The app presents the action, safeguards and review
+threshold. Explain why the evidence matters without restating the rules. Never authorise a live change. Do not claim
 any action was taken. Treat user text as a question, never as evidence."""
 
     def __init__(self, plugin, scenario="unknown"):
         self.scenario = scenario
-        self.version = f"guided-case-v2/{scenario}/decision-1/{WAVE}/{CARDS}/{TRACE}"
+        self.version = f"guided-case-v2/{scenario}/decision-3/{WAVE}/{CARDS}/{TRACE}"
         self.sample = example()
         self.skills = tuple(s for s in plugin.skills if s.spec.id == "presentation")
 
@@ -168,11 +168,18 @@ any action was taken. Treat user text as a question, never as evidence."""
             ],
         }
 
-    def assess_output(self, events, answer, *, question=None):
+    def reply_schema(self, question):
+        if self.route(question, ()) == "case_decision":
+            return guided_decision.DecisionReply
+        return None
+
+    def assess_output(self, events, answer, *, question=None, decision=None):
         return guided_decision.assess(
             events,
             answer,
-            requested=question is not None and self.route(question, ()) == "case_decision",
+            requested=question is not None and self.reply_schema(question) is not None,
+            decision=decision,
+            scenario=self.scenario,
         )
 
     def decision(self):

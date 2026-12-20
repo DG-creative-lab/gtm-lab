@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable
 from hashlib import sha256
 
-from pydantic_ai import Agent, ModelRetry, RunContext, Tool, UsageLimits
+from pydantic_ai import Agent, ModelRetry, RunContext, Tool, ToolOutput, UsageLimits
 from pydantic_ai.exceptions import UsageLimitExceeded
 
 from gtm_lab.adapters.openrouter import OPENROUTER_SPENDING, model_key_limit
@@ -56,8 +56,13 @@ class Harness:
             return prior
         trace = Trace(emit)
         events = []
+        schema = (
+            self.plugin.reply_schema(question)
+            if model is not None and route and hasattr(self.plugin, "reply_schema")
+            else None
+        )
         preview = (
-            AnswerPreview(emit, events)
+            AnswerPreview(emit, events, structured=schema is not None)
             if stream_text and emit and model is not None and route
             else None
         )
@@ -159,13 +164,14 @@ class Harness:
                 ],
                 capabilities=capabilities,
                 tools=[bind(t) for t in tools],
+                output_type=ToolOutput(schema, name="submit_answer") if schema else str,
                 retries=1 if route and model else 0,
                 model_settings={"max_tokens": 1300, "max_retries": 0, "parallel_tool_calls": False},
             )
             if model is not None and route:
 
                 @agent.output_validator
-                def ground(answer: str) -> str:
+                def ground(answer):
                     if not events:
                         trace.mark("retry", "Evidence required")
                         raise ModelRetry(
@@ -202,7 +208,10 @@ class Harness:
                 result.update(status="incomplete", message="No evidence tool was selected.")
             else:
                 result.update(status="complete", report=events[-1]["result"])
-                if model is not None and route and outcome.output.strip():
+                if schema:
+                    result["decision"] = outcome.output.decision.model_dump(mode="json")
+                    result["commentary"] = outcome.output.explanation
+                elif model is not None and route and outcome.output.strip():
                     result["commentary"] = outcome.output.strip()[:5000]
         except procedures.Clarify as error:
             result.update(status="incomplete", message=str(error))
