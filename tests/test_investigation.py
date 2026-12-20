@@ -533,6 +533,26 @@ def test_structured_assessment_requests_no_tools_or_history(monkeypatch):
         ("Who stocks this according to saved campaign evidence?", "discover_sources"),
         ("Which retailers were recommended in the saved campaign evidence?", "inspect_responses"),
         (
+            "Which retailers do AI assistants say are in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers did ChatGPT say were in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers did Gemini say were in stock in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers have stock in the Google AI Mode responses saved as campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers do you recommend as in stock according to saved campaign evidence?",
+            "discover_sources",
+        ),
+        (
             "What does the Digital coverage panel say about retailers according to campaign evidence?",
             "discover_sources",
         ),

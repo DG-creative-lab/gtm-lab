@@ -20,7 +20,7 @@ def route(study, question, observations, previous=None):
             r"\b(?:in|from|according to|based on|using|per|what (?:do|does|did)|show|review|inspect|open)"
             r" (?:the |our |this |saved |recorded )*"
             r"(?:(?P<coverage>digital coverage|(?:seller|retailer|merchant|listing|stock) checks?)"
-            r"|(?:shopper|consumer|assistant|model|chatbot|platform) (?:responses?|answers?))\b",
+            r"|(?:[\w+'’.-]+ ){0,4}(?:responses?|answers?))\b",
             q,
         )
         if source:
@@ -33,9 +33,8 @@ def route(study, question, observations, previous=None):
         response_request = re.search(
             r"\b(?:inspect|show|review|open|what (?:does|did)) (?:the |our |saved )*campaign evidence\b"
             r"|\b(?:what|which) [^.!?;]*?\b(?:"
-            r"(?:do|does|did) (?:the )?(?:saved |shopper |assistant )*"
-            r"(?:shoppers?|assistants?|models?|chatbots?|answers?|responses?) "
-            r"(?:previously )?(?:say|mention|recommend|report|list)"
+            r"(?:do|does|did) (?!i\b|we\b|you\b)(?:[\w+'’.-]+ ){1,6}"
+            r"(?:say|mention|recommend|report|list)"
             r"|(?:is|are|was|were) (?:first |explicitly )?(?:recommended|mentioned))\b"
             r"|\baccording to (?:the )?(?:saved |shopper |assistant )*"
             r"(?:shoppers?|assistants?|models?|chatbots?|answers?|responses?)\b",
