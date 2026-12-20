@@ -1,6 +1,6 @@
-# GTM Lab · Private demo release plan
+# Disposable visitor demo
 
-**Goal** — Give an invited Grind ecommerce lead five minutes to decide which UK decaf offer deserves a test, inspect the evidence and leave with an owner and a retest rule. The local prototype supports this conversation. The integrated candidate still needs release review, content clearance, hosting and an independent trial.
+Give an invited ecommerce lead five minutes to choose a UK decaf offer, inspect its evidence and propose an owner and retest rule. Use the [Grind walkthrough](grind-walkthrough.md) for the detailed operator view.
 
 **Choose the visitor experience.** This checklist describes the disposable, shared-password pilot. For a reviewer who should resume work after a restart or another visit, use the [hosted PostgreSQL runbook](hosted-workspaces.md). The recorded evidence and commercial acceptance criteria apply to both modes. Hosted sign-out ends the session and retains the workspace.
 
@@ -31,7 +31,7 @@ The optional morning test has six proposed question orders. Freeze the endpoint,
 
 ## Building a visitor package
 
-The candidate starts from the reviewed recommendation comparison on top of PR 27. It integrates replication through shopper occasions as one change. Keep the existing catalogue, retry, evidence and session checks when updating it against main. The original research database is unnecessary for a visit.
+Build the visitor package from the reviewed commit. The bundled evidence supports the recorded study without an operator’s research database.
 
 From a clean checkout with the frontend browser test dependencies installed, run the following commands.
 
@@ -44,18 +44,18 @@ shasum -a 256 .local/gtm-lab-pilot.tar.gz
 
 Record the commit and digest together. The build tests an extracted copy before replacing the archive. The visitor UI omits the evaluation dashboard and unrelated snapshot exports. Two saved evaluation inputs support the guided case. The regression scorer and browser drivers are included because replay verification reads their bytes. The package omits the study harnesses, development environment, owner database and credentials.
 
-Transfer only the tested archive. Check its digest, extract into an empty directory and run `uv sync --locked --no-dev --python 3.14` there. Set a new `GTM_DEMO_PASSWORD` in the host secret store and use the pilot command below from that directory. Installation requires access to dependencies. The running demo works offline.
+Transfer only the tested archive. Check its digest, extract into an empty directory and run `uv sync --locked --no-dev --python 3.14` there. Set a new `GTM_DEMO_PASSWORD` in the host secret store and use the pilot command below from that directory. For semantic procedure matching in the isolated archive, run `.venv/bin/python -m scripts.setup_minilm` after extraction and dependency setup. The archive omits the weights. Without them, chat uses the keyword fallback. The running demo works offline.
 
-## Remaining work in release order
+## Release checklist
 
 Finish rows 1 and 2 before hosting. Row 3 creates a private staging URL. Complete row 4 before handing it to the intended tester. Row 5 is the test itself.
 
 | Step | Owner | Remaining work and acceptance check |
 | --- | --- | --- |
-| 1 · Review the integrated candidate | Engineering | Confirm the final PR 28 changes and any newer main fixes are present. Compare the combined diff against current main, run CI and reproduce the visitor package from the reviewed commit. Avoid reapplying the historical feature branches. |
+| 1 · Review the integrated candidate | Engineering | Check the proposed changes against current main, run CI and reproduce the visitor package from the reviewed commit. |
 | 2 · Clear the demo contents | Product + engineering | Inspect everything a visitor receives, including the seed, API payloads, downloadable brief, DEPT® mark and links. Approve or replace examples and branding. Exclude personal research files, unrelated exports and secrets from the deployment package. Verify that opening a source is clearly an external navigation. |
 | 3 · Host one protected instance | Engineering | Choose an HTTPS host for one long-running Python process. Build with the lockfiles, inject a new secret, set the exact origin and a memory, storage and cost limit. Block direct public backend access. Configure the proxy checks below and record a rollback revision. |
-| 4 · Test the deployed URL | Engineering + independent reviewer | Run the access matrix below on HTTPS and repeat the journey on desktop and a narrow phone. Verify a clean reload, an expired visit, keyboard navigation, a completed offline chat, export and reset. Fix blockers. Rehearse once without coaching, prepare the [five-page presentation](implementation-plan.md#take-home-delivery-status) and keep an offline fallback. |
+| 4 · Test the deployed URL | Engineering + independent reviewer | Run the access matrix below on HTTPS and repeat the journey on desktop and a narrow phone. Verify a clean reload, an expired visit, keyboard navigation, a completed offline chat, export and reset. Fix blockers. Rehearse once without coaching, check the presentation and walkthrough and keep an offline fallback. |
 | 5 · Invite and observe | Demo owner | Give the invited tester the URL and secret separately, explain session reset and ask them to use public examples only. Capture time, wrong turns and what they think was measured. Stop the instance or rotate the secret and restart after the trial. |
 
 **Release criterion** — A new visitor can identify where Grind loses a choice, point to a contrary round, explain why the evidence is limited and name a reversible test and its stop rule in five minutes. Hold the release if a visitor can see someone else's work, initiate spend, reach the operator server, or mistake a simulation for a live result.
@@ -93,6 +93,12 @@ For an HTTPS reverse proxy, substitute the actual hostname in this example. The 
 | Wrong write origin or host, expired or revoked session | The request fails. Returning to the root after sign-out requires a new login. |
 | Restart or rollback | Previous cookies fail. The replacement starts with a clean case and the correct secret. |
 
+## Five-minute rehearsal
+
+For a five-page handout, cover the ecommerce decision, the route from question to offer, a recorded recommendation and destination, the alternatives considered, then the owner and retest rule. Include the option to wait when evidence is missing.
+
+Spend 30 seconds on the brief, 60 on one real answer, 60 tracing its product link, 60 challenging the explanation with a control, 60 on the action and retest and 30 on what the lead can inspect next. Keep the agent trace available for questions.
+
 ## After the demo
 
-Prioritise issues observed in the trial. Further studies, new connectors, live model budgets and staging experiments can follow separately. Before onboarding clients with confidential data, add individual accounts, tenant membership and authorisation across all resources, durable storage with retention controls, an audit trail and isolation tests. Billing and a second service plugin can wait.
+Prioritise issues observed in the trial. For returning reviewers switch to [hosted workspaces](hosted-workspaces.md). Before using confidential client data, establish team membership, permissions, retention and deletion, an audit trail and isolation tests appropriate to that deployment.

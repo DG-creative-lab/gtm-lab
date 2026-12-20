@@ -1,5 +1,7 @@
 # AI Visibility Scan · Grind pilot
 
+> Historical proposal. For current setup and evidence collection, use [project onboarding](onboarding.md) and [the operator walkthrough](grind-walkthrough.md).
+
 **Workflow proposal v2 · 16 December 2026**  |  [Interactive walkthrough](visibility-walkthrough.html) · [Platform evidence](visibility-platforms.md) · [Collection schedule](../data/pilots/grind-fieldwork-v1.csv) · [Offer log](../data/pilots/grind-offers-v1.csv)
 
 ## The decision for the ecommerce lead
@@ -80,7 +82,7 @@ All consumer tasks specify the UK, decaf, one box of ten under £6 before delive
 
 ## What the agent needs
 
-The [manifest](../gtm_lab/plugins/ai_visibility/manifest.yaml) lists the installed skills and read-only tools. See the [delivery checkpoint](implementation-plan.md#delivery-checkpoint--18-december-2026) for current coverage. The analyst selects procedures and explains uncertainty. The host validates identities, permissions, budgets, calculations and writes. Each row below describes one or more turns within the existing limits. Names under **Next capability** are proposals.
+The [manifest](../gtm_lab/plugins/ai_visibility/manifest.yaml) lists the installed skills and read-only tools. See the [current walkthrough](grind-walkthrough.md) for implemented workflows. The analyst selects procedures and explains uncertainty. The host validates identities, permissions, budgets, calculations and writes. Each row below describes one or more turns within the existing limits. Names under **Next capability** are proposals.
 
 | Campaign step and input | Current tool and skill | Next capability and decision owner |
 | --- | --- | --- |

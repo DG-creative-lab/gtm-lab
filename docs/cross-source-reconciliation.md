@@ -1,6 +1,6 @@
 # Cross-source reconciliation for Grind UK
 
-[Open the comparison](http://127.0.0.1:8774/?evaluation=reconciliation) · [Verification study](adaptive-verification.md) · [Source discovery](autonomous-evidence-discovery.md)
+[Open the comparison](http://127.0.0.1:8774/?evaluation=reconciliation) · [Verification protocol](../evaluations/verification-protocol.md) · [Source discovery protocol](../evaluations/sources-protocol.md)
 
 **Manufacturer guidance adds one supported offer.** The same barcode at a second shop adds evidence about product identity. A second purchase option still needs its own suitable price, stock and machine evidence.
 
