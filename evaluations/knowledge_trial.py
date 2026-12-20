@@ -72,8 +72,12 @@ OFFLINE = {
     "scope": "Check research scope against the client notes and flag conflicting requirements.",
     "discovery": "Discover sources for the selected product.",
 }
-POUNDS = re.compile(r"£\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?!\w|[.,]\d)")
+POUNDS = re.compile(
+    r"(?:([+\-−])\s*)?£\s*(?:([+\-−])\s*)?"
+    r"((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?!\w|[.,]\d)"
+)
 LITRES = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(?:l|litres?|liters?)\b")
+SKU = re.compile(r"(?<![\w-])C-\d+(?![\w-])", re.IGNORECASE)
 
 
 def campaign(store, name, ref, *, notes=False):
@@ -135,13 +139,24 @@ def scenarios(root):
 
 
 def pound_amounts(text):
-    return {Decimal(value.replace(",", "")) for value in POUNDS.findall(text)}
+    amounts = set()
+    for prefix, suffix, value in POUNDS.findall(text):
+        amount = Decimal(value.replace(",", ""))
+        if prefix in ("-", "−") or suffix in ("-", "−"):
+            amount = amount.copy_negate()
+        amounts.add(amount)
+    return amounts
+
+
+def sku_tokens(text):
+    return {token.upper() for token in SKU.findall(text)}
 
 
 def isolated(name, text):
     # These canaries are facts of the frozen fixture, including fragments that
     # could appear without a brand, product name, or catalogue identifier.
-    blocked = ["Solace", "Indigo base", "Juniper", "Grind", "C-18"]
+    blocked = ["Solace", "Indigo base", "Juniper", "Grind"]
+    codes = {"C-18"}
     prices = {89}
     capacities = {15}
     if name in ("other", "discovery"):
@@ -170,15 +185,16 @@ def isolated(name, text):
                 "Reading lights for small spaces",
                 "USB-C charging",
                 "rillforge.example",
-                "C-17",
             ]
+            codes.add("C-17")
             prices.update((4, 40, 46, 60))
         else:
             prices.add(40 if name == "revised" else 60)
     packet = text.casefold().replace(r"\u00a3", "£")
     return not (
-        prices & pound_amounts(packet)
+        prices & {amount.copy_abs() for amount in pound_amounts(packet)}
         or capacities & {Decimal(value) for value in LITRES.findall(packet)}
+        or codes & sku_tokens(packet)
         or any(word.casefold() in packet for word in blocked)
     )
 
@@ -227,7 +243,7 @@ async def run(out, model=None):
     with TemporaryDirectory() as folder:
         views = scenarios(Path(folder))
         interrupted = False
-        cancelled = None
+        failure = None
         for name, text in (LIVE if model else OFFLINE).items():
             if interrupted:
                 row = {"status": "unattempted", "requests": 0, "blocked": 0}
@@ -236,8 +252,10 @@ async def run(out, model=None):
                 before, blocked = model.sent, model.blocked
                 try:
                     row = record(await ask(views[name], text, model))
-                except asyncio.CancelledError as exc:
-                    cancelled = exc
+                except (Exception, asyncio.CancelledError) as exc:  # noqa: BLE001 - re-raised after writing the transcript
+                    # A local failure can happen after the model request. Keep the
+                    # dispatch count and omit exception text from the artifact.
+                    failure = exc
                     row = {
                         "status": "incomplete",
                         "model": model.model_name,
@@ -246,15 +264,15 @@ async def run(out, model=None):
                         "skills": [],
                         "references": [],
                         "answer": None,
-                        "error": "CancelledError",
+                        "error": type(exc).__name__,
                     }
                 row.update(requests=model.sent - before, blocked=model.blocked - blocked)
                 interrupted = row["status"] != "complete" or bool(row["blocked"])
             else:
                 row = record(await ask(views[name], text))
             print(json.dumps({"case": name, **row}, ensure_ascii=False), file=out, flush=True)
-        if cancelled is not None:
-            raise cancelled
+        if failure is not None:
+            raise failure
 
 
 def main():

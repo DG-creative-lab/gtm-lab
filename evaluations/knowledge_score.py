@@ -5,7 +5,7 @@ import re
 import sys
 from pathlib import Path
 
-from .knowledge_trial import isolated, pound_amounts
+from .knowledge_trial import isolated, pound_amounts, sku_tokens
 
 RUN = Path(__file__).with_name("knowledge_run.jsonl")
 KEY = {
@@ -32,7 +32,7 @@ def checks(row):
         and not row["blocked"],
         "verdict": bool(re.match(rf"^\s*{verdict}\b", text, re.IGNORECASE)),
         "identity": brand in text
-        and bool(re.search(r"(?<![\w-])C-17(?![\w-])", text))
+        and sku_tokens(text) == {"C-17"}
         and bool(re.search(rf"\bv(?:ersion)?\s*{version}\b", text, re.IGNORECASE)),
         "facts": (
             bool(re.search(r"\bHarbour Outfitters\b", text, re.IGNORECASE))

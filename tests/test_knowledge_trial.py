@@ -2,17 +2,20 @@
 
 import asyncio
 import json
+import sqlite3
 import subprocess
 import sys
 from io import StringIO
+from uuid import UUID
 
 import pytest
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
+from evaluations import knowledge_trial
 from evaluations.knowledge_score import read, score
 from evaluations.knowledge_trial import OFFLINE, GuardedModel, ask, isolated, record, run, scenarios
-from gtm_lab.adapters.sqlite import Conflict
+from gtm_lab.adapters.sqlite import Conflict, SQLiteStore
 from gtm_lab.bootstrap import load_plugin
 from gtm_lab.harness.ports import Question
 from gtm_lab.knowledge_base.library import Selection
@@ -47,6 +50,20 @@ def test_offline_agent_after_library_revision(tmp_path):
     assert responses["discovery"]["references"] == ["discover_sources"]
     assert "https://harbour.example/delta" in responses["discovery"]["answer"]
     assert "0 candidate pages" in responses["discovery"]["answer"]
+
+
+def test_uuid_fragments_are_not_counted_as_catalogue_skus(tmp_path, monkeypatch):
+    operation = UUID("aaaaaaac-1800-4000-8000-000000000001")
+    monkeypatch.setattr(knowledge_trial, "uuid4", lambda: operation)
+    view = scenarios(tmp_path)["scope"]
+    question = OFFLINE["scope"]
+    context = load_plugin(view).context(Question(text=question))
+    result = asyncio.run(ask(view, question))
+    assert result["id"] == str(operation)
+    assert isolated("scope", json.dumps([context, result]))
+    assert isolated("unselected", "Run aaaaaaac-1700-4000-8000-000000000001")
+    assert not isolated("scope", "Variant SKU C-18")
+    assert not isolated("unselected", "Selected SKU C-17")
 
 
 def test_foreign_product_reference_fails_even_with_same_sku(tmp_path):
@@ -89,7 +106,7 @@ def test_exact_sku_and_normalised_amounts_in_saved_answers():
     equivalent = revised["answer"].replace("£46", "£46.00").replace("£60", "£60.00")
     equivalent = equivalent.replace("£4**", "£4.00**")
     assert all(score([original, other, revised | {"answer": equivalent}])["revised"].values())
-    for incorrect in ("£4.50", "£40", "£4,000"):
+    for incorrect in ("£4.50", "£40", "£4,000", "-£4", "−£4", "£-4", "£−4.00"):
         bad = revised["answer"].replace("£4**", incorrect + "**")
         assert not score([original, other, revised | {"answer": bad}])["revised"]["facts"]
 
@@ -99,6 +116,7 @@ def test_exact_sku_and_normalised_amounts_in_saved_answers():
     [
         ("other", "Free delivery on £40 or more."),
         ("other", "Below the threshold, charge £4.00."),
+        ("other", "The delivery adjustment is −£4."),
         ("other", "Indigo base. Price £89."),
         ("original", "Quote water resistance only."),
         ("original", "Splash resistant. Capacity 3 litres."),
@@ -192,6 +210,43 @@ def test_cancellation_records_remaining_cases_without_resuming():
         ("unattempted", 0),
     ]
     assert not any(checks["completed"] for checks in score(rows).values())
+
+
+@pytest.mark.parametrize("fail_on", [1, 2])
+def test_failure_saving_a_paid_turn_preserves_the_actual_dispatch_count(monkeypatch, fail_on):
+    saved = 0
+    calls = 0
+    finish = SQLiteStore.finish
+
+    def persist(store, key, result):
+        nonlocal saved
+        saved += 1
+        if saved == fail_on:
+            raise sqlite3.OperationalError("database is locked")
+        return finish(store, key, result)
+
+    def choose(messages, info):
+        nonlocal calls
+        calls += 1
+        if calls % 2:
+            return ModelResponse(parts=[ToolCallPart("check_sources", {})])
+        return ModelResponse(parts=[TextPart("Saved response")])
+
+    monkeypatch.setattr(SQLiteStore, "finish", persist)
+    output = StringIO()
+    model = GuardedModel(FunctionModel(choose))
+    with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+        asyncio.run(run(output, model))
+    rows = [json.loads(line) for line in output.getvalue().splitlines()]
+    assert [row["case"] for row in rows] == ["original", "other", "revised"]
+    assert [row["status"] for row in rows] == (
+        ["complete"] * (fail_on - 1) + ["incomplete"] + ["unattempted"] * (3 - fail_on)
+    )
+    assert [row["requests"] for row in rows] == [2] * fail_on + [0] * (3 - fail_on)
+    assert calls == model.sent == 2 * fail_on
+    assert rows[fail_on - 1]["error"] == "OperationalError"
+    assert "database is locked" not in output.getvalue()
+    assert not score(rows)[rows[fail_on - 1]["case"]]["completed"]
 
 
 def test_model_guard_before_dispatch(tmp_path):
