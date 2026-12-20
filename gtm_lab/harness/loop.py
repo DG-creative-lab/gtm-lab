@@ -8,7 +8,9 @@ from pydantic_ai import Agent, ModelRetry, RunContext, Tool, UsageLimits
 from pydantic_ai.exceptions import UsageLimitExceeded
 
 from gtm_lab.adapters.openrouter import OPENROUTER_SPENDING, model_key_limit
+from gtm_lab.knowledge_base.procedures import Changed
 
+from . import procedures
 from .activity import activity_hook
 from .evaluation import Trace, reminders
 from .memory import recall
@@ -64,6 +66,28 @@ class Harness:
         if route:
             result["route"] = route
         try:
+            index = getattr(self.plugin, "procedures", None)
+            if (
+                hasattr(self.plugin, "procedure_task")
+                and not question.evidence
+                and procedures.AUTHOR.match(question.text)
+            ):
+                try:
+                    await procedures.propose(self.plugin, question.text, result, model, trace)
+                except ValueError:
+                    result.update(
+                        status="incomplete",
+                        message="Use up to six short instructions without links or credentials.",
+                    )
+                self.store.finish(key, result)
+                return result
+            advisory = procedures.disclose(self.plugin, question, result)
+            history = [
+                r
+                for r in history
+                if not (r.get("result") or {}).get("proposal")
+                and (r.get("result") or {}).get("procedure") == result.get("procedure")
+            ]
             skills = TurnSkills(self.plugin.skills, trace)
             result["skills"] = skills.loads
             result["skill_references"] = skills.reference_loads
@@ -71,6 +95,8 @@ class Harness:
 
             def bind(cap):
                 async def call(ctx: RunContext) -> dict:
+                    if advisory:
+                        index.check()
                     value = cap.call()
                     events.append({"tool": cap.name, "result": value})
                     trace({"tool": cap.name})
@@ -114,9 +140,15 @@ class Harness:
                 capabilities.append(
                     activity_hook(result["calls"], trace, summaries=route in {"personal", "openai"})
                 )
+            if advisory:
+                capabilities.append(procedures.guard(index))
             agent = Agent(
                 engine,
-                instructions=[self.plugin.instructions, skills.reference_instructions],
+                instructions=[
+                    self.plugin.instructions,
+                    skills.reference_instructions,
+                    *([procedures.ADVISORY] if advisory else []),
+                ],
                 capabilities=capabilities,
                 tools=[bind(t) for t in tools],
                 retries=1 if route and model else 0,
@@ -137,6 +169,7 @@ class Harness:
                 json.dumps(
                     {
                         "question": request["question"],
+                        **advisory,
                         "campaign_data": self.plugin.context(question),
                         "recent_turns": recent,
                         **(
@@ -152,6 +185,8 @@ class Harness:
                 usage_limits=UsageLimits(request_limit=5, tool_calls_limit=4),
                 timeout=65,
             )
+            if advisory:
+                index.check()
             usage = outcome.usage
             result.update(requests=usage.requests)
             if not events:
@@ -160,6 +195,10 @@ class Harness:
                 result.update(status="complete", report=events[-1]["result"])
                 if model is not None and route and outcome.output.strip():
                     result["commentary"] = outcome.output.strip()[:5000]
+        except Changed:
+            result.update(
+                status="incomplete", message="The workspace procedure changed. Start a new turn."
+            )
         except UsageLimitExceeded:
             result.update(status="incomplete", message="Tool or request limit reached.")
         except Exception as error:  # noqa: BLE001 - persist only the exception type at the provider boundary

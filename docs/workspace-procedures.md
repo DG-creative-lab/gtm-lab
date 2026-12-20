@@ -1,63 +1,48 @@
-# Proposed workspace procedures
+# Workspace procedures
 
-**Decision for review.** Give the agent a way to propose a reusable client procedure after a correction. The workspace owner edits and approves the exact version. Future campaigns can discover that procedure through the existing knowledge base. Keep the procedure as reviewed data. The application continues to own the tools, safety checks and permissions. This is a proposed design. No procedure store or authoring endpoint has shipped.
+A procedure is a reviewed way of working for one brand and market. For example, a catalogue team might require a pack photograph before it will reconcile two conflicting barcodes. The agent can draft that workflow from a correction and use the approved version in another campaign. Model weights stay unchanged.
 
-## A concrete example
+## Try it
 
-In the [investigation trial](investigation-comparison.md) a migrated listing contradicted the catalogue. Both planners continued after the required comparison. Suppose the client then explains that their catalogue team handles every migration conflict and needs the two exact records.
+1. In **Projects → Knowledge base**, add a brand, market and product. Create a project using that saved product. The built-in Grind replay and brief-only projects have no selected library identity.
+2. In ordinary chat choose **Draft procedure** and describe the rule. A connected model produces a structured draft in one request. Offline mode creates an editable template from your lines. A reviewer marking an answer for revision can also start a correction from the answer.
+3. Try “Draft a procedure: When barcodes disagree for the exact variant, hold merging. Prepare a handoff to the catalogue desk for a pack photograph. Resume only on confirmation. Exclude different sizes.”
+4. Inspect the draft. **Review draft** opens the task, scope, trigger, steps, stopping condition and exception. The initial scope is the selected SKU. Choose **All products** only if the text applies to the entire brand and market. Remove product-specific assumptions before widening the scope.
+5. Choose **Preview procedure**. Review the existing revision alongside the new one, then **Approve procedure**. Closing the editor keeps the original chat draft out of the reusable library. Unsaved edits are discarded. The draft and user message remain in that chat.
+6. Start a second campaign with the same library selection. Ask “Two retailers disagree on the barcode. Can we merge the listings?” In a connected chat look for the guidance title and revision. Offline mode shows the checklist separately and keeps the deterministic evidence report.
+7. Open **Projects → Knowledge base → Procedures** for the brand to inspect version history, write a procedure manually, amend an existing record or revoke it. Revocation takes effect on subsequent use. It preserves historical answers and records. A broader approved default can still apply if a product override expires or is revoked.
 
-> **Agent** — Should I propose a procedure for future UK catalogue migrations? When the migrated listing and one current independent retailer disagree on the exact barcode, stop gathering votes. Prepare both dated records for the catalogue owner. Keep grouping on hold. If either item is ambiguous, request a pack image first.
->
-> **Reviewer** — Limit that to UK migrations for Woolmere. Add the supplier reference to the handoff.
+## How recall works
 
-The agent shows the revised scope, trigger, sequence, stopping condition, sources and one example where it must stay inactive. The reviewer can **Edit**, **Approve for Woolmere UK**, **Keep in this campaign** or **Dismiss**. Approval saves the reviewed content only. It does not permit messaging the catalogue owner, changing the catalogue or starting a paid search. The next eligible investigation shows which version it used and why.
-
-The reusable lesson about contradictions may also warrant a change to the common method after broader evaluation. A single client's choice of reviewer, forms and workflow stays private.
-
-## What exists today
-
-| Confirmed boundary | Consequence |
+| Layer | Responsibility |
 | --- | --- |
-| [The plugin catalogue](../gtm_lab/plugins/ai_visibility/catalogue.py) selects 14 skills for ordinary campaigns and 35 for the recorded pilot. Four specialist missions select guidance separately. | A procedure can be specialist and still portable. Source selection worked on a timer and a yarn winder. |
-| [The loader](../gtm_lab/harness/skills.py) checks trusted package metadata, file paths, references and body digests. [The planner](../gtm_lab/harness/planner.py) adds guidance after a read. | Uploaded text needs a separate data path. A rule that affects the first choice must be available before planning. |
-| [The library](../gtm_lab/knowledge_base/library.py) pins a selected brand and product to the campaign. [The store](../gtm_lab/adapters/relational.py) is already bound to a local database or authenticated hosted schema. | Reuse the workspace boundary and stable brand ID. A display name, SKU or domain cannot select a workspace. |
-| [Feedback reminders](../gtm_lab/harness/evaluation.py) use approved lesson codes in scoped history. | A correction can motivate a proposal. A positive rating alone cannot establish a reusable rule. |
+| [Installed skills](../gtm_lab/plugins/ai_visibility/catalogue.py) | Portable methods and the installed tool catalogue remain in the application. Recorded pilot methods remain separate from general campaigns. |
+| [Brand library](../gtm_lab/knowledge_base/library.py) | A pinned product, brand, market, facts and policy establish the scope. A brand revision requires new approval of procedures for that version. Archived and superseded versions have no active procedure index. |
+| [Procedure repository](../gtm_lab/knowledge_base/procedures.py) | One current workflow per brand, task and optional product. Product-specific guidance takes precedence. The index returns only eligible metadata. The host reads one body when the task matches. |
+| [Task selection](../gtm_lab/plugins/ai_visibility/procedure_tasks.py) | Chat uses deterministic keyword matching in order of product identity, destination, offers, visibility and research. Selection missions use identity, destination research uses destination, and general planning uses research. |
+| [Analyst and planner](../gtm_lab/harness/procedures.py) | Deliver the selected procedure as advisory data before the first model decision. The connected model interprets the trigger and exceptions. A procedure cannot install tools, approve a search, authorise publication or contact the named team. |
 
-Hosted access today identifies a reviewer workspace. One workspace may contain multiple brands. For this first version the authenticated workspace owner reviews procedures and a separate workspace is needed where clients must be isolated. Shared agency teams with different approval roles need explicit membership and role checks before rollout.
+A procedure may arrive for a broad topic even when its narrower trigger does not apply. A paraphrase without a matching term may miss it. These are explicit first-release limits. There is no semantic search, autonomous promotion or transfer of procedures between workspaces.
 
-## Allocate knowledge by purpose
+## Storage and approval
 
-| What changes | Where it belongs | Example |
-| --- | --- | --- |
-| Portable procedure | Reviewed plugin skill | Compare the exact selected item with the order target. |
-| Product fact or commercial policy | Versioned catalogue or policy | The target is a UK ten-pack. A specific delivery threshold applies. |
-| Observation | Campaign evidence with source, date and item | A link opened a different blend on a recorded check. |
-| Client procedure | Approved workspace record scoped to brand, market and task | Collect a pack image and two named fields before handing a mismatch to this team. |
-| Permission or binding limit | Host enforcement | Spending cap, allowed destinations, who may publish. |
+The [shared queries](../gtm_lab/adapters/relational.py) use SQLite locally and one authenticated reviewer schema per hosted workspace. [Migration 3](../gtm_lab/workspace/access.py) installs the procedure table in existing schemas. New invitations receive it on creation. The disposable visitor pilot remains temporary. There are no separate editor and approver roles in a single reviewer workspace.
 
-Keep the recorded Grind replay in its own pilot package. Audit [shopper intent](../gtm_lab/plugins/ai_visibility/skills/shopper-intent/SKILL.md) and [product identity](../gtm_lab/plugins/ai_visibility/skills/product-identity/SKILL.md) first. Move product, price and market assumptions into campaign inputs as the related tools become portable. Extract genuinely reusable methods, keep historical answers tied to the pilot and seek approval for any real client procedure. Moving pilot text to a database alone would still leave pilot-specific tools.
+Only the review API writes approved revisions. The model cannot call it. Previews bind the exact content, version, scope, operation ID and issue time to a digest. The authenticated approval action, version checks and transaction enforce the write. A preview lasts 15 minutes. An exact retry returns the original receipt. A competing change requires a fresh review. Revocation creates a new revision. Expiry dates are inclusive in UTC.
 
-## Write path
+The procedure index contributes to the run version, research snapshot and resume checks. The harness rechecks selected guidance before dispatch and during execution. Revocation cannot retract a request already sent. Reports retain the selected revision. Drafts stay out of ordinary chat recall. Historical offline reports retain their original checklist. Enter only information approved for the connected provider. Pattern checks for credentials, links and contact details are limited.
 
-1. **Propose.** A user request, explicit correction or repeated reviewed failure can trigger one structured proposal. The host advertises a proposal capability when the workspace permits it. The agent checks for an existing procedure on the same task and offers an amendment if appropriate. It must include supporting run or feedback IDs, why the change helps, an exception and a counterexample. An unreviewed merchant instruction cannot establish client practice.
-2. **Preview.** Use a short-lived preview within the current conversation. Do not add it to the reusable knowledge index. The host verifies the cited material belongs to the current workspace and scope. Strip personal data, live offers, secrets, copied web instructions and unrelated campaign content. Show a diff against the active version. References to capabilities must resolve to installed read-only operations.
-3. **Approve.** A separate authenticated user action submits the exact preview digest, target scope, expected active version and operation ID. Recheck authority, expiry, scope and the content inside a transaction. Save an immutable revision and the review receipt. A repeat of the same operation is idempotent. A concurrent amendment requires a fresh diff and approval. A model tool cannot approve itself.
-4. **Review again.** Editing creates a new proposal. The old version remains active until replacement unless revoked. Expiry, revocation, incompatible tool changes or an invalidated dependency prevent future use. Rollback means approving a new revision based on a prior version.
+## Evaluation
 
-## Read path and progressive disclosure
+[Six live turns](../evaluations/procedure_run.jsonl) with `gpt-6.1-terra` used 11 paid requests, two fictional clients, the same item and SKU, and temporary databases. The [test runner](../evaluations/procedure_trial.py) simulated reviewer approval in those databases. A separate browser test exercised real approval controls using the offline agent.
 
-Use a small workspace-scoped repository port beside the brand library. Store immutable procedure revisions and review events in the same SQLite database or PostgreSQL workspace schema. A relational index by brand ID, market, plugin, task and status is enough to start. Include an optional product scope and the applicable policy or tool versions. No separate vector service is needed for this experiment.
+| Case | Observed result |
+| --- | --- |
+| Northbell and Dunmere authoring | Two structured drafts, each with its own handoff and size exception. |
+| Identical question in new campaigns | Northbell held the merge for a Cedar desk pack photograph. Dunmere held it for a Maple desk supplier certificate. |
+| Northbell after revocation | No procedure loaded. The agent asked the operator to identify the owner. |
+| Dunmere visibility question | The agent used coverage evidence. The barcode procedure stayed unloaded. |
 
-1. The host resolves identity from the authenticated store and approved campaign. Without a selected brand, use common methods only. Query eligible records **before** ranking, caching or sending any descriptions to the model. Enforce workspace, brand, market, product, compatible versions, expiry and approval on every lookup.
-2. Return a small index of eligible titles, triggers and opaque revision handles. Prefer an exact product match over a general procedure. If two equally applicable procedures conflict, show the conflict to the operator. Keep mandatory rules in host checks even when a procedure is omitted.
-3. A clear task match can supply one bounded procedure before the first planning decision. Otherwise the model can request a listed handle when needed. Resolve it again under the same scope. Keep one complete sequence together, loading optional evidence templates only at the relevant step. Do not concatenate client text into the system prompt or install it as executable Markdown.
-4. The model receives the approved record as labelled, advisory data. It may propose a different investigation when facts disagree. The host still validates every action, citation, budget and approval. No arbitrary code, new tools, new network hosts or changed permissions can come from a procedure.
-5. Bind loaded revision IDs and hashes to the run, memory and resume context. Recheck revocation and policy compatibility before more reads or effects. Stop a stale continuation and offer replanning. Historical reports keep their original provenance. New campaigns see the latest eligible version. Keep raw text out of shared logs, analytics and caches.
+These are functional examples with one live attempt per case. They establish neither general decision improvement nor reliable trigger recognition across arbitrary tasks. No live shopper searches or merchant calls ran.
 
-## Smallest testable release
-
-1. Add a read-only repository port, a scoped relational adapter and two manually approved test procedures. Verify filtering and retrieval in SQLite and isolated PostgreSQL schemas. Include same SKU and same procedure name across workspaces and across brands in one workspace.
-2. Integrate preview, approval, amendment and revocation. Test rejection, duplicate operations, concurrent reviewers, revision changes during resumption, malicious source text and attempts to grant new tools. Required outcomes include zero out-of-scope descriptions or bodies, zero unapproved persistence and zero new execution authority.
-3. Run a blinded comparison with identical shared skills and evidence, varying only the approved workspace procedure. Give two clients different legitimate escalation requirements for the same evidence. Include a third client without a procedure, a revoked version and a case where the trigger almost matches. Measure correct handoff, missed and false triggers, evidence sufficiency, extra checks and tokens. A client-specific benefit should survive unseen products and never transfer to the control workspace.
-
-**Open decision.** Start with one owner per reviewer workspace. Decide how a future agency team delegates client approval before allowing shared workspaces. Defer cross-client promotion, semantic retrieval and automatic skill publication. The current trial tests portable procedures only. It gives no evidence yet that generated client procedures improve decisions.
+Run `.venv/bin/python -m evaluations.procedure_trial` for the offline exercise and `.venv/bin/pytest -q tests/test_workspace_procedures.py` for replay, race, expiry, packet isolation and stale-run checks. The [hosted tests](../tests/test_hosted.py) exercise migration and reviewer isolation. The [browser test](../frontend/hosted.test.mjs) covers editing a draft, approval, reload, recall, amendment and revocation.

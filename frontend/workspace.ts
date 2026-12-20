@@ -176,6 +176,9 @@ export type Run = {
     evaluation?: EvaluationRecord;
     reminders?: Record<string, string>;
     commentary?: string;
+    procedure?: { title: string; revision: number; sku: string | null };
+    proposal?: import("./plugins/ai_visibility/Procedures").Proposal;
+    checklist?: import("./plugins/ai_visibility/Procedures").Proposal["draft"];
     route?: Route;
     model?: string;
     origin: string;

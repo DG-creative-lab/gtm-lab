@@ -361,6 +361,47 @@ try {
       .locator("p.response")
       .filter({ hasText: /Listing specifications influence inclusion/ })
       .waitFor();
+    await click("Clear question");
+    await click("Draft procedure");
+    assert.match(await message.inputValue(), /Draft a procedure/);
+    await message.fill(
+      "Draft a procedure: For a barcode mismatch ask the Field desk to verify the carton.",
+    );
+    await click("Send message");
+    await click("Review draft");
+    await page.getByLabel("Procedure name").fill("Field desk check");
+    await click("Preview procedure");
+    await click("Approve procedure");
+    await page.getByText(/Approved · Revision 1/).waitFor();
+    await page.reload();
+    await message.fill("Can we group products if the barcode differs?");
+    await click("Send message");
+    const guidance = page.getByText(/Operator checklist/).first();
+    await guidance.waitFor();
+    await page.getByText("Review steps · offline mode").first().click();
+    assert.match(
+      await page.locator("article").last().innerText(),
+      /Field desk/,
+    );
+    await page.locator("header .breadcrumb").click();
+    await click("Knowledge base");
+    await click("Procedures for Field · Ireland");
+    await click("Review or amend");
+    await page
+      .getByLabel("When to stop")
+      .fill("Hold until the carton is confirmed.");
+    await click("Preview procedure");
+    await click("Approve procedure");
+    await page.getByText(/Approved · Revision 2/).waitFor();
+    await click("Review or amend");
+    await click("Revoke");
+    await click("Confirm revocation");
+    await page.getByText(/Revoked · Revision 3/).waitFor();
+    await page.keyboard.press("Escape");
+    await message.fill("Check the barcode again.");
+    await click("Send message");
+    await page.locator("article").last().locator("p.response").waitFor();
+    assert.equal(await page.getByText(/Operator checklist/).count(), 1);
     await click("Open campaign evidence →");
     await page
       .getByText(/0 platform answers · 1 accepted web result/)

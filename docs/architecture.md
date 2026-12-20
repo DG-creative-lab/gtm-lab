@@ -113,6 +113,10 @@ The [research mission](../gtm_lab/plugins/ai_visibility/pilots/research.py) has 
 
 The [source selection mission](../gtm_lab/plugins/ai_visibility/pilots/source_selection.py) computes a reference identifier from the project’s reviewed retailer records. It builds a fresh set of tools for each turn. Directory results can introduce additional approved retailer paths. Each observation removes every path for the site just checked. A conflict or a second corroborating site ends page access. [Evaluation and evidence limits](source-selection.md) describe the difference between selecting, verifying and approving sources.
 
+## Workspace procedural memory
+
+[Workspace procedures](workspace-procedures.md) extend a selected library product with versioned client guidance. The host filters the index in the authenticated workspace, selects a task and supplies at most one matching procedure before the analyst or planner makes its first decision. The model can draft suggestions. Only the reviewer can approve a reusable revision.
+
 ## Progressive skill discovery in ordinary chat
 
 The [shared harness](../gtm_lab/harness/skills.py) uses [Pydantic AI on-demand capabilities](https://pydantic.dev/docs/ai/capabilities/on-demand/). A plugin supplies a tuple of indexed skills and can link an evidence handler to a skill ID. A plugin without skills passes an empty tuple. The plugin owns domain-specific routing.

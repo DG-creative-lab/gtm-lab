@@ -4,6 +4,10 @@ import {
   type ModelConnection,
 } from "./ModelChooser";
 import { pageToken, workspaceFetch } from "./workspace";
+import {
+  SuggestedProcedure,
+  Checklist,
+} from "./plugins/ai_visibility/Procedures";
 import { VariantProbe } from "./plugins/ai_visibility/VariantProbe";
 import { Reassessment } from "./plugins/ai_visibility/Reassessment";
 import { Replication } from "./plugins/ai_visibility/Replication";
@@ -210,6 +214,7 @@ const routeLabels: Record<Route, string> = {
 const evidenceDiscussion =
   "Inspect the campaign evidence for the selected question. Separate observed answers, web experiments and copy simulations. What should I check next?";
 function Answer({
+  teach,
   experiments,
   citations,
   impact,
@@ -237,6 +242,7 @@ function Answer({
 }: {
   tools: Record<string, string>;
   run: Run;
+  teach?: () => void;
   save: (verdict: Feedback["verdict"], lesson: string | null) => Promise<void>;
   show: (id: string) => void;
   openEvidence?: () => void;
@@ -312,6 +318,27 @@ function Answer({
         </span>
       </div>
       <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
+      {r?.procedure && (
+        <div className="catalogueEntry">
+          <b>{r.checklist ? "Operator checklist" : "Workspace guidance"}</b> ·{" "}
+          {r.procedure.title} · v{r.procedure.revision} ·{" "}
+          {r.procedure.sku || "All products"}
+          {r.checklist && (
+            <details>
+              <summary>Review steps · offline mode</summary>
+              <Checklist draft={r.checklist} />
+            </details>
+          )}
+        </div>
+      )}
+      {r?.proposal && campaign.library && (
+        <SuggestedProcedure
+          pin={campaign.library}
+          proposal={r.proposal}
+          source={run.id}
+        />
+      )}
+
       {checkpoint && (
         <ResearchCheckpoint
           data={checkpoint}
@@ -542,6 +569,14 @@ function Answer({
         </button>
       )}
       <TurnChecks run={run} save={save} />
+      {teach && run.feedback?.verdict === "revise" && (
+        <div className="catalogueEntry">
+          <p>Does your team have a repeatable check for this situation?</p>
+          <button className="teachMethod" onClick={teach}>
+            Draft a procedure from your correction
+          </button>
+        </div>
+      )}
       <details className="activity" open={q.view === "analyst"}>
         <summary>
           {r?.skills?.length
@@ -1313,6 +1348,7 @@ function App() {
       !evidenceQuestion &&
       !thread &&
       !data?.strategy &&
+      !/^draft a procedure/i.test(text) &&
       /\b(?:improve|increase|measure|assess|explore|boost)\b.{0,45}\b(?:ai )?visibility\b/i.test(
         text,
       )
@@ -1697,6 +1733,24 @@ function App() {
     <div className="composer">
       {!adaptive && (
         <div className="scopeLine">
+          {data.campaign.library && !evidenceQuestion && (
+            <button
+              type="button"
+              disabled={busy}
+              className="teachMethod"
+              title="Start a reviewable procedure draft in this chat"
+              onClick={() => {
+                setDraft((text) =>
+                  /^draft a procedure/i.test(text)
+                    ? text
+                    : "Draft a procedure: " + text,
+                );
+                input.current?.focus();
+              }}
+            >
+              Draft procedure
+            </button>
+          )}
           Project evidence · {project.name} ·{" "}
           {data.campaign.profiles[contextBuyer]?.label}
           {evidenceQuestion && (
@@ -2369,6 +2423,20 @@ function App() {
             <div className="measure feed">
               {history.map((r) => (
                 <Answer
+                  teach={
+                    active && data.campaign.library && !busy
+                      ? () => {
+                          setAdaptive(false);
+                          setEvidenceQuestion(undefined);
+                          setDraft((text) =>
+                            /^draft a procedure/i.test(text)
+                              ? text
+                              : "Draft a procedure: " + text,
+                          );
+                          input.current?.focus();
+                        }
+                      : undefined
+                  }
                   openEvidence={
                     active &&
                     guidedEvidence &&

@@ -3198,3 +3198,48 @@ dialog:has(.planner) {
 .pinnedKnowledge p {
   white-space: pre-wrap;
 }
+
+.teachMethod {
+  font: inherit;
+  color: var(--em);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-right: 10px;
+}
+.procedureEditor {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.procedureEditor label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.procedureEditor select,
+.procedureEditor input,
+.procedureEditor textarea {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  font-weight: 400;
+}
+.procedureEditor .planActions {
+  margin-top: 16px;
+}
+.procedureEditor .primary,
+.catalogueEntry > button.primary {
+  padding: 10px 16px;
+  border-radius: 18px;
+}
+.methodText {
+  line-height: 1.45;
+  margin: 12px 0;
+}
+.methodText p,
+.methodText ol {
+  margin: 6px 0;
+}
+.methodText ol {
+  padding-left: 22px;
+}

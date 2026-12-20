@@ -28,7 +28,7 @@ Choose **Discuss findings** and send the drafted question. Offline analysis uses
 
 ## Plan a visibility campaign
 
-Open **Projects → Knowledge base** to save a brand profile, market, commercial policy, product variants and approved research leads. In **New project**, choose a saved brand and product or use the brief alone. Approval saves that version with the campaign. Later edits apply to future selections. See [workspace knowledge and agent skills](docs/workspace-knowledge.md) for the workflow, data boundaries and skill architecture review.
+Open **Projects → Knowledge base** to save a brand profile, market, commercial policy, product variants and approved research leads. In **New project**, choose a saved brand and product or use the brief alone. Approval saves that version with the campaign. Later edits apply to future selections. In linked projects, use **Draft procedure** to teach the agent a [reviewed client workflow](docs/workspace-procedures.md). See [workspace knowledge and agent skills](docs/workspace-knowledge.md) for the workflow, data boundaries and skill architecture review.
 
 Follow the [Grind workflow](docs/visibility-campaign.md) from a campaign brief to a matched retest. Open the [interactive walkthrough](docs/visibility-walkthrough.html) locally in a browser to explore how the available evidence changes the decision. The [collection guide](docs/visibility-platforms.md) covers ChatGPT Search, Meta Muse, a personal dot and Google AI Overviews.
 

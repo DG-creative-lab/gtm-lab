@@ -27,6 +27,7 @@ from .intent import overview as intent_overview
 from .investigation import review as review_investigation
 from .merchant import readiness, revision
 from .planning import execution_plan
+from .procedure_tasks import procedure_task
 from .protocols import overview as protocol_overview
 from .recommendations import compare
 from .retrieval import overview as retrieval_overview
@@ -35,6 +36,7 @@ from .tools.registry import bind
 
 
 class Visibility:
+    procedure_task = staticmethod(procedure_task)
     lessons = LESSONS
     manifest = SHARED_MANIFEST
     skills = SHARED_SKILLS

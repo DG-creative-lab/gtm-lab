@@ -17,6 +17,7 @@ A campaign can reuse an approved catalogue entry without reading another campaig
 | Brand profile, catalogue, policy and research leads | Workspace owner, versioned per brand and market | A person selects one product for a campaign. The agent has no library browsing or editing tool. |
 | Brief, shopper, notes and selected product | Campaign revision | Reconcile the approved scope with supplier notes. Ask before changing assumptions. |
 | Platform answers and independently checked pages | Project evidence records | Count reviewed observations. A URL, policy or product description by itself cannot establish current stock, distribution or an AI recommendation. |
+| Approved client procedure | Workspace, brand version, task and optional SKU | Load one matching advisory checklist before the first decision. |
 | Workflow, examples and interpretation rules | Application release | Discover a procedure by its description and load the necessary guidance for the turn. |
 | Prior answers and reviewed reminders | Existing chat and revision boundaries | Apply the existing memory rules. A chat cannot promote its own conclusions into the library. |
 
@@ -42,7 +43,7 @@ The original harness already deferred procedures. Some descriptions were short t
 
 See the [merchant challenge](merchant-challenge.md) for the comparison of prior, lean and disabled skills.
 
-The [multi-step trial](investigation-comparison.md) evaluates what the planner checks after each result. The [workspace procedure proposal](workspace-procedures.md) describes how a reviewer could approve a client-specific method for future campaigns.
+The [multi-step trial](investigation-comparison.md) evaluates what the planner checks after each result. [Workspace procedures](workspace-procedures.md) let a reviewer approve a client-specific method for reuse across campaigns.
 
 ### How instructions reach the model
 

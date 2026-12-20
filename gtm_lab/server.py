@@ -27,7 +27,7 @@ from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.planner import Rejected, execute, planning_request
 from gtm_lab.harness.ports import Question
-from gtm_lab.knowledge_base import library
+from gtm_lab.knowledge_base import library, procedures
 from gtm_lab.plugins.ai_visibility import (
     collection,
     decisions,
@@ -122,7 +122,13 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
 
     async def pilot_policy(request: Request):
         if request.method == "GET":
-            if request.scope["endpoint"] not in {workspace, lead_review, example, brands}:
+            if request.scope["endpoint"] not in {
+                workspace,
+                lead_review,
+                example,
+                brands,
+                procedure_history,
+            }:
                 raise HTTPException(404)
             return
         if hosted and request.scope["endpoint"] in {connection, evidence, record}:
@@ -132,6 +138,8 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
             chat,
             review_answer,
             change_brand,
+            preview_procedure,
+            approve_procedure,
             questions,
             preview,
             approve,
@@ -265,6 +273,20 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
             selected,
             include_example=project == store.default_project and spec["template"] == "grind",
         )
+
+    methods: procedures.Repository = store
+
+    @app.get("/api/knowledge/procedures/{brand}/{version}")
+    def procedure_history(brand: str, version: int):
+        return methods.procedure_history(brand, version)
+
+    @app.post("/api/knowledge/procedures/preview")
+    def preview_procedure(edit: procedures.Edit):
+        return methods.preview_procedure(edit)
+
+    @app.post("/api/knowledge/procedures/approve")
+    def approve_procedure(change: procedures.Approval):
+        return methods.approve_procedure(change)
 
     @app.get("/api/knowledge")
     def brands():

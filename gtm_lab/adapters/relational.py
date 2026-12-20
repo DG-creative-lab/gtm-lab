@@ -3,12 +3,19 @@
 import json
 from contextlib import contextmanager
 from copy import copy
+from time import time
 from uuid import uuid4
 
-from gtm_lab.knowledge_base import library
+from gtm_lab.knowledge_base import library, procedures
 
 LIBRARY_TABLE = """CREATE TABLE IF NOT EXISTS brand_versions(
     id TEXT NOT NULL, version INTEGER NOT NULL, snapshot TEXT, PRIMARY KEY(id,version))"""
+
+PROCEDURE_TABLE = """CREATE TABLE IF NOT EXISTS procedure_versions(
+    brand TEXT NOT NULL, sku TEXT NOT NULL, task TEXT NOT NULL, revision INTEGER NOT NULL,
+    brand_version INTEGER NOT NULL, expires TEXT NOT NULL, title TEXT NOT NULL,
+    digest TEXT NOT NULL, preview TEXT NOT NULL, operation TEXT NOT NULL UNIQUE,
+    approved_at BIGINT NOT NULL, PRIMARY KEY(brand,sku,task,revision))"""
 
 PAID_ROUTES = ("personal", "openai", "openrouter")
 
@@ -233,6 +240,132 @@ class WorkspaceQueries:
                 (key, version, change.data.model_dump_json() if change.data else None),
             )
             return {"id": key, "version": version}
+
+    def _procedure_index(self, db, pin):
+        try:
+            brand = self._brand(db, pin.id, pin.version)
+        except Conflict:
+            return None
+        selection = library.Selection(id=pin.id, version=pin.version, sku=pin.sku)
+        if library.select(selection, brand) != pin:
+            return None
+        rows = db.execute(
+            """SELECT p.task,p.sku,p.revision,p.title,p.digest FROM procedure_versions p
+               WHERE p.brand=? AND (p.sku='' OR p.sku=?) AND p.brand_version=?
+               AND p.title<>'' AND (p.expires='' OR p.expires>=?)
+               AND p.revision=(SELECT MAX(q.revision) FROM procedure_versions q
+                 WHERE q.brand=p.brand AND q.sku=p.sku AND q.task=p.task)
+               ORDER BY p.task,p.sku""",
+            (pin.id, pin.sku, pin.version, procedures.today().isoformat()),
+        ).fetchall()
+        return [
+            {"task": task, "sku": sku or None, "revision": rev, "title": title, "digest": stamp}
+            for task, sku, rev, title, stamp in rows
+        ]
+
+    def procedure_index(self, pin):
+        with self.db(snapshot=True) as db:
+            return self._procedure_index(db, pin)
+
+    def procedure_body(self, pin, record):
+        with self.db(snapshot=True) as db:
+            if record not in (self._procedure_index(db, pin) or []):
+                raise procedures.Changed
+            raw = db.execute(
+                "SELECT preview FROM procedure_versions WHERE brand=? AND sku=? AND task=? AND revision=?",
+                (pin.id, record["sku"] or "", record["task"], record["revision"]),
+            ).fetchone()[0]
+            value = procedures.Preview.model_validate_json(raw)
+            if procedures.digest(value) != record["digest"] or not value.edit.draft:
+                raise procedures.Changed
+            return value.edit.draft
+
+    def procedure_history(self, brand, version):
+        with self.db(snapshot=True) as db:
+            self._brand(db, brand, version)
+            return [
+                {"revision": rev, "approved_at": at, "edit": json.loads(raw)["edit"]}
+                for rev, at, raw in db.execute(
+                    "SELECT revision,approved_at,preview FROM procedure_versions WHERE brand=? ORDER BY task,sku,revision DESC",
+                    (brand,),
+                ).fetchall()
+            ]
+
+    def _review_procedure(self, db, edit):
+        brand = self._brand(db, edit.brand, edit.version)
+        if edit.sku and not any(p.sku == edit.sku for p in brand.products):
+            raise Conflict("Choose a current product.")
+        row = db.execute(
+            """SELECT revision,title FROM procedure_versions WHERE brand=? AND sku=? AND task=?
+               ORDER BY revision DESC LIMIT 1""",
+            (edit.brand, edit.sku or "", edit.task),
+        ).fetchone()
+        if (row[0] if row else 0) != edit.expected or (not edit.draft and not row[1]):
+            raise Conflict("This procedure changed. Reload before reviewing.")
+        if edit.expires and edit.expires < procedures.today():
+            raise Conflict("Choose a current or future expiry date.")
+        if edit.source:
+            saved = db.execute("SELECT result FROM runs WHERE id=?", (edit.source,)).fetchone()
+            result = json.loads(saved[0]) if saved and saved[0] else {}
+            proposal = result.get("proposal", {})
+            if (
+                result.get("status") != "complete"
+                or proposal.get("brand") != edit.brand
+                or proposal.get("version") != edit.version
+                or (edit.sku is not None and edit.sku != proposal.get("sku"))
+            ):
+                raise Conflict("Choose a proposal from this brand version.")
+        return brand
+
+    def preview_procedure(self, edit):
+        with self.db(snapshot=True) as db:
+            brand = self._review_procedure(db, edit)
+            preview = procedures.Preview(
+                edit=edit,
+                operation=uuid4(),
+                issued=int(time()),
+                subject=brand.brand,
+                market=brand.market,
+            )
+            return {"preview": preview, "digest": procedures.digest(preview)}
+
+    def approve_procedure(self, change):
+        preview = change.preview
+        edit = preview.edit
+        if not change.approved or change.digest != procedures.digest(preview):
+            raise Conflict("Review and approve this exact version.")
+        with self.db(write=True) as db:
+            prior = db.execute(
+                "SELECT digest FROM procedure_versions WHERE operation=?", (str(preview.operation),)
+            ).fetchone()
+            if prior and prior[0] != change.digest:
+                raise Conflict("This approval already belongs to another version.")
+            if not prior:
+                brand = self._review_procedure(db, edit)
+                if not 0 <= time() - preview.issued <= 900 or (brand.brand, brand.market) != (
+                    preview.subject,
+                    preview.market,
+                ):
+                    raise Conflict("Preview expired. Review this change again.")
+                db.execute(
+                    """INSERT INTO procedure_versions
+                       (brand,sku,task,revision,brand_version,expires,title,digest,preview,operation,approved_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                    (
+                        edit.brand,
+                        edit.sku or "",
+                        edit.task,
+                        edit.expected + 1,
+                        edit.version,
+                        edit.expires.isoformat() if edit.expires else "",
+                        edit.draft.title if edit.draft else "",
+                        change.digest,
+                        preview.model_dump_json(),
+                        str(preview.operation),
+                        int(time()),
+                    ),
+                )
+        return {"revision": edit.expected + 1, "revoked": edit.draft is None}
 
     def create_project(self, spec, snapshot, previous=None, *, selected=None):
         uid = str(uuid4())

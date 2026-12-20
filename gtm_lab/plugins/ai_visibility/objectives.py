@@ -53,7 +53,14 @@ class FinalAgenda(AgendaMove):
 
 def snapshot(study, rows):
     return digest(
-        [study.project, study.revision, study.board.stamp, study.merchant, study.indexed(rows)]
+        [
+            study.project,
+            study.revision,
+            study.board.stamp,
+            study.merchant,
+            study.indexed(rows),
+            *([study.procedure_revision] if hasattr(study, "procedure_revision") else []),
+        ]
     )
 
 
