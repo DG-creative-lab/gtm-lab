@@ -42,6 +42,23 @@ The capture URL carries the project, task ID and platform. A mismatch blocks the
 - [Visualisations](../frontend/plugins/ai_visibility/visualisations) render the structured results in React. The [review queue](../frontend/plugins/ai_visibility/ReviewQueue.tsx) records human judgements.
 - [Fixtures](../gtm_lab/plugins/ai_visibility/fixtures) contains synthetic test input. [Example campaigns](../data/examples) are separate onboarding data. Project data stays in the selected workspace database.
 
+### Which code belongs in tools?
+
+The [tool registry](../gtm_lab/plugins/ai_visibility/tools/registry.py) currently has three jobs. The `Tools` class creates a turn-specific view of the shopper, campaign and observations and implements the handlers. `HANDLERS` lists the allowed methods explicitly. `bind` exposes the subset selected by the plugin as read-only capabilities. The full pilot has 38 handlers. A fresh campaign receives 16. An evidence-specific turn can narrow this to one.
+
+The file location of a function gives it no permission to run. The [catalogue](../gtm_lab/plugins/ai_visibility/catalogue.py) checks the installed manifest against the explicit list. The [plugin](../gtm_lab/plugins/ai_visibility/plugin.py) restricts the available tools and the [harness](../gtm_lab/harness/loop.py) supplies skill guidance and records calls. External research and approval remain host operations.
+
+| Responsibility | Example | Recommended home |
+| --- | --- | --- |
+| Model-facing adapter | `check_sources` combines approved knowledge with campaign evidence for the selected product. | `tools/` |
+| Shared campaign service | [Planning](../gtm_lab/plugins/ai_visibility/planning.py) supports HTTP clarification and preview, the workspace strategy and the analyst plan. | Plugin planning module |
+| Shared calculation | [Recommendation comparison](../gtm_lab/plugins/ai_visibility/recommendations.py) supplies both the compact tool result and the dashboard. | Plugin analysis module |
+| Data access or external effects | The library repository resolves the selected product. The host approves a network operation. | Workspace or research ports and their adapters |
+
+A small follow-up could move the existing `Tools` class to `tools/handlers.py` and leave registration and binding in `tools/registry.py`. Keep the explicit allowlist. Preserve callers of `registry.Tools` during the change and update tests that patch handler imports. Group handlers by task only if they acquire distinct evidence assembly rules. The shared services can stay available to the UI, API and agent independently.
+
+The [two-brand evaluation](knowledge-evaluation.md) illustrates the distinction. The live analyst combined verification and a source lookup. The offline route displayed only its last report. The difference comes from how the results are presented.
+
 ## Clarification and approval
 
 The [planner](../gtm_lab/plugins/ai_visibility/planning.py) separates requests for information from permission to save. The [UI](../frontend/plugins/ai_visibility/Planner.tsx) groups editable questions and multiple choices. The design draws on Pi’s [questionnaire](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/examples/extensions/questionnaire.ts), Hermes’ [clarify tool](https://github.com/NousResearch/hermes-agent/blob/main/tools/clarify_tool.py) and Pydantic AI’s [deferred tools](https://pydantic.dev/docs/ai/tools-toolsets/deferred-tools/).
