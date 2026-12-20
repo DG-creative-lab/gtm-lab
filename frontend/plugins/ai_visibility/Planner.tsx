@@ -18,6 +18,7 @@ type Scope = Record<
   string
 > & { platforms: string[] };
 type ScopeField = Exclude<keyof Scope, "platforms" | "fit">;
+const QUESTION_INPUTS: ScopeField[] = ["brand", "item", "market", "behaviour"];
 type Review = {
   values: Partial<Scope> & { platforms: string[] };
   questions: Record<string, string>;
@@ -114,6 +115,7 @@ export function Planner({
   const [notes, setNotes] = useState("");
   const [review, setReview] = useState<Review>();
   const [scope, setScope] = useState<Review["values"]>({ platforms: [] });
+  const [generatedQuestion, setGeneratedQuestion] = useState(false);
   const [name, setName] = useState("");
   const [preview, setPreview] = useState<Preview>();
   const [error, setError] = useState("");
@@ -144,6 +146,12 @@ export function Planner({
   useEffect(() => {
     if (example) void sample();
   }, [example]);
+  function updateScope(draft: Review["values"], changed: ScopeField[]) {
+    const outdated =
+      generatedQuestion && changed.some((key) => QUESTION_INPUTS.includes(key));
+    setScope(outdated ? { ...draft, question: "" } : draft);
+    if (outdated || changed.includes("question")) setGeneratedQuestion(false);
+  }
   async function next() {
     const intake = {
       text,
@@ -152,6 +160,7 @@ export function Planner({
     if (!review) {
       const r = await request<Review>("clarify", intake);
       setReview(r);
+      setGeneratedQuestion(false);
       setScope(platform ? { ...r.values, platforms: [platform] } : r.values);
       setName(
         [r.values.brand, r.values.item, r.values.market]
@@ -185,7 +194,7 @@ export function Planner({
         }
         setReview({ ...review, document_sources, warnings: checked.warnings });
         if (cleared.length) {
-          setScope(draft);
+          updateScope(draft, cleared);
           setError(
             "Confirm the cleared fields for the revised scope before previewing.",
           );
@@ -211,7 +220,7 @@ export function Planner({
       onChange: (
         e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
       ) => {
-        setScope({ ...scope, [k]: e.target.value });
+        updateScope({ ...scope, [k]: e.target.value }, [k]);
         if (review?.document_sources[k]) {
           const document_sources = { ...review.document_sources };
           delete document_sources[k];
@@ -382,6 +391,7 @@ export function Planner({
                         "."
                       : ""),
                 });
+                setGeneratedQuestion(true);
               }}
             >
               Suggest a shopper question

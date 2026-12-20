@@ -201,7 +201,13 @@ try {
     const market = page.getByLabel(/Which market/);
     const item = page.getByLabel(/Which product or range/);
     const behaviour = page.getByLabel(/How do they shop or decide/);
+    const shopperQuestion = page.getByLabel(/First shopper question/);
+    await click("Suggest a shopper question");
+    assert.match(await shopperQuestion.inputValue(), /Ireland.*low weight/);
     await market.fill("Norway");
+    assert.equal(await shopperQuestion.inputValue(), "");
+    await click("Suggest a shopper question");
+    await shopperQuestion.fill("Which binoculars suit travellers?");
     assert.equal(await suggestions.count(), 2);
     await brand.fill("Orion");
     await click("Preview plan");
@@ -209,6 +215,10 @@ try {
     assert.equal(await item.inputValue(), "");
     assert.equal(await behaviour.inputValue(), "");
     assert.equal(await market.inputValue(), "Norway");
+    assert.equal(
+      await shopperQuestion.inputValue(),
+      "Which binoculars suit travellers?",
+    );
     assert.equal(
       await page.getByLabel(/Who would benefit/).inputValue(),
       "Birders",
@@ -223,6 +233,7 @@ try {
     await market.fill("Ireland");
     await item.fill("Field binoculars");
     await behaviour.fill("low weight");
+    await shopperQuestion.fill("");
     await click("Suggest a shopper question");
     const question = await page
       .getByLabel(/First shopper question/)
