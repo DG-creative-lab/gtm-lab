@@ -641,7 +641,13 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
                 raise HTTPException(400 if hosted else 401, "Connect a key for this provider.")
             key = raw[7:]
         model = live(provider, key=key) if key is not None and not hosted else None
-        question = Question(text=turn.text, case=case, view=turn.view, evidence=turn.evidence)
+        question = Question(
+            text=turn.text,
+            case=case,
+            view=turn.view,
+            evidence=turn.evidence,
+            procedure_digest=turn.procedure_digest,
+        )
         replay = None
         if turn.mode == "selection" and not source_selection.reference(plugin.study):
             selection_request = planning_request(

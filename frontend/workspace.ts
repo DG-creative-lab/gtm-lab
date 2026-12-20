@@ -161,6 +161,12 @@ export type EvaluationRecord = {
   };
 };
 export type EvidenceQuestion = { slot: string; revision: string };
+export type ProcedureChoice = {
+  task: string;
+  title: string;
+  revision: number;
+  digest: string;
+};
 export type Run = {
   feedback?: Feedback;
   id: string;
@@ -169,6 +175,7 @@ export type Run = {
     case: string;
     view: string;
     evidence?: EvidenceQuestion;
+    procedure_digest?: string;
   };
   result?: {
     plugin?: string;
@@ -176,6 +183,8 @@ export type Run = {
     evaluation?: EvaluationRecord;
     reminders?: Record<string, string>;
     commentary?: string;
+    procedure_choices?: ProcedureChoice[];
+    procedure_match?: string;
     procedure?: { title: string; revision: number; sku: string | null };
     proposal?: import("./plugins/ai_visibility/Procedures").Proposal;
     checklist?: import("./plugins/ai_visibility/Procedures").Proposal["draft"];

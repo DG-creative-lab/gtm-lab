@@ -19,6 +19,9 @@ class EvidenceQuestion(Value):
 class Question(Value):
     text: str = Field(min_length=1, max_length=800)
     case: str = Field(default="", max_length=48)
+    procedure_digest: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda value: value is None
+    )
     view: Literal["lead", "analyst"] = "lead"
     evidence: EvidenceQuestion | None = Field(default=None, exclude_if=lambda value: value is None)
 

@@ -59,7 +59,9 @@ jobs:
 
       - name: Install Python dependencies
         if: steps.impact.outputs.backend == 'true' || steps.impact.outputs.workspace == 'true'
-        run: uv sync --locked --python 3.14 --extra hosted
+        run: |
+          uv sync --locked --python 3.14 --extra hosted
+          make semantic-model
 
       - name: Check Python and run the regression suite
         if: steps.impact.outputs.backend == 'true'

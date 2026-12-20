@@ -1,5 +1,6 @@
 """Preview-only authoring and bounded disclosure of reviewed procedures."""
 
+import asyncio
 import json
 import re
 
@@ -32,12 +33,39 @@ def guard(index):
     return Hooks(before_model_request=check)
 
 
-def disclose(plugin, question, result, mode="chat"):
+class Clarify(Exception):
+    """No evidence check or paid dispatch until the operator chooses a procedure."""
+
+
+async def disclose(plugin, question, result, mode="chat"):
     index = getattr(plugin, "procedures", None)
-    if not index or not index.entries:
+    if not index or index.entries is None:
+        if question.procedure_digest:
+            raise Clarify(
+                "This procedure is unavailable. Check the selected product and brand version."
+            )
         return {}
     index.check()
-    match = index.resolve(plugin.procedure_task(question.text, mode))
+    choice = await asyncio.to_thread(
+        plugin.discover_procedure, question.text, mode, selected=question.procedure_digest
+    )
+    index.check()
+    if choice.choices:
+        available = index.candidates()
+        result["procedure_choices"] = [
+            {k: available[key][k] for k in ("task", "title", "revision", "digest")}
+            for key in choice.choices
+        ]
+        raise Clarify(
+            "Several approved procedures could apply. Choose one or narrow your question."
+        )
+    if choice.method == "unavailable":
+        raise Clarify(
+            "That procedure is no longer available for this product. Review workspace knowledge."
+        )
+    if index.entries:
+        result["procedure_match"] = choice.method
+    match = index.resolve(choice.task)
     if not match:
         return {}
     body = match.pop("guidance")
@@ -70,14 +98,20 @@ async def propose(plugin, text, result, model, trace):
         return
     Draft.check_text(correction)
     pin = index.pin
-    task = plugin.procedure_task(correction, "chat") or "research"
-    current = index.resolve(task)
+    index.check()
+    choice = await asyncio.to_thread(plugin.discover_procedure, correction, authoring=True)
+    index.check()
+    task = choice.task or "research"
+    current = index.resolve(choice.task)
     if model is None:
         steps = [s.strip() for s in correction.splitlines() if s.strip()]
+        condition = re.match(r"^(?:when|if|for|whenever)\b[^,.;]+", steps[0], re.IGNORECASE)
         draft = Draft(
             task=task,
             title=f"{task.capitalize()} review",
-            trigger=f"When reviewing {task} for the selected product.",
+            trigger=condition[0]
+            if condition and len(condition[0]) >= 4
+            else f"When reviewing {task} for the selected product.",
             steps=steps,
             stop="Stop for operator review before taking action.",
             exception="If the evidence is incomplete, ask for clarification.",
@@ -123,7 +157,12 @@ async def propose(plugin, text, result, model, trace):
         },
         report={
             "title": "Procedure draft",
-            "answer": "Review this draft before making it available to future campaigns. It is saved only in this chat.",
+            "answer": (
+                "Check the task and trigger carefully. I couldn’t identify a single matching task. "
+                if model is None and not choice.task
+                else ""
+            )
+            + "Review this draft before making it available to future campaigns. It is saved only in this chat.",
             "sources": [],
         },
     )

@@ -112,7 +112,7 @@ async def execute(
     observations = {}
     guidance = {}
     try:
-        advisory = procedures.disclose(plugin, mission.question, result, mode)
+        advisory = await procedures.disclose(plugin, mission.question, result, mode)
         agent = (
             Agent(
                 model,
@@ -231,7 +231,7 @@ async def execute(
                 trace({"tool": tool.name})
     except Changed:
         result["message"] = "Workspace procedures changed. Prepare a fresh plan."
-    except Rejected as error:
+    except (Rejected, procedures.Clarify) as error:
         result["message"] = str(error)
     except Exception as error:  # noqa: BLE001 - withhold provider errors and untrusted output
         result.update(

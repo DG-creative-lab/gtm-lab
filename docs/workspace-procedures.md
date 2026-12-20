@@ -9,7 +9,7 @@ A procedure is a reviewed way of working for one brand and market. For example, 
 3. Try “Draft a procedure: When barcodes disagree for the exact variant, hold merging. Prepare a handoff to the catalogue desk for a pack photograph. Resume only on confirmation. Exclude different sizes.”
 4. Inspect the draft. **Review draft** opens the task, scope, trigger, steps, stopping condition and exception. The initial scope is the selected SKU. Choose **All products** only if the text applies to the entire brand and market. Remove product-specific assumptions before widening the scope.
 5. Choose **Preview procedure**. Review the existing revision alongside the new one, then **Approve procedure**. Closing the editor keeps the original chat draft out of the reusable library. Unsaved edits are discarded. The draft and user message remain in that chat.
-6. Start a second campaign with the same library selection. Ask “Two retailers disagree on the barcode. Can we merge the listings?” In a connected chat look for the guidance title and revision. Offline mode shows the checklist separately and keeps the deterministic evidence report.
+6. Start a second campaign with the same library selection. Ask “Are these two listings the same item?” Look for **Matched by meaning**. In a connected chat look for the guidance title and revision. Offline mode shows the checklist separately and keeps the deterministic evidence report.
 7. Open **Projects → Knowledge base → Procedures** for the brand to inspect version history, write a procedure manually, amend an existing record or revoke it. Revocation takes effect on subsequent use. It preserves historical answers and records. A broader approved default can still apply if a product override expires or is revoked.
 
 ## How recall works
@@ -19,10 +19,23 @@ A procedure is a reviewed way of working for one brand and market. For example, 
 | [Installed skills](../gtm_lab/plugins/ai_visibility/catalogue.py) | Portable methods and the installed tool catalogue remain in the application. Recorded pilot methods remain separate from general campaigns. |
 | [Brand library](../gtm_lab/knowledge_base/library.py) | A pinned product, brand, market, facts and policy establish the scope. A brand revision requires new approval of procedures for that version. Archived and superseded versions have no active procedure index. |
 | [Procedure repository](../gtm_lab/knowledge_base/procedures.py) | One current workflow per brand, task and optional product. Product-specific guidance takes precedence. The index returns only eligible metadata. The host reads one body when the task matches. |
-| [Task selection](../gtm_lab/plugins/ai_visibility/procedure_tasks.py) | Chat uses deterministic keyword matching in order of product identity, destination, offers, visibility and research. Selection missions use identity, destination research uses destination, and general planning uses research. |
+| [Task selection](../gtm_lab/plugins/ai_visibility/procedure_tasks.py) | Chat and free-form autonomous planning combine task keywords with similarity to approved titles, triggers and task descriptions. Selection missions use identity, destination research uses destination, and general planning uses research. |
 | [Analyst and planner](../gtm_lab/harness/procedures.py) | Deliver the selected procedure as advisory data before the first model decision. The connected model interprets the trigger and exceptions. A procedure cannot install tools, approve a search, authorise publication or contact the named team. |
 
-A procedure may arrive for a broad topic even when its narrower trigger does not apply. A paraphrase without a matching term may miss it. These are explicit first-release limits. There is no semantic search, autonomous promotion or transfer of procedures between workspaces.
+### Matching a question
+
+For example, “What do I pay after postage?” can retrieve an offers workflow without using “price” or “shipping”. A mixed question like “Check the barcode and the price” pauses when both tasks have eligible procedures. Choose a title and revision to restore the question in the composer. Sending is a separate action. Editing the question clears the choice. If someone revokes or replaces the selected revision, the next turn asks for a fresh review.
+
+1. The database filters by workspace, pinned brand and market version, product, latest approved revision and expiry. Each task contributes at most one candidate, with a product override taking precedence over a brand default. An exception to the override does not reactivate the default.
+2. The [local encoder](../gtm_lab/adapters/minilm.py) compares the question with each candidate’s title and trigger, its exception and short examples of the task. The five tasks keep this scan small. Steps and stop conditions stay out of the index. No query or procedure vectors are stored. The same matcher can suggest a task while drafting, even if the library is empty.
+3. A named task takes priority. A likely exception suppresses a candidate. Otherwise a semantic match needs a score of at least 0.43. The score is the higher of the title and trigger similarity and a blend of task similarity (85%) and positive trigger similarity (15%). Two named tasks or close scores within 0.065 can require a choice. These thresholds are heuristics. A broad topic can still match too easily, and negation or indirect wording can be missed.
+4. The harness checks the index again and retrieves at most one verified body. Ambiguity stops the turn before sending a model request or invoking an evidence tool. With no match the conversation continues without guidance. A connected analyst may receive the selected body. An offline operator can inspect its checklist. Both must still check the trigger and exceptions.
+
+### Model setup
+
+`make setup` and the hosted build run `make semantic-model`. The [installer](../scripts/setup_minilm.py) downloads the tokenizer and [quantized ONNX model](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/onnx) for all-MiniLM-L6-v2 from a pinned revision over HTTPS. SHA-256 checks run at installation and before first use. Hosted builds place the files outside the served frontend. The standalone visitor archive omits weights. Run `python -m scripts.setup_minilm` from its extracted root with dependencies installed to enable local matching there.
+
+Inference uses a shared CPU session, truncates inputs to 256 tokens and encodes each sentence separately so that other candidates cannot influence quantization. A missing or damaged model falls back to task keywords with a visible notice. Exception similarity is unavailable in that mode. No runtime download or remote embedding call occurs. Fixed research missions retain their own task mapping.
 
 ## Storage and approval
 
@@ -33,6 +46,23 @@ Only the review API writes approved revisions. The model cannot call it. Preview
 The procedure index contributes to the run version, research snapshot and resume checks. The harness rechecks selected guidance before dispatch and during execution. Revocation cannot retract a request already sent. Reports retain the selected revision. Drafts stay out of ordinary chat recall. Historical offline reports retain their original checklist. Enter only information approved for the connected provider. Pattern checks for credentials, links and contact details are limited.
 
 ## Evaluation
+
+### Semantic discovery
+
+The [offline comparison](../evaluations/semantic_discovery.py) runs the same 18 labelled questions through a follow-up campaign with five approved workflows for one fictional retailer. It compares the old first-keyword rule with the current matcher using the real local encoder. [Recorded decisions](../evaluations/semantic_discovery_run.json) include the misses.
+
+| Expected behaviour | First keyword | Local discovery |
+| --- | ---: | ---: |
+| Recognise a paraphrase | 0/10 | 7/10 |
+| Recognise an explicit task | 2/2 | 2/2 |
+| Skip unrelated questions | 2/2 | 2/2 |
+| Respect an exception | 0/2 | 2/2 |
+| Ask which task to use | 0/2 | 2/2 |
+| **Total** | **4/18** | **15/18** |
+
+Three prompts received no procedure. They concerned two names for the same product, a colour switch in the cart and whether a deal had ended. The examples deliberately stress paraphrases and ambiguity. These figures measure procedure selection on this set only. They do not measure the quality of the analyst’s advice. Reproduce with `.venv/bin/python -m evaluations.semantic_discovery`. The [lifecycle tests](../tests/test_semantic_discovery.py) also cover changing a revision during inference, stale choices and isolation across workspaces.
+
+### Earlier authoring trial
 
 [Six live turns](../evaluations/procedure_run.jsonl) with `gpt-6.1-terra` used 11 paid requests, two fictional clients, the same item and SKU, and temporary databases. The [test runner](../evaluations/procedure_trial.py) simulated reviewer approval in those databases. A separate browser test exercised real approval controls using the offline agent.
 

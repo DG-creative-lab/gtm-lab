@@ -250,7 +250,10 @@ class WorkspaceQueries:
         if library.select(selection, brand) != pin:
             return None
         rows = db.execute(
-            """SELECT p.task,p.sku,p.revision,p.title,p.digest FROM procedure_versions p
+            """SELECT p.task,p.sku,p.revision,p.title,p.digest,
+                      json_extract(p.preview,'$.edit.draft.trigger'),
+                      json_extract(p.preview,'$.edit.draft.exception')
+               FROM procedure_versions p
                WHERE p.brand=? AND (p.sku='' OR p.sku=?) AND p.brand_version=?
                AND p.title<>'' AND (p.expires='' OR p.expires>=?)
                AND p.revision=(SELECT MAX(q.revision) FROM procedure_versions q
@@ -259,8 +262,16 @@ class WorkspaceQueries:
             (pin.id, pin.sku, pin.version, procedures.today().isoformat()),
         ).fetchall()
         return [
-            {"task": task, "sku": sku or None, "revision": rev, "title": title, "digest": stamp}
-            for task, sku, rev, title, stamp in rows
+            {
+                "task": task,
+                "sku": sku or None,
+                "revision": rev,
+                "title": title,
+                "digest": stamp,
+                "trigger": trigger,
+                "exception": exception,
+            }
+            for task, sku, rev, title, stamp, trigger, exception in rows
         ]
 
     def procedure_index(self, pin):

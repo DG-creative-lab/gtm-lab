@@ -99,6 +99,7 @@ import {
   FlaskConical,
 } from "lucide-react";
 type WorkspaceView = { project: string; thread: string };
+type ProcedureChoice = import("./workspace").ProcedureChoice;
 type TurnRequest = Run["question"] & {
   route: Route;
   mode:
@@ -214,6 +215,7 @@ const routeLabels: Record<Route, string> = {
 const evidenceDiscussion =
   "Inspect the campaign evidence for the selected question. Separate observed answers, web experiments and copy simulations. What should I check next?";
 function Answer({
+  chooseProcedure,
   teach,
   experiments,
   citations,
@@ -242,6 +244,7 @@ function Answer({
 }: {
   tools: Record<string, string>;
   run: Run;
+  chooseProcedure?: (choice: ProcedureChoice) => void;
   teach?: () => void;
   save: (verdict: Feedback["verdict"], lesson: string | null) => Promise<void>;
   show: (id: string) => void;
@@ -318,11 +321,21 @@ function Answer({
         </span>
       </div>
       <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
+      {r?.procedure_match === "fallback" && (
+        <p>Local matching is unavailable. Only exact terms were checked.</p>
+      )}
+      {r?.procedure_match === "exception" && (
+        <p>This looks like an exception. No procedure was loaded.</p>
+      )}
       {r?.procedure && (
         <div className="catalogueEntry">
           <b>{r.checklist ? "Operator checklist" : "Workspace guidance"}</b> ·{" "}
           {r.procedure.title} · v{r.procedure.revision} ·{" "}
           {r.procedure.sku || "All products"}
+          {r.procedure_match === "semantic" && (
+            <span> · Matched by meaning</span>
+          )}
+          {r.procedure_match === "selected" && <span> · Selected by you</span>}
           {r.checklist && (
             <details>
               <summary>Review steps · offline mode</summary>
@@ -552,6 +565,24 @@ function Answer({
             "This operation is unfinished. Refresh to check its status."}
         </p>
       )}
+      {r?.procedure_choices && (
+        <div className="catalogueEntry">
+          {r.procedure_choices.map((choice) => (
+            <button
+              type="button"
+              disabled={!chooseProcedure}
+              key={choice.digest}
+              onClick={() => chooseProcedure?.(choice)}
+            >
+              {choice.title} · {choice.task} · v{choice.revision}
+            </button>
+          ))}
+          <p>
+            Choose a procedure to put your question back in the message box.
+            Review it before sending.
+          </p>
+        </div>
+      )}
       {r?.autonomy && (
         <AutonomousTrace
           data={r.autonomy}
@@ -719,6 +750,10 @@ function App() {
       | { parent: string; pages: number; shopper: string; snapshot?: string }
     >(false),
     [draft, setDraft] = useState(""),
+    [procedurePick, setProcedurePick] = useState<{
+      choice: ProcedureChoice;
+      run: Run;
+    }>(),
     [questionInFlight, setQuestionInFlight] = useState<{
       text: string;
       view: WorkspaceView;
@@ -894,6 +929,7 @@ function App() {
   function selectThread(id: string, project = workspaceView.current.project) {
     workspaceView.current = { project, thread: id };
     setThread(id);
+    setProcedurePick(undefined);
   }
   function fresh(
     text = "",
@@ -1331,6 +1367,16 @@ function App() {
     if (!res?.ok) return setError("Couldn’t change the plugin setting.");
     await refreshWorkspace(pid);
   }
+  const picked =
+    procedurePick &&
+    history.includes(procedurePick.run) &&
+    draft === procedurePick.run.question.text &&
+    buyer === procedurePick.run.question.case &&
+    JSON.stringify(evidenceQuestion) ===
+      JSON.stringify(procedurePick.run.question.evidence) &&
+    adaptive === (procedurePick.run.result?.autonomy?.mode === "autonomous")
+      ? procedurePick.choice
+      : undefined;
   async function ask() {
     const text = draft.trim();
     if (!text || busy || !project?.active) return;
@@ -1376,6 +1422,7 @@ function App() {
       view,
       route,
       ...(evidenceQuestion ? { evidence: evidenceQuestion } : {}),
+      ...(picked ? { procedure_digest: picked.digest } : {}),
       ...(adaptive === "guided"
         ? { scenario: feed }
         : adaptive === "platform"
@@ -1434,6 +1481,7 @@ function App() {
     setQuestionInFlight({ text, view: origin, projectName: project.name });
     setCalls([]);
     setDraft("");
+    setProcedurePick(undefined);
     setSteps([]);
     let t = thread;
     let failure = "";
@@ -1731,6 +1779,14 @@ function App() {
       : "Send message";
   const composer = active ? (
     <div className="composer">
+      {picked && (
+        <div className="scopeLine">
+          {picked.title} · {picked.task} · v{picked.revision}
+          <button type="button" onClick={() => setProcedurePick(undefined)}>
+            Clear procedure
+          </button>
+        </div>
+      )}
       {!adaptive && (
         <div className="scopeLine">
           {data.campaign.library && !evidenceQuestion && (
@@ -1857,7 +1913,10 @@ function App() {
               ? "Ask about " + data.knowledge.brief.brand + "’s visibility…"
               : "Ask a follow-up…"
         }
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          setProcedurePick(undefined);
+          setDraft(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
@@ -2423,6 +2482,21 @@ function App() {
             <div className="measure feed">
               {history.map((r) => (
                 <Answer
+                  chooseProcedure={
+                    active && !busy && (!draft || !!picked)
+                      ? (choice) => {
+                          setAdaptive(
+                            r.result?.autonomy?.mode === "autonomous",
+                          );
+                          setBuyer(r.question.case);
+                          setView(r.question.view);
+                          setEvidenceQuestion(r.question.evidence);
+                          setDraft(r.question.text);
+                          setProcedurePick({ choice, run: r });
+                          input.current?.focus();
+                        }
+                      : undefined
+                  }
                   teach={
                     active && data.campaign.library && !busy
                       ? () => {

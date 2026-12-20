@@ -105,10 +105,18 @@ class Index:
         if self.repository.procedure_index(self.pin) != self.entries:
             raise Changed("Workspace procedures changed. Start a new turn.")
 
+    def candidates(self):
+        # Only the highest-priority applicable revision of each task may be ranked.
+        selected = {}
+        for entry in self.entries or []:
+            if entry["sku"] or entry["task"] not in selected:
+                selected[entry["task"]] = entry
+        return selected
+
     def resolve(self, task):
-        candidates = [e for e in self.entries or [] if e["task"] == task]
-        entry = next((e for e in candidates if e["sku"]), candidates[0] if candidates else None)
+        entry = self.candidates().get(task)
         if not entry:
             return None
         draft = self.repository.procedure_body(self.pin, entry)
-        return {**entry, "guidance": draft.model_dump()}
+        metadata = {k: v for k, v in entry.items() if k not in {"trigger", "exception"}}
+        return {**metadata, "guidance": draft.model_dump()}

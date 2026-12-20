@@ -68,7 +68,7 @@ class Harness:
         try:
             index = getattr(self.plugin, "procedures", None)
             if (
-                hasattr(self.plugin, "procedure_task")
+                hasattr(self.plugin, "discover_procedure")
                 and not question.evidence
                 and procedures.AUTHOR.match(question.text)
             ):
@@ -81,7 +81,7 @@ class Harness:
                     )
                 self.store.finish(key, result)
                 return result
-            advisory = procedures.disclose(self.plugin, question, result)
+            advisory = await procedures.disclose(self.plugin, question, result)
             history = [
                 r
                 for r in history
@@ -195,6 +195,8 @@ class Harness:
                 result.update(status="complete", report=events[-1]["result"])
                 if model is not None and route and outcome.output.strip():
                     result["commentary"] = outcome.output.strip()[:5000]
+        except procedures.Clarify as error:
+            result.update(status="incomplete", message=str(error))
         except Changed:
             result.update(
                 status="incomplete", message="The workspace procedure changed. Start a new turn."

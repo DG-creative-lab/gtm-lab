@@ -28,7 +28,7 @@ Choose **Discuss findings** and send the drafted question. Offline analysis uses
 
 ## Plan a visibility campaign
 
-Open **Projects → Knowledge base** to save a brand profile, market, commercial policy, product variants and approved research leads. In **New project**, choose a saved brand and product or use the brief alone. Approval saves that version with the campaign. Later edits apply to future selections. In linked projects, use **Draft procedure** to teach the agent a [reviewed client workflow](docs/workspace-procedures.md). See [workspace knowledge and agent skills](docs/workspace-knowledge.md) for the workflow, data boundaries and skill architecture review.
+Open **Projects → Knowledge base** to save a brand profile, market, commercial policy, product variants and approved research leads. In **New project**, choose a saved brand and product or use the brief alone. Approval saves that version with the campaign. Later edits apply to future selections. In linked projects, use **Draft procedure** to teach the agent a [reviewed client workflow](docs/workspace-procedures.md). Subsequent campaigns can find an approved procedure from a differently worded question. When several match, choose one in chat and review the message before sending. See [workspace knowledge and agent skills](docs/workspace-knowledge.md) for the workflow, data boundaries and skill architecture review.
 
 Follow the [Grind workflow](docs/visibility-campaign.md) from a campaign brief to a matched retest. Open the [interactive walkthrough](docs/visibility-walkthrough.html) locally in a browser to explore how the available evidence changes the decision. The [collection guide](docs/visibility-platforms.md) covers ChatGPT Search, Meta Muse, a personal dot and Google AI Overviews.
 
@@ -56,6 +56,8 @@ make setup
 make check
 make demo
 ```
+
+Setup uses curl to fetch and verify about 23 MB of [MiniLM assets](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) once. Run `make semantic-model` to repair a missing local copy. Procedure matching runs locally, including on the hosted server. If inference fails, chat flags the fallback to keyword matching. See [how recall works](docs/workspace-procedures.md#how-recall-works).
 
 Open [the local demo](http://127.0.0.1:8774/). It starts offline with its own database at `.local/demo.sqlite`. No API key is needed. The offline agent matches questions to tools and returns their results. You can also inspect saved evaluations without spending credits.
 

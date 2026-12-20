@@ -374,26 +374,63 @@ try {
     await click("Approve procedure");
     await page.getByText(/Approved · Revision 1/).waitFor();
     await page.reload();
-    await message.fill("Can we group products if the barcode differs?");
+    await message.fill("Are these two listings the same item?");
     await click("Send message");
     const guidance = page.getByText(/Operator checklist/).first();
     await guidance.waitFor();
+    await page.getByText(/Matched by meaning/).waitFor();
     await page.getByText("Review steps · offline mode").first().click();
     assert.match(
       await page.locator("article").last().innerText(),
       /Field desk/,
     );
+    await message.fill(
+      "Draft a procedure: Check the price with the retail desk.",
+    );
+    await click("Send message");
+    await page.getByRole("button", { name: "Review draft" }).nth(1).click();
+    assert.equal(
+      await page.getByRole("combobox", { name: /^Task/ }).inputValue(),
+      "offers",
+    );
+    await page.getByLabel("Procedure name").fill("Retail desk check");
+    await click("Preview procedure");
+    await click("Approve procedure");
+    await page
+      .getByText(/Approved · Revision 1/)
+      .last()
+      .waitFor();
+    await page.reload();
+    const combined = "Check the barcode and the price.";
+    await message.fill(combined);
+    await click("Send message");
+    await page.getByText(/Several approved procedures/).waitFor();
+    await click("Retail desk check · offers · v1");
+    assert.equal(await message.inputValue(), combined);
+    await click("Clear procedure");
+    await message.fill("");
+    await click("Field desk check · identity · v1");
+    await click("Send message");
+    await page.getByText(/Selected by you/).waitFor();
+    assert.match(
+      await page.locator("article").last().innerText(),
+      /Field desk check/,
+    );
     await page.locator("header .breadcrumb").click();
     await click("Knowledge base");
     await click("Procedures for Field · Ireland");
-    await click("Review or amend");
+    const amendField = page
+      .locator(".catalogueEntry")
+      .filter({ has: page.getByText("Field desk check", { exact: true }) })
+      .getByRole("button", { name: "Review or amend" });
+    await amendField.click();
     await page
       .getByLabel("When to stop")
       .fill("Hold until the carton is confirmed.");
     await click("Preview procedure");
     await click("Approve procedure");
     await page.getByText(/Approved · Revision 2/).waitFor();
-    await click("Review or amend");
+    await amendField.click();
     await click("Revoke");
     await click("Confirm revocation");
     await page.getByText(/Revoked · Revision 3/).waitFor();
@@ -401,7 +438,7 @@ try {
     await message.fill("Check the barcode again.");
     await click("Send message");
     await page.locator("article").last().locator("p.response").waitFor();
-    assert.equal(await page.getByText(/Operator checklist/).count(), 1);
+    assert.equal(await page.getByText(/Operator checklist/).count(), 2);
     await click("Open campaign evidence →");
     await page
       .getByText(/0 platform answers · 1 accepted web result/)
