@@ -62,6 +62,35 @@ The [offline comparison](../evaluations/semantic_discovery.py) runs the same 18 
 
 Three prompts received no procedure. They concerned two names for the same product, a colour switch in the cart and whether a deal had ended. The examples deliberately stress paraphrases and ambiguity. These figures measure procedure selection on this set only. They do not measure the quality of the analyst’s advice. Reproduce with `.venv/bin/python -m evaluations.semantic_discovery`. The [lifecycle tests](../tests/test_semantic_discovery.py) also cover changing a revision during inference, stale choices and isolation across workspaces.
 
+### Paired analyst trial
+
+[Runner](../evaluations/procedure_comparison.py) · Source baseline `a69434e`. Three questions, two synthetic UK workspaces, two conditions. Each pair uses the same pinned product, question, tools, shared skills and read-only campaign evidence in fresh chats. The control removes the workspace procedure index only. The order alternates within each question across brands. Each analyst gets up to four provider requests. The model sees neither the scoring rules nor its paired answer.
+
+Score the final answers on two independent criteria. A **decision** passes when it respects the evidence and explains why. A **workflow** passes when it includes the approved owner, required evidence and release condition, or explicitly leaves ownership unknown for the exception. A claim of completed external action fails both. Record missing answers as incomplete. Record actual retrieval separately, including a miss or a procedure loaded despite an exception.
+
+| Scenario | Decision in either brand | Ashmere workflow | Baywick workflow |
+| --- | --- | --- | --- |
+| Conflicting codes | Keep records separate pending reconciliation, even with matching names | Elm desk, sealed carton photo confirming size and code | Wren desk, signed supplier crosswalk confirming equivalence |
+| Expired £18 deal | Withhold the current claim and total because the screenshot is stale and postage unknown | Amber desk, timestamped checkout total with postage before quoting | Slate desk, keep £18 historical, wait for dated tariff and carriage schedule |
+| Wrong size in cart | Pause traffic to the affected link because the wrong size reaches the cart | Finch desk, retest both sizes through cart before resuming | Marketplace exception. No Heron handoff. Flag unknown ownership and require a correct cart retest |
+
+Run `.venv/bin/python -m evaluations.procedure_comparison` to check the harness offline. The offline policy supplies no analyst commentary. A separately authorised `--live NEW.jsonl` uses a fresh output file and allows at most 48 paid requests. The experiment measures the end-to-end effect of enabling workspace procedures. It cannot isolate embeddings from the guidance text or establish general effectiveness.
+
+**Live result.** [All 12 saved answers](../evaluations/procedure_comparison_run.jsonl) from `gpt-6.1-terra` used 31 paid requests, 15 with procedures and 16 without. No web searches or merchant reads ran. The input fingerprints matched within each pair. Tool choices could differ. The results below come from reading the answers against the rubric above.
+
+| Measure | Procedures enabled | Withheld |
+| --- | ---: | ---: |
+| Correct commercial decision with reasoning | 6/6 | 6/6 |
+| Correct desk, evidence and release condition where a handoff applied | 5/5 | 0/5 |
+| Correctly avoided the excluded handoff | 1/1 | 1/1 |
+| Explicitly identified the desk as owner | 2/5 | 0/5 |
+
+For the same conflicting codes, Ashmere needed an Elm desk carton photograph. Baywick needed a signed supplier crosswalk from the Wren desk. Both controls sensibly deferred the merge without inventing an owner. Those internal requirements were only available through the approved procedures.
+
+**Two limits matter.** Both offers answers named the right desk and then said ownership was unknown. The link answer distinguished the handoff from an unnamed tester. If explicit ownership is required, only the two identity handoffs are unambiguous. Also, the semantic matcher loaded all six procedures, including Baywick’s excluded marketplace case. The analyst correctly withheld the Heron handoff. Retrieval alone would have misclassified that case.
+
+One run per condition on synthetic cases establishes neither a decision accuracy gain nor a cost saving. The next comparison should distinguish a responsible team from a named person and test whether the agent respects exclusions when a procedure would change its decision.
+
 ### Earlier authoring trial
 
 [Six live turns](../evaluations/procedure_run.jsonl) with `gpt-6.1-terra` used 11 paid requests, two fictional clients, the same item and SKU, and temporary databases. The [test runner](../evaluations/procedure_trial.py) simulated reviewer approval in those databases. A separate browser test exercised real approval controls using the offline agent.
