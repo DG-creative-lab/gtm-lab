@@ -108,7 +108,7 @@ try {
         assert.equal(await warning.count(), 0);
         await article.getByText("Hold the listing edit").waitFor();
       }
-      await article.getByText(/Advance to human review only if/).waitFor();
+      await article.getByText(/^Advance to human review only if/).waitFor();
       const interpretation = article.getByText(
         "Model explanation · Unverified",
         {
@@ -224,7 +224,7 @@ try {
       .locator("article")
       .filter({ hasText: "Hold the listing edit" })
       .first();
-    await savedDecision.getByText(/Advance to human review only if/).waitFor();
+    await savedDecision.getByText(/^Advance to human review only if/).waitFor();
     assert.equal(await savedDecision.locator(".decisionWarning").count(), 0);
     assert.equal(
       await savedDecision
