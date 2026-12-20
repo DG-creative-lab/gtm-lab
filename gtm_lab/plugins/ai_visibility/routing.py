@@ -13,6 +13,11 @@ def route(study, question, observations, previous=None):
         q,
     ):
         return None if "inspect_responses" in used else "inspect_responses"
+    if re.search(
+        r"research (?:scope|inputs|requirements)|client (?:documents?|notes)|knowledge base|brief (?:conflicts?|gaps?)|what (?:do we|does the agent) need to (?:know|research)",
+        q,
+    ):
+        return None if "resolve_research_scope" in used else "resolve_research_scope"
     compare = supported(study.data.brief)
     # Scope qualifiers come from this project's brief, never from arbitrary request text.
     scopes = [

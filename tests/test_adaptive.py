@@ -10,8 +10,8 @@ from pydantic_ai.models.function import FunctionModel
 
 from evaluations import adaptive as audit
 from evaluations.blind_score import BRIEF
-from gtm_lab.plugins.ai_visibility.retail import adaptive
-from gtm_lab.plugins.ai_visibility.retail.agent import Brief, investigate
+from evaluations.retail import adaptive
+from evaluations.retail.agent import Brief, investigate
 
 BRIEF2 = Brief.model_validate_json(BRIEF.with_name("blind-crisps.json").read_text())
 SITE = "https://www.souschef.co.uk"

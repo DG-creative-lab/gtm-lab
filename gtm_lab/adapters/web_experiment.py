@@ -2,12 +2,16 @@
 
 import asyncio
 from contextlib import suppress
+from functools import partial
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
 import httpx2 as httpx
 from pydantic import HttpUrl, TypeAdapter
 
+from gtm_lab.harness.research import ResearchPorts, SearchFailure
+
+from . import public_pages
 from .models import ROUTER_ID
 from .openrouter import OPENROUTER_SPENDING, key_limit
 
@@ -21,8 +25,8 @@ INSTRUCTIONS = (
 )
 
 
-class SearchFailure(Exception):
-    pass
+def research_ports(key):
+    return ResearchPorts(partial(search, key), partial(assess, key), public_pages.fetch)
 
 
 def public_url(value):

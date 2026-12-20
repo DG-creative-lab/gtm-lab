@@ -3,7 +3,14 @@
 from gtm_lab.harness.ports import Capability
 from gtm_lab.knowledge_base import references
 
-from .. import candidate_coverage, decisions, orchestration, reassessment, replication
+from .. import (
+    candidate_coverage,
+    decisions,
+    orchestration,
+    reassessment,
+    replication,
+    research_scope,
+)
 from ..collection import query_report, response_report
 from ..competitors import report
 from ..discoverability import report as experiment_report
@@ -134,7 +141,17 @@ class Tools:
     def plan_campaign(self):
         return planning_report(self.study, self.stats)
 
+    def resolve_research_scope(self):
+        report = research_scope.report(self.study.data)
+        if not self.study.merchant:
+            report["answer"] += (
+                "\nRecorded storefront experiments apply only to the matching pilot. Use this project’s own listings and approved shopper questions."
+            )
+        return report
+
     def discover_sources(self):
+        if not all(self.study.data.brief.get(k) for k in research_scope.PUBLIC):
+            return self.resolve_research_scope()
         return research_report(self.study.board, self.study.data.brief)
 
     def verify_coverage(self):
@@ -228,6 +245,7 @@ HANDLERS = {
         Tools.select_experiment,
         Tools.reconcile_recommendations,
         Tools.plan_campaign,
+        Tools.resolve_research_scope,
         Tools.discover_sources,
         Tools.verify_coverage,
         Tools.resolve_products,

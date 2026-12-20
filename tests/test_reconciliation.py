@@ -9,9 +9,9 @@ from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
 from evaluations import reconciliation as study
-from gtm_lab.plugins.ai_visibility.retail.reconciliation import Evidence
-from gtm_lab.plugins.ai_visibility.retail.reconciliation_agent import investigate
-from gtm_lab.plugins.ai_visibility.retail.reconciliation_study import CASES, snapshot
+from evaluations.retail.reconciliation import Evidence
+from evaluations.retail.reconciliation_agent import investigate
+from evaluations.retail.reconciliation_study import CASES, snapshot
 
 
 @pytest.fixture

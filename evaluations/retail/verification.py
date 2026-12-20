@@ -16,13 +16,13 @@ from pydantic_ai import Agent, Tool, UsageLimits
 
 from gtm_lab.contracts import Value
 from gtm_lab.harness.activity import activity_hook
+from gtm_lab.plugins.ai_visibility import uk_scan
 
-from .. import uk_scan
 from . import compatibility, waitrose
 from . import cross_retail as cr
 from .agent import Decision
 
-BASE = Path(__file__).resolve().parents[4] / "evaluations/retail_run.json"
+BASE = Path(__file__).resolve().parents[1] / "retail_run.json"
 DIGEST = "da97d4f45c564a07cf58ccd8b179fb7cde19d4ac5da7101625ff4a509261e5ad"
 SKILL = Path(__file__).with_name("VERIFICATION.md")
 GAP = "Original line unconfirmed"

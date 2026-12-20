@@ -12,9 +12,9 @@ from urllib.error import HTTPError
 from gtm_lab.harness.ports import Capability
 from gtm_lab.harness.skills import Skill, index_skills
 
-from . import merchant_pages, uk_scan
-from .decisions import digest
-from .experiments.landing import PLAN
+from .. import merchant_pages, uk_scan
+from ..decisions import digest
+from ..experiments.landing import PLAN
 
 SHARED = merchant_pages.TASTER
 DECAF = merchant_pages.HOUSE
@@ -43,7 +43,7 @@ ROUTES = {
 }
 QUESTION = "We think the shared ten-pack link takes a UK shopper to House Decaf. Test that assumption against the live HTML and decide which destination, if any, merits a browser test."
 SKILLS = index_skills(
-    Path(__file__).parent / "skills",
+    Path(__file__).parents[1] / "skills",
     (
         Skill(
             id="product_research",
@@ -85,8 +85,8 @@ def normalise_product_quantity(value):
 
 def shopper_product_conflict(text):
     """Check explicit shopper requirements, ignoring named comparison alternatives."""
-    from .merchant_pages import pack_evidence
-    from .retail.offer_terms import decaf_conflict
+    from ..merchant_pages import pack_evidence
+    from .coffee import decaf_conflict
 
     modifier = PRODUCT_MODIFIER
 
@@ -154,9 +154,9 @@ def shopper_product_conflict(text):
 
 
 def eligible(study):
-    from .collection import single_original_tenpack
-    from .experiments.interventions import dark_requested
-    from .retail.offer_terms import decaf_conflict
+    from ..experiments.interventions import dark_requested
+    from .coffee import decaf_conflict
+    from .grind_tasks import single_original_tenpack
 
     brief = study.data.brief
     item = brief.get("item", "").casefold()

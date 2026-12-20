@@ -254,7 +254,8 @@ def test_isolated_project_and_toggle(client):
     )
     data = client.get("/api/workspace?project=" + other).json()
     assert data["knowledge"]["sources"] == [] and data["plan"] == {}
-    assert len(data["tools"]) == 37
+    assert "resolve_research_scope" in {t["id"] for t in data["tools"]}
+    assert "validate_blend_repair" not in {t["id"] for t in data["tools"]}
     url = f"/api/projects/{other}/visibility"
     client.post(url, json={"active": False})
     assert send(client, tid, "Brief", other).status_code == 409
@@ -401,7 +402,10 @@ def test_imported_campaign_drives_the_same_tools_and_evidence(client):
         return events(send(client, tid, text, pid, case=case))[-1]["result"]["report"]
 
     saved = client.get("/api/workspace?project=" + pid).json()
-    assert saved["tools"] == client.get("/api/workspace").json()["tools"]
+    assert {t["id"] for t in saved["tools"]} < {
+        t["id"] for t in client.get("/api/workspace").json()["tools"]
+    }
+    assert "Grind" not in json.dumps([saved["tools"], saved["plugin"]])
     assert work("What should we test about the clearer wording?")["rows"][0]["proposed"] == "Fits"
     assert work("Repeat the test", "wireless")["rows"][0]["proposed"] == "No fit"
     assert work("Compare competitors")["currency"] == "EUR"
@@ -459,9 +463,10 @@ def test_reference_material_is_data_only_and_context_is_scoped(client, monkeypat
         )
         assert events(reply)[-1]["result"]["status"] == "complete"
     assert "Reference marker" in seen[0][0] and "Reference marker" not in seen[1][0]
-    assert seen[0][1] == seen[1][1] and "Reference marker" not in seen[0][1]
-    assert seen[0][2] == seen[1][2]
-    assert len(seen[0][2]) == 38 and "load_capability" in seen[0][2]
+    assert "Reference marker" not in seen[0][1] and "Grind" not in seen[0][1]
+    assert "validate_blend_repair" not in seen[0][2] and seen[0][2] < seen[1][2]
+    assert {"resolve_research_scope", "load_capability"} <= seen[0][2]
+    assert len(seen[1][2]) == 39
 
 
 @pytest.mark.parametrize(
@@ -523,9 +528,9 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 38
+    assert len(data["plugin"]["skills"]) == 39
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
-    assert len(data["tools"]) == 37
+    assert len(data["tools"]) == 38
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
     assert data["coverage"]["reviewed"] == 0
     result = events(send(client, new(client), "inspect coverage"))[-1]["result"]
@@ -3571,7 +3576,7 @@ def test_autonomous_model_surfaces_incompatible_evidence_before_staging(client, 
 
 
 def test_live_research_requires_its_own_mode_and_does_not_mutate_evidence(client, monkeypatch):
-    from gtm_lab.plugins.ai_visibility import research
+    from gtm_lab.plugins.ai_visibility.pilots import research
 
     calls = []
 
@@ -3603,7 +3608,7 @@ def test_live_research_requires_its_own_mode_and_does_not_mutate_evidence(client
 
 
 def test_research_retry_uses_chat_claim_and_preserves_mode(client, tmp_path, monkeypatch):
-    from gtm_lab.plugins.ai_visibility import research
+    from gtm_lab.plugins.ai_visibility.pilots import research
 
     calls = []
 
@@ -3715,7 +3720,7 @@ def test_research_retry_uses_chat_claim_and_preserves_mode(client, tmp_path, mon
 def test_research_scope_matches_approved_campaign(
     client, monkeypatch, item, audience, question, goal, eligible
 ):
-    from gtm_lab.plugins.ai_visibility import research
+    from gtm_lab.plugins.ai_visibility.pilots import research
 
     calls = []
     monkeypatch.setattr(
@@ -3802,7 +3807,7 @@ def test_research_scope_matches_approved_campaign(
 def test_research_reconciles_shopper_product_requirements(
     client, monkeypatch, audience, question, eligible
 ):
-    from gtm_lab.plugins.ai_visibility import research
+    from gtm_lab.plugins.ai_visibility.pilots import research
 
     calls = []
     monkeypatch.setattr(
@@ -3845,7 +3850,7 @@ def test_research_reconciles_shopper_product_requirements(
 
 
 def test_source_selection_is_explicit_scoped_and_idempotent(client, monkeypatch):
-    from gtm_lab.plugins.ai_visibility import source_selection as selection
+    from gtm_lab.plugins.ai_visibility.pilots import source_selection as selection
 
     calls = []
 
@@ -3878,7 +3883,7 @@ def test_source_selection_is_explicit_scoped_and_idempotent(client, monkeypatch)
 
 
 def test_selection_retry_uses_claim_and_detects_changed_board(client, tmp_path, monkeypatch):
-    from gtm_lab.plugins.ai_visibility import source_selection
+    from gtm_lab.plugins.ai_visibility.pilots import source_selection
 
     calls = []
 
@@ -3933,7 +3938,7 @@ def test_selection_retry_uses_claim_and_detects_changed_board(client, tmp_path, 
 
 
 def test_completed_selection_replays_after_its_barcode_anchor_is_withdrawn(client, monkeypatch):
-    from gtm_lab.plugins.ai_visibility import source_selection
+    from gtm_lab.plugins.ai_visibility.pilots import source_selection
 
     calls = []
 
@@ -5523,3 +5528,44 @@ def test_discussing_campaign_evidence_keeps_approved_question(client, tmp_path):
     general = events(client.post(chat + str(uuid4()), json={"text": text}))[-1]["result"]["report"]
     assert {item["question"] for item in general["experiments"]} == {first, second}
     assert general["answer"].count("“compact”") == 1
+
+
+def test_approved_document_scope_in_planning_chat_and_discovery(client):
+    intake = {
+        "text": "Brand: Northwind\nGoal: Test discovery\nPlatforms: Meta Muse\nQuestion: Which lightweight tents suit hikers in Norway?",
+        "documents": [
+            {
+                "title": "Range sheet",
+                "text": "Product: Northwind Trail tent\nMarket: Sweden\nAudience: Hikers\nBehaviour: Compare weight\nInternal: Private marker 937",
+            }
+        ],
+    }
+    preview = client.post("/api/planning/clarify", json=intake).json()
+    assert preview["values"]["market"] == "Sweden"
+    scope = {**preview["values"], "market": "Norway"}
+    proposal = {"name": "Nordic tents", "scope": scope, "intake": intake}
+    plan = client.post("/api/planning/preview", json=proposal).json()
+    request = {**proposal, "approved": True, "revision": plan["revision"]}
+    changed = {**intake, "documents": [{"title": "Range sheet", "text": "Different text"}]}
+    assert (
+        client.post("/api/planning/approve", json={**request, "intake": changed}).status_code == 409
+    )
+    pid = client.post("/api/planning/approve", json=request).json()["id"]
+    thread = new(client, pid)
+    result = events(send(client, thread, "Check research scope against the client notes", pid))[-1][
+        "result"
+    ]
+    assert result["skills"][0]["id"] == "research_scope"
+    assert result["events"][0]["tool"] == "resolve_research_scope"
+    report = result["report"]
+    assert report["confirmed"]["market"] == "Norway"
+    assert "Range sheet" in str(report["warnings"]) and "market" in str(report["warnings"])
+    assert "Private marker" not in str(report)
+    searches = events(send(client, thread, "Discover sources", pid))[-1]["result"]["report"][
+        "queries"
+    ]
+    assert "Norway" in searches["Brand"] and "Trail tent" in searches["Brand"]
+    assert "Northwind" not in searches["Alternatives"]
+    assert not any(marker in str(searches) for marker in ["Grind", "Sweden", "Private marker"])
+    assert "Northwind" not in client.get("/api/workspace").text
+    assert "Private marker" not in client.get("/api/workspace").text

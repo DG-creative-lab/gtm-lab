@@ -8,7 +8,8 @@ from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urlencode, urljoin, urlsplit
 
-from .. import uk_scan
+from gtm_lab.plugins.ai_visibility import uk_scan
+
 from . import waitrose
 
 SITE = "https://www.souschef.co.uk"

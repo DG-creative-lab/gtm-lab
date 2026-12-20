@@ -14,10 +14,11 @@ from gtm_lab.harness.planner import READS
 from gtm_lab.harness.ports import Capability
 from gtm_lab.harness.skills import Skill, index_skills
 
-from . import identity, merchant_pages, research, uk_scan
-from .decisions import digest
-from .retail.offer_terms import decaf_conflict, pack_text
-from .retail.shelves import objects
+from .. import identity, merchant_pages, uk_scan
+from ..commerce.product_schema import document_objects as objects
+from ..decisions import digest
+from . import research
+from .coffee import decaf_conflict, pack_text
 
 DIRECTORY = uk_scan.INDEXES[1]
 RETAILERS = {"www.waitrose.com": "Waitrose", "www.ocado.com": "Ocado", "peeko.co.uk": "Peeko"}
@@ -63,7 +64,7 @@ PACK_NUMBERS.update(
 )
 QUESTION = "Can two UK retailer sites corroborate the same Grind House Decaf ten-pack barcode today? Choose which sources to investigate and stop when there is enough evidence for an identity review."
 SKILLS = index_skills(
-    Path(__file__).parent / "skills",
+    Path(__file__).parents[1] / "skills",
     (
         Skill(
             id="source_selection",

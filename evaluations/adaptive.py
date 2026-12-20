@@ -2,10 +2,10 @@
 
 import re
 
-from gtm_lab.plugins.ai_visibility.retail import selection
-from gtm_lab.plugins.ai_visibility.retail.adaptive import CARD_LIMIT, estimate
-from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit
-from gtm_lab.plugins.ai_visibility.retail.waitrose import MAX_PAGES, MAX_SEARCHES
+from evaluations.retail import selection
+from evaluations.retail.adaptive import CARD_LIMIT, estimate
+from evaluations.retail.agent import Brief, admit
+from evaluations.retail.waitrose import MAX_PAGES, MAX_SEARCHES
 
 
 def valid_digest(value):

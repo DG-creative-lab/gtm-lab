@@ -2,7 +2,7 @@
 
 import re
 
-from .collection import offer_destinations
+from .commerce.links import offer_destinations
 from .discovery import supported
 from .feedback import destination, reconcile
 from .hypotheses import prioritise

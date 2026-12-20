@@ -11,7 +11,7 @@ from gtm_lab.adapters.sqlite import SQLiteStore
 from gtm_lab.bootstrap import default_plugin
 from gtm_lab.harness.planner import execute
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility.research import QUESTION, DestinationResearch
+from gtm_lab.plugins.ai_visibility.pilots.research import QUESTION, DestinationResearch
 from gtm_lab.workspace.settings import ProjectSeed
 
 RUN = Path(__file__).with_name("research_run.json")

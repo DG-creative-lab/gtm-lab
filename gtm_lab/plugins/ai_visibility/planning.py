@@ -11,6 +11,8 @@ from gtm_lab.campaigns.brief import Campaign, Profile, Slot
 from gtm_lab.contracts import Name, Text, Value
 from gtm_lab.knowledge_base.references import Document
 
+from . import research_scope
+
 # A study can include tracks which cannot enter the human-reviewed consumer ledger.
 PLATFORMS = {
     "ChatGPT Search": (
@@ -45,15 +47,20 @@ QUESTIONS = {
     "demographics": "Any relevant demographic constraints?",
     "platforms": "Where should we measure visibility?",
 }
-ALIASES = {"product": "item", "objective": "goal", "behavior": "behaviour", "platform": "platforms"}
 
 
 class Intake(Value):
     text: str = Field(min_length=1, max_length=12000)
+    documents: list[Document] = Field(default_factory=list, max_length=7)
 
     @model_validator(mode="after")
     def clean(self):
-        if "\0" in self.text or re.search(r"sk-[a-zA-Z0-9_-]{20,}", self.text):
+        if len(self.text) + sum(len(d.text) for d in self.documents) > 12000:
+            raise ValueError("Limit the brief and client notes to 12,000 characters combined.")
+        if any(
+            "\0" in text or re.search(r"sk-[a-zA-Z0-9_-]{16,}|Bearer\s+\S+", text, re.IGNORECASE)
+            for text in [self.text, *(v for d in self.documents for v in (d.title, d.text))]
+        ):
             raise ValueError("Remove credentials or binary data from the brief.")
         return self
 
@@ -62,12 +69,9 @@ def clarify(intake: Intake):
     """Prefill explicit labels only. All suggestions stay editable before preview."""
     text = intake.text
     fields = {}
-    for line in text.splitlines():
-        key, sep, value = line.replace("**", "").lstrip(" -#*").partition(":")
-        key = key.strip().casefold()
-        key = ALIASES.get(key, key)
-        if sep and value.strip() and key in {*QUESTIONS, "question", "website"}:
-            fields[key] = value.strip()
+    for key, value in research_scope.labels(text):
+        if key in {*QUESTIONS, "question", "website"}:
+            fields[key] = value
     if not fields:
         fields["goal"] = text if len(text) <= 2000 else ""
         match = re.search(r"\bvisibility (?:for|of) ([\w&'’.-]+)", text, re.IGNORECASE)
@@ -75,6 +79,8 @@ def clarify(intake: Intake):
             fields["brand"] = match[1].strip(".")
         if re.search(r"\b(?:UK|United Kingdom)\b", text, re.IGNORECASE):
             fields["market"] = "UK"
+    notes = research_scope.suggestions(fields, intake.documents)
+    fields.update(notes.values)
     requested = fields.pop("platforms", "")
     shorthand = {
         "gpt": "ChatGPT Search",
@@ -91,6 +97,8 @@ def clarify(intake: Intake):
     fields["platforms"] = [k for k in PLATFORMS if k.casefold() in names]
     return {
         "values": fields,
+        "document_sources": notes.sources,
+        "warnings": notes.warnings,
         "questions": QUESTIONS,
         "missing": [k for k in QUESTIONS if not fields.get(k) and k != "demographics"],
         "platforms": [
@@ -146,7 +154,10 @@ class Proposal(Value):
         }
         return Campaign(
             brief=brief,
-            documents=[Document(title="Original campaign request", text=self.intake.text)],
+            documents=[
+                Document(title=research_scope.ORIGINAL, text=self.intake.text),
+                *self.intake.documents,
+            ],
             profiles={"target": Profile(label=s.audience, expected=s.fit)},
             default_case="target",
             plan=slots,

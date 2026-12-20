@@ -6,8 +6,10 @@ from hashlib import sha256
 from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
-from .. import candidates, uk_scan
-from ..discovery import canonical
+from gtm_lab.plugins.ai_visibility import candidates, uk_scan
+from gtm_lab.plugins.ai_visibility.commerce.product_schema import document_objects as objects
+from gtm_lab.plugins.ai_visibility.discovery import canonical
+
 from . import waitrose
 
 DIRECT = "https://www.coffeesuppliesdirect.co.uk"
@@ -43,19 +45,6 @@ class SearchLinks(HTMLParser):
         if re.fullmatch(r"/products/[a-z0-9-]+\?_pos=\d+&[^#]+", href):
             url = DIRECT + href.partition("?")[0]
             self.links.setdefault(url, a["aria-label"][:180])
-
-
-def objects(doc):
-    for raw in doc.schemas:
-        try:
-            data = json.loads(raw)
-        except ValueError:
-            continue
-        for node in data if isinstance(data, list) else [data]:
-            if isinstance(node, dict):
-                yield node
-                if isinstance(node.get("@graph"), list):
-                    yield from (n for n in node["@graph"] if isinstance(n, dict))
 
 
 def reference_index(nodes, url):

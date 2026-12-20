@@ -20,6 +20,8 @@ type Scope = Record<
 type Review = {
   values: Partial<Scope> & { platforms: string[] };
   questions: Record<string, string>;
+  document_sources: Record<string, string>;
+  warnings: string[];
   missing: string[];
   platforms: { name: string; method: string; queue: boolean }[];
 };
@@ -108,6 +110,7 @@ export function Planner({
   manual: () => void;
 }) {
   const [text, setText] = useState(initial);
+  const [notes, setNotes] = useState("");
   const [review, setReview] = useState<Review>();
   const [scope, setScope] = useState<Review["values"]>({ platforms: [] });
   const [name, setName] = useState("");
@@ -141,7 +144,10 @@ export function Planner({
     if (example) void sample();
   }, [example]);
   async function next() {
-    const intake = { text };
+    const intake = {
+      text,
+      documents: notes.trim() ? [{ title: "Client notes", text: notes }] : [],
+    };
     if (!review) {
       const r = await request<Review>("clarify", intake);
       setReview(r);
@@ -183,6 +189,12 @@ export function Planner({
     return (
       <label>
         {label || review?.questions[k]}
+        {review?.document_sources[k] && (
+          <span className="optional">
+            {" "}
+            · Suggested by {review.document_sources[k]}
+          </span>
+        )}
         {optional && <span className="optional"> · Optional</span>}
         {limit >= 800 ? <textarea rows={3} {...props} /> : <input {...props} />}
       </label>
@@ -242,6 +254,17 @@ export function Planner({
               </>
             )}
           </p>
+          {review.warnings.map((warning, i) => (
+            <p className="sub" key={i}>
+              {warning}
+            </p>
+          ))}
+          {Object.keys(review.document_sources).length > 0 && (
+            <p className="sub">
+              Check the suggested values. Public research can share the approved
+              brand, product and market. You approve each paid run separately.
+            </p>
+          )}
           <label>
             Project name
             <input
@@ -361,6 +384,27 @@ export function Planner({
             disabled={busy}
             placeholder="Which product, market and shopper should we investigate?"
           />
+          <details>
+            <summary>Client notes · Optional</summary>
+            <p className="sub">
+              Paste product or audience notes for this project. Use one field
+              per line, such as “Product: Travel kettle”. You can review
+              suggestions before approval. Live analyst chat can share these
+              notes with your provider. Leave out secrets and personal details.
+            </p>
+            <textarea
+              aria-label="Client notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={5}
+              disabled={busy}
+              maxLength={12000}
+            />
+            <p className="sub">
+              {text.length + notes.length} of 12,000 characters across both
+              fields
+            </p>
+          </details>
           <input
             type="file"
             hidden

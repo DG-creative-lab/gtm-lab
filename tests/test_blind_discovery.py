@@ -8,8 +8,8 @@ from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
 from evaluations.blind_score import BRIEF
-from gtm_lab.plugins.ai_visibility.retail import waitrose
-from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit, investigate, reasons
+from evaluations.retail import waitrose
+from evaluations.retail.agent import Brief, admit, investigate, reasons
 
 BRAND = Brief.model_validate_json(BRIEF.read_text())
 SKU = "123456-1-2"

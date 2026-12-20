@@ -185,9 +185,18 @@ try {
     await page
       .getByLabel("Campaign brief or question")
       .fill(
-        "Brand: Field\nProduct: Field binoculars\nMarket: Ireland\nAudience: Birders\nBehaviour: low weight\nGoal: Test discovery\nPlatforms: ChatGPT Search, Meta Muse, Google AI Mode",
+        "Brand: Field\nAudience: Birders\nBehaviour: low weight\nGoal: Test discovery\nPlatforms: ChatGPT Search, Meta Muse, Google AI Mode",
+      );
+    await page.getByText("Client notes · Optional").click();
+    await page
+      .getByLabel("Client notes", { exact: true })
+      .fill(
+        "Product: Field binoculars\nMarket: Ireland\nInternal: marker-540\nPlatforms: Dots",
       );
     await click("Review scope");
+    const suggestions = page.getByText(/Suggested by Client notes/);
+    await suggestions.first().waitFor();
+    assert.equal(await suggestions.count(), 2);
     await click("Suggest a shopper question");
     const question = await page
       .getByLabel(/First shopper question/)

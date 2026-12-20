@@ -5,9 +5,11 @@ from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from . import uk_scan
-from .collection import DOTS, Line, links, match
+from .collection import DOTS, Line
+from .commerce.links import links
 from .discovery import LIMIT, Board, Evidence, Finding, Page, canonical, overview, supported
 from .identity import Variant, listings
+from .pilots.pod_identity import match
 
 
 def proposal(page, selector=""):
@@ -92,7 +94,7 @@ def reconcile(study, entries, board):
         current = []
         for index, m in enumerate(row["matches"]):
             line = Line.model_validate({k: m[k] for k in Line.model_fields if k in m})
-            now = match(line, inventory)
+            now = match(line, inventory, brand=study.data.brief["brand"])
             current.append(now)
             url = destination(m)
             if not url or len(url) > 1000 or line.role == "Unclassified":
@@ -156,7 +158,7 @@ def reconcile(study, entries, board):
 
 
 def workspace_board(study, entries, board):
-    from .source_selection import QUESTION, reference
+    from .pilots.source_selection import QUESTION, reference
 
     return {
         **overview(board, study.data.brief),

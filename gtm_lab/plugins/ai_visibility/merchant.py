@@ -16,7 +16,7 @@ from gtm_lab.contracts import Value
 
 from . import discoverability, intent, ucp
 from . import merchant_pages as pages
-from .collection import offer_destinations
+from .commerce.links import offer_destinations
 from .discovery import canonical, supported
 from .experiments import landing as experiment
 from .identity import gtin_key, listings, validate_gtin

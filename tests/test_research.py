@@ -12,8 +12,13 @@ from evaluations.research_score import PUBLIC, adaptation, report, score
 from evaluations.research_trial import RUN, trial
 from gtm_lab.bootstrap import default_plugin
 from gtm_lab.harness.ports import Question
-from gtm_lab.plugins.ai_visibility import research
-from gtm_lab.plugins.ai_visibility.research import DECAF, REGULAR, SHARED, DestinationResearch
+from gtm_lab.plugins.ai_visibility.pilots import research
+from gtm_lab.plugins.ai_visibility.pilots.research import (
+    DECAF,
+    REGULAR,
+    SHARED,
+    DestinationResearch,
+)
 
 
 def product(target="regular", price="4.75"):
@@ -204,7 +209,7 @@ def test_tampered_evidence_is_rejected(field):
 
 
 def test_item_pack_normalisation_does_not_change_shared_default():
-    from gtm_lab.plugins.ai_visibility.collection import single_original_tenpack
+    from gtm_lab.plugins.ai_visibility.pilots.grind_tasks import single_original_tenpack
 
     brief = {"item": "10 decaf eco pods", "audience": "UK Original owners"}
     assert not single_original_tenpack(brief)

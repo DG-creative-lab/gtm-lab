@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 from evaluations.blind_score import frozen
-from gtm_lab.plugins.ai_visibility.retail.verification import DIGEST, Batch, Session, fresh
+from evaluations.retail.verification import DIGEST, Batch, Session, fresh
 
 DATA = Path(__file__).with_name("followup.json")
 LOCK = "8df116c5d9e3839a2d012c19c46843007b3bb1c1fbd235a3b18e439a61080a7c"

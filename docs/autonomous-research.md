@@ -24,7 +24,7 @@ The [earlier browser experiment](controlled-experiments.md) recorded HTTP 429 on
 
 ## What the agent can do
 
-The [research mission](../gtm_lab/plugins/ai_visibility/research.py) starts with the shared URL. It offers a Decaf variant, regular House control and one repeat of the shared URL. The [planner](../gtm_lab/harness/planner.py) validates and executes one check at a time within a 90-second turn. It loads the [product research procedure](../gtm_lab/plugins/ai_visibility/skills/product_research/SKILL.md) on first use. The operator’s question cannot add URLs, sellers or permissions.
+The [research mission](../gtm_lab/plugins/ai_visibility/pilots/research.py) starts with the shared URL. It offers a Decaf variant, regular House control and one repeat of the shared URL. The [planner](../gtm_lab/harness/planner.py) validates and executes one check at a time within a 90-second turn. It loads the [product research procedure](../gtm_lab/plugins/ai_visibility/skills/product_research/SKILL.md) on first use. The operator’s question cannot add URLs, sellers or permissions.
 
 The selected model sees the question, fixed shopper goal and SKU, instructions, available checks, remaining plan and extracted observations. Prior chats, saved findings and raw HTML stay outside this input. The reader requests only the fixed public HTTPS product pages. It never follows the buy link, searches, signs in or changes a listing.
 

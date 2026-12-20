@@ -7,12 +7,14 @@ from hashlib import sha256
 from itertools import pairwise
 from urllib.parse import urlsplit
 
-from .collection import Line, eligible, offer_destinations
-from .collection import match as match_offer
+from .collection import Line
+from .commerce.links import offer_destinations
 from .discovery import canonical, supported
 from .feedback import destination, reconcile
 from .identity import listings
 from .merchant_pages import DARK, HOUSE
+from .pilots.pod_identity import eligible
+from .pilots.pod_identity import match as match_offer
 from .planning import QUEUE
 
 # Bump whenever the calculation or interpretation of a comparison changes.
@@ -368,6 +370,7 @@ def _current_matches(study, rows):
             match_offer(
                 Line.model_validate({key: item[key] for key in Line.model_fields if key in item}),
                 inventory,
+                brand=study.data.brief["brand"],
             )
             for item in row["matches"]
         ]

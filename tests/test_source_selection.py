@@ -10,7 +10,7 @@ from pydantic_ai.models.function import FunctionModel
 
 from evaluations.selection_trial import trial
 from gtm_lab.bootstrap import default_plugin
-from gtm_lab.plugins.ai_visibility import source_selection as selection
+from gtm_lab.plugins.ai_visibility.pilots import source_selection as selection
 
 GTIN = "5060574950212"
 OTHER = "8002200141820"

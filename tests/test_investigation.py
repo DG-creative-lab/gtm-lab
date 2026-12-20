@@ -231,7 +231,7 @@ def test_investigation_requires_acceptance_and_reconfirmation():
     for invalid in [None, False, 1, "true"]:
         with pytest.raises(ValueError):
             inv.Investigate.model_validate(data | {"approved": invalid})
-    pending = inv.reserve(active, action, WEB)
+    pending = inv.reserve(active, action, WEB, model="test")
     for previous in [
         None,
         WEB | {"id": str(uuid4())},
@@ -241,14 +241,18 @@ def test_investigation_requires_acceptance_and_reconfirmation():
         WEB | {"investigation": pending | {"status": "failed"}},
     ]:
         with pytest.raises(ValueError):
-            inv.reserve(active, action, previous)
+            inv.reserve(active, action, previous, model="test")
     retry = action.model_copy(update={"retry_of": pending["id"]})
     assert (
-        inv.reserve(active, retry, WEB | {"investigation": pending | {"status": "failed"}})["id"]
+        inv.reserve(
+            active, retry, WEB | {"investigation": pending | {"status": "failed"}}, model="test"
+        )["id"]
         != pending["id"]
     )
     with pytest.raises(ValueError):
-        inv.reserve(active, retry, WEB | {"investigation": pending | {"status": "complete"}})
+        inv.reserve(
+            active, retry, WEB | {"investigation": pending | {"status": "complete"}}, model="test"
+        )
 
 
 def test_autonomous_reads_are_bounded_and_independent(monkeypatch):
@@ -286,10 +290,13 @@ def test_autonomous_reads_are_bounded_and_independent(monkeypatch):
 
     monkeypatch.setattr(provider, "search", find)
     monkeypatch.setattr(provider, "assess", assess)
-    monkeypatch.setattr(checks.public_pages, "fetch", read)
+    monkeypatch.setattr(provider.public_pages, "fetch", read)
     result = asyncio.run(
         inv.investigate(
-            "test", BRIEF, WEB | {"sources": WEB["sources"] + [BASE + str(i) for i in range(3)]}, {}
+            provider.research_ports("test"),
+            BRIEF,
+            WEB | {"sources": WEB["sources"] + [BASE + str(i) for i in range(3)]},
+            {},
         )
     )
     assert calls == ["search", "assess"]
@@ -310,7 +317,7 @@ def test_no_pages_abstains(monkeypatch):
     )
     result = asyncio.run(
         inv.investigate(
-            "test",
+            provider.research_ports("test"),
             BRIEF,
             WEB
             | {

@@ -7,10 +7,10 @@ from html import unescape
 from http.client import HTTPException
 from urllib.parse import urljoin, urlsplit
 
-from . import generation, public_pages
-from .discovery import canonical
-from .merchant_pages import Document, nodes, objects
-from .retail import offer_terms
+from . import generation
+from .commerce import offer_terms
+from .commerce.links import canonical, product_link
+from .commerce.product_schema import Document, nodes, objects
 
 MONEY = r"(?:[£€$]|GBP|EUR|USD)\s*\d+(?:[.,]\d+)?"
 MEMBERS = r"(?:[\w-]+\s+){0,3}(?:members|subscribers)\b(?!\s+and\s+non[- ]members\b)"
@@ -201,14 +201,10 @@ def candidates(urls, original, limit, seen):
     rows = []
     for index, raw in enumerate(urls[:5], 1):
         try:
-            url = public_pages.product_link(raw)
+            url = product_link(raw)
         except (ValueError, TypeError):
             continue
-        if (
-            url in seen
-            or generation.sensitive(url)
-            or not re.search(r"/(?:products?|p)/[^/]+", urlsplit(url).path, re.IGNORECASE)
-        ):
+        if url in seen or generation.sensitive(url):
             continue
         seen.add(url)
         rows.append(
@@ -219,10 +215,10 @@ def candidates(urls, original, limit, seen):
     return rows
 
 
-def read(row):
+def read(row, fetch):
     now = datetime.now(UTC).isoformat()
     try:
-        data = extract(row["url"], public_pages.fetch(row["url"]))
+        data = extract(row["url"], fetch(row["url"]))
     except (
         HTTPException,
         OSError,

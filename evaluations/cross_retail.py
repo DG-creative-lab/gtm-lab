@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from evaluations.blind_score import ROOT, frozen
-from gtm_lab.plugins.ai_visibility.retail.cross_retail import (
+from evaluations.retail.cross_retail import (
     PodBrief,
     admission,
     confidence,

@@ -361,7 +361,9 @@ def overview(study, evidence=None):
             "origin": "simulation",
             "error": "Comparison withheld. This fixed simulation targets House Decaf, while the campaign names Dark Decaf.",
         }
-    if not collection.validation_eligible(study, ["ChatGPT Search"]):
+    from ..pilots.grind_tasks import validation_eligible
+
+    if not validation_eligible(study, ["ChatGPT Search"]):
         return {
             "origin": "simulation",
             "error": "Comparison withheld. This fixed scenario requires an Original-compatible decaf ten-pack under £6 before delivery, available without a subscription.",

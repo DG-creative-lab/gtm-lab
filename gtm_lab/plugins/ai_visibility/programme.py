@@ -10,8 +10,9 @@ from gtm_lab.harness.planner import READS, Move
 from gtm_lab.harness.ports import Capability
 from gtm_lab.harness.skills import Skill, index_skills
 
-from . import identity, merchant, objectives, research, source_selection
+from . import identity, merchant, objectives
 from .decisions import digest
+from .pilots import research, source_selection
 
 QUESTION = "Investigate the ready research questions together. Reassess after each finding and prepare one evidence report for the ecommerce lead."
 SKILLS = index_skills(

@@ -38,8 +38,10 @@ The proposed pilot includes [ChatGPT](data/pilots/grind-chatgpt-v1.json) and [Mu
 | --- | --- | --- |
 | [Workspace](gtm_lab/workspace) | Projects, conversations and plugin activation | Create a project for each campaign. One owner can see every project. |
 | [Campaign](gtm_lab/campaigns) | A validated snapshot of the brief, reference material, shoppers, offers and study plan | Supply a new brief or import JSON. A brand needs no code changes. |
-| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | 38 skills, 37 read-only tools, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
+| [AI Visibility plugin](gtm_lab/plugins/ai_visibility) | 16 shared read-only tools, 38 tools and 39 skills with the pilot, scoring rules and [reports](frontend/plugins/ai_visibility) | Share the same methods across brands. A new service needs its own methods and integration with the host and UI. |
 | [Agent harness](gtm_lab/harness) | Tool execution, on-demand skills, run limits, traces and memory | Reuse the execution loop and review process across services. |
+
+In **New project**, add optional **Client notes** beside the brief. Use labels such as `Product: Trail tent` and `Market: Norway`. Review the suggestions before approving the plan. Ask the analyst “Check the research scope against my client notes” to see which details are confirmed, which conflict and what still needs a decision. [How research uses client data](docs/architecture.md#research-across-client-projects) covers provider access, permissions and the Grind pilot boundary.
 
 **Shared team workspaces are planned.** Each hosted reviewer has an isolated workspace and can access all projects within it. The local operator retains access to every local project. Before teams share a client workspace, add membership and role checks for each read and write, including evidence, chats, reviews and memory. See the [architecture map](docs/architecture.md#expanding-the-workspace).
 
@@ -279,7 +281,7 @@ Reusing an identical operation in the same database returns the saved outcome. I
 
 ### Retail discovery and verification
 
-The Candidates workspace uses saved offers. Operators can separately run `gtm_lab.plugins.ai_visibility.retail`, `gtm_lab.plugins.ai_visibility.retail.verification` and `gtm_lab.plugins.ai_visibility.retail.source_discovery` with `.venv/bin/python -m`. Use `--help` for the inputs to each stage. Live runs require explicit paid access and a new output path.
+The Candidates workspace uses saved offers. Operators can separately run `evaluations.retail`, `evaluations.retail.verification` and `evaluations.retail.source_discovery` with `.venv/bin/python -m`. Use `--help` for the inputs to each stage. Live runs require explicit paid access and a new output path.
 
 Replay the recorded evidence offline with `.venv/bin/python -m evaluations.source_discovery`. The other report modules are `evaluations.cross_retail` and `evaluations.verification`. Each prints JSON to standard output. New searches can return different pages and prices. Keep the saved inputs while the verification and reconciliation workflows depend on them.
 

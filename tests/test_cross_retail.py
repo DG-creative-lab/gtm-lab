@@ -9,8 +9,8 @@ from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
 from evaluations import cross_retail as study
-from gtm_lab.plugins.ai_visibility.retail import agent, shelves
-from gtm_lab.plugins.ai_visibility.retail import cross_retail as cr
+from evaluations.retail import agent, shelves
+from evaluations.retail import cross_retail as cr
 from gtm_lab.plugins.ai_visibility.validation import digest
 
 BR = cr.PodBrief(
@@ -861,7 +861,7 @@ def test_linked_offer_and_minimum(terms, eligible):
 
 
 def check_purchase(item_fields, terms, eligible, records=(), *, linked=False):
-    from gtm_lab.plugins.ai_visibility.retail import source_discovery as src
+    from evaluations.retail import source_discovery as src
 
     def nodes(p):
         if not linked:
@@ -922,7 +922,7 @@ def test_non_decaf_card_and_product_cannot_verify(shop, url):
 def test_validity_uses_uk_days_and_offset_timestamps():
     from datetime import datetime
 
-    from gtm_lab.plugins.ai_visibility.retail.offer_terms import current_offer
+    from evaluations.retail.offer_terms import current_offer
 
     now = datetime.fromisoformat("2026-07-14T23:30:00Z")
     assert current_offer({"validFrom": "2026-07-15", "priceValidUntil": "2026-07-15"}, now)

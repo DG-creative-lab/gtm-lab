@@ -665,7 +665,13 @@ def test_reviewer_web_evidence_is_separate_and_persistent(accounts, monkeypatch)
     with client() as c:
         login(c, alice)
         intake = {
-            "text": "Brand: Delta\nProduct: Chalk\nMarket: UK\nGoal: Check visibility\nBehaviour: Indoor use\nAudience: Climbers\nPlatforms: ChatGPT Search\nQuestion: What chalk is good for indoor bouldering in the UK?"
+            "documents": [
+                {
+                    "title": "Product guide",
+                    "text": "Product: Chalk\nMarket: UK\nInternal: only-alice-582",
+                }
+            ],
+            "text": "Brand: Delta\nGoal: Check visibility\nBehaviour: Indoor use\nAudience: Climbers\nPlatforms: ChatGPT Search\nQuestion: What chalk is good for indoor bouldering in the UK?",
         }
         spec = {
             "name": "Indoor",
@@ -718,7 +724,9 @@ def test_reviewer_web_evidence_is_separate_and_persistent(accounts, monkeypatch)
             stored["experiments"][0]["status"] == "rejected" and stored["coverage"]["reviewed"] == 1
         )
         assert handle not in str(stored)
+        assert "only-alice-582" in str(stored["campaign"]["documents"])
         logout(c)
         login(c, bob)
         assert c.get(url).status_code == 404
         assert not c.get(URL).json()["experiments"]
+        assert "only-alice-582" not in c.get(URL).text

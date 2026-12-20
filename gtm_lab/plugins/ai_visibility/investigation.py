@@ -8,10 +8,10 @@ from uuid import uuid4
 
 from pydantic import Field
 
-from gtm_lab.adapters import web_experiment
 from gtm_lab.contracts import Value
+from gtm_lab.harness.research import ResearchPorts, SearchFailure
 
-from . import generation, listing_checks
+from . import generation, listing_checks, research_scope
 
 
 class Investigate(generation.Search):
@@ -45,11 +45,11 @@ For each relevant readable page use its exact source ID, role and one short cont
 Explain the target's presence or omission and the limits of the evidence. Give a credible rival explanation. Propose one falsifiable hypothesis grounded in the strongest contrast. Separate retrieval from selection. Design a repeated, paired experiment changing only one variable while holding the other inputs fixed. Give a measurable outcome and a concrete result that would count against the hypothesis. If there is no usable evidence, leave the hypothesis and test fields empty. Never assert that a single result proves causation, that a citation equals inclusion, or that prices or stock were true at an earlier time. Use concise plain English, no links or markdown. Each field must be under 500 characters."""
 
 
-def reserve(study, action, web):
+def reserve(study, action, web, *, model):
     if not web or web["id"] != action.run or web["origin"] != "web" or web["status"] != "accepted":
         raise ValueError("Accept this web experiment before investigating it.")
-    brief = study.data.brief
-    if any(not brief.get(k) or generation.sensitive(brief[k]) for k in ("brand", "item", "market")):
+    subject = research_scope.public_subject(study.data.brief)
+    if any(generation.sensitive(value) for value in subject.values()):
         raise ValueError("Use a public brand, product and market.")
     previous = web.get("investigation")
     now = datetime.now(UTC)
@@ -65,7 +65,7 @@ def reserve(study, action, web):
         "id": str(uuid4()),
         "time": now.isoformat(),
         "status": "running",
-        "model": web_experiment.ROUTER_ID,
+        "model": model,
     }
 
 
@@ -112,8 +112,8 @@ def validate(raw, answer, pages):
     return {**result, "checks": checks}
 
 
-async def investigate(key, brief, web, reservation):
-    subject = {k: brief[k] for k in ("brand", "item", "market")}
+async def investigate(ports: ResearchPorts, brief, web, reservation):
+    subject = research_scope.public_subject(brief)
     query = (
         "Find direct product pages from the manufacturer and local retailers for "
         f"{subject['brand']} {subject['item']} in {subject['market']}. "
@@ -126,11 +126,11 @@ async def investigate(key, brief, web, reservation):
     follow = []
     notes = []
     try:
-        discovery = await web_experiment.search(key, query)
+        discovery = await ports.search(query)
         follow = listing_checks.candidates(discovery["sources"], False, 8 - len(initial), seen)
         if not follow:
             notes.append("No additional eligible product links in the follow-up search.")
-    except web_experiment.SearchFailure as exc:
+    except SearchFailure as exc:
         notes.append(str(exc))
     # URLs come only from provider annotations, never from prose or a client-supplied list.
     pages = []
@@ -138,7 +138,9 @@ async def investigate(key, brief, web, reservation):
     for start in range(0, len(queue), 4):
         group = queue[start : start + 4]
         pages.extend(
-            await asyncio.gather(*(asyncio.to_thread(listing_checks.read, r) for r in group))
+            await asyncio.gather(
+                *(asyncio.to_thread(listing_checks.read, r, ports.fetch) for r in group)
+            )
         )
     result = {**reservation, "pages": pages, "notes": notes, "query": query, "status": "failed"}
     if not any(p["status"] == "read" for p in pages):
@@ -154,11 +156,9 @@ async def investigate(key, brief, web, reservation):
         "page_checks": pages,
     }
     try:
-        candidate = await web_experiment.assess(
-            key, INSTRUCTIONS, facts, Analysis.model_json_schema()
-        )
+        candidate = await ports.assess(INSTRUCTIONS, facts, Analysis.model_json_schema())
         analysis = validate(candidate, answer, pages)
-    except web_experiment.SearchFailure as exc:
+    except SearchFailure as exc:
         notes.append(str(exc))
         return result
     except ValueError:

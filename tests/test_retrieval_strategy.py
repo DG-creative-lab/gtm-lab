@@ -10,9 +10,9 @@ from pydantic_ai.models.function import FunctionModel
 
 from evaluations import adaptive as audit
 from evaluations.blind_score import BRIEF
-from gtm_lab.plugins.ai_visibility.retail.agent import Brief, investigate
-from gtm_lab.plugins.ai_visibility.retail.selection import Session, choose
-from gtm_lab.plugins.ai_visibility.retail.souschef import SITE, pack
+from evaluations.retail.agent import Brief, investigate
+from evaluations.retail.selection import Session, choose
+from evaluations.retail.souschef import SITE, pack
 
 BR = Brief.model_validate_json(BRIEF.with_name("blind-salt.json").read_text())
 

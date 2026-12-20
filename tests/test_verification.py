@@ -9,8 +9,8 @@ from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
 from evaluations import verification as study
-from gtm_lab.plugins.ai_visibility.retail import compatibility as co
-from gtm_lab.plugins.ai_visibility.retail import verification as v
+from evaluations.retail import compatibility as co
+from evaluations.retail import verification as v
 from gtm_lab.plugins.ai_visibility.validation import digest
 
 CRU = "05060399772518"
