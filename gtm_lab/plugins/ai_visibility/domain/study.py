@@ -74,6 +74,14 @@ class Study:
             "shopper": self.data.profiles[case].label,
             "as_of": self.knowledge["as_of"],
             "reference_material": self.knowledge["documents"],
+            **(
+                {
+                    "workspace_reference": self.data.library.summary(),
+                    "commercial_policy": self.data.library.policies,
+                }
+                if self.data.library
+                else {}
+            ),
         }
 
     def review(self, capture: Capture):

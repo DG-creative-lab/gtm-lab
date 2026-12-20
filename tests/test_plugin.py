@@ -69,8 +69,7 @@ def test_installed_analyst():
     skills = {s.id for s in plugin.manifest.skills}
     assert skills == {
         "research_scope",
-        "source_discovery",
-        "source_verification",
+        "digital_coverage",
         "shopper_queries",
         "response_attribution",
         "recommendation_intelligence",
@@ -109,7 +108,12 @@ def test_installed_analyst():
         "presentation",
     }
     for skill in skills:
-        body = (ROOT / "skills" / skill / "SKILL.md").read_text().strip()
+        body = (
+            (ROOT / "skills" / skill.replace("_", "-") / "SKILL.md")
+            .read_text()
+            .split("---\n", 2)[2]
+            .strip()
+        )
         assert body not in plugin.instructions
         assert next(s for s in plugin.skills if s.spec.id == skill).read() == body
     assert "Reference marker" not in plugin.instructions
@@ -127,6 +131,8 @@ def test_installed_analyst():
         "empty",
         "unknown_skill",
         "missing_description",
+        "wrong_reference_tool",
+        "wrong_package_name",
         "linked",
     ],
 )
@@ -147,8 +153,17 @@ def test_broken_installation_fails_at_load(tmp_path, mutation):
         data["skills"][0]["id"] = "unknown"
     elif mutation == "unknown_skill":
         data["tools"][0]["skill"] = "unknown"
+    elif mutation == "wrong_reference_tool":
+        folder = tmp_path / "skills" / "digital-coverage"
+        path = folder / "SKILL.md"
+        path.write_text(path.read_text().replace("verify-coverage.md", "read-brief.md"))
+        (folder / "references" / "read-brief.md").write_text("Unexpected guidance")
+    elif mutation == "wrong_package_name":
+        path = tmp_path / "skills" / "presentation" / "SKILL.md"
+        path.write_text(path.read_text().replace("name: presentation", "name: unexpected"))
     elif mutation == "missing_description":
-        del data["skills"][0]["description"]
+        path = tmp_path / "skills" / "presentation" / "SKILL.md"
+        path.write_text(path.read_text().replace("description:", "removed:"))
     elif mutation == "linked":
         path = tmp_path / "skills" / "presentation" / "SKILL.md"
         path.rename(tmp_path / "untrusted")

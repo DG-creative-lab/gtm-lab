@@ -8,7 +8,7 @@ from pydantic import Field
 
 from gtm_lab.harness.planner import READS, Move
 from gtm_lab.harness.ports import Capability
-from gtm_lab.harness.skills import Skill, index_skills
+from gtm_lab.harness.skills import Registration, index_skills
 
 from . import identity, merchant, objectives
 from .decisions import digest
@@ -18,10 +18,9 @@ QUESTION = "Investigate the ready research questions together. Reassess after ea
 SKILLS = index_skills(
     Path(__file__).parent / "skills",
     (
-        Skill(
+        Registration(
             id="research_programme",
             label="Multi-objective research",
-            description="Balance available checks across ready objectives and preserve unresolved evidence in one report.",
         ),
     ),
 )

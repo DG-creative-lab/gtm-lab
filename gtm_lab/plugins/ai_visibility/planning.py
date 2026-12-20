@@ -9,6 +9,7 @@ from pydantic import Field, StrictBool, model_validator
 
 from gtm_lab.campaigns.brief import Campaign, Profile, Slot
 from gtm_lab.contracts import Name, Text, Value
+from gtm_lab.knowledge_base.library import Selection, Snapshot
 from gtm_lab.knowledge_base.references import Document
 
 from . import research_scope
@@ -50,6 +51,7 @@ QUESTIONS = {
 
 
 class Intake(Value):
+    selection: Selection | None = None
     text: str = Field(min_length=1, max_length=12000)
     documents: list[Document] = Field(default_factory=list, max_length=7)
 
@@ -71,11 +73,20 @@ class Clarification(Intake):
     )
 
 
-def clarify(intake: Intake, *, scope=None):
+def clarify(intake: Intake, selected: Snapshot | None = None, *, scope=None):
     """Prefill explicit labels, or check document provenance against an edited scope."""
     if scope is not None:
         notes = research_scope.suggestions(scope, intake.documents)
-        return {"document_sources": notes.matches, "warnings": notes.warnings}
+        matches = dict(notes.matches)
+        if selected:
+            if selected.conflicts(scope):
+                raise ValueError(
+                    "The edited scope differs from the selected catalogue product. Update the selection or use the brief alone."
+                )
+            for key in selected.fields():
+                if scope.get(key):
+                    matches[key] = selected.summary()
+        return {"document_sources": matches, "warnings": notes.warnings}
     text = intake.text
     fields = {}
     for key, value in research_scope.labels(text):
@@ -83,11 +94,22 @@ def clarify(intake: Intake, *, scope=None):
             fields[key] = value
     if not fields:
         fields["goal"] = text if len(text) <= 2000 else ""
-        match = re.search(r"\bvisibility (?:for|of) ([\w&'’.-]+)", text, re.IGNORECASE)
-        if match:
-            fields["brand"] = match[1].strip(".")
-        if re.search(r"\b(?:UK|United Kingdom)\b", text, re.IGNORECASE):
-            fields["market"] = "UK"
+        if selected is None:
+            match = re.search(r"\bvisibility (?:for|of) ([\w&'’.-]+)", text, re.IGNORECASE)
+            if match:
+                fields["brand"] = match[1].strip(".")
+            if re.search(r"\b(?:UK|United Kingdom)\b", text, re.IGNORECASE):
+                fields["market"] = "UK"
+    borrowed = {}
+    if selected:
+        if selected.conflicts(fields):
+            raise ValueError(
+                "The brief and library selection disagree. Change the selected product or clear it to use only the brief."
+            )
+        for key, value in selected.fields().items():
+            if not fields.get(key):
+                fields[key] = value
+                borrowed[key] = selected.summary()
     notes = research_scope.suggestions(fields, intake.documents)
     fields.update(notes.values)
     requested = fields.pop("platforms", "")
@@ -106,7 +128,7 @@ def clarify(intake: Intake, *, scope=None):
     fields["platforms"] = [k for k in PLATFORMS if k.casefold() in names]
     return {
         "values": fields,
-        "document_sources": notes.sources,
+        "document_sources": {**borrowed, **notes.sources},
         "warnings": notes.warnings,
         "questions": QUESTIONS,
         "missing": [k for k in QUESTIONS if not fields.get(k) and k != "demographics"],
@@ -147,7 +169,7 @@ class Proposal(Value):
     intake: Intake
     scope: Scope
 
-    def campaign(self):
+    def campaign(self, selected: Snapshot | None = None):
         s = self.scope
         brief = {
             **s.model_dump(exclude={"platforms", "fit", "question"}, exclude_defaults=True),
@@ -161,7 +183,14 @@ class Proposal(Value):
             for index, platform in enumerate(s.platforms, 1)
             if s.question and platform in QUEUE
         }
+        if selected:
+            clarify(self.intake, selected)
+            if selected.conflicts(brief):
+                raise ValueError(
+                    "Choose the matching brand, product and market or go back and clear the library selection."
+                )
         return Campaign(
+            library=selected,
             brief=brief,
             documents=[
                 Document(title=research_scope.ORIGINAL, text=self.intake.text),
@@ -172,8 +201,8 @@ class Proposal(Value):
             plan=slots,
         )
 
-    def preview(self):
-        campaign = self.campaign()
+    def preview(self, selected: Snapshot | None = None):
+        campaign = self.campaign(selected)
         plan = execution_plan(campaign)
         revision = sha256(
             json.dumps([self.name, campaign.revision, plan], sort_keys=True).encode()
@@ -263,6 +292,9 @@ def execution_plan(campaign: Campaign):
             "Confirm product fit before scoring endorsements. Until then, record mentions and unanswered questions. "
             + outcome
         )
+    if campaign.library:
+        steps.append(("Check commercial constraints", campaign.library.policies))
+        inventory[0] = (inventory[0][0], inventory[0][1] + " " + campaign.library.product.facts)
     return {
         "goal": b.get("goal", "Define the decision with the lead."),
         "steps": steps,

@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 
 from gtm_lab.harness.ports import Capability
-from gtm_lab.harness.skills import Skill, index_skills
+from gtm_lab.harness.skills import Registration, index_skills
 
 from .. import merchant_pages, uk_scan
 from ..decisions import digest
@@ -45,10 +45,9 @@ QUESTION = "We think the shared ten-pack link takes a UK shopper to House Decaf.
 SKILLS = index_skills(
     Path(__file__).parents[1] / "skills",
     (
-        Skill(
+        Registration(
             id="product_research",
             label="Public product research",
-            description="Investigate SKU-specific HTML destinations and distinguish offer metadata from the HTML buy target.",
         ),
     ),
 )

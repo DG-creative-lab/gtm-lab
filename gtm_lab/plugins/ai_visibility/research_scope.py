@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from gtm_lab.campaigns.brief import Campaign
+from gtm_lab.knowledge_base.library import normal
 from gtm_lab.knowledge_base.references import Document
 
 # Only explicit business facts are eligible for prefill. Keep URLs, platform
@@ -19,10 +20,6 @@ def labels(text):
         key = key.strip().casefold()
         if sep and value.strip():
             yield ALIASES.get(key, key), value.strip()
-
-
-def normal(value):
-    return " ".join(value.casefold().split())
 
 
 @dataclass(frozen=True)
@@ -93,6 +90,8 @@ def report(campaign: Campaign):
     lines = [
         "Approved brief · " + " · ".join(f"{key} = {value}" for key, value in confirmed.items())
     ]
+    if campaign.library:
+        lines.append(campaign.library.notes())
     lines.extend(notes.warnings)
     for key, source in notes.matches.items():
         lines.append(f"Matches {key} in {source}.")

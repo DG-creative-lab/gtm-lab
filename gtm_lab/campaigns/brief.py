@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import AwareDatetime, Field, model_validator
 
 from gtm_lab.contracts import Key, Name, Text, Value
+from gtm_lab.knowledge_base.library import Snapshot
 from gtm_lab.knowledge_base.references import Document, Source
 
 
@@ -52,6 +53,7 @@ class Replication(Value):
 
 
 class Campaign(Value):
+    library: Snapshot | None = Field(default=None, exclude_if=lambda v: v is None)
     # Omit the new field from old snapshots to preserve capture revisions.
     replication: Replication | None = Field(default=None, exclude_if=lambda v: v is None)
     brief: dict[Name, Text] = Field(min_length=1, max_length=16)

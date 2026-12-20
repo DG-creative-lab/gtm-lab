@@ -1,125 +1,84 @@
 id: ai_visibility
-version: 34
+version: 35
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
   - id: campaign_orchestration
     label: Campaign orchestration
-    description: Follow the current brief through evidence checks to a decision, stop at gaps and hand the next action to its owner.
   - id: shopper_queries
     label: Shopper query design
-    description: Derive unbranded shopper questions from product, market and buying criteria.
   - id: recommendation_intelligence
     label: Cross-platform recommendations
-    description: Compare identical questions across consumer assistants. Distinguish brand rank, explicit choice, verified offer, conflicting cards and controls.
   - id: shopper_occasions
     label: Shopper occasions
-    description: Compare named blends, winners and attribute wording across purchase occasions. Distinguish matched observations from future tests.
   - id: content_experiments
     label: Product content experiments
-    description: Test prominence of certification, purchase terms and the after-dinner occasion separately. Distinguish local reviewer choices from measured platform picks.
   - id: variant_citations
     label: Variant representation and citations
-    description: Benchmark Torrié on matched questions, explain stated preferences and design variant-specific link experiments.
   - id: commercial_impact
     label: Commercial impact estimation
-    description: Replay reviewed product links, distinguish recommendations from distinct answers and prioritise campaign tests.
   - id: blend_regression
     label: Storefront repair validation
-    description: Design a local selector fix and reject any candidate that breaks another blend, saved choice, form value or unavailable offer.
   - id: storefront_diagnosis
     label: Storefront diagnosis
-    description: Trace variant selection from archived HTML through simulated startup and distinguish plausible causes from confirmed observations.
   - id: hypothesis_validation
     label: Hypothesis validation
-    description: Prioritise eligible tests and interpret observed decaf landing selections, gaps and access stops against the approved protocol.
   - id: catalogue_reassessment
     label: Catalogue reassessment
-    description: Reconcile new product variants across platforms against reviewed catalogue revisions and design tests without rewriting consumer evidence.
   - id: replication_analysis
     label: Experiment replication
-    description: Review paired rounds, session controls, repeatability and uncertainty within each platform.
   - id: response_attribution
     label: Response attribution
-    description: Separate actual reviewed endorsements, exclusions, placements and catalogue matches.
   - id: product_identity
     label: Product identity
-    description: Resolve named blends and packs across sellers with reviewed barcode evidence.
   - id: research_scope
     label: Research scope
-    description: Reconcile the approved brief with client documents. Identify unconfirmed requirements, conflicts and missing facts before research.
-  - id: source_discovery
-    label: Source discovery
-    description: Find potential distribution and discussion sources for the confirmed product and market.
-  - id: source_verification
-    label: Source verification
-    description: Match variants, packs, merchants, availability signals and public discussion to dated evidence.
+  - id: digital_coverage
+    label: Digital coverage
   - id: campaign_planning
     label: Campaign planning
-    description: Scope a visibility study, map digital coverage and design platform-specific tests before recommending interventions.
   - id: campaign_brief
     label: Campaign brief
-    description: Objective, product and missing brief details.
   - id: audience_research
     label: Audience research
-    description: Target segments and unsuitable shoppers.
   - id: product_discovery
     label: Product discovery
-    description: Finding products and planning new observations.
   - id: representation_analysis
     label: Representation analysis
-    description: Claim accuracy and brand policy checks.
   - id: shopper_simulation
     label: Shopper simulation
-    description: Wording tests across evidence levels.
   - id: candidate_discovery
     label: Candidate discovery
-    description: Select competing offers from unbranded UK product searches and merchant categories. Identify gaps and resolve eligibility before ranking.
   - id: retrieval_coverage
     label: Retrieval coverage
-    description: Compare frozen candidate panels with existing and unseen answers. Separate recognition, eligibility and ranking.
   - id: simulation_validation
     label: Simulation validation
-    description: Test frozen forecasts against new ChatGPT answers and separate product coverage from ranking errors.
   - id: retrieval_simulation
     label: Retrieval simulation
-    description: Assess candidate selection and reranking hypotheses against two reviewed UK ChatGPT Search shortlists.
   - id: shopper_intent
     label: Shopper intent
-    description: Distinguish stated needs, inferred tasks, reviewer corrections and lost meaning in proposed UK search rewrites.
   - id: catalogue_discoverability
     label: Catalogue discoverability
-    description: Interpret controlled Grind UCP searches with and without the home composting preference and compare exact ChatGPT prompts.
   - id: commerce_protocols
     label: Commerce protocols
-    description: Compare what the UK Grind UCP catalogue returns to an agent with product markup and visible selection.
   - id: storefront_simulation
     label: Storefront simulation
-    description: Test how a Decaf selector, a saved blend and product markup affect an isolated two-blend storefront. Separate model behaviour from live evidence.
   - id: merchant_readiness
     label: Merchant readiness
-    description: Inspect product markup, purchase destinations and merchant export agreement for the two UK ten-packs.
   - id: competitor_intelligence
     label: Competitor intelligence
-    description: Compare direct offers, reviewed citations, distribution and stated choice reasons for Torrié and Grind.
   - id: hypothesis_design
     label: Hypothesis design
-    description: Rank supported hypotheses, compare rival explanations and design controlled tests with a clear rejection criterion.
   - id: competitive_analysis
     label: Competitive analysis
-    description: Eligible competitors and price comparisons.
   - id: campaign_decisions
     label: Campaign decision and execution
-    description: Review a project staging brief, decision status, safeguards, evidence and operator-reported follow-up. Approval belongs to the operator.
   - id: intervention_design
     label: Intervention design
-    description: Compare interventions under paired assumptions, check wrong-variant risk, and design a staged retest.
   - id: visibility_measurement
     label: Visibility measurement
-    description: Recommendation frequency and denominators.
   - id: presentation
     label: Presentation
-    description: Executive summaries and analyst reports.
 tools:
   - id: orchestrate_campaign
     label: Review campaign end to end
@@ -184,11 +143,11 @@ tools:
   - id: discover_sources
     label: Discover sources
     description: Build market-specific search queries and inspect the project’s saved discovery inventory. A new web scan requires the operator.
-    skill: source_discovery
+    skill: digital_coverage
   - id: verify_coverage
     label: Verify digital coverage
     description: Report dated product availability, seller evidence, editorial coverage and community discussion. Distinguish variants, pack sizes and unverified leads.
-    skill: source_verification
+    skill: digital_coverage
   - id: plan_campaign
     label: Plan campaign
     description: Generate a campaign execution plan, identify missing scope and prioritise research across the selected platforms.
@@ -203,7 +162,7 @@ tools:
     skill: visibility_measurement
   - id: check_sources
     label: Check product sources
-    description: Check current research evidence for a listing claim.
+    description: Inspect product claims, the selected brand profile, policy and approved research leads.
     skill: representation_analysis
   - id: discover_candidates
     label: Discover competitors

@@ -46,6 +46,10 @@ import {
   Evidence,
   Sources,
 } from "./plugins/ai_visibility/visualisations/Reports";
+import {
+  KnowledgeLibrary,
+  PinnedKnowledge,
+} from "./plugins/ai_visibility/Knowledge";
 import { Planner, StrategyView } from "./plugins/ai_visibility/Planner";
 import { Discovery } from "./plugins/ai_visibility/Discovery";
 import { Onboarding } from "./Onboarding";
@@ -195,6 +199,7 @@ type Modal =
   | "Context"
   | "Model"
   | "Projects"
+  | "Knowledge base"
   | "None";
 const routeLabels: Record<Route, string> = {
   offline: "Offline",
@@ -3145,6 +3150,14 @@ function App() {
                       {v || "No objective provided."}
                     </p>
                   ))}
+                  {data.campaign.library && (
+                    <details>
+                      <summary>
+                        Workspace knowledge · v{data.campaign.library.version}
+                      </summary>
+                      <PinnedKnowledge pin={data.campaign.library} />
+                    </details>
+                  )}
                   {data.campaign.documents.map((doc, i) => (
                     <details key={i}>
                       <summary>{doc.title}</summary>
@@ -3226,11 +3239,17 @@ function App() {
           {modal === "Projects" && (
             <>
               {projectRows}
+              <button className="row" onClick={() => open("Knowledge base")}>
+                Knowledge base
+              </button>
               <button className="row" onClick={() => open("New project")}>
                 <Plus />
                 New project
               </button>
             </>
+          )}
+          {modal === "Knowledge base" && (
+            <KnowledgeLibrary back={() => open("Projects")} />
           )}
           {modal === "Search chats" && (
             <>

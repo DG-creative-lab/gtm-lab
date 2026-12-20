@@ -26,7 +26,7 @@ This pilot addresses one gap in a broader visibility campaign. The question is w
 | Verify the page | HTTPS product reads use no cookies, redirects, scripts or search quota. The host checks product-bound barcodes, validates check digits and compares normalised identifiers. Conflicting counts or blends require reconciliation. A challenge or missing identifier supplies no positive evidence. |
 | Stop | One attempt per site, including failures. A conflicting record stops the run. Two matches support review. Exhaustion with one or zero matches triggers a request for more evidence. The [planner](../gtm_lab/harness/planner.py) validates the decision and requires every executed check to be cited. |
 
-The [skill](../gtm_lab/plugins/ai_visibility/skills/source_selection/SKILL.md) guides follow-up choices. The host generates progress labels and operator wording from observed state. Only the question, public listing facts, shopper objective, guidance and planning state go to a selected provider. Prior chats, notes and raw pages stay out of that input.
+The [skill](../gtm_lab/plugins/ai_visibility/skills/source-selection/SKILL.md) guides follow-up choices. The host generates progress labels and operator wording from observed state. Only the question, public listing facts, shopper objective, guidance and planning state go to a selected provider. Prior chats, notes and raw pages stay out of that input.
 
 ## Evaluation
 

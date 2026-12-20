@@ -1,6 +1,7 @@
 """Build a clean offline pilot and verify it without importing the source checkout."""
 
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -51,9 +52,18 @@ def sources():
         "uv.lock",
     )
     tracked = subprocess.check_output(["git", "ls-files", "-z", "gtm_lab"], cwd=ROOT)
+    # Ship only references linked from installed procedures.
+    linked = set()
+    for name in tracked.decode().split("\0"):
+        if "/skills/" in name and name.endswith("/SKILL.md"):
+            path = Path(name)
+            for ref in re.findall(
+                r"\]\((references/[a-z][a-z0-9-]*\.md)\)", (ROOT / path).read_text(encoding="utf-8")
+            ):
+                linked.add(str(path.parent / ref))
     for name in tracked.decode().split("\0"):
         if name.endswith((".py", "/manifest.yaml")) or (
-            "/skills/" in name and name.endswith(("/SKILL.md", "/analyst.md"))
+            "/skills/" in name and (name.endswith(("/SKILL.md", "/analyst.md")) or name in linked)
         ):
             yield name
 
