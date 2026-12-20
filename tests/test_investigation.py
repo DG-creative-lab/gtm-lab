@@ -519,3 +519,31 @@ def test_structured_assessment_requests_no_tools_or_history(monkeypatch):
         )
     )
     assert result == FACT
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "What does the saved campaign evidence say about retailer recommendations?",
+            "inspect_responses",
+        ),
+        ("Show the saved campaign evidence about retailer recommendations.", "inspect_responses"),
+        ("Where can I buy this according to saved campaign evidence?", "discover_sources"),
+        ("Who stocks this according to saved campaign evidence?", "discover_sources"),
+        ("Which retailers were recommended in the saved campaign evidence?", "inspect_responses"),
+        (
+            "What retailers did shoppers mention in the saved campaign evidence?",
+            "inspect_responses",
+        ),
+        (
+            "Which retailers have the product in stock according to the saved campaign evidence?",
+            "discover_sources",
+        ),
+    ],
+)
+def test_saved_campaign_evidence_distinguishes_inspection_from_seller_queries(text, expected):
+    study = default_plugin().study
+    assert routing.route(study, Question(text=text), []) == expected
+    pinned = EvidenceQuestion(slot="example", revision="0" * 64)
+    assert routing.route(study, Question(text=text, evidence=pinned), []) == "inspect_responses"

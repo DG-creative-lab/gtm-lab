@@ -741,16 +741,27 @@ class WorkspaceQueries:
                 + (" LIMIT ?" if limit >= 0 else ""),
                 (before, self.thread, limit) if limit >= 0 else (before, self.thread),
             ).fetchall()
-        return [
-            {
-                "id": i,
-                "question": json.loads(q)["question"],
-                "result": json.loads(r) if r else None,
-                "created": t,
-                **({"feedback": {"seq": seq, "verdict": verdict, "lesson": lesson}} if seq else {}),
+        history = []
+        for key, request, result, created, seq, verdict, lesson in rows:
+            saved = json.loads(request)
+            question = saved["question"]
+            run = {
+                "id": key,
+                "question": question,
+                "result": json.loads(result) if result else None,
+                "created": created,
             }
-            for i, q, r, t, seq, verdict, lesson in rows
-        ]
+            mode = saved.get("mode", "chat")
+            if (
+                result is None
+                and question.get("procedure_digest")
+                and mode in ("chat", "autonomous")
+            ):
+                run["pending_turn"] = {"mode": mode, "route": saved.get("route", "offline")}
+            if seq:
+                run["feedback"] = {"seq": seq, "verdict": verdict, "lesson": lesson}
+            history.append(run)
+        return history
 
     def experiments(self, revision):
         # A separate key namespace keeps trials out of all capture/coverage queries.

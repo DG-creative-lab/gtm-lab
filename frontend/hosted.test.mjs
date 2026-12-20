@@ -374,6 +374,39 @@ try {
     await page
       .getByLabel("Exception", { exact: true })
       .fill("Exclude wholesale buyers.");
+    const procedureScope = page.getByRole("combobox", { name: /^Applies to/ });
+    const pinnedSku = await procedureScope.inputValue();
+    assert(pinnedSku);
+    await procedureScope.selectOption("");
+    const previewUrl = base + "/api/knowledge/procedures/preview";
+    let releasePreview;
+    const heldPreview = new Promise((resolve) => {
+      releasePreview = resolve;
+    });
+    await page.route(
+      previewUrl,
+      async (route) => {
+        await heldPreview;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const previewRequest = page.waitForRequest(previewUrl);
+    await click("Preview procedure");
+    try {
+      assert.equal((await previewRequest).postDataJSON().sku, null);
+      assert(await procedureScope.isDisabled());
+      assert(await page.getByLabel("Procedure name").isDisabled());
+    } finally {
+      releasePreview();
+    }
+    await page
+      .getByText("Product identity · All products · Revision 1", {
+        exact: true,
+      })
+      .waitFor();
+    await click("Edit");
+    await procedureScope.selectOption(pinnedSku);
     await click("Preview procedure");
     await click("Approve procedure");
     await page.getByText(/Approved · Revision 1/).waitFor();
@@ -424,7 +457,49 @@ try {
     await click("Clear procedure");
     await message.fill("");
     await click("Field desk check · identity · v1");
+    const selectedTurn = (request) =>
+      request.method() === "POST" &&
+      request.url().includes("/chats/") &&
+      request.postDataJSON()?.text === combined;
+    const interrupt = (route) =>
+      selectedTurn(route.request()) ? route.abort() : route.fallback();
+    const chatCalls = "**/api/projects/*/chats/*/*";
+    await page.route(chatCalls, interrupt, { times: 1 });
+    const firstAttempt = page.waitForRequest(selectedTurn);
     await click("Send message");
+    const sent = await firstAttempt;
+    const selectedDigest = sent.postDataJSON().procedure_digest;
+    assert.match(selectedDigest, /^[0-9a-f]{64}$/);
+    await page.getByRole("button", { name: "Clear procedure" }).waitFor();
+    await page.waitForFunction(
+      (text) =>
+        document.querySelector('textarea[aria-label="Message"]')?.value ===
+        text,
+      combined,
+    );
+    const secondAttempt = page.waitForRequest(selectedTurn);
+    await click("Send message");
+    const retried = await secondAttempt;
+    assert.equal(retried.url(), sent.url());
+    assert.equal(retried.postDataJSON().procedure_digest, selectedDigest);
+    assert.equal(retried.postDataJSON().retry, true);
+    await page
+      .getByText(
+        "Unable to confirm completion. Check this chat before resending.",
+      )
+      .waitFor();
+    await page.reload();
+    await page.getByRole("button", { name: "Clear procedure" }).waitFor();
+    assert.equal(await message.inputValue(), combined);
+    const recoveredAttempt = page.waitForRequest(selectedTurn);
+    await click("Send message");
+    const recoveredProcedure = await recoveredAttempt;
+    assert.equal(recoveredProcedure.url(), sent.url());
+    assert.equal(
+      recoveredProcedure.postDataJSON().procedure_digest,
+      selectedDigest,
+    );
+    assert.equal(recoveredProcedure.postDataJSON().retry, true);
     await page.getByText(/Selected by you/).waitFor();
     assert.match(
       await page.locator("article").last().innerText(),

@@ -170,6 +170,7 @@ export type ProcedureChoice = {
 export type Run = {
   feedback?: Feedback;
   id: string;
+  pending_turn?: { mode: "chat" | "autonomous"; route: Route };
   question: {
     text: string;
     case: string;

@@ -14,9 +14,22 @@ def route(study, question, observations, previous=None):
     )
     # A reference to the evidence pool can qualify a seller question.
     # Explicit response inspection and pinned observations retain priority.
+    seller_request = re.search(
+        r"\b(?:where (?:can|could|do|is|are).*\b(?:buy|sold|sell|find|shop|order)"
+        r"|where to (?:buy|order)|(?:which|what) (?:reviewed |approved |local )*"
+        r"(?:retailers?|stockists?|sellers?)\b.*\b"
+        r"(?:carry|stocks?|sells?|ships?|delivers?|in stock|out of stock|availability|available|delivered price|order options|we (?:name|feature))"
+        r"|(?:find|identify) (?:the )?stockists?"
+        r"|who (?:stocks|sells)|(?:is|are) .*\b(?:in stock|available)"
+        r"|(?:check|verify|compare) (?:the )?(?:stock|availability|digital coverage))\b",
+        q,
+    )
     if "campaign evidence" in q and (
-        not coverage_request
-        or re.search(r"\b(?:inspect|show|review|open) (?:the |saved )*campaign evidence\b", q)
+        re.search(
+            r"\b(?:inspect|show|review|open|what (?:does|did)) (?:the |saved )*campaign evidence\b",
+            q,
+        )
+        or not seller_request
     ):
         return None if "inspect_responses" in used else "inspect_responses"
     if getattr(question, "evidence", None) or re.search(
@@ -362,7 +375,7 @@ def route(study, question, observations, previous=None):
         path = [previous["last_tool"]]
     elif re.search(r"discover sources|search queries|find sources|research queries", q):
         path = ["discover_sources"]
-    elif coverage_request:
+    elif coverage_request or ("campaign evidence" in q and seller_request):
         path = ["discover_sources", "verify_coverage"]
     elif re.search(
         r"campaign plan|plan (?:a |the |our )?(?:campaign|study|visibility)|execution plan|improve (?:ai )?visibility",

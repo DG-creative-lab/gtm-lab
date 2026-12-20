@@ -92,7 +92,7 @@ def stated_exception(text: str, exception: str) -> bool | None:
     last = words[-1]
     if len(last) > 3 and not last.endswith(("ss", "us", "is")):
         words[-1] = last.removesuffix("s") + "s?"
-    phrase = r"\b" + r"[\s-]+".join(words) + r"\b"
+    phrase = r"\b" + r"[\s\u2010-\u2015\u2212-]+".join(words) + r"\b"
     negated = False
     for clause in re.split(r"[.!?;,\n]|\b(?:but|however)\b", text.casefold()):
         for match in re.finditer(phrase, clause):

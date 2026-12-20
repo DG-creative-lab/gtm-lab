@@ -118,6 +118,22 @@ type TurnRequest = Run["question"] & {
   platform?: string;
   scenario?: string;
 };
+type ProcedurePick = Run["question"] & {
+  procedure_digest: string;
+  mode: "chat" | "autonomous";
+};
+function pickFor(request?: TurnRequest): ProcedurePick | undefined {
+  if (
+    request?.procedure_digest &&
+    (request.mode === "chat" || request.mode === "autonomous")
+  )
+    return {
+      ...request,
+      procedure_digest: request.procedure_digest,
+      mode: request.mode,
+    };
+}
+
 type FailedQuestion = {
   request: TurnRequest;
   operation: string;
@@ -756,10 +772,7 @@ function App() {
       | { parent: string; pages: number; shopper: string; snapshot?: string }
     >(false),
     [draft, setDraft] = useState(""),
-    [procedurePick, setProcedurePick] = useState<{
-      choice: ProcedureChoice;
-      run: Run;
-    }>(),
+    [procedurePick, setProcedurePick] = useState<ProcedurePick>(),
     [questionInFlight, setQuestionInFlight] = useState<{
       text: string;
       view: WorkspaceView;
@@ -1176,7 +1189,23 @@ function App() {
         stored &&
         next.history.some((run) => run.id === stored.operation && run.result);
       if (saved) failedQuestions.current.delete(key);
-      const failed = saved ? undefined : stored;
+      const pendingRun = t ? next.history[0] : undefined;
+      const pendingTurn = pendingRun?.pending_turn;
+      const recovered: FailedQuestion | undefined =
+        pendingRun && pendingTurn
+          ? {
+              request: { ...pendingRun.question, ...pendingTurn },
+              operation: pendingRun.id,
+              error: "Check this interrupted turn before resending.",
+              needsFreshRun: false,
+            }
+          : undefined;
+      const failed = (saved ? undefined : stored) ?? recovered;
+      if (failed === recovered && recovered) {
+        failedQuestions.current.set(key, recovered);
+        setRoute(recovered.request.route);
+      }
+      setProcedurePick(pickFor(failed?.request));
       const version = t
         ? next.history[0]?.result?.plugin ||
           next.chats.find((c) => c.id === t)?.version
@@ -1373,16 +1402,20 @@ function App() {
     if (!res?.ok) return setError("Couldn’t change the plugin setting.");
     await refreshWorkspace(pid);
   }
-  const picked =
+  const procedureDigest =
     procedurePick &&
-    history.includes(procedurePick.run) &&
-    draft === procedurePick.run.question.text &&
-    buyer === procedurePick.run.question.case &&
-    JSON.stringify(evidenceQuestion) ===
-      JSON.stringify(procedurePick.run.question.evidence) &&
-    adaptive === (procedurePick.run.result?.autonomy?.mode === "autonomous")
-      ? procedurePick.choice
+    draft === procedurePick.text &&
+    buyer === procedurePick.case &&
+    evidenceQuestion?.slot === procedurePick.evidence?.slot &&
+    evidenceQuestion?.revision === procedurePick.evidence?.revision &&
+    adaptive === (procedurePick.mode === "autonomous")
+      ? procedurePick.procedure_digest
       : undefined;
+  const picked = procedureDigest
+    ? history
+        .flatMap((run) => run.result?.procedure_choices ?? [])
+        .find((choice) => choice.digest === procedureDigest)
+    : undefined;
   async function ask() {
     const text = draft.trim();
     if (!text || busy || !project?.active) return;
@@ -1428,7 +1461,7 @@ function App() {
       view,
       route,
       ...(evidenceQuestion ? { evidence: evidenceQuestion } : {}),
-      ...(picked ? { procedure_digest: picked.digest } : {}),
+      ...(procedureDigest ? { procedure_digest: procedureDigest } : {}),
       ...(adaptive === "guided"
         ? { scenario: feed }
         : adaptive === "platform"
@@ -1470,6 +1503,7 @@ function App() {
       retry.request.text === request.text &&
       retry.request.case === request.case &&
       retry.request.view === request.view &&
+      retry.request.procedure_digest === request.procedure_digest &&
       retry.request.evidence?.slot === request.evidence?.slot &&
       retry.request.evidence?.revision === request.evidence?.revision &&
       retry.request.route === request.route &&
@@ -1617,6 +1651,7 @@ function App() {
         if (currentView.project === pid && currentView.thread === t) {
           setError(failure);
           setDraft((current) => current || text);
+          setProcedurePick(pickFor(request));
         }
       }
       setQuestionInFlight(undefined);
@@ -1785,9 +1820,11 @@ function App() {
       : "Send message";
   const composer = active ? (
     <div className="composer">
-      {picked && (
+      {procedureDigest && (
         <div className="scopeLine">
-          {picked.title} · {picked.task} · v{picked.revision}
+          {picked
+            ? picked.title + " · " + picked.task + " · v" + picked.revision
+            : "Previously selected procedure"}
           <button type="button" onClick={() => setProcedurePick(undefined)}>
             Clear procedure
           </button>
@@ -2489,7 +2526,7 @@ function App() {
               {history.map((r) => (
                 <Answer
                   chooseProcedure={
-                    active && !busy && (!draft || !!picked)
+                    active && !busy && (!draft || !!procedureDigest)
                       ? (choice) => {
                           setAdaptive(
                             r.result?.autonomy?.mode === "autonomous",
@@ -2498,7 +2535,14 @@ function App() {
                           setView(r.question.view);
                           setEvidenceQuestion(r.question.evidence);
                           setDraft(r.question.text);
-                          setProcedurePick({ choice, run: r });
+                          setProcedurePick({
+                            ...r.question,
+                            procedure_digest: choice.digest,
+                            mode:
+                              r.result?.autonomy?.mode === "autonomous"
+                                ? "autonomous"
+                                : "chat",
+                          });
                           input.current?.focus();
                         }
                       : undefined

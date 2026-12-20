@@ -44,7 +44,10 @@ type Edit = {
   source?: string;
 };
 type Revision = { revision: number; approved_at: number; edit: Edit };
-type Review = { preview: { edit: Edit }; digest: string };
+type Review = {
+  preview: { edit: Edit; subject: string; market: string };
+  digest: string;
+};
 const blank: Draft = {
   task: "identity",
   title: "",
@@ -132,8 +135,23 @@ export function Procedures({
   const current = latest?.find(
     (r) => r.edit.task === draft?.task && (r.edit.sku || "") === sku,
   );
-  const subject =
-    entry.data.brand + " · " + entry.data.market + " · v" + entry.version;
+  const action = pending?.preview.edit;
+  const subject = pending
+    ? pending.preview.subject +
+      " · " +
+      pending.preview.market +
+      " · v" +
+      pending.preview.edit.version
+    : entry.data.brand + " · " + entry.data.market + " · v" + entry.version;
+  const previous =
+    action &&
+    rows?.find(
+      (r) =>
+        r.edit.brand === action.brand &&
+        r.edit.task === action.task &&
+        r.edit.sku === action.sku &&
+        r.revision === action.expected,
+    );
   function edit(value?: Draft, product = "", until = "") {
     set(value);
     scope(product);
@@ -182,7 +200,6 @@ export function Procedures({
       wait(false);
     }
   }
-  const action = pending?.preview.edit;
   return (
     <section className="planner knowledgeEditor procedureEditor">
       <div className="knowledgeHeading">
@@ -204,14 +221,14 @@ export function Procedures({
             <>
               <h3>{action.draft ? "Review procedure" : "Review revocation"}</h3>
               <p>
-                {tasks[action.task]} · {sku || "All products"} · Revision{" "}
+                {tasks[action.task]} · {action.sku || "All products"} · Revision{" "}
                 {action.expected + 1}
                 {action.expires ? " · Through " + action.expires : ""}
               </p>
-              {current?.edit.draft && (
+              {previous?.edit.draft && (
                 <details open>
-                  <summary>Previous revision {current.revision}</summary>
-                  <Checklist draft={current.edit.draft} />
+                  <summary>Previous revision {previous.revision}</summary>
+                  <Checklist draft={previous.edit.draft} />
                 </details>
               )}
               {action.draft ? (
@@ -269,6 +286,7 @@ export function Procedures({
                 <label>
                   Task
                   <select
+                    disabled={busy}
                     value={draft.task}
                     onChange={(e) =>
                       set({ ...draft, task: e.target.value as Task })
@@ -283,7 +301,11 @@ export function Procedures({
                 </label>
                 <label>
                   Applies to
-                  <select value={sku} onChange={(e) => scope(e.target.value)}>
+                  <select
+                    disabled={busy}
+                    value={sku}
+                    onChange={(e) => scope(e.target.value)}
+                  >
                     <option value="">All products</option>
                     {entry.data.products.map((p) => (
                       <option key={p.sku} value={p.sku}>
@@ -304,6 +326,7 @@ export function Procedures({
                 <input
                   required
                   maxLength={140}
+                  disabled={busy}
                   value={draft.title}
                   onChange={(e) => set({ ...draft, title: e.target.value })}
                 />
@@ -314,6 +337,7 @@ export function Procedures({
                   required
                   minLength={4}
                   maxLength={280}
+                  disabled={busy}
                   value={draft.trigger}
                   onChange={(e) => set({ ...draft, trigger: e.target.value })}
                 />
@@ -322,6 +346,7 @@ export function Procedures({
                 Responsible team · optional
                 <input
                   maxLength={140}
+                  disabled={busy}
                   value={draft.owner_team ?? ""}
                   placeholder="Team or desk responsible for the next step"
                   onChange={(e) =>
@@ -334,6 +359,7 @@ export function Procedures({
                 <textarea
                   required
                   rows={4}
+                  disabled={busy}
                   value={draft.steps.join("\n")}
                   onChange={(e) =>
                     set({ ...draft, steps: e.target.value.split("\n") })
@@ -346,6 +372,7 @@ export function Procedures({
                   required
                   minLength={4}
                   maxLength={280}
+                  disabled={busy}
                   value={draft.stop}
                   onChange={(e) => set({ ...draft, stop: e.target.value })}
                 />
@@ -356,6 +383,7 @@ export function Procedures({
                   required
                   minLength={4}
                   maxLength={280}
+                  disabled={busy}
                   value={draft.exception}
                   onChange={(e) => set({ ...draft, exception: e.target.value })}
                 />
@@ -364,6 +392,7 @@ export function Procedures({
                 Valid through · optional, UTC
                 <input
                   type="date"
+                  disabled={busy}
                   value={expires}
                   onChange={(e) => expiry(e.target.value)}
                 />

@@ -218,6 +218,25 @@ def test_exception_applies_even_to_forced_routes_and_missing_encoder(tmp_path, m
             )
 
 
+@pytest.mark.parametrize("separator", ["-", "‐", "‑", "–", "—", " "])
+def test_pasted_dash_does_not_bypass_explicit_exclusion(separator):
+    entry = {
+        "title": "Product check",
+        "trigger": "Check the barcode",
+        "exception": "Exclude second-hand items.",
+    }
+    encoder = Scores(**{"Product check. Check the barcode": 0.9})
+    category = f"second{separator}hand"
+    for noun in ("item", "items"):
+        text = f"Check the barcode of {category} {noun}."
+        assert choose(text, "chat", {"identity": entry}, encoder).method == "exception"
+    for text in (
+        f"Check the barcode. It is not a {category} item.",
+        "Check the barcode of a new item.",
+    ):
+        assert choose(text, "chat", {"identity": entry}, encoder).task == "identity"
+
+
 def test_excluded_winner_cannot_route_to_runner_up():
     records = {
         "identity": {"title": "Codes", "trigger": "Unclear", "exception": "Exclude gift sets."},
