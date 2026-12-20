@@ -3140,3 +3140,61 @@ dialog:has(.planner) {
 .offerInvestigation button {
   justify-self: start;
 }
+
+.knowledgePicker,
+.catalogueEntry,
+.pinnedKnowledge,
+.libraryRecord {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.knowledgeHeading,
+.libraryRecord {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.knowledgeHeading strong,
+.knowledgeEditor button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.libraryRecord {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+}
+.libraryRecord span {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.knowledgePicker button,
+.knowledgeEditor button:not(.primary, .libraryRecord) {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.knowledgePicker select,
+.knowledgeEditor input,
+.knowledgeEditor textarea {
+  width: 100%;
+  max-width: 100%;
+}
+.knowledgePicker .pair label,
+.knowledgeEditor .pair label,
+.knowledgeEditor fieldset {
+  min-width: 0;
+}
+.knowledgeEditor .catalogueEntry button,
+.knowledgePicker details {
+  margin-top: 12px;
+}
+.pinnedKnowledge p {
+  white-space: pre-wrap;
+}

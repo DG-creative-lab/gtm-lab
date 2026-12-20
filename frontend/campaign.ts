@@ -4,6 +4,7 @@ export type Profile = {
   expected: "Fits" | "No fit" | "Unclear" | "Ask";
 };
 export type Campaign = {
+  library?: import("./plugins/ai_visibility/Knowledge").Pin;
   replication?: { factor?: "occasion" };
   brief: Record<string, string>;
   profiles: Record<string, Profile>;

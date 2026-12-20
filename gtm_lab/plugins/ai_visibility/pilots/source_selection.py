@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from gtm_lab.harness.planner import READS
 from gtm_lab.harness.ports import Capability
-from gtm_lab.harness.skills import Skill, index_skills
+from gtm_lab.harness.skills import Registration, index_skills
 
 from .. import identity, merchant_pages, uk_scan
 from ..commerce.product_schema import document_objects as objects
@@ -66,10 +66,9 @@ QUESTION = "Can two UK retailer sites corroborate the same Grind House Decaf ten
 SKILLS = index_skills(
     Path(__file__).parents[1] / "skills",
     (
-        Skill(
+        Registration(
             id="source_selection",
             label="Research strategy and source selection",
-            description="Select independent retailer evidence and close the trade item identity gap.",
         ),
     ),
 )

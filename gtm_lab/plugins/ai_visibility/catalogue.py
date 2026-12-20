@@ -7,7 +7,7 @@ import yaml
 from pydantic import Field, model_validator
 
 from gtm_lab.contracts import Name, Text, Value
-from gtm_lab.harness.skills import Skill, index_skills
+from gtm_lab.harness.skills import Registration, Skill, index_skills
 
 from .tools.registry import HANDLERS
 
@@ -40,13 +40,16 @@ class Manifest(Value):
 
 
 def load(root: Path):
-    manifest = Manifest.model_validate(
-        yaml.safe_load((root / "manifest.yaml").read_text(encoding="utf-8"))
-    )
+    config = yaml.safe_load((root / "manifest.yaml").read_text(encoding="utf-8"))
+    entries = tuple(Registration.model_validate(item) for item in config["skills"])
+    installed = index_skills(root / "skills", entries)
+    manifest = Manifest.model_validate({**config, "skills": tuple(s.spec for s in installed)})
+    bindings = {(t.skill, t.id) for t in manifest.tools}
+    if any((s.spec.id, key) not in bindings for s in installed for key, _ in s.references):
+        raise ValueError("Reference must name a tool bound to this skill")
     if {tool.id for tool in manifest.tools} != HANDLERS.keys():
         raise ValueError("The installed visibility tools differ from the manifest")
     skills = root / "skills"
-    installed = index_skills(skills, manifest.skills)
     base = (skills / "analyst.md").read_text(encoding="utf-8").strip()
     if not base:
         raise ValueError("Missing analyst instructions")

@@ -372,6 +372,11 @@ def route(study, question, observations, previous=None):
         q,
     ):
         path = ["resolve_research_scope"]
+    elif re.search(
+        r"brand profile|commercial polic|catalogue (?:entry|details)|approved (?:research )?sources|saved product|product facts",
+        q,
+    ):
+        path = ["check_sources"]
     elif re.search(r"retest|measure the change|next steps?", q):
         path = ["inspect_coverage", "test_copy", "plan_retest"]
     elif re.search(r"next|collect|capture|prompt", q):

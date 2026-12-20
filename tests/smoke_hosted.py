@@ -47,6 +47,7 @@ def finish(self, operation, result):
 
 async def web_search(key,prompt):
     assert key == "sk-or-v1-" + "b" * 64
+    assert "policy-marker-541" not in prompt
     assert "marker-540" not in prompt
     if "Field" in prompt:
         assert "binoculars" in prompt and "Ireland" in prompt
@@ -64,6 +65,7 @@ def page(url):
     return "<title>Field binoculars</title><h1>Field binoculars</h1>Weight 225 g"
 
 async def assess(key,skill,facts,schema):
+    assert "policy-marker-541" not in str(facts)
     assert "marker-540" not in str(facts) and facts["product"] == {"brand":"Field","item":"Field binoculars","market":"Ireland"}
     assert len(facts["page_checks"])==1
     return {"first":"","answer_quote":"","explanation":"No explicit first pick.","gap":"No product was named.","alternative":"Incomplete search results","hypothesis":"Listing specifications influence inclusion.","test":"Hold product cards fixed and vary only weight disclosure.","metric":"Share of mentions","falsifier":"No difference between arms","checks":[{"source":"F1","role":"target","quote":"Weight 225 g","finding":"Weight is listed."}]}

@@ -9,7 +9,7 @@ from pydantic import Field
 from gtm_lab.contracts import Value
 from gtm_lab.harness.planner import Move
 from gtm_lab.harness.ports import Capability
-from gtm_lab.harness.skills import Skill, index_skills
+from gtm_lab.harness.skills import Registration, index_skills
 
 from . import identity, merchant
 from .decisions import digest
@@ -22,10 +22,9 @@ QUESTION = "How can we improve AI visibility for this product? Break the campaig
 SKILLS = index_skills(
     Path(__file__).parent / "skills",
     (
-        Skill(
+        Registration(
             id="research_objectives",
             label="Research objectives",
-            description="Translate the decision, shopper and evidence gaps into prioritised research questions with completion criteria.",
         ),
     ),
 )

@@ -730,3 +730,51 @@ def test_reviewer_web_evidence_is_separate_and_persistent(accounts, monkeypatch)
         assert c.get(url).status_code == 404
         assert not c.get(URL).json()["experiments"]
         assert "only-alice-582" not in c.get(URL).text
+
+
+def test_library_migration_and_workspace_isolation(accounts):
+    from psycopg import sql
+
+    from gtm_lab.adapters.postgres import schema
+    from gtm_lab.workspace import access
+
+    connections, (label, _), (alice, bob) = accounts
+    with connections.connection() as db:
+        workspace = db.execute(
+            "SELECT workspace FROM gtm_access.reviewers WHERE label=%s", (label,)
+        ).fetchone()[0]
+        # Recreate the pre-library schema in this disposable test account.
+        db.execute(sql.SQL("DROP TABLE {}.brand_versions").format(schema(workspace)))
+        db.execute("DELETE FROM gtm_access.migrations WHERE version=2")
+    access.migrate(connections)
+    path = "/api/knowledge"
+    data = {
+        "brand": "Field",
+        "market": "Ireland",
+        "profile": "Birding",
+        "policies": "Alice only",
+        "products": [{"sku": "A2", "item": "Binoculars", "facts": "8x"}],
+    }
+    with client() as c:
+        assert c.get(path).status_code == 401
+        login(c, alice)
+        first = c.post(path, json={"action": "create", "data": data, "approved": True}).json()
+        assert first["version"] == 1
+        logout(c)
+        login(c, bob)
+        assert c.get(path).json() == []
+        assert (
+            c.post(
+                path, json={"action": "archive", "approved": True, "expected": 1, "id": first["id"]}
+            ).status_code
+            == 409
+        )
+        response = c.post(
+            "/api/planning/clarify",
+            json={"text": "Which products?", "selection": dict(first, sku="A2")},
+        )
+        assert response.status_code == 409 and "Alice only" not in response.text
+    access.migrate(connections)
+    with client() as c:
+        login(c, alice)
+        assert c.get(path).json()[0]["data"]["policies"] == "Alice only"

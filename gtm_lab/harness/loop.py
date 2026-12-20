@@ -66,6 +66,7 @@ class Harness:
         try:
             skills = TurnSkills(self.plugin.skills, trace)
             result["skills"] = skills.loads
+            result["skill_references"] = skills.reference_loads
             tools = self.plugin.tools(question, reviewed)
 
             def bind(cap):
@@ -115,7 +116,7 @@ class Harness:
                 )
             agent = Agent(
                 engine,
-                instructions=self.plugin.instructions,
+                instructions=[self.plugin.instructions, skills.reference_instructions],
                 capabilities=capabilities,
                 tools=[bind(t) for t in tools],
                 retries=1 if route and model else 0,

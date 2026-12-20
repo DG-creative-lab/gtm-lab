@@ -17,7 +17,7 @@ These priorities represent the initial project snapshot. A different shopper, ex
 
 ## Where the decisions come from
 
-The [mission](../gtm_lab/plugins/ai_visibility/objectives.py) and [skill](../gtm_lab/plugins/ai_visibility/skills/research_objectives/SKILL.md) use three local evidence areas for any active campaign and a fourth for eligible Grind UK ten-pack studies. A connected model orders the checks and proposes a question for each observed gap. The local planner uses templates and relevance to the request and campaign goal. Both use the same validation. Priority reflects risk and relevance. No visibility uplift is estimated.
+The [mission](../gtm_lab/plugins/ai_visibility/objectives.py) and [skill](../gtm_lab/plugins/ai_visibility/skills/research-objectives/SKILL.md) use three local evidence areas for any active campaign and a fourth for eligible Grind UK ten-pack studies. A connected model orders the checks and proposes a question for each observed gap. The local planner uses templates and relevance to the request and campaign goal. Both use the same validation. Priority reflects risk and relevance. No visibility uplift is estimated.
 
 - **Scope** checks the decision, product, market, shopper and platform tracks. Missing scope blocks narrower work. Unclear fit needs clarification before scoring recommendations.
 - **Shopper evidence** counts eligible operator reviews for the selected shopper. A platform without a planned task, a pending answer, an unknown review and an observed absence are different states. An incompatible endorsement for any shopper takes precedence. An excluded shopper calls for a check on inappropriate endorsements.

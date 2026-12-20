@@ -152,7 +152,14 @@ class Tools:
     def discover_sources(self):
         if not all(self.study.data.brief.get(k) for k in research_scope.PUBLIC):
             return self.resolve_research_scope()
-        return research_report(self.study.board, self.study.data.brief)
+        data = research_report(self.study.board, self.study.data.brief)
+        pin = self.study.data.library
+        if pin and pin.product.sources:
+            data["answer"] += (
+                "\nApproved leads from " + pin.summary() + ". Verify each claim before use."
+            )
+            data["answer"] += "".join(f"\n{s.label} · {s.url}" for s in pin.product.sources)
+        return data
 
     def verify_coverage(self):
         return verification_report(self.study.board, self.study.data.brief)
@@ -192,7 +199,10 @@ class Tools:
         )
 
     def check_sources(self):
-        return references.check_sources(self.knowledge)
+        data = references.check_sources(self.knowledge)
+        if pin := self.study.data.library:
+            data["answer"] = pin.notes() + "\n\n" + data["answer"]
+        return data
 
     def compare_competitors(self):
         return report(self.study, self.reviewed)

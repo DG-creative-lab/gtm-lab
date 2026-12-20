@@ -10,7 +10,7 @@ from psycopg_pool import ConnectionPool
 
 from gtm_lab.workspace.settings import SEED
 
-from .relational import Conflict, WorkspaceQueries
+from .relational import LIBRARY_TABLE, Conflict, WorkspaceQueries
 
 
 def pool(dsn: str) -> ConnectionPool:
@@ -108,6 +108,7 @@ def provision(conn, workspace: UUID):
     conn.execute(sql.SQL("CREATE SCHEMA {}").format(name))
     conn.execute(sql.SQL("SET LOCAL search_path TO {}, pg_temp").format(name))
     conn.execute(V1)
+    conn.execute(LIBRARY_TABLE)
     conn.execute(
         "INSERT INTO projects(id,name,brief,template) VALUES (%s,%s,'',%s)",
         (SEED.id, SEED.name, SEED.template),

@@ -5,6 +5,11 @@ from contextlib import contextmanager
 from copy import copy
 from uuid import uuid4
 
+from gtm_lab.knowledge_base import library
+
+LIBRARY_TABLE = """CREATE TABLE IF NOT EXISTS brand_versions(
+    id TEXT NOT NULL, version INTEGER NOT NULL, snapshot TEXT, PRIMARY KEY(id,version))"""
+
 PAID_ROUTES = ("personal", "openai", "openrouter")
 
 
@@ -177,9 +182,64 @@ class WorkspaceQueries:
                 (self.project,),
             ).fetchone()
 
-    def create_project(self, spec, snapshot, previous=None):
+    def brands(self):
+        # Each store is bound to one local database or authenticated reviewer schema.
+        with self.db() as db:
+            return self._brands(db)
+
+    def _brands(self, db):
+        rows = db.execute("""SELECT v.id,v.version,v.snapshot FROM brand_versions v
+            JOIN (SELECT id,MAX(version) AS version FROM brand_versions GROUP BY id) latest
+            ON v.id=latest.id AND v.version=latest.version
+            WHERE v.snapshot IS NOT NULL ORDER BY v.id""").fetchall()
+        return [
+            {"id": key, "version": version, "data": library.Brand.model_validate_json(raw)}
+            for key, version, raw in rows
+        ]
+
+    def _brand(self, db, key, version):
+        row = db.execute(
+            "SELECT version,snapshot FROM brand_versions WHERE id=? ORDER BY version DESC LIMIT 1",
+            (key,),
+        ).fetchone()
+        if not row or row[0] != version or not row[1]:
+            raise Conflict(
+                "The brand version is unavailable. Refresh the library and review the selection."
+            )
+        return library.Brand.model_validate_json(row[1])
+
+    def select_product(self, ref: library.Selection):
+        with self.db() as db:
+            return library.select(ref, self._brand(db, ref.id, ref.version))
+
+    def change_brand(self, change: library.Change):
+        with self.db(write=True) as db:
+            key = change.id or str(uuid4())
+            if change.id:
+                self._brand(db, key, change.expected)
+            if change.data:
+
+                def identity(data):
+                    return library.normal(data.brand), library.normal(data.market)
+
+                if any(
+                    r["id"] != key and identity(r["data"]) == identity(change.data)
+                    for r in self._brands(db)
+                ):
+                    raise Conflict("This brand and market already exist. Edit the saved profile.")
+            version = (change.expected or 0) + 1
+            db.execute(
+                "INSERT INTO brand_versions(id,version,snapshot) VALUES(?,?,?)",
+                (key, version, change.data.model_dump_json() if change.data else None),
+            )
+            return {"id": key, "version": version}
+
+    def create_project(self, spec, snapshot, previous=None, *, selected=None):
         uid = str(uuid4())
         with self.db(write=True) as db:
+            if selected:
+                # Check the exact version under the same write lock as the project insert.
+                self._brand(db, selected.id, selected.version)
             db.execute(
                 "INSERT INTO projects(id,name,brief,template) VALUES (?,?,?,?)",
                 (uid, spec.name, spec.brief, spec.template),

@@ -528,7 +528,7 @@ def test_public_catalogue(client):
     data = client.get("/api/workspace").json()
     assert data["plugin"]["id"] == "ai_visibility"
     assert set(data["plugin"]) == {"id", "version", "name", "skills", "description"}
-    assert len(data["plugin"]["skills"]) == 39
+    assert len(data["plugin"]["skills"]) == 38
     assert all(set(s) == {"label", "id", "description"} for s in data["plugin"]["skills"])
     assert len(data["tools"]) == 38
     assert all(set(t) == {"label", "id", "description", "skill"} for t in data["tools"])
@@ -635,7 +635,11 @@ def test_discovery_scope_and_agent_evidence(client):
     result = events(
         send(client, new(client), "Where are Grind decaf pods available and discussed in the UK?")
     )[-1]["result"]
-    assert [s["id"] for s in result["skills"]] == ["source_discovery", "source_verification"]
+    assert [s["id"] for s in result["skills"]] == ["digital_coverage"]
+    assert [r["tool"] for r in result["skill_references"]] == [
+        "discover_sources",
+        "verify_coverage",
+    ]
     answer = result["report"]["answer"]
     assert "Waitrose" in answer and "Reddit" in answer and "Letterbox" not in answer
     assert "Sold out at review · Peeko" in answer
@@ -5569,3 +5573,136 @@ def test_approved_document_scope_in_planning_chat_and_discovery(client):
     assert not any(marker in str(searches) for marker in ["Grind", "Sweden", "Private marker"])
     assert "Northwind" not in client.get("/api/workspace").text
     assert "Private marker" not in client.get("/api/workspace").text
+
+
+def test_workspace_knowledge_reuse_and_pinning(client):
+    path = "/api/knowledge"
+    data = {
+        "brand": "North Wind",
+        "market": "Norway",
+        "profile": "Alpine equipment",
+        "policies": "Check colour claims with the buyer.",
+        "products": [
+            {
+                "item": "Trail tent",
+                "sku": "TE-1",
+                "facts": "Silicone flysheet",
+                "sources": [{"label": "Maker", "url": "https://example.org/trail"}],
+            },
+            {"item": "Sleeping bag", "sku": "BG-2", "facts": "Unrelated catalogue marker"},
+        ],
+    }
+    change = {"action": "create", "data": data, "approved": True}
+    for invalid in (
+        {"approved": False},
+        {"tenant_id": "someone"},
+        {"approved": 1},
+        {"data": dict(data, products=data["products"] * 2)},
+    ):
+        assert client.post(path, json=change | invalid).status_code == 422
+    first = client.post(path, json=change).json()
+    assert first["version"] == 1
+    assert client.post(path, json=change).status_code == 409
+    intake = {
+        "selection": {**first, "sku": "TE-1"},
+        "text": "Goal: Find alternatives\nAudience: Campers\nBehaviour: Low weight\nPlatforms: Meta Muse\nQuestion: Which tent for a hike?",
+    }
+    planning = "/api/planning/"
+    for invalid in (
+        {"text": "Market: UK"},
+        {"selection": {**first, "sku": "bad"}},
+        {"selection": {**first, "sku": "TE-1", "policies": "Overridden"}},
+    ):
+        assert client.post(planning + "clarify", json=intake | invalid).status_code == 422
+    scope = client.post(planning + "clarify", json=intake).json()["values"]
+    assert (scope["brand"], scope["item"], scope["market"]) == (
+        "North Wind",
+        "Trail tent",
+        "Norway",
+    )
+    spec = {"name": "Hiking", "intake": intake, "scope": scope}
+    assert (
+        client.post(
+            planning + "preview", json=dict(spec, scope=dict(scope, item="Sleeping bag"))
+        ).status_code
+        == 422
+    )
+
+    def review(name):
+        proposal = dict(spec, name=name)
+        preview = client.post(planning + "preview", json=proposal)
+        assert "Silicone flysheet" in preview.text and "Check colour" in preview.text
+        return dict(proposal, revision=preview.json()["revision"], approved=True)
+
+    pending = review("Pending")
+    projects = [
+        client.post(planning + "approve", json=review(n)).json()["id"]
+        for n in ("Campers", "Hikers")
+    ]
+    exported = client.get("/api/workspace?project=" + projects[0]).json()["campaign"]
+    imported = {"name": "Imported", "campaign": exported}
+    assert client.post("/api/projects", json=imported).status_code == 200
+    exported["library"]["policies"] = "Forged terms"
+    rejected = client.post("/api/projects", json=imported)
+    assert rejected.status_code == 422 and "approved product" in rejected.text
+    amend = {
+        "action": "revise",
+        "id": first["id"],
+        "expected": 1,
+        "approved": True,
+        "data": dict(data, policies="New terms"),
+    }
+    assert client.post(path, json=amend).json()["version"] == 2
+    assert client.post(path, json=amend).status_code == 409
+    assert client.post(planning + "approve", json=pending).status_code == 409
+    assert (
+        client.post(
+            path, json={"action": "archive", "id": first["id"], "expected": 2, "approved": True}
+        ).status_code
+        == 200
+    )
+    assert client.get(path).json() == []
+    assert (
+        client.post(
+            planning + "clarify", json=dict(intake, selection=dict(intake["selection"], version=2))
+        ).status_code
+        == 409
+    )
+    for project in projects:
+        saved = client.get("/api/workspace?project=" + project)
+        pin = saved.json()["campaign"]["library"]
+        assert pin["policies"] == data["policies"] and pin["version"] == 1
+        assert "Unrelated catalogue marker" not in saved.text
+        assert saved.json()["coverage"]["reviewed"] == 0
+        for question in (
+            "What is the commercial policy?",
+            "Show research scope",
+            "Discover sources",
+        ):
+            result = events(send(client, new(client, project), question, project))[-1]["result"]
+            evidence = json.dumps(result["events"])
+            assert "https://example.org/trail" in evidence
+            if question == "Discover sources":
+                assert "Approved leads" in evidence and not result["events"][0]["result"]["sources"]
+            else:
+                assert "Check colour" in evidence
+            assert "Unrelated catalogue marker" not in evidence and "New terms" not in evidence
+    assert "Silicone flysheet" not in client.get("/api/workspace").text
+    assert "Silicone flysheet" not in send(client, new(client), "Show research scope").text
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://example.org",
+        "https://example.org/?token=x",
+        "https://user@example.org",
+        "https://127.0.0.1/page",
+        "https://[::1]",
+    ],
+)
+def test_workspace_knowledge_rejects_private_links(url):
+    from gtm_lab.knowledge_base.library import Reading
+
+    with pytest.raises(ValueError):
+        Reading(label="Maker", url=url)

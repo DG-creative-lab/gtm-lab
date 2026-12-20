@@ -26,7 +26,7 @@ class Toggle(Value):
     active: bool
 
 
-def create_project(store, spec: NewProject):
+def create_project(store, spec: NewProject, *, selected=None):
     if spec.template != "brief" and spec.template not in TEMPLATES:
         raise ValueError("Unknown campaign example")
     if spec.template != "brief" and (spec.brief or spec.campaign or spec.documents):
@@ -40,7 +40,7 @@ def create_project(store, spec: NewProject):
         cfg = from_brief(spec.name, spec.brief, spec.documents)
     else:
         cfg, previous = initial_snapshot(spec.model_dump())
-    return store.create_project(spec, cfg.model_dump_json(), previous)
+    return store.create_project(spec, cfg.model_dump_json(), previous, selected=selected)
 
 
 def project_context(store, view, spec, thread):

@@ -94,7 +94,8 @@ def test_another_plugin_isolated_and_pinned_to_installed_files(tmp_path):
     root = tmp_path / "guides"
     skill_file = root / "audit" / "SKILL.md"
     skill_file.parent.mkdir(parents=True)
-    skill_file.write_text("Use the approved accounting method.")
+    header = "---\nname: audit\ndescription: Review accounting records.\n---\n"
+    skill_file.write_text(header + "Use the approved accounting method.")
     spec = Skill(id="audit", label="Audit", description="Review accounting records.")
     store = SQLiteStore(tmp_path / "audit.sqlite", seed=SEED)
 
@@ -116,7 +117,7 @@ def test_another_plugin_isolated_and_pinned_to_installed_files(tmp_path):
     assert result["status"] == "complete"
     assert "accounting method" not in packets[0] and "accounting method" in packets[1]
     assert "visibility_measurement" not in packets[0]
-    skill_file.write_text("Revised accounting guidance.")
+    skill_file.write_text(header + "Revised accounting guidance.")
     assert ask(first, "original", [], []) == result
     failed = ask(first, "changed", [("ledger", {})], [])
     assert failed["status"] == "incomplete" and "report" not in failed and not failed["skills"]
@@ -168,3 +169,64 @@ def test_loads_spend_the_existing_tool_budget(engine):
     assert result["status"] == "incomplete"
     assert not result["events"] and "report" not in result
     assert len(result["skills"]) == 4 and len(packets) == 5
+
+
+def test_digital_coverage_progressive_references(engine):
+    packets = []
+    result = ask(engine, "memo", [("discover_sources", {}), ("verify_coverage", {})], packets)
+    assert result["status"] == "complete"
+    assert [s["id"] for s in result["skills"]] == ["digital_coverage"]
+    assert [s["tool"] for s in result["skill_references"]] == [
+        "discover_sources",
+        "verify_coverage",
+    ]
+    assert ["Add spelling variants" in p for p in packets] == [False, True, True]
+    assert ["A price on a sold-out page" in p for p in packets] == [False, False, True]
+    following = []
+    ask(engine, "memo", [("read_brief", {})], following)
+    assert all(
+        "Add spelling variants" not in p and "A price on a sold-out page" not in p
+        for p in following
+    )
+
+
+def test_verification_alone_skips_discovery_reference(engine):
+    packets = []
+    result = ask(
+        engine,
+        "memo",
+        [("load_capability", {"id": "digital_coverage"}), ("verify_coverage", {})],
+        packets,
+    )
+    assert result["status"] == "complete"
+    assert len(result["skills"]) == 1
+    assert all("Add spelling variants" not in p for p in packets)
+    assert ["A price on a sold-out page" in p for p in packets] == [False, False, True]
+
+
+def test_skill_reference_integrity(tmp_path):
+    from gtm_lab.harness.skills import revision
+
+    folder = tmp_path / "audit"
+    refs = folder / "references"
+    refs.mkdir(parents=True)
+    skill = folder / "SKILL.md"
+    header = "---\nname: audit\ndescription: Review accounting records.\n---\n"
+    spec = Skill(id="audit", label="Audit", description="Review accounting records.")
+    skill.write_text(header + "[Read](references/../private.md)")
+    with pytest.raises(ValueError):
+        index_skills(tmp_path, (spec,))
+    skill.write_text(header + "[Read](references/check-records.md)")
+    ref = refs / "check-records.md"
+    ref.write_text("Initial guidance")
+    installed = index_skills(tmp_path, (spec,))
+    assert installed[0].reference("check_records") == "Initial guidance"
+    assert installed[0].reference("../../other") is None
+    ref.write_text("Updated guidance")
+    with pytest.raises(ValueError):
+        installed[0].reference("check_records")
+    assert revision("1", installed) != revision("1", index_skills(tmp_path, (spec,)))
+    ref.unlink()
+    ref.symlink_to(skill)
+    with pytest.raises(ValueError):
+        index_skills(tmp_path, (spec,))

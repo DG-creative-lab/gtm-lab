@@ -27,6 +27,7 @@ from gtm_lab.contracts import Value
 from gtm_lab.harness import Harness
 from gtm_lab.harness.planner import Rejected, execute, planning_request
 from gtm_lab.harness.ports import Question
+from gtm_lab.knowledge_base import library
 from gtm_lab.plugins.ai_visibility import (
     collection,
     decisions,
@@ -121,7 +122,7 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
 
     async def pilot_policy(request: Request):
         if request.method == "GET":
-            if request.scope["endpoint"] not in {workspace, lead_review, example}:
+            if request.scope["endpoint"] not in {workspace, lead_review, example, brands}:
                 raise HTTPException(404)
             return
         if hosted and request.scope["endpoint"] in {connection, evidence, record}:
@@ -130,6 +131,7 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
             chat_new,
             chat,
             review_answer,
+            change_brand,
             questions,
             preview,
             approve,
@@ -152,6 +154,7 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
     hosts = [urlsplit(pilot_origin).hostname] if pilot_origin else ["localhost", "127.0.0.1"]
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
     store = harness.store
+    knowledge: library.Repository = store
     owner = personal_key() if personal else None
     tasks = set()
     running = set()
@@ -263,23 +266,50 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
             include_example=project == store.default_project and spec["template"] == "grind",
         )
 
+    @app.get("/api/knowledge")
+    def brands():
+        return knowledge.brands()
+
+    @app.post("/api/knowledge")
+    def change_brand(change: library.Change):
+        return knowledge.change_brand(change)
+
+    def selected(intake):
+        if not intake.selection:
+            return None
+        try:
+            return knowledge.select_product(intake.selection)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
     @app.get("/api/planning/example")
     def example():
         return {"text": (DATA / "examples" / "grind-discovery.md").read_text(encoding="utf-8")}
 
     @app.post("/api/planning/clarify")
     def questions(intake: Clarification):
-        return clarify(intake, scope=intake.scope)
+        try:
+            return clarify(intake, selected(intake), scope=intake.scope)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @app.post("/api/planning/preview")
     def preview(proposal: Proposal):
-        return proposal.preview()
+        try:
+            return proposal.preview(selected(proposal.intake))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @app.post("/api/planning/approve")
     def approve(proposal: Approval):
-        if proposal.revision != proposal.preview()["revision"]:
-            raise Conflict("The plan changed. Review the updated proposal before saving.")
-        return project_new(NewProject(name=proposal.name, campaign=proposal.campaign()))
+        pin = selected(proposal.intake)
+        try:
+            if proposal.revision != proposal.preview(pin)["revision"]:
+                raise Conflict("The plan changed. Review the updated proposal before saving.")
+            spec = NewProject(name=proposal.name, campaign=proposal.campaign(pin))
+            return {"id": create_project(store, spec, selected=pin)}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @app.post("/api/projects")
     def project_new(spec: NewProject):
@@ -288,7 +318,10 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
                 422, "Start a replication from the source project's AI platforms page."
             )
         try:
-            return {"id": create_project(store, spec)}
+            pin = spec.campaign.library if spec.campaign else None
+            if pin:
+                library.verify_import(knowledge, pin, spec.campaign.brief)
+            return {"id": create_project(store, spec, selected=pin)}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 

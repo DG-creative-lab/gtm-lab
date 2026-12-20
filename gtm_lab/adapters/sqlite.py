@@ -8,7 +8,14 @@ from pathlib import Path
 
 from gtm_lab.workspace.settings import ProjectSeed
 
-from .relational import Conflict, RetryEvidenceChanged, RetryReadStarted, WorkspaceQueries, encode
+from .relational import (
+    LIBRARY_TABLE,
+    Conflict,
+    RetryEvidenceChanged,
+    RetryReadStarted,
+    WorkspaceQueries,
+    encode,
+)
 
 __all__ = ["Conflict", "RetryEvidenceChanged", "RetryReadStarted", "SQLiteStore", "encode"]
 
@@ -49,6 +56,7 @@ class SQLiteStore(WorkspaceQueries):
                 CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, project TEXT NOT NULL,
                   title TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
             """)
+            db.execute(LIBRARY_TABLE)
             db.execute("BEGIN IMMEDIATE")
             archive = db.execute("SELECT project FROM chats WHERE id='archive'").fetchone()
             if archive and archive[0] != seed.id:

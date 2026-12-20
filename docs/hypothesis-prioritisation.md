@@ -16,7 +16,7 @@ A feed experiment depends on evidence that a shared URL was actually submitted, 
 
 ## How the queue changes
 
-The [campaign rules](../gtm_lab/plugins/ai_visibility/hypotheses.py) run through the existing `propose_hypotheses` tool and the [hypothesis design skill](../gtm_lab/plugins/ai_visibility/skills/hypothesis_design/SKILL.md). The comparison tab, chat report and JSON export share the same proposals. Ask **“Which hypothesis should we test first, and what would change the order?”**
+The [campaign rules](../gtm_lab/plugins/ai_visibility/hypotheses.py) run through the existing `propose_hypotheses` tool and the [hypothesis design skill](../gtm_lab/plugins/ai_visibility/skills/hypothesis-design/SKILL.md). The comparison tab, chat report and JSON export share the same proposals. Ask **“Which hypothesis should we test first, and what would change the order?”**
 
 | Current order | Evidence required | Decision the test informs |
 | --- | --- | --- |

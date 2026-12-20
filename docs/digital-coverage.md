@@ -17,10 +17,10 @@
 
 | Tool | Skill and output | Boundary |
 | --- | --- | --- |
-| `discover_sources` | [Source discovery](../gtm_lab/plugins/ai_visibility/skills/source_discovery/SKILL.md) prepares scoped search queries and lists the origins of saved links. | Only an explicit workspace action runs a network request. |
-| `verify_coverage` | [Source verification](../gtm_lab/plugins/ai_visibility/skills/source_verification/SKILL.md) separates dated findings, unavailable pages, candidate offers and discussion. | A failed refresh preserves earlier evidence and flags manual review. A user review can correct or exclude it. |
-| `resolve_products` | [Product identity](../gtm_lab/plugins/ai_visibility/skills/product_identity/SKILL.md) compares two seller variants and explains the verdict. | Comparison leaves the original offers intact. |
-| `plan_campaign` | [Campaign planning](../gtm_lab/plugins/ai_visibility/skills/campaign_planning/SKILL.md) asks for corroboration before fitting a test. | Promotion into a scored study still requires an explicit campaign revision. |
+| `discover_sources` | [Source discovery](../gtm_lab/plugins/ai_visibility/skills/digital-coverage/SKILL.md) prepares scoped search queries and lists the origins of saved links. | Only an explicit workspace action runs a network request. |
+| `verify_coverage` | [Source verification](../gtm_lab/plugins/ai_visibility/skills/digital-coverage/SKILL.md) separates dated findings, unavailable pages, candidate offers and discussion. | A failed refresh preserves earlier evidence and flags manual review. A user review can correct or exclude it. |
+| `resolve_products` | [Product identity](../gtm_lab/plugins/ai_visibility/skills/product-identity/SKILL.md) compares two seller variants and explains the verdict. | Comparison leaves the original offers intact. |
+| `plan_campaign` | [Campaign planning](../gtm_lab/plugins/ai_visibility/skills/campaign-planning/SKILL.md) asks for corroboration before fitting a test. | Promotion into a scored study still requires an explicit campaign revision. |
 
 [Page checks](../gtm_lab/plugins/ai_visibility/uk_scan.py) record a timestamp, a digest of normalised text, controlled signals and selected GBP product offers from structured markup. A marker anywhere on the page can belong to another variant. Check discrepancies using the selected variant and seller. A SKU is local to a merchant. Cross-seller identity needs stronger support such as a matching barcode. An order option establishes neither current inventory nor delivery to a specific address.
 

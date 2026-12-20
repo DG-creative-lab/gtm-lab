@@ -182,6 +182,27 @@ try {
       .getByRole("dialog", { name: "Projects" })
       .getByRole("button", { name: "New project", exact: true })
       .click();
+    await click("Manage library");
+    await click("Add brand");
+    for (const [label, value] of [
+      ["Brand name", "Field"],
+      ["Market", "Ireland"],
+      ["Brand profile", "Optics for wildlife enthusiasts"],
+      ["Commercial policy", "policy-marker-541"],
+      ["Product or variant", "Field binoculars"],
+      ["Catalogue ID or SKU", "F1"],
+      ["Product facts", "8x magnification"],
+    ]) {
+      await page.getByLabel(label, { exact: true }).fill(value);
+    }
+    await click("+ Add research source");
+    await page.getByLabel("Source label").fill("Product guide");
+    await page
+      .getByLabel("Public HTTPS page")
+      .fill("https://example.org/field");
+    await click("Approve & save");
+    await page.getByText("Field · Version 1 approved.").waitFor();
+    await click("Back");
     await page
       .getByLabel("Campaign brief or question")
       .fill(
@@ -239,6 +260,24 @@ try {
       .getByLabel(/First shopper question/)
       .inputValue();
     assert(question.includes("binoculars") && !question.includes("Field"));
+    await click("Preview plan");
+    await click("Edit scope");
+    await click("Back to brief");
+    await page.getByLabel("Saved brand").selectOption({ index: 1 });
+    await page.getByLabel("Catalogue product").selectOption("F1");
+    await page.getByText("Client notes · Optional").click();
+    await page
+      .getByLabel("Client notes", { exact: true })
+      .fill("Behaviour: low weight\nInternal: marker-540\nPlatforms: Dots");
+    await click("Review scope");
+    await page
+      .getByText(/Suggested by Field/)
+      .first()
+      .waitFor();
+    assert.equal(await page.getByText(/Suggested by Field/).count(), 2);
+    assert.equal(await suggestions.count(), 1);
+    await click("Suggest a shopper question");
+    assert.equal(await shopperQuestion.inputValue(), question);
     await click("Preview plan");
     await click("Approve & create project");
     await click("Set up OpenRouter");

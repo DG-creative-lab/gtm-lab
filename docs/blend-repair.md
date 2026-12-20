@@ -15,7 +15,7 @@ The preview starts with House Decaf saved and the Dark Decaf link open. Under th
 
 The [planner](../gtm_lab/plugins/ai_visibility/experiments/blend_repair.py) enumerates two independent changes. One uses the exact incoming variant at first render. The second preserves that variant during startup, falling back to a recognised saved choice on the shared page, then House. Browser storage is unavailable to the initial server render in this model. Only a deliberate save changes the preference. Repeated, empty, malformed and unknown selectors cannot silently select another product. An unavailable blend stays identified with purchase disabled.
 
-The [agent](../gtm_lab/plugins/ai_visibility/skills/blend_regression/SKILL.md) reads the checked local results and the active project's diagnosis. It selects the smallest passing change and withholds a proposal on incomplete, stale or failing evidence. The [interactive preview](../frontend/plugins/ai_visibility/BlendRepair.tsx) uses the same [selection function](../frontend/blend-policy.mjs) as the browser evaluation. The earlier diagnosis stays frozen as a baseline.
+The [agent](../gtm_lab/plugins/ai_visibility/skills/blend-regression/SKILL.md) reads the checked local results and the active project's diagnosis. It selects the smallest passing change and withholds a proposal on incomplete, stale or failing evidence. The [interactive preview](../frontend/plugins/ai_visibility/BlendRepair.tsx) uses the same [selection function](../frontend/blend-policy.mjs) as the browser evaluation. The earlier diagnosis stays frozen as a baseline.
 
 | Candidate | Passing scenarios out of 4,140 | Example |
 | --- | ---: | --- |

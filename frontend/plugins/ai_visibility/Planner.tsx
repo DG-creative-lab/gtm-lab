@@ -1,3 +1,9 @@
+import {
+  KnowledgeLibrary,
+  ProductPicker,
+  PinnedKnowledge,
+  type Pin,
+} from "./Knowledge";
 import { workspaceFetch } from "../../workspace";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Upload, FileText } from "lucide-react";
@@ -112,6 +118,8 @@ export function Planner({
   manual: () => void;
 }) {
   const [text, setText] = useState(initial);
+  const [pin, select] = useState<Pin>();
+  const [manage, setManage] = useState(false);
   const [notes, setNotes] = useState("");
   const [review, setReview] = useState<Review>();
   const [scope, setScope] = useState<Review["values"]>({ platforms: [] });
@@ -139,6 +147,7 @@ export function Planner({
     }
   }
   function sample() {
+    select(undefined);
     return act(async () =>
       setText((await request<{ text: string }>("example")).text),
     );
@@ -155,6 +164,9 @@ export function Planner({
   async function next() {
     const intake = {
       text,
+      ...(pin
+        ? { selection: { id: pin.id, version: pin.version, sku: pin.sku } }
+        : {}),
       documents: notes.trim() ? [{ title: "Client notes", text: notes }] : [],
     };
     if (!review) {
@@ -242,6 +254,7 @@ export function Planner({
       </label>
     );
   }
+  if (manage) return <KnowledgeLibrary back={() => setManage(false)} />;
   return (
     <form
       className="planner"
@@ -277,6 +290,7 @@ export function Planner({
             {scope.demographics || "No demographic restrictions specified"} ·
             Expected fit · {scope.fit || "Unclear"}
           </p>
+          {pin && <PinnedKnowledge pin={pin} />}
           <StrategyView plan={preview.plan} />
           <p>
             After approval, open the project brief to choose how to gather
@@ -420,6 +434,21 @@ export function Planner({
             Start with a question or a campaign brief. We’ll check the scope
             together before creating a project.
           </p>
+          <ProductPicker
+            pin={pin}
+            select={select}
+            manage={() => {
+              select(undefined);
+              setManage(true);
+            }}
+          />
+          {pin && (
+            <p className="sub">
+              Approval saves a copy of the selected knowledge. Live analyst chat
+              can share it with your provider. Public product research uses the
+              approved brand, product and market.
+            </p>
+          )}
           <textarea
             aria-label="Campaign brief or question"
             required
