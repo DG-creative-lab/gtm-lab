@@ -327,7 +327,7 @@ export function CampaignEvidence({
               ) : (
                 <>
                   <p className="sub">
-                    Choose OpenRouter in Model connection, then connect your
+                    Choose OpenRouter in Analyst model, then connect your
                     account. You’ll confirm the search here.
                   </p>
                   <button className="primary" onClick={connect}>
@@ -489,7 +489,7 @@ export function CampaignEvidence({
       )}
       {error && (
         <p role="alert">
-          {error} <button onClick={connect}>Model connection</button>
+          {error} <button onClick={connect}>Analyst model</button>
         </p>
       )}
       {(web?.status === "accepted" ||

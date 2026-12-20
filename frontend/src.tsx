@@ -13,7 +13,11 @@ import { Reassessment } from "./plugins/ai_visibility/Reassessment";
 import { Replication } from "./plugins/ai_visibility/Replication";
 import { Recommendations } from "./plugins/ai_visibility/Recommendations";
 import { Platforms } from "./plugins/ai_visibility/Platforms";
-import Lead, { casePrompt, leadLocation } from "./plugins/ai_visibility/Lead";
+import Lead, {
+  EvidenceScope,
+  casePrompt,
+  leadLocation,
+} from "./plugins/ai_visibility/Lead";
 import {
   ProgrammeReport,
   RunOptions,
@@ -289,6 +293,23 @@ function Answer({
   const r = run.result,
     a = r?.report,
     q = run.question;
+  const guided = r?.plugin?.startsWith("guided-case-");
+  const shortlist = guided
+    ? (r?.events.find((e) => e.tool === "case_shortlists")?.result ??
+      (a?.shortlists || a?.queries ? a : undefined))
+    : undefined;
+  const decisionEvidence = guided
+    ? r?.events.find((e) => e.tool === "case_decision")?.result
+    : undefined;
+  const matches = guided
+    ? [
+        ...new Set([
+          ...(decisionEvidence?.matches ?? []),
+          ...(a?.shortlists || a?.queries ? [] : (a?.matches ?? [])),
+        ]),
+      ]
+    : a?.matches;
+  const ruleCheck = r?.evaluation?.output;
   const comparisonEvents =
     r?.events.filter((event) => event.tool === "compare_recommendations") ?? [];
   const comparisons = [
@@ -326,7 +347,7 @@ function Answer({
             " · " + routeLabels[r.route]}
           {r?.plugin?.startsWith("platform-v1/")
             ? " · " + r.plugin.split("/")[1]
-            : r?.plugin?.startsWith("guided-case-")
+            : guided
               ? " · Guided case"
               : r?.autonomy?.mode === "selection"
                 ? " · Retail identity"
@@ -421,7 +442,31 @@ function Answer({
               )}
             </>
           ) : r?.commentary ? (
-            <Prose text={r.commentary} />
+            <>
+              {guided && (ruleCheck?.rules || decisionEvidence) && (
+                <div className="decisionWarning" role="note">
+                  {!!ruleCheck?.notes.length && (
+                    <>
+                      <strong>Check this recommendation before acting</strong>
+                      {ruleCheck.notes.map((note) => (
+                        <p key={note}>{note}</p>
+                      ))}
+                    </>
+                  )}
+                  <b>Agreed staging rule</b>
+                  {ruleCheck?.rules ? (
+                    <>
+                      <p>{ruleCheck.rules.setup}</p>
+                      <p>{ruleCheck.rules.stop}</p>
+                      <p>{ruleCheck.rules.review}</p>
+                    </>
+                  ) : (
+                    <p>{decisionEvidence?.answer}</p>
+                  )}
+                </div>
+              )}
+              <Prose text={r.commentary} />
+            </>
           ) : (
             <>
               <h2>{a.title}</h2>
@@ -431,6 +476,36 @@ function Answer({
                   : a.answer}
               </p>
             </>
+          )}
+          {shortlist?.shortlists ? (
+            <details className="guidedSources">
+              <summary>
+                View {shortlist.shortlists.length} shopper answers
+              </summary>
+              {shortlist.shortlists.map(({ label, prompt, products }) => (
+                <div key={label}>
+                  <b>{label}</b>
+                  <p>{prompt}</p>
+                  <p>{products.join(" → ")}</p>
+                </div>
+              ))}
+            </details>
+          ) : (
+            shortlist?.queries && (
+              <details className="guidedSources">
+                <summary>View recorded shortlists and questions</summary>
+                {shortlist.matches?.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+                <b>Original questions</b>
+                {Object.entries(shortlist.queries).map(([label, prompt]) => (
+                  <div key={label}>
+                    <b>{label}</b>
+                    <p>{prompt}</p>
+                  </div>
+                ))}
+              </details>
+            )
           )}
           {a.agenda &&
             !stale &&
@@ -509,7 +584,7 @@ function Answer({
               unconfirmed={!!comparisonRefresh}
             />
           )}
-          {a.matches?.map((line, i) => (
+          {matches?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
           {a.candidates && (
@@ -544,7 +619,8 @@ function Answer({
             />
           )}
           {a.strategy && <StrategyView plan={a.strategy} />}
-          {a.queries &&
+          {!guided &&
+            a.queries &&
             Object.entries(a.queries).map(([label, q]) => (
               <p key={label}>
                 <strong>{label}</strong> · {q}
@@ -780,6 +856,7 @@ function App() {
     }>(),
     [calls, setCalls] = useState<ModelCall[]>([]),
     [steps, setSteps] = useState<string[]>([]),
+    [preview, setPreview] = useState(""),
     [error, setError] = useState(""),
     [slot, setSlot] = useState(""),
     [evidenceQuestion, setEvidenceQuestion] = useState<EvidenceQuestion>(),
@@ -799,6 +876,7 @@ function App() {
   const contextBuyer =
     (evidenceQuestion && data?.plan[evidenceQuestion.slot]?.case) || buyer;
   const input = useRef<HTMLTextAreaElement>(null),
+    followDraft = useRef(true),
     scroll = useRef<HTMLDivElement>(null),
     latestNavigation = useRef(0),
     latestRefresh = useRef(0),
@@ -1378,10 +1456,16 @@ function App() {
           return;
         }
         const last = area.querySelector("article:last-child");
+        if (pending && !followDraft.current) return;
         if (!last || pending) area.scrollTo(0, area.scrollHeight);
         else last.scrollIntoView({ block: "start" });
       });
   }, [page, thread, data, pending, steps, calls]);
+  useEffect(() => {
+    const area = scroll.current;
+    if (pending && preview && area && followDraft.current)
+      area.scrollTo({ top: area.scrollHeight, behavior: "instant" });
+  }, [preview, pending]);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (modal !== "None") return;
@@ -1518,8 +1602,10 @@ function App() {
     let origin = workspaceView.current;
     setBuyer(selected);
     setError("");
+    followDraft.current = true;
     setQuestionInFlight({ text, view: origin, projectName: project.name });
     setCalls([]);
+    setPreview("");
     setDraft("");
     setProcedurePick(undefined);
     setSteps([]);
@@ -1558,6 +1644,7 @@ function App() {
       }
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
+        Accept: "text/event-stream",
       };
       if (connection && connection.route === route) {
         if ("handle" in connection)
@@ -1578,7 +1665,7 @@ function App() {
         setConnection(undefined);
         setRoute("offline");
         throw Error(
-          "OpenRouter expired or disconnected. Reconnect in Choose model before resending.",
+          "OpenRouter expired or disconnected. Reconnect in Choose analyst model before resending.",
         );
       }
       if (!res.ok || !res.body)
@@ -1602,8 +1689,12 @@ function App() {
         const lines = (tail + part.value).split("\n");
         tail = lines.pop() || "";
         for (const line of lines) {
-          if (!line) continue;
-          const event = JSON.parse(line);
+          // Our POST endpoint emits one JSON data line per SSE frame. Older
+          // deployments return newline-delimited JSON during a rolling upgrade.
+          if (!line.trim() || line.startsWith(":")) continue;
+          const event = JSON.parse(
+            line.startsWith("data:") ? line.slice(5) : line,
+          );
           if (event.error) {
             needsPaidConfirmation = event.code === "confirm_new_paid";
             needsFreshRun =
@@ -1612,6 +1703,14 @@ function App() {
           }
           if (event.result) completed = true;
           if (origin !== workspaceView.current) continue;
+          if (
+            event.reset_preview ||
+            event.tool ||
+            (event.result && event.result.status !== "complete")
+          )
+            setPreview("");
+          else if (typeof event.delta === "string")
+            setPreview((current) => (current + event.delta).slice(0, 5000));
           if (event.call) setCalls((prev) => [...prev, event.call]);
           if (event.plan)
             setSteps((prev) => [
@@ -1635,6 +1734,7 @@ function App() {
     } catch (e) {
       failure = e instanceof Error ? e.message : "Request interrupted.";
     } finally {
+      if (failure) setPreview("");
       const refreshed = t ? await refreshWorkspace(pid) : undefined;
       if (
         failure &&
@@ -1654,6 +1754,7 @@ function App() {
           setProcedurePick(pickFor(request));
         }
       }
+      setPreview("");
       setQuestionInFlight(undefined);
       if (!failure && origin === workspaceView.current)
         setAdaptive(
@@ -1788,7 +1889,11 @@ function App() {
     </button>
   ));
   const chats = data.chats
-    .filter((t) => t.title.toLowerCase().includes(query.toLowerCase()))
+    .filter((t) =>
+      [t.title, t.route && routeLabels[t.route]].some((value) =>
+        value?.toLowerCase().includes(query.toLowerCase()),
+      ),
+    )
     .map((t) => (
       <button
         key={t.id}
@@ -1808,6 +1913,22 @@ function App() {
               : "Project · "}
           {t.title}
         </span>
+        {t.updated && (
+          <small>
+            {t.route && routeLabels[t.route] && <>{routeLabels[t.route]} · </>}
+            <time dateTime={t.updated.replace(" ", "T") + "Z"}>
+              {new Date(t.updated.replace(" ", "T") + "Z").toLocaleString(
+                "en-GB",
+                {
+                  day: "numeric",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                },
+              )}
+            </time>
+          </small>
+        )}
       </button>
     ));
   const failed = failedQuestions.current.get(chatKey(pid, thread));
@@ -1981,7 +2102,7 @@ function App() {
         </button>
         <div className="spacer" />
         <button
-          aria-label="Choose model"
+          aria-label="Choose analyst model"
           title={route === "offline" ? "No API spend" : "Uses API credits"}
           className="model"
           disabled={busy || (data.pilot && !data.hosted)}
@@ -2061,7 +2182,7 @@ function App() {
               onClick={() => go("AI platforms")}
             >
               <Network />
-              Platforms &amp; sources
+              Shopper platforms &amp; sources
             </button>
           )}
           <details
@@ -2294,7 +2415,7 @@ function App() {
         {data.hosted && (
           <button className="row" disabled={busy} onClick={() => open("Model")}>
             <KeyRound />
-            {route === "offline" ? "Connect AI" : models[route]}
+            {route === "offline" ? "Analyst model" : models[route]}
             <ChevronRight />
           </button>
         )}
@@ -2420,7 +2541,15 @@ function App() {
             {light ? <Moon /> : <Sun />}
           </button>
         </header>
-        <div ref={scroll} className={"scroll " + (start ? "start" : "")}>
+        <div
+          ref={scroll}
+          className={"scroll " + (start ? "start" : "")}
+          onScroll={({ currentTarget: area }) => {
+            if (pending && preview)
+              followDraft.current =
+                area.scrollHeight - area.scrollTop - area.clientHeight < 64;
+          }}
+        >
           {start ? (
             <div className="welcome measure">
               <Mark play />
@@ -2786,12 +2915,6 @@ function App() {
               {pending && (
                 <article>
                   <div className="bubble">{pending}</div>
-                  <div className="working" role="status">
-                    <Mark />
-                    {steps.length
-                      ? "Checking the evidence…"
-                      : "Working on your question…"}
-                  </div>
                   <Investigation calls={calls} running />
                   {steps.map((s, i) => (
                     <div className="step" key={i}>
@@ -2799,6 +2922,19 @@ function App() {
                       {s}
                     </div>
                   ))}
+                  <div className="working" role="status">
+                    <Mark />
+                    {preview
+                      ? "Draft answer · checking before saving…"
+                      : steps.length
+                        ? "Checking the evidence…"
+                        : "Working on your question…"}
+                  </div>
+                  {preview && (
+                    <p className="answerPreview" aria-busy="true">
+                      {preview}
+                    </p>
+                  )}
                 </article>
               )}
             </div>
@@ -3253,6 +3389,7 @@ function App() {
               {page === "Project brief" && (
                 <>
                   <h1>{project.name}</h1>
+                  {active && <EvidenceScope data={data} />}
                   {active &&
                     guidedEvidence &&
                     evidencePanel(evidenceQuestion?.slot)}
@@ -3261,7 +3398,7 @@ function App() {
                       className="primary"
                       onClick={() => go("AI platforms")}
                     >
-                      AI platforms <ArrowUpRight />
+                      Shopper platforms <ArrowUpRight />
                     </button>
                   )}
                   {active && (
@@ -3423,7 +3560,7 @@ function App() {
               : modal === "Settings"
                 ? "Profile and settings"
                 : modal === "Model"
-                  ? "Choose model"
+                  ? "Choose analyst model"
                   : modal
           }
           close={close}
@@ -3563,7 +3700,7 @@ function App() {
                   onClick={() => open("Model")}
                 >
                   <KeyRound />
-                  Model connection <ChevronRight />
+                  Analyst model <ChevronRight />
                 </button>
                 <button
                   type="button"

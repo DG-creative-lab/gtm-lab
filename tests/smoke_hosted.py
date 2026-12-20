@@ -18,10 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 # Stub only the external boundaries in the child serving the first browser session.
 # The second launch uses the unmodified package and checks restart behaviour.
 WITH_PROVIDERS = """
+import asyncio
 import runpy
 from gtm_lab import server
 from gtm_lab.adapters import openrouter
-from gtm_lab.adapters.models import offline
+from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 from gtm_lab.adapters.postgres import PostgresStore
 
 async def exchange(code, verifier):
@@ -32,7 +33,19 @@ def live(route, *, key):
     expected = {"openai": "sk-" + "a" * 32, "openrouter": "sk-or-v1-" + "b" * 64}
     assert key == expected[route]
     steps = iter(["case_destination", None])
-    return offline(lambda: next(steps))
+
+    async def stream(messages, info):
+        tool = next(steps)
+        if tool:
+            yield {0: DeltaToolCall(name=tool, json_args="{}")}
+        else:
+            yield "The saved buy link"
+            await asyncio.sleep(0.55)
+            yield " pointed to regular House."
+            if route == "openai":
+                yield " Stop if either link fails in staging."
+
+    return FunctionModel(stream_function=stream)
 
 save = PostgresStore.finish
 openai_results = 0

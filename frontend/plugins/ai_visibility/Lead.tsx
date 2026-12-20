@@ -17,6 +17,8 @@ import { labels } from "./study";
 import "./lead.css";
 
 type Sample = {
+  test_plan: { setup: string; stop: string; review: string };
+  actions: Record<"unknown" | "shared" | "decaf", string>;
   questions: {
     pair: number;
     prompt: string;
@@ -286,20 +288,35 @@ function BuyingLink({ sample }: { sample: Sample }) {
   );
 }
 
+export function EvidenceScope({ data }: { data: Workspace }) {
+  if (!data.recorded) return null;
+  return (
+    <div role="group" className="evidenceScope" aria-label="Evidence sources">
+      <span>
+        <b>Guided case</b>
+        {data.recorded.guided} recorded ChatGPT answers
+      </span>
+      {data.recorded.occasions != null && (
+        <span>
+          <b>Occasion study</b>
+          {data.recorded.occasions} responses including controls
+        </span>
+      )}
+      <span>
+        <b>My project</b>
+        {data.coverage.reviewed} of {data.coverage.planned} planned answers
+        reviewed
+      </span>
+      <small>Recorded examples stay separate from your project totals.</small>
+    </div>
+  );
+}
+
 const actions = [
-  [
-    "Unknown",
-    "Request the submitted product URL and verify what opens in a clean browser and a returning session.",
-  ],
-  [
-    "Shared URL",
-    "Test the exact Decaf URL on a staging copy. Keep the product, price and availability fixed.",
-  ],
-  [
-    "Decaf URL",
-    "Trace where the variant was lost between the submitted URL and the displayed citation. Hold the feed edit.",
-  ],
-];
+  ["Unknown", "unknown"],
+  ["Shared URL", "shared"],
+  ["Decaf URL", "decaf"],
+] as const;
 export function casePrompt(location: LeadLocation) {
   if (location.step === "link")
     return "Did the Grind link select the right blend for the shopper?";
@@ -354,31 +371,20 @@ function DecisionStep({
         <strong>
           {scenario ? "Hypothetical next step" : "No export supplied"}
         </strong>
-        <p>{actions[scenario][1]}</p>
+        <p>{sample.actions[actions[scenario][1]]}</p>
       </div>
       <div className="ldRows">
         <div>
           <b>How to retest</b>
-          <p>
-            Compare the shared and exact links with no saved preference, regular
-            House saved and Decaf saved. Reverse the order for six paired
-            checks.
-          </p>
+          <p>{sample.test_plan.setup}</p>
         </div>
         <div>
           <b>When to stop</b>
-          <p>
-            Stop if the proposed link selects another blend or the regular House
-            control breaks. Treat missing observations as inconclusive.
-          </p>
+          <p>{sample.test_plan.stop}</p>
         </div>
         <div>
           <b>What counts</b>
-          <p>
-            Advance to review only if the Decaf link passes all six checks and
-            the shared link gets at least one wrong. Measure shortlist
-            visibility separately with fresh, matched prompts.
-          </p>
+          <p>{sample.test_plan.review}</p>
         </div>
       </div>
       <details className="ldQuestion">
@@ -415,8 +421,13 @@ function download(sample: Sample, scenario: number) {
     "Ocado listing check · " + sample.retailer,
     "This product fits Nespresso Original. A recommendation for Vertuo would be an error.",
     "The visible blend may change after loading. Hold the Ocado edit. Check the export and the visible selection first.",
-    "Scenario for discussion only · " + actions[scenario].join(" · "),
-    "Retest both links in both orders for fresh, saved House and saved Decaf sessions. Stop for any wrong proposed blend or regular House regression. Unknown results are inconclusive. Advance to review only if the Decaf URL passes all six checks and the shared URL gets at least one wrong. Visibility needs separate matched observations.",
+    "Scenario for discussion only · " +
+      actions[scenario][0] +
+      " · " +
+      sample.actions[actions[scenario][1]],
+    sample.test_plan.setup,
+    sample.test_plan.stop,
+    sample.test_plan.review,
   ];
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
@@ -464,10 +475,8 @@ function ProjectView({
       {controls.data.project.id === controls.data.default_project &&
         controls.data.project.template === "grind" && (
           <p className="ldNote">
-            The four recorded examples stay separate from this project’s{" "}
-            {data.coverage.planned} planned answers. Counts below cover the
-            selected shopper. A separate storefront review can use earlier
-            observations.
+            The counts below cover the selected shopper only. A separate
+            storefront review can use earlier observations.
           </p>
         )}
       <div className="ldLine ldProfile">
@@ -722,18 +731,20 @@ export default function Lead(controls: Controls) {
             className="ldSource"
             onClick={() => controls.open("AI platforms")}
           >
-            AI platforms <ArrowUpRight />
+            Shopper platforms <ArrowUpRight />
           </button>
         </div>
       </div>
-      {(sample || data.campaign.replication?.factor === "occasion") && (
+      {sample && <EvidenceScope data={data} />}
+      {(data.recorded?.occasions ||
+        data.campaign.replication?.factor === "occasion") && (
         <button
           className="ldText"
           onClick={controls.occasions}
           disabled={controls.busy}
         >
           <MessageSquareText />
-          {sample
+          {data.recorded?.occasions
             ? "Explore shopper occasions · Recorded study"
             : "Explore shopper occasions"}
         </button>

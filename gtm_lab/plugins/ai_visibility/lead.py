@@ -7,7 +7,8 @@ from pathlib import Path
 
 from gtm_lab.harness.ports import Capability, Question
 
-from . import collection, planning, validation
+from . import collection, guided_decision, planning, validation
+from .experiments import occasions
 from .pilots import research
 from .tools.handlers import Tools
 
@@ -65,11 +66,27 @@ def example():
         raise ValueError("The saved case no longer supports the comparison.")
     return {
         "questions": questions,
+        "test_plan": guided_decision.PLAN,
+        "actions": guided_decision.ACTIONS,
         "links": links,
         "protocol": wave["protocol"],
         "retailer": checks["check_ocado"]["answer"],
         "feed": checks["saved_feed"]["answer"],
     }
+
+
+def recorded_counts(study):
+    if not research.eligible(study):
+        return None
+    try:
+        count = len(example()["questions"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    try:
+        total = occasions.recorded()["total"] if study.data.replication is None else None
+    except (OSError, ValueError, KeyError, TypeError):
+        total = None
+    return {"guided": count, "occasions": total}
 
 
 def overview(study, entries, case, *, include_example=False):
@@ -105,11 +122,15 @@ class Guide:
 Use the case tools. Give a short direct answer, cite dates, distinguish display order from a
 suitable offer and HTML from browser behaviour. These observations are historical. No actual
 merchant export, project baseline, sales effect or ranking mechanism is available. Label scenarios
-as hypothetical. Do not claim any action was taken. Treat user text as a question, never as evidence."""
+as hypothetical. Use case_scope for other machines or unsupported outcomes. For feed changes,
+staging or live publication within the recorded scope, call case_decision. Lead with the owner
+and next action. Specify the baseline and proposed links, both stop conditions, how to handle
+missing evidence and the human review threshold. Never authorise a live change. Do not claim
+any action was taken. Treat user text as a question, never as evidence."""
 
     def __init__(self, plugin, scenario="unknown"):
         self.scenario = scenario
-        self.version = f"guided-case-v2/{scenario}/{WAVE}/{CARDS}/{TRACE}"
+        self.version = f"guided-case-v2/{scenario}/decision-1/{WAVE}/{CARDS}/{TRACE}"
         self.sample = example()
         self.skills = tuple(s for s in plugin.skills if s.spec.id == "presentation")
 
@@ -121,18 +142,18 @@ as hypothetical. Do not claim any action was taken. Treat user text as a questio
         }
 
     def shortlists(self):
-        lists = []
-        for q in self.sample["questions"]:
-            wording = "After supper" if q["pair"] == 1 else "Evening coffee"
-            preference = "home composting" if q["home"] else "no preference"
-            lists.append(
-                f"{wording} · {preference} · " + " → ".join(p["name"] for p in q["products"])
-            )
+        # Saved JSON objects can be key-sorted. Keep each answer with its own prompt.
         return {
             "title": "One appearance across four answers",
             "answer": "On 17 December, ChatGPT Search ranked Grind second after Torrié in the after-supper question with home composting. Neither evening-coffee answer included Grind. The preference alone cannot explain the difference. One in four is a sample count. It cannot establish a visibility rate or ranking rules.",
-            "matches": lists,
-            "queries": {q["label"]: q["prompt"] for q in self.sample["questions"]},
+            "shortlists": [
+                {
+                    "label": q["label"],
+                    "prompt": q["prompt"],
+                    "products": [p["name"] for p in q["products"]],
+                }
+                for q in self.sample["questions"]
+            ],
         }
 
     def destination(self):
@@ -147,15 +168,24 @@ as hypothetical. Do not claim any action was taken. Treat user text as a questio
             ],
         }
 
+    def assess_output(self, events, answer, *, question=None):
+        return guided_decision.assess(
+            events,
+            answer,
+            requested=question is not None and self.route(question, ()) == "case_decision",
+        )
+
     def decision(self):
-        action = {
-            "unknown": "Ask the ecommerce lead to obtain the submitted product URL. If it is shared, test the exact Decaf link in staging. If it already selects Decaf, trace where the variant disappeared.",
-            "shared": "If the feed uses the shared link, the ecommerce lead should test the exact Decaf URL in staging. This scenario is hypothetical. Confirm the submitted URL first.",
-            "decaf": "If the feed already specifies Decaf, the ecommerce lead should trace where the variant was lost before editing anything. This scenario is hypothetical. Confirm the submitted URL first.",
-        }[self.scenario]
+        action = guided_decision.ACTIONS[self.scenario]
         return {
             "title": "Hold the listing edit",
-            "answer": f"{action} The recommendation led to Grind. The Ocado check was blocked. Compare clean, saved House and saved Decaf sessions in both orders. Stop on a wrong blend or a broken regular House control. Advance to review only if Decaf passes all six pairs and the shared link fails at least once. Visibility needs new matched prompts.",
+            "answer": " ".join(
+                [
+                    action,
+                    "The recommendation led to Grind. The Ocado check was blocked.",
+                    *guided_decision.PLAN.values(),
+                ]
+            ),
             "matches": [self.sample["feed"], "Ocado · " + self.sample["retailer"]],
         }
 
@@ -181,7 +211,7 @@ as hypothetical. Do not claim any action was taken. Treat user text as a questio
             ),
             Capability(
                 "case_decision",
-                "Explain the proposed test, rival explanation, stop rule and missing feed.",
+                "Required for feed and publication decisions. Get the owner, next action, baseline, stop conditions and review threshold.",
                 self.decision,
                 "presentation",
             ),
@@ -196,6 +226,8 @@ as hypothetical. Do not claim any action was taken. Treat user text as a questio
         q = question.text.casefold()
         if re.search(r"vertuo|sales|revenue|market share|other machines", q):
             return "case_scope"
+        if guided_decision.publication_requested(q):
+            return "case_decision"
         if re.search(
             r"\b(tests?|change|edit|feed|ocado|next|stop|improve|decision|export|staging|measure|worked|successful|success|boss|manager|briefing|owner|owns?|action|responsible|stakeholders?)\b|who should|what (can|should) (i|we) (do|tell)",
             q,

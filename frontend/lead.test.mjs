@@ -77,6 +77,14 @@ test(
     };
     await p.goto(base);
     await checkLayout();
+    const sources = p.getByRole("group", { name: "Evidence sources" });
+    const overview = await sources.innerText();
+    for (const label of [
+      "4 recorded ChatGPT answers",
+      "48 responses including controls",
+      "0 of 24 planned answers reviewed",
+    ])
+      assert(overview.includes(label), overview);
     await click("Ask about the guided case");
     await p.reload();
     const message = p.getByLabel("Message", { exact: true });
@@ -85,7 +93,25 @@ test(
     await p
       .getByText("One appearance across four answers", { exact: true })
       .waitFor();
+    const answers = p.locator("details.guidedSources").first();
+    assert.equal(await answers.getAttribute("open"), null);
+    await answers.locator("summary").click();
+    assert.equal(await answers.locator("div").count(), 4);
     await p.reload();
+    await answers.locator("summary").click();
+    const afterSupper = answers
+      .locator("div")
+      .filter({ hasText: "After supper" });
+    const compost = await afterSupper
+      .filter({ hasText: "After supper · Home composting" })
+      .innerText();
+    assert.match(compost, /Torrié.*Grind House Decaf/);
+    assert.doesNotMatch(
+      await afterSupper
+        .filter({ hasText: "After supper · Original" })
+        .innerText(),
+      /Grind House Decaf/,
+    );
     await p
       .locator(".planMode")
       .getByText(/Recorded Grind/)
@@ -129,7 +155,19 @@ test(
       .locator("article p.response")
       .filter({ hasText: /If the feed already specifies Decaf/ })
       .waitFor();
+    const decision = p.locator("article").last();
+    const checkReceipts = async () => {
+      for (const receipt of [
+        /Grind export · No export supplied/,
+        /Ocado · HTTP 403\. No usable evidence/,
+      ]) {
+        await decision.getByText(receipt).waitFor();
+        assert.equal(await decision.getByText(receipt).count(), 1);
+      }
+    };
+    await checkReceipts();
     await p.reload();
+    await checkReceipts();
     await click("Return to visibility scan");
     await lead.getByText(/Trace where the variant/).waitFor();
     const download = p.waitForEvent("download");
@@ -141,6 +179,8 @@ test(
     assert(
       content.includes("Decaf URL") &&
         content.includes("Torrié") &&
+        content.includes("Stop if the proposed Decaf link") &&
+        content.includes("shared link fails at least once") &&
         content.includes("Vertuo") &&
         content.includes("Scenario for discussion only · Decaf URL"),
     );
@@ -210,7 +250,7 @@ test(
     await click("Send message");
     await p.getByRole("button", { name: "Prepare combined run" }).waitFor();
     await click("Return to visibility scan");
-    await click("AI platforms");
+    await click("Shopper platforms");
     await checkLayout();
     const row = (name) => p.getByRole("article", { name, exact: true });
     await row("Google AI Mode")
@@ -239,7 +279,7 @@ test(
     });
     await click("Import result");
     await p.getByText("Provider result saved separately.").waitFor();
-    await click("AI platforms");
+    await click("Shopper platforms");
     await row("Google AI Mode")
       .getByText(/1 provider sample/)
       .waitFor();
@@ -258,7 +298,7 @@ test(
       .getByText(/All shoppers/)
       .waitFor();
     await click("Return to visibility scan");
-    await click("AI platforms");
+    await click("Shopper platforms");
     await click("Plan with Meta Muse");
     await p.waitForFunction(() =>
       document.querySelector(".planner textarea")?.value.includes("Grind"),
@@ -283,7 +323,7 @@ test(
     await click("Preview plan");
     await click("Approve & create project");
     await p.waitForURL(/brief=1.*project=/);
-    await click("AI platforms");
+    await click("Shopper platforms");
     await row("Meta Muse")
       .getByText(/0 \/ 1 planned/)
       .waitFor();
@@ -335,7 +375,7 @@ test(
       .filter({ hasText: /0 exploratory, 1 personal case/ })
       .waitFor();
     await click("Return to visibility scan");
-    await click("AI platforms");
+    await click("Shopper platforms");
     await row("Google AI Overviews")
       .getByRole("button", { name: "Exploratory questions" })
       .click();
@@ -367,7 +407,7 @@ test(
       .getByLabel("Fresh conversation and same settings")
       .selectOption("matched");
     // Leave the unsaved test text behind. The demo queue should still be empty.
-    await click("AI platforms");
+    await click("Shopper platforms");
     await click("Ask about confidence");
     await click("Send message");
     await p

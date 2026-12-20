@@ -236,13 +236,17 @@ def describe(surface, pairs):
     }
 
 
+def recorded():
+    raw = REPLAY.read_bytes()
+    if sha256(raw).hexdigest() != REPLAY_SHA256:
+        raise ValueError("Recorded evidence changed")
+    return json.loads(raw)
+
+
 def report(study, entries):
     if study.project == SEED.id and study.data.replication is None:
         try:
-            raw = REPLAY.read_bytes()
-            if sha256(raw).hexdigest() != REPLAY_SHA256:
-                raise ValueError("Recorded evidence changed")
-            data = json.loads(raw)
+            data = recorded()
         except (OSError, ValueError):
             return {
                 "title": TITLE,

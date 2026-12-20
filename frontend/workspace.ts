@@ -7,7 +7,13 @@ type Project = {
   brief: string;
   active: boolean;
 };
-type Chat = { version?: string | null; id: string; title: string };
+type Chat = {
+  route?: Route | null;
+  updated?: string;
+  version?: string | null;
+  id: string;
+  title: string;
+};
 export type Route = "offline" | "personal" | "openai" | "openrouter";
 export type Source = { id: string; label: string; claim: string; url: string };
 type Row = {
@@ -113,6 +119,7 @@ export type Report = {
   campaign_evidence?: boolean;
   response_task?: string;
   queries?: Record<string, string>;
+  shortlists?: { label: string; prompt: string; products: string[] }[];
   strategy?: Strategy;
   title: string;
   answer: string;
@@ -156,6 +163,7 @@ export type EvaluationRecord = {
   output: {
     version?: string;
     state: string;
+    rules?: { setup: string; stop: string; review: string };
     notes: string[];
     lessons: Record<string, string>;
   };
@@ -279,6 +287,7 @@ export type Workspace = {
     sources: Source[];
     brief: Record<string, string>;
   };
+  recorded?: { guided: number; occasions: number | null } | null;
   coverage: { reviewed: number; planned: number; rows: Count[] };
 };
 // A saved tab cannot carry a draft into a subsequent reviewer's workspace.

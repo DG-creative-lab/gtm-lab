@@ -95,7 +95,7 @@ def test_failed_grounding_never_becomes_a_lesson(tmp_path):
 
 def test_an_evaluator_failure_is_visible_without_provider_diagnostics():
     class BadCheck:
-        def assess_output(self, *args):
+        def assess_output(self, *args, question=None):
             raise ValueError("sensitive")
 
     ev = Trace(None).assess(

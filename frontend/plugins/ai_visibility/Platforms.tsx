@@ -4,6 +4,7 @@ import {
   MessageSquareText,
   ArrowUpRight,
 } from "lucide-react";
+import { EvidenceScope } from "./Lead";
 import { VariantProbe } from "./VariantProbe";
 import { Reassessment } from "./Reassessment";
 import { Replication } from "./Replication";
@@ -85,16 +86,15 @@ export function Platforms({
     (a, b) => Number(active.has(b)) - Number(active.has(a)),
   );
   return (
-    <section className="lead sourceBoard" aria-label="AI platforms">
+    <section className="lead sourceBoard" aria-label="Shopper platforms">
       <div className="ldKicker">Project evidence · {data.project.name}</div>
-      <h1>AI platforms</h1>
+      <h1>Shopper platforms</h1>
       <p>
-        Approving a brief prepares questions locally. Only a saved result adds
-        evidence.{" "}
-        {data.project.id === data.default_project &&
-          data.project.template === "grind" &&
-          "The guided case uses four recorded ChatGPT Search answers outside this baseline."}
+        These are the services shoppers ask. Approving a brief prepares
+        questions locally. Only reviewed planned answers count towards your
+        baseline.
       </p>
+      <EvidenceScope data={data} />
       <button className="ldText" disabled={busy} onClick={() => plan("")}>
         Choose platforms for a new project <ArrowRight />
       </button>
@@ -206,8 +206,8 @@ export function Platforms({
         </li>
       </ol>
       <p className="smallSource">
-        The chat model explains evidence. Selecting it never runs a shopper
-        search.{" "}
+        The analyst model explains saved evidence. Selecting it never runs a
+        shopper search.{" "}
         {(data.pilot && !data.hosted) || data.campaign.replication
           ? "Provider samples and exploratory answers stay separate from planned reviews."
           : "Open Project brief to run a separate OpenRouter experiment or compare two versions of product copy."}

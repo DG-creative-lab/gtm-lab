@@ -415,10 +415,12 @@ class WorkspaceQueries:
     def chats(self):
         with self.db() as db:
             return [
-                {"id": i, "title": title, "updated": stamp, "version": version}
-                for i, title, stamp, version in db.execute(
+                {"id": i, "title": title, "updated": stamp, "version": version, "route": route}
+                for i, title, stamp, version, route in db.execute(
                     """SELECT c.id,c.title,COALESCE(MAX(r.created),c.created),
                 (SELECT json_extract(last.request,'$.version') FROM runs last
+                 WHERE last.chat=c.id ORDER BY last.rowid DESC LIMIT 1),
+                (SELECT json_extract(last.request,'$.route') FROM runs last
                  WHERE last.chat=c.id ORDER BY last.rowid DESC LIMIT 1)
                 FROM chats c LEFT JOIN runs r ON r.chat=c.id
                 WHERE c.project=? GROUP BY c.id

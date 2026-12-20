@@ -1206,7 +1206,7 @@ test("platform comparison is unavailable during refresh and failure until retry"
   await article.getByRole("button", { name: "Mark ready" }).click();
   await pending;
   await page
-    .getByRole("button", { name: "Platforms & sources", exact: true })
+    .getByRole("button", { name: "Shopper platforms & sources", exact: true })
     .click();
   await page
     .getByRole("status")
@@ -1232,7 +1232,7 @@ test("platform comparison is unavailable during refresh and failure until retry"
     .filter({ hasText: "Refreshing the project evidence" })
     .waitFor();
   await page
-    .getByRole("button", { name: "Platforms & sources", exact: true })
+    .getByRole("button", { name: "Shopper platforms & sources", exact: true })
     .click();
   await page
     .getByRole("status")
@@ -1322,7 +1322,7 @@ test("a pending project refresh does not block another project's comparison", as
     .click();
   await page.waitForURL(/project=other-project/);
   await page
-    .getByRole("button", { name: "Platforms & sources", exact: true })
+    .getByRole("button", { name: "Shopper platforms & sources", exact: true })
     .click();
   const comparison = page.getByRole("region", {
     name: "Cross-platform recommendations",
@@ -1441,7 +1441,7 @@ test("comparison labels the captured match and shows a changed catalogue finding
       .getByRole("region", { name: "Cross-platform recommendations" }),
   );
   await page
-    .getByRole("button", { name: "Platforms & sources", exact: true })
+    .getByRole("button", { name: "Shopper platforms & sources", exact: true })
     .click();
   await check(
     page.getByRole("region", { name: "Cross-platform recommendations" }),

@@ -242,7 +242,7 @@ async def execute(
         )
     if hasattr(mission, "checkpoint"):
         result["autonomy"]["checkpoint"] = mission.checkpoint(result)
-    result["evaluation"] = trace.assess(result, plugin)
+    result["evaluation"] = trace.assess(result, plugin, mission.question)
     result["evaluation"]["workflow"]["supported_decision"] = result["status"] == "complete"
     store.finish(key, result)
     return result

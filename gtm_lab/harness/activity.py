@@ -3,6 +3,45 @@
 from time import monotonic
 
 from pydantic_ai.capabilities import Hooks
+from pydantic_ai.messages import (
+    PartDeltaEvent,
+    PartStartEvent,
+    TextPart,
+    TextPartDelta,
+    ToolCallPart,
+)
+
+
+class AnswerPreview:
+    """Only public text after evidence, never tool arguments, thoughts or provider events."""
+
+    def __init__(self, emit, evidence):
+        self.emit = emit
+        self.evidence = evidence
+        self.length = 0
+
+    def clear(self):
+        if self.length:
+            self.emit({"reset_preview": True})
+            self.length = 0
+
+    async def stream(self, ctx, events):
+        async for event in events:
+            if not self.evidence:
+                continue
+            if isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
+                self.clear()
+                continue
+            if isinstance(event, PartStartEvent) and isinstance(event.part, TextPart):
+                text = event.part.content
+            elif isinstance(event, PartDeltaEvent) and isinstance(event.delta, TextPartDelta):
+                text = event.delta.content_delta
+            else:
+                continue
+            chunk = text[: 5000 - self.length]
+            if chunk:
+                self.emit({"delta": chunk})
+                self.length += len(chunk)
 
 
 def activity_hook(calls, emit, *, summaries=False):
