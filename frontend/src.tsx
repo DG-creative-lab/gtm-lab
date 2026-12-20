@@ -442,9 +442,15 @@ function Answer({
               )}
             </>
           ) : r?.commentary ? (
-            <>
-              {guided && (ruleCheck?.rules || decisionEvidence) && (
-                <div className="decisionWarning" role="note">
+            guided && (ruleCheck?.rules || decisionEvidence) ? (
+              <>
+                <div
+                  className={
+                    ruleCheck?.notes.length ? "decisionWarning" : undefined
+                  }
+                  role={ruleCheck?.notes.length ? "note" : undefined}
+                >
+                  <h2>{decisionEvidence?.title ?? "Recorded staging plan"}</h2>
                   {!!ruleCheck?.notes.length && (
                     <>
                       <strong>Check this recommendation before acting</strong>
@@ -453,6 +459,7 @@ function Answer({
                       ))}
                     </>
                   )}
+                  {ruleCheck?.action && <p>{ruleCheck.action}</p>}
                   <b>Agreed staging rule</b>
                   {ruleCheck?.rules ? (
                     <>
@@ -464,9 +471,14 @@ function Answer({
                     <p>{decisionEvidence?.answer}</p>
                   )}
                 </div>
-              )}
+                <details className="guidedSources">
+                  <summary>Model explanation · Unverified</summary>
+                  <Prose text={r.commentary} />
+                </details>
+              </>
+            ) : (
               <Prose text={r.commentary} />
-            </>
+            )
           ) : (
             <>
               <h2>{a.title}</h2>

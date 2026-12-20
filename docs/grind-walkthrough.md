@@ -16,9 +16,25 @@ To repeat the desktop and mobile walkthrough against a temporary database, run `
 
 For a second example, choose **Explore shopper occasions · Recorded study** and send the question. Compare the morning and evening results across platforms. The [occasion study guide](mvp-demo.md#reading-the-occasion-study) explains what each count includes.
 
+### How the guided decision is checked
+
+For a feed or publication question, the live analyst reads the recorded test plan and returns a structured decision alongside its explanation. The app checks the next action against the selected URL scenario, the six-pair count and the prohibition on publication. It also checks five hypothetical outcomes against the [staging evaluator](../gtm_lab/plugins/ai_visibility/decisions.py).
+
+| Hypothetical result | Required decision |
+| --- | --- |
+| Proposed Decaf link selects the wrong blend | Stop |
+| Regular House control fails | Stop |
+| Only the shared link misses once and all other checks pass | Human review only |
+| A result is missing and no failure is known | Inconclusive |
+| All links and controls pass | Hold the edit |
+
+The browser streams the explanation and displays the agreed action after validation. A missing test plan, a wrong field or a detected conflicting instruction prompts review. The wording checks catch some conflicts and cannot certify arbitrary prose. A malformed reply that still fails after a retry leaves an incomplete turn. No result approves a live edit or counts as a storefront observation.
+
+Run `.venv/bin/python -m evaluations.guided_replay` to replay the [four historical answers](../evaluations/guided_answers.json) offline. Two local responses come from saved model text. The two Render responses use the displayed text, excluding the app’s own guidance. The [replay script](../evaluations/guided_replay.py) extracts explicit claims for this small unknown-feed example. All four turns consulted the test plan. New decisions use typed fields directly. The replay leaves saved reviews unchanged.
+
 ## Choose an evidence set
 
-Open [AI platforms](http://127.0.0.1:8774/?platforms=1) from the scan, project brief or sidebar. The guide shows four historical ChatGPT Search answers. The bundled project plans 12 ChatGPT Search and 12 Google AI Mode answers. The counts for other observations appear separately.
+Open [Shopper platforms](http://127.0.0.1:8774/?platforms=1) from the scan, project brief or sidebar. The guide shows four historical ChatGPT Search answers. The bundled project plans 12 ChatGPT Search and 12 Google AI Mode answers. The counts for other observations appear separately.
 
 1. **Choose platforms** — To change the mix, choose **Plan with Meta Muse** or **Choose platforms for a new project**, then **Review scope**. Select one or more platforms, check the first shopper question and approve the plan. The original campaign stays intact.
 2. **Collect** — Approval prepares questions locally. Open **Planned questions** or **Exploratory questions** for the chosen platform. For manual collection, run the exact question in an authorised session and paste the redacted first response and links. In the local UK decaf study, Google tasks also accept a matching UK English SerpApi export or an explicit live request using your own key.

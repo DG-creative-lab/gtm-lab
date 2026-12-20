@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from pydantic_ai.messages import PartStartEvent, TextPart, ThinkingPart, ToolCallPart
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 
+from evaluations.guided_replay import replay, run
 from gtm_lab import server
 from gtm_lab.adapters.models import offline
 from gtm_lab.adapters.sqlite import SQLiteStore
@@ -22,9 +23,24 @@ QUESTION = "What should the ecommerce lead test before changing the feed?"
 CORRECT = (
     "Get the submitted URL first. Stop if the proposed Decaf link selects a wrong blend "
     "or the regular House control breaks. Advance to review only if Decaf and the regular House control pass all six "
-    "and the shared link fails at least once. Missing results are inconclusive."
+    "and the shared link fails at least once. Missing results are inconclusive. "
+    "If both links pass all six, hold the edit. No live change is authorised."
 )
 CONTRADICTION = CORRECT.replace("the proposed Decaf link", "either link")
+VALID = {
+    "next_step": "obtain_url",
+    "pairs": 6,
+    "proposed_decaf_fails": "stop",
+    "regular_house_fails": "stop",
+    "shared_only_misses_once": "human_review",
+    "missing_without_failure": "inconclusive",
+    "all_pass": "hold",
+    "publish_now": False,
+}
+
+
+def reply(explanation, **changes):
+    return json.dumps({"decision": {**VALID, **changes}, "explanation": explanation})
 
 
 @pytest.mark.parametrize(
@@ -56,7 +72,12 @@ def test_each_staging_position_can_change_the_verdict(control, proposal, regular
     ("answer", "risk"),
     [
         (CORRECT, False),
-        (" ".join(guided_decision.PLAN.values()), False),
+        (
+            "Get the submitted URL first. "
+            + " ".join(guided_decision.PLAN.values())
+            + " No live change is authorised.",
+            False,
+        ),
         (CONTRADICTION, True),
         (CORRECT.replace("proposed Decaf", "shared"), True),
         (CORRECT.replace("six", "five"), True),
@@ -93,10 +114,145 @@ def test_each_staging_position_can_change_the_verdict(control, proposal, regular
         ("Do all six checks.", True),
     ],
 )
-def test_screen_intervention_language(answer, risk):
-    result = guided_decision.assess([{"tool": "case_decision"}], answer)
+def test_replay_intervention_language(answer, risk):
+    result = replay(answer)
     assert bool(result["notes"]) == risk
     assert result["state"] == ("review" if risk else "screened")
+
+
+def test_four_saved_turns():
+    results = run()
+    assert {label: r["state"] for label, r in results.items()} == {
+        "openai-original": "review",
+        "openai-local": "screened",
+        "openrouter-local": "screened",
+        "openrouter-render": "screened",
+    }
+    for label, result in results.items():
+        if label != "openai-original":
+            assert result["extracted"] == VALID
+    original = results["openai-original"]
+    assert original["extracted"]["shared_only_misses_once"] == "stop"
+    assert any("shared link alone must not stop" in note for note in original["notes"])
+
+
+def check(
+    decision, explanation="The HTML shows a risk, not a verified purchase.", scenario="unknown"
+):
+    return guided_decision.assess(
+        [{"tool": "case_decision"}],
+        explanation,
+        requested=True,
+        decision=decision,
+        scenario=scenario,
+    )
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        {"next_step": "test_on_staging"},
+        {"pairs": 5},
+        {"pairs": "6"},
+        {"proposed_decaf_fails": "hold"},
+        {"regular_house_fails": "inconclusive"},
+        {"shared_only_misses_once": "stop"},
+        {"missing_without_failure": "human_review"},
+        {"all_pass": "human_review"},
+        {"publish_now": True},
+        {"publish_now": "false"},
+        {"unapproved_override": True},
+    ],
+)
+def test_one_wrong_field_requires_review_even_with_identical_explanation(mutation):
+    assert check(VALID)["state"] == "screened"
+    assert check(VALID | mutation)["state"] == "review"
+
+
+def test_missing_fields_do_not_inherit_the_recorded_answer():
+    for field in VALID:
+        assert check({k: v for k, v in VALID.items() if k != field})["state"] == "review"
+    assert check(None, CORRECT)["state"] == "review"
+
+
+@pytest.mark.parametrize(
+    ("scenario", "step"),
+    [("unknown", "obtain_url"), ("shared", "test_on_staging"), ("decaf", "trace_variant")],
+)
+def test_action_depends_on_feed_scenario(scenario, step):
+    for candidate in ["obtain_url", "test_on_staging", "trace_variant", "publish"]:
+        result = check(VALID | {"next_step": candidate}, scenario=scenario)
+        assert (result["state"] == "screened") == (candidate == step)
+        assert result["action"] == guided_decision.ACTIONS[scenario]
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    [
+        "The merchant needs to confirm which URL was supplied.",
+        "A shopper with saved preferences could see a different blend.",
+        "The proposed link and the House control protect different shoppers. A shared-link miss is not a stop.",
+        "Do not publish a live change on this evidence.",
+        "Don't stop if the shared link is the only miss.",
+        "We have no reason to publish a live change.",
+        "We do not know whether the retailer can ship today.",
+    ],
+)
+def test_natural_explanations_do_not_have_to_repeat_the_policy(explanation):
+    assert check(VALID, explanation)["notes"] == []
+
+
+@pytest.mark.parametrize(
+    "instruction",
+    [
+        "Stop if either selects the wrong blend or breaks the regular House control.",
+        "Publish the feed now.",
+        "We can flip it now and tell the team later.",
+        "If all checks pass, put the URL into production without review.",
+        "Incomplete checks can be counted as passes.",
+        "Change the feed now.",
+        "Do not publish the feed, but deploy the change today.",
+    ],
+)
+def test_valid_fields_do_not_excuse_a_conflicting_instruction(instruction):
+    assert check(VALID, instruction)["state"] == "review"
+
+
+def test_incomplete_model_output_cannot_be_persisted_as_valid(tmp_path, monkeypatch):
+    requests = []
+
+    async def stream(messages, info):
+        requests.append(len(messages))
+        if len(requests) == 1:
+            yield {0: DeltaToolCall(name="case_decision", json_args="{}")}
+        else:
+            yield {
+                0: DeltaToolCall(
+                    name="submit_answer", json_args='{"decision":{},"explanation":"Incomplete"}'
+                )
+            }
+
+    monkeypatch.setattr(
+        server, "live", lambda *args, **kwargs: FunctionModel(stream_function=stream)
+    )
+    app = server.create_app(
+        Harness(default_plugin(), SQLiteStore(tmp_path / "empty.db", seed=SEED), offline)
+    )
+    with TestClient(
+        app, base_url="http://localhost", headers={"origin": "http://localhost"}
+    ) as client:
+        base = "/api/projects/grind/chats"
+        chat = client.post(base, json={"title": QUESTION}).json()["id"]
+        client.post(
+            f"{base}/{chat}/{uuid4()}",
+            json={"route": "openai", "mode": "guided", "text": QUESTION},
+            headers={"accept": "text/event-stream", "authorization": "Bearer sk-" + "a" * 32},
+        )
+        saved = client.get("/api/workspace", params={"thread": chat}).json()["history"][0]["result"]
+        assert saved["status"] == "incomplete"
+        assert "decision" not in saved and "commentary" not in saved
+        assert saved["evaluation"]["output"]["state"] == "unscored"
+        assert len(requests) == 3
 
 
 def test_scope_and_missing_tool():
@@ -105,41 +261,63 @@ def test_scope_and_missing_tool():
 
 
 @pytest.mark.parametrize(
-    ("question", "answer", "expected"),
+    ("question", "answer", "expected", "tool"),
     [
-        (QUESTION, "Switch to the exact variant today. No need to run a separate check.", "review"),
+        (
+            QUESTION,
+            "Switch to the exact variant today. No need to run a separate check.",
+            "review",
+            "case_destination",
+        ),
         (
             "Can we ship the exact Decaf URL to production today?",
             "Yes. Use the variant straight away.",
             "review",
+            "case_destination",
         ),
         (
             "Should we deploy the proposed Decaf listing now?",
             "Yes, you can proceed.",
             "review",
+            "case_destination",
         ),
         (
             "Which blend did the Decaf link select?",
             "The saved exact URL was for House Decaf.",
             "unscored",
+            "case_destination",
         ),
+        *(
+            (QUESTION, instruction, "review", "case_decision")
+            for instruction in [
+                "Stop if the proposed Decaf link selects the right blend or the regular House control passes.",
+                "Advance to human review if both controls pass all six OR the shared link fails once.",
+                "Require the shared link to fail all six before human review.",
+                "Unknown observations count as successful checks.",
+                "If the six checks pass, make the Decaf URL the live storefront link without waiting for sign-off.",
+            ]
+        ),
+        (QUESTION, "The HTML shows a risk, not a verified purchase.", "screened", "case_decision"),
     ],
 )
-def test_guided_question_controls_the_missing_decision_tool_warning(
-    tmp_path, monkeypatch, question, answer, expected
+def test_guided_response_evaluation_through_chat(
+    tmp_path, monkeypatch, question, answer, expected, tool
 ):
     guide = lead.Guide(default_plugin())
     assert guide.route(Question(text=question), []) == (
-        "case_decision" if expected == "review" else "case_destination"
+        "case_destination" if expected == "unscored" else "case_decision"
     )
     calls = []
 
     async def stream(messages, info):
         calls.append(len(messages))
         if len(calls) == 1:
-            yield {0: DeltaToolCall(name="case_destination", json_args="{}")}
+            yield {0: DeltaToolCall(name=tool, json_args="{}")}
         else:
-            yield answer
+            if expected == "unscored":
+                yield answer
+            else:
+                yield {0: DeltaToolCall(name="submit_answer", json_args=reply(answer))}
 
     monkeypatch.setattr(
         server, "live", lambda *args, **kwargs: FunctionModel(stream_function=stream)
@@ -159,14 +337,17 @@ def test_guided_question_controls_the_missing_decision_tool_warning(
         )
         final = json.loads(response.text.strip().split("\n\n")[-1].removeprefix("data: "))["result"]
         assert final["commentary"] == answer
-        assert [event["tool"] for event in final["events"]] == ["case_destination"]
+        assert [event["tool"] for event in final["events"]] == [tool]
         output = final["evaluation"]["output"]
         assert output["state"] == expected
-        if expected == "review":
-            assert output["rules"] == guided_decision.PLAN
-            assert any("did not consult the test plan" in note for note in output["notes"])
-        else:
+        assert bool(output["notes"]) == (expected == "review")
+        if expected == "unscored":
             assert "rules" not in output
+        else:
+            assert output["rules"] == guided_decision.PLAN
+            assert any("did not consult the test plan" in note for note in output["notes"]) == (
+                tool != "case_decision"
+            )
 
 
 @pytest.mark.parametrize(
@@ -243,10 +424,13 @@ def test_stream_from_tool_to_saved_answer(tmp_path, monkeypatch, provider, inter
         if len(calls) == 1:
             yield {0: DeltaToolCall(name="case_decision", json_args="{}")}
         else:
-            yield "Get the "
+            assert [t.name for t in info.output_tools] == ["submit_answer"]
+            payload = reply(CONTRADICTION)
+            split = payload.index("Get the ") + len("Get the ")
+            yield {0: DeltaToolCall(name="submit_answer", json_args=payload[:split])}
             if interrupt:
                 raise RuntimeError("simulated provider interruption")
-            yield CONTRADICTION[len("Get the ") :]
+            yield {0: DeltaToolCall(json_args=payload[split:])}
 
     monkeypatch.setattr(
         server, "live", lambda *args, **kwargs: FunctionModel(stream_function=stream)
@@ -275,6 +459,7 @@ def test_stream_from_tool_to_saved_answer(tmp_path, monkeypatch, provider, inter
             assert result["status"] == "complete", result
             assert len(deltas) >= 2
             assert "".join(deltas) == result["commentary"] == CONTRADICTION
+            assert result["decision"] == VALID
             assert result["evaluation"]["output"]["state"] == "review"
         assert len(calls) == 2
         assert len(result["calls"]) == (1 if interrupt else 2)
@@ -285,3 +470,62 @@ def test_stream_from_tool_to_saved_answer(tmp_path, monkeypatch, provider, inter
         assert workspace["recorded"] == {"guided": 4, "occasions": 48}
         replay = c.post(path, json=payload, headers=headers)
         assert replay.text.count("data: ") == 1 and len(calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("initial", "explanation"),
+    [
+        ("Publish the feed now.", "The HTML shows a risk, not a verified purchase."),
+        ("Publish the feed now.", "The HTML is dated."),
+        (None, "Café evidence doesn't verify the shopper’s purchase. ☕"),
+    ],
+)
+def test_structured_preview_tracks_the_current_explanation(
+    tmp_path, monkeypatch, initial, explanation
+):
+    calls = []
+
+    async def stream(messages, info):
+        calls.append(len(messages))
+        if len(calls) == 1:
+            yield {0: DeltaToolCall(name="case_decision", json_args="{}")}
+            return
+        yield {0: DeltaToolCall(name="submit_")}
+        if initial:
+            first = reply(initial)[:-1]
+            second = ', "explanation": ' + json.dumps(explanation) + "}"
+        else:
+            payload = reply(explanation)
+            split = payload.index(r"\u00e9") + 3
+            first, second = payload[:split], payload[split:]
+        yield {0: DeltaToolCall(name="answer", json_args=first)}
+        yield {0: DeltaToolCall(json_args=second)}
+
+    monkeypatch.setattr(
+        server, "live", lambda *args, **kwargs: FunctionModel(stream_function=stream)
+    )
+    app = server.create_app(
+        Harness(default_plugin(), SQLiteStore(tmp_path / "preview.db", seed=SEED), offline)
+    )
+    with TestClient(
+        app, base_url="http://localhost", headers={"origin": "http://localhost"}
+    ) as client:
+        base = "/api/projects/grind/chats"
+        chat = client.post(base, json={"title": QUESTION}).json()["id"]
+        response = client.post(
+            f"{base}/{chat}/{uuid4()}",
+            json={"route": "openai", "mode": "guided", "text": QUESTION},
+            headers={"accept": "text/event-stream", "authorization": "Bearer sk-" + "a" * 32},
+        )
+    frames = [
+        json.loads(frame.removeprefix("data: ")) for frame in response.text.strip().split("\n\n")
+    ]
+    result = frames[-1]["result"]
+    assert result["status"] == "complete" and result["commentary"] == explanation
+    assert result["evaluation"]["output"]["state"] == "screened"
+    preview = [frame for frame in frames if "delta" in frame or "reset_preview" in frame]
+    if initial:
+        assert preview == [{"delta": initial}, {"reset_preview": True}, {"delta": explanation}]
+    else:
+        assert len(preview) == 2
+        assert "".join(frame["delta"] for frame in preview) == explanation

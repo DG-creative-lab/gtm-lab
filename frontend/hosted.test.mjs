@@ -96,17 +96,35 @@ try {
       assert(await model.isDisabled());
       const history = await savedHistory();
       assert.equal(await preview.count(), 0);
-      const warning = page
-        .locator("article")
-        .last()
-        .locator(".decisionWarning");
+      const article = page.locator("article").last();
+      const warning = article.locator(".decisionWarning");
       if (provider === "openai") {
         await warning.getByText(/Stop if the proposed Decaf link/).waitFor();
         assert.match(
           await warning.innerText(),
           /shared link alone must not stop/,
         );
-      } else assert.equal(await warning.count(), 0);
+      } else {
+        assert.equal(await warning.count(), 0);
+        await article.getByText("Hold the listing edit").waitFor();
+      }
+      await article.getByText(/^Advance to human review only if/).waitFor();
+      const interpretation = article.getByText(
+        "Model explanation · Unverified",
+        {
+          exact: true,
+        },
+      );
+      const modelText = article.getByText(
+        /The saved buy link pointed to regular House/,
+      );
+      assert.equal(await modelText.isVisible(), false);
+      await interpretation.click();
+      await modelText.waitFor();
+      assert.doesNotMatch(
+        await article.innerText(),
+        /publish_now|shared_only_misses_once/,
+      );
       assert(
         history.some(
           (r) =>
@@ -115,7 +133,11 @@ try {
             r.result.commentary.startsWith(
               "The saved buy link pointed to regular House.",
             ) &&
-            r.result.events[0].tool === "case_destination",
+            (provider === "openrouter"
+              ? r.result.events[0].tool === "case_decision" &&
+                r.result.decision.shared_only_misses_once === "human_review" &&
+                r.result.evaluation.output.state === "screened"
+              : r.result.events[0].tool === "case_destination"),
         ),
       );
       assert(!JSON.stringify(history).includes("sk-or-v1-"));
@@ -136,7 +158,9 @@ try {
     await chooser.waitFor({ state: "hidden" });
     await click("Ask about the guided case");
     assert.equal(await model.innerText(), "OpenRouter");
-    await message.fill("What did the Decaf link show?");
+    await message.fill(
+      "What should the ecommerce lead test before changing the feed?",
+    );
     await send("openrouter");
     await click("Choose analyst model");
     const discard = page.waitForResponse(base + "/api/openrouter/disconnect");
@@ -196,6 +220,18 @@ try {
     await page.reload();
     await model.waitFor();
     assert.equal(await model.innerText(), "Offline");
+    const savedDecision = page
+      .locator("article")
+      .filter({ hasText: "Hold the listing edit" })
+      .first();
+    await savedDecision.getByText(/^Advance to human review only if/).waitFor();
+    assert.equal(await savedDecision.locator(".decisionWarning").count(), 0);
+    assert.equal(
+      await savedDecision
+        .getByText(/The saved buy link pointed to regular House/)
+        .isVisible(),
+      false,
+    );
     await page.goto(base + "/?new=1");
     await page.locator("header .breadcrumb").click();
     await page

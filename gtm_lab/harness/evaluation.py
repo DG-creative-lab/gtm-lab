@@ -41,7 +41,10 @@ class Trace:
         if complete and hasattr(plugin, "assess_output"):
             try:
                 output = plugin.assess_output(
-                    result["events"], result.get("commentary", ""), question=question
+                    result["events"],
+                    result.get("commentary", ""),
+                    question=question,
+                    **({"decision": result["decision"]} if "decision" in result else {}),
                 )
             except Exception:  # noqa: BLE001 - A diagnostic must not erase a successful answer.
                 output = {"state": "unavailable", "notes": ["Output check failed."], "lessons": {}}

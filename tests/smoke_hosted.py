@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The second launch uses the unmodified package and checks restart behaviour.
 WITH_PROVIDERS = """
 import asyncio
+import json
 import runpy
 from gtm_lab import server
 from gtm_lab.adapters import openrouter
@@ -36,6 +37,28 @@ def live(route, *, key):
 
     async def stream(messages, info):
         tool = next(steps)
+        if info.output_tools:
+            if tool:
+                yield {0: DeltaToolCall(name="case_decision", json_args="{}")}
+                return
+            payload = json.dumps({
+                "decision": {
+                    "next_step": "obtain_url",
+                    "pairs": 6,
+                    "proposed_decaf_fails": "stop",
+                    "regular_house_fails": "stop",
+                    "shared_only_misses_once": "human_review",
+                    "missing_without_failure": "inconclusive",
+                    "all_pass": "hold",
+                    "publish_now": False,
+                },
+                "explanation": "The saved buy link pointed to regular House.",
+            })
+            split = payload.index(" pointed")
+            yield {0: DeltaToolCall(name="submit_answer", json_args=payload[:split])}
+            await asyncio.sleep(0.55)
+            yield {0: DeltaToolCall(json_args=payload[split:])}
+            return
         if tool:
             yield {0: DeltaToolCall(name=tool, json_args="{}")}
         else:
