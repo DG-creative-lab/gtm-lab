@@ -76,6 +76,7 @@ POUNDS = re.compile(
     r"(?:([+\-−])\s*)?£\s*(?:([+\-−])\s*)?"
     r"((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?!\w|[.,]\d)"
 )
+MARKDOWN_BULLET = re.compile(r"(?m)^[ \t]*(?:>[ \t]*)*-[ \t]+")
 LITRES = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(?:l|litres?|liters?)\b")
 SKU = re.compile(r"(?<![\w-])C-\d+(?![\w-])", re.IGNORECASE)
 
@@ -140,7 +141,7 @@ def scenarios(root):
 
 def pound_amounts(text):
     amounts = set()
-    for prefix, suffix, value in POUNDS.findall(text):
+    for prefix, suffix, value in POUNDS.findall(MARKDOWN_BULLET.sub("", text)):
         amount = Decimal(value.replace(",", ""))
         if prefix in ("-", "−") or suffix in ("-", "−"):
             amount = amount.copy_negate()

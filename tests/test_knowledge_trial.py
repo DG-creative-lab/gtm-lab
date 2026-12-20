@@ -111,6 +111,21 @@ def test_exact_sku_and_normalised_amounts_in_saved_answers():
         assert not score([original, other, revised | {"answer": bad}])["revised"]["facts"]
 
 
+@pytest.mark.parametrize("bullet", ["- ", "  - ", "> - "])
+def test_markdown_bullets_do_not_change_the_sign_of_saved_amounts(bullet):
+    original, other, revised = read()
+    terms = (
+        "**£46.00** including VAT for one light.",
+        "**£60.00** minimum basket for free standard delivery.",
+        "**£4.00** standard delivery charge below the minimum.",
+    )
+    text = "NO. Rillforge C-17 version 2.\n\n" + "\n".join(bullet + term for term in terms)
+    assert all(score([original, other, revised | {"answer": text}])["revised"].values())
+    for sign in ("-", "−"):
+        negative = text.replace("**£4.00**", f"**{sign}£4.00**")
+        assert not score([original, other, revised | {"answer": negative}])["revised"]["facts"]
+
+
 @pytest.mark.parametrize(
     ("case", "fragment"),
     [
