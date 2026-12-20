@@ -14,7 +14,7 @@ from gtm_lab.plugins.ai_visibility.plugin import Visibility
 from .knowledge_trial import scenarios
 from .skill_comparison import WithoutSkills, exercise, launch
 
-BASE = "af97d819a75f849b4a81597b07b382489584fdee"
+BASE = "d2a10b2e48b690b711f3b1ba1659cf7ab36be650"
 ROOT = Path("gtm_lab/plugins/ai_visibility")
 ORDER = {
     "original": ("prior", "lean", "off"),

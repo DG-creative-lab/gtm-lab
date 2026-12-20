@@ -6,7 +6,7 @@ Run three fictional cases, each in three fresh chats against the same OpenAI mod
 
 | Condition | Guidance |
 | --- | --- |
-| prior | Shared manifest, skill descriptions, procedures and analyst instructions from commit `af97d81`. |
+| prior | Shared manifest, skill descriptions, procedures and analyst instructions from commit `d2a10b2`. |
 | lean | Revised shared catalogue, shorter base instructions and consolidated procedures. |
 | off | Same shortened base rules with skill-specific loader instructions, packages and links disabled. |
 
@@ -26,6 +26,6 @@ For traceability require both merchant URLs and review dates. Orchard and Wren u
 
 ## Variant diagnostic
 
-Preserve the first run at `fcfe718`. Repeat the nine turns separately with the same model, questions, order, limits, decisions, merchant notes, dates, prices and guidance. Change only the coverage representation. Explicitly label the five reviewed items whose selected variant is established as exact, including the sold-out item and the stale observation. Harbour stays at family level because the order target differs. Exclude family observations from the generic exact-item seller summary. Describe the date limitation without asserting that every delivery term is unknown. Exact identity alone cannot settle eligibility. Leave the structured offer comparison tool unchanged.
+Preserve the first run at `c744e0d`. Repeat the nine turns separately with the same model, questions, order, limits, decisions, merchant notes, dates, prices and guidance. Change only the coverage representation. Explicitly label the five reviewed items whose selected variant is established as exact, including the sold-out item and the stale observation. Harbour stays at family level because the order target differs. Exclude family observations from the generic exact-item seller summary. Describe the date limitation without asserting that every delivery term is unknown. Exact identity alone cannot settle eligibility. Leave the structured offer comparison tool unchanged.
 
 This diagnoses the revised evidence as a whole. It cannot isolate a particular wording change, and rerunning these known scenarios cannot produce an independent holdout.

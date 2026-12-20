@@ -47,4 +47,4 @@ An independent follow-up should use unseen products, include missing or ambiguou
 
 ## Replay
 
-Run `.venv/bin/python -m evaluations.merchant_score` for both the [saved first trial](../evaluations/merchant_challenge_run.jsonl) and the diagnostic. The scorer checks case order, model, campaign and evidence fingerprints, control isolation, request limits and opening decisions. Read the answers to assess support and citations. The offline runner `.venv/bin/python -m evaluations.merchant_challenge` exercises current routing and needs commit `af97d81` available locally for the historical catalogue. It cannot assess live reasoning.
+Run `.venv/bin/python -m evaluations.merchant_score` for both the [saved first trial](../evaluations/merchant_challenge_run.jsonl) and the diagnostic. The scorer checks case order, model, campaign and evidence fingerprints, control isolation, request limits and opening decisions. Read the answers to assess support and citations. The offline runner `.venv/bin/python -m evaluations.merchant_challenge` exercises current routing and needs commit `d2a10b2` available locally for the historical catalogue. It cannot assess live reasoning.

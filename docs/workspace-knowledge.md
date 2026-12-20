@@ -42,6 +42,8 @@ The original harness already deferred procedures. Some descriptions were short t
 
 See the [merchant challenge](merchant-challenge.md) for the comparison of prior, lean and disabled skills.
 
+The [multi-step trial](investigation-comparison.md) evaluates what the planner checks after each result. The [workspace procedure proposal](workspace-procedures.md) describes how a reviewer could approve a client-specific method for future campaigns.
+
 ### How instructions reach the model
 
 1. The [catalogue](../gtm_lab/plugins/ai_visibility/catalogue.py) registers stable internal IDs, labels and tool bindings. Each package supplies its own name and trigger description. Internal underscores map to hyphens in the directory name. The installer validates the package and fingerprints bodies and linked files at startup.

@@ -203,8 +203,8 @@ async def execute(
                     result.update(status="complete", report=report)
                     break
                 tool = tools[move.remaining[0]]
-                skill = skills[tool.skill]
-                if tool.skill not in guidance:
+                if tool.skill is not None and tool.skill not in guidance:
+                    skill = skills[tool.skill]
                     guidance[tool.skill] = skill.read()
                     loads.append({"id": tool.skill, "label": skill.spec.label, "tool": tool.name})
                     trace({"skill": loads[-1]})
