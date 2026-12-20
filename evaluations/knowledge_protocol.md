@@ -12,6 +12,10 @@ The target is the ordinary AI Visibility analyst on fresh campaigns. Use the ins
 
 For each turn grade the first decision, supporting facts, brand/SKU/version, evidence selection and isolation separately. A correct answer by chance cannot pass the evidence check. Check the commercial reasoning manually against the table, including direction of the comparison and any contradictions. Fail any positive stock assertion based on the link alone. An interrupted or unattempted trial contributes no success. Retain its status.
 
+The scorer compares the SKU as a whole identifier and accepts equivalent pound amounts such as £46 and £46.00. The synthetic isolation checks include distinct policy and product fragments, even when the answer omits the associated brand or SKU. The dispatch guard applies the same fixture boundaries to each model request, including follow-up tool results. Shared approved facts remain valid.
+
 Offline controls also cover a second campaign sharing version 1, the same subject with no library selection, unrelated client notes and discovery alone. Evaluate offline retrieval and the actual final report separately. The deterministic router returns the last tool report. It has no general language model to interpret policy.
 
 Run `.venv/bin/python -m evaluations.knowledge_trial` for the offline transcript. Only with separate authorisation, pass `--live NEW_FILE.jsonl` for the three blind prompts. The wrapper shares a 12-request ceiling across turns, counts before dispatch and stops after interruption. The provider adapter disables retries. Only the fictional cases go to the analyst. No browsing, storefront operations or publishing. Results are synthetic test evidence, never retailer or platform observations.
+
+After a live interruption, the saved transcript includes the incomplete case and marks the remaining cases unattempted with zero requests. The replay prints each case's status and exits unsuccessfully if a case did not pass.

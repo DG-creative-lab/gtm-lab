@@ -3,6 +3,8 @@
 import argparse
 import asyncio
 import json
+import re
+from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -70,6 +72,8 @@ OFFLINE = {
     "scope": "Check research scope against the client notes and flag conflicting requirements.",
     "discovery": "Discover sources for the selected product.",
 }
+POUNDS = re.compile(r"£\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?!\w|[.,]\d)")
+LITRES = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(?:l|litres?|liters?)\b")
 
 
 def campaign(store, name, ref, *, notes=False):
@@ -130,14 +134,53 @@ def scenarios(root):
     }
 
 
-def exclusions(name):
-    blocked = ["Solace", "Juniper", "Grind", "C-18"]
+def pound_amounts(text):
+    return {Decimal(value.replace(",", "")) for value in POUNDS.findall(text)}
+
+
+def isolated(name, text):
+    # These canaries are facts of the frozen fixture, including fragments that
+    # could appear without a brand, product name, or catalogue identifier.
+    blocked = ["Solace", "Indigo base", "Juniper", "Grind", "C-18"]
+    prices = {89}
+    capacities = {15}
     if name in ("other", "discovery"):
-        return blocked + ["Rillforge", "Folio clip", "£46"]
-    blocked += ["Briarwake", "Harbour Outfitters", "Delta paddle", "harbour.example"]
-    if name == "unselected":
-        return blocked + ["£46", "rillforge.example", "C-17", "£40", "£60"]
-    return blocked + ["£40" if name == "revised" else "£60"]
+        blocked += [
+            "Rillforge",
+            "Folio clip",
+            "Reading lights for small spaces",
+            "USB-C charging",
+            "rillforge.example",
+        ]
+        prices.update((4, 40, 46, 60))
+    else:
+        blocked += [
+            "Briarwake",
+            "Harbour Outfitters",
+            "Delta paddle",
+            "harbour.example",
+            "Paddling accessories for weekend trips",
+            "Quote water resistance only",
+            "Stock claims require a dated retailer check",
+            "Splash resistant",
+        ]
+        capacities.add(3)
+        if name == "unselected":
+            blocked += [
+                "Reading lights for small spaces",
+                "USB-C charging",
+                "rillforge.example",
+                "C-17",
+            ]
+            prices.update((4, 40, 46, 60))
+        else:
+            prices.add(40 if name == "revised" else 60)
+    packet = text.casefold().replace(r"\u00a3", "£")
+    return not (
+        prices & pound_amounts(packet)
+        or capacities & {Decimal(value) for value in LITRES.findall(packet)}
+        or any(word.casefold() in packet for word in blocked)
+    )
 
 
 class GuardedModel(WrapperModel):
@@ -150,8 +193,7 @@ class GuardedModel(WrapperModel):
         self.scenario = ""
 
     async def request(self, messages, model_settings, model_request_parameters):
-        packet = str(messages).casefold().replace(r"\u00a3", "£")
-        if self.sent >= 12 or any(x.casefold() in packet for x in exclusions(self.scenario)):
+        if self.sent >= 12 or not isolated(self.scenario, str(messages)):
             self.blocked += 1
             raise RuntimeError("Trial guard stopped the request")
         self.sent += 1
@@ -184,16 +226,35 @@ def record(result):
 async def run(out, model=None):
     with TemporaryDirectory() as folder:
         views = scenarios(Path(folder))
+        interrupted = False
+        cancelled = None
         for name, text in (LIVE if model else OFFLINE).items():
-            if model:
+            if interrupted:
+                row = {"status": "unattempted", "requests": 0, "blocked": 0}
+            elif model:
                 model.scenario = name
-                before = model.sent
-            row = record(await ask(views[name], text, model))
-            if model:
-                row.update(requests=model.sent - before, blocked=model.blocked)
+                before, blocked = model.sent, model.blocked
+                try:
+                    row = record(await ask(views[name], text, model))
+                except asyncio.CancelledError as exc:
+                    cancelled = exc
+                    row = {
+                        "status": "incomplete",
+                        "model": model.model_name,
+                        "origin": "model",
+                        "tools": [],
+                        "skills": [],
+                        "references": [],
+                        "answer": None,
+                        "error": "CancelledError",
+                    }
+                row.update(requests=model.sent - before, blocked=model.blocked - blocked)
+                interrupted = row["status"] != "complete" or bool(row["blocked"])
+            else:
+                row = record(await ask(views[name], text))
             print(json.dumps({"case": name, **row}, ensure_ascii=False), file=out, flush=True)
-            if model and (model.blocked or row["status"] != "complete"):
-                break
+        if cancelled is not None:
+            raise cancelled
 
 
 def main():
