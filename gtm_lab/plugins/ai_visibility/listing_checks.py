@@ -6,6 +6,7 @@ from hashlib import sha256
 from html import unescape
 from http.client import HTTPException
 from urllib.parse import urljoin, urlsplit
+from zoneinfo import ZoneInfo
 
 from . import generation
 from .commerce import offer_terms
@@ -55,11 +56,11 @@ def product_data(doc, url):
     return None
 
 
-def unrestricted(terms, now):
+def unrestricted(terms, now, *, zone):
     text = offer_terms.offer_copy(terms)
     return (
         not terms.get("_conflict")
-        and offer_terms.public_price(terms, now)
+        and offer_terms.public_price(terms, now, zone=zone)
         and (
             "eligibleQuantity" not in terms or offer_terms.allows_one_box(terms["eligibleQuantity"])
         )
@@ -114,16 +115,16 @@ def selected_offer(product, url):
     return offer
 
 
-def offer_data(offer):
+def offer_data(offer, *, zone):
     price = str(offer.get("price", ""))
     currency = str(offer.get("priceCurrency", ""))
     if not re.fullmatch(r"\d{1,7}(?:\.\d{1,4})?", price) or not re.fullmatch("[A-Z]{3}", currency):
         return None
     now = datetime.now(UTC)
-    if not unrestricted(offer, now) or any(
+    if not unrestricted(offer, now, zone=zone) or any(
         not isinstance(spec, dict)
         or (spec.get("@id") and len(spec) == 1)
-        or not unrestricted(spec, now)
+        or not unrestricted(spec, now, zone=zone)
         for spec in offer_terms.entries(offer.get("priceSpecification", []))
     ):
         return None
@@ -153,7 +154,9 @@ def extract(url, html):
     ):
         raise ValueError("No product title")
     identified_offer = selected_offer(product, url)
-    offer = offer_data(identified_offer) if identified_offer else None
+    host = urlsplit(url).hostname or ""
+    zone = ZoneInfo("Europe/London") if host.endswith(".uk") else None
+    offer = offer_data(identified_offer, zone=zone) if identified_offer else None
     parts = [title]
     if offer:
         parts.append(" ".join(offer.values()))

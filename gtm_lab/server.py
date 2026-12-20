@@ -50,7 +50,7 @@ from gtm_lab.plugins.ai_visibility.pilots import research, source_selection
 from gtm_lab.plugins.ai_visibility.planning import (
     PLATFORMS,
     Approval,
-    Intake,
+    Clarification,
     Proposal,
     clarify,
 )
@@ -268,8 +268,8 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
         return {"text": (DATA / "examples" / "grind-discovery.md").read_text(encoding="utf-8")}
 
     @app.post("/api/planning/clarify")
-    def questions(intake: Intake):
-        return clarify(intake)
+    def questions(intake: Clarification):
+        return clarify(intake, scope=intake.scope)
 
     @app.post("/api/planning/preview")
     def preview(proposal: Proposal):

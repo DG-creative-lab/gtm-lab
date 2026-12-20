@@ -17,10 +17,11 @@ type Scope = Record<
   | "fit",
   string
 > & { platforms: string[] };
+type ScopeField = Exclude<keyof Scope, "platforms" | "fit">;
 type Review = {
   values: Partial<Scope> & { platforms: string[] };
   questions: Record<string, string>;
-  document_sources: Record<string, string>;
+  document_sources: Partial<Record<ScopeField, string>>;
   warnings: string[];
   missing: string[];
   platforms: { name: string; method: string; queue: boolean }[];
@@ -162,6 +163,35 @@ export function Planner({
     }
     const proposal = { name, intake, scope };
     if (!preview) {
+      if (intake.documents.length) {
+        const checked = await request<
+          Pick<Review, "document_sources" | "warnings">
+        >("clarify", {
+          ...intake,
+          scope: Object.fromEntries(
+            Object.entries(scope).filter(
+              ([key, value]) =>
+                key in review.questions && typeof value === "string",
+            ),
+          ),
+        });
+        const document_sources = { ...review.document_sources };
+        const fields = Object.keys(document_sources) as ScopeField[];
+        const draft = { ...scope };
+        const cleared = fields.filter((key) => !checked.document_sources[key]);
+        for (const key of cleared) {
+          delete document_sources[key];
+          delete draft[key];
+        }
+        setReview({ ...review, document_sources, warnings: checked.warnings });
+        if (cleared.length) {
+          setScope(draft);
+          setError(
+            "Confirm the cleared fields for the revised scope before previewing.",
+          );
+          return;
+        }
+      }
       setPreview(await request<Preview>("preview", proposal));
       return;
     }
@@ -172,19 +202,22 @@ export function Planner({
     });
     await created(result.id);
   }
-  function field(
-    k: Exclude<keyof Scope, "platforms" | "fit">,
-    label?: string,
-    limit = 140,
-    optional = false,
-  ) {
+  function field(k: ScopeField, label?: string, limit = 140, optional = false) {
     const props = {
       required: !optional,
       maxLength: limit,
       value: scope[k] || "",
+      disabled: busy,
       onChange: (
         e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-      ) => setScope({ ...scope, [k]: e.target.value }),
+      ) => {
+        setScope({ ...scope, [k]: e.target.value });
+        if (review?.document_sources[k]) {
+          const document_sources = { ...review.document_sources };
+          delete document_sources[k];
+          setReview({ ...review, document_sources });
+        }
+      },
     };
     return (
       <label>
@@ -222,6 +255,11 @@ export function Planner({
             ? "Confirm the scope"
             : "What do you want to find out?"}
       </h3>
+      {review?.warnings.map((warning) => (
+        <p className="sub" key={warning}>
+          {warning}
+        </p>
+      ))}
       {preview ? (
         <>
           <strong>{name}</strong>
@@ -254,11 +292,6 @@ export function Planner({
               </>
             )}
           </p>
-          {review.warnings.map((warning, i) => (
-            <p className="sub" key={i}>
-              {warning}
-            </p>
-          ))}
           {Object.keys(review.document_sources).length > 0 && (
             <p className="sub">
               Check the suggested values. Public research can share the approved
@@ -270,6 +303,7 @@ export function Planner({
             <input
               required
               maxLength={80}
+              disabled={busy}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -284,7 +318,7 @@ export function Planner({
           {field("behaviour", undefined, 2000)}
           {field("demographics", undefined, 140, true)}
           {field("website", "Brand or product page", 500, true)}
-          <fieldset>
+          <fieldset disabled={busy}>
             <legend>{review.questions.platforms}</legend>
             {review.platforms.map((p) => (
               <label key={p.name} className="surface">
@@ -320,6 +354,7 @@ export function Planner({
           {scope.item && scope.market && !scope.question?.trim() && (
             <button
               type="button"
+              disabled={busy}
               onClick={() => {
                 const brand = scope.brand?.trim();
                 const product = brand
@@ -355,6 +390,7 @@ export function Planner({
           <label>
             Expected product fit
             <select
+              disabled={busy}
               value={scope.fit || "Unclear"}
               onChange={(e) => setScope({ ...scope, fit: e.target.value })}
             >

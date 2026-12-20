@@ -3,7 +3,7 @@
 import json
 import re
 from hashlib import sha256
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, StrictBool, model_validator
 
@@ -65,8 +65,17 @@ class Intake(Value):
         return self
 
 
-def clarify(intake: Intake):
-    """Prefill explicit labels only. All suggestions stay editable before preview."""
+class Clarification(Intake):
+    scope: dict[str, Annotated[str, Field(max_length=2000)]] | None = Field(
+        default=None, max_length=len(research_scope.FIELDS)
+    )
+
+
+def clarify(intake: Intake, *, scope=None):
+    """Prefill explicit labels, or check document provenance against an edited scope."""
+    if scope is not None:
+        notes = research_scope.suggestions(scope, intake.documents)
+        return {"document_sources": notes.matches, "warnings": notes.warnings}
     text = intake.text
     fields = {}
     for key, value in research_scope.labels(text):

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -87,6 +88,34 @@ def test_exact_offer_only():
         )["offer"]
         is None
     )
+
+
+@pytest.mark.parametrize(
+    ("host", "terms", "verified"),
+    [
+        ("shop.example.co.uk", {"priceValidUntil": "2026-08-12"}, False),
+        ("shop.example.co.uk", {"availabilityEnds": "2026-08-13T00:15:00"}, False),
+        ("shop.example.co.uk", {"validFrom": "2026-08-13"}, True),
+        ("shop.example.co.uk", {"availabilityStarts": "2026-08-13T00:15:00"}, True),
+        ("shop.example", {"priceValidUntil": "2026-08-12"}, False),
+        ("shop.example", {"availabilityStarts": "2026-08-12T23:15:00"}, False),
+        ("shop.example", {"priceValidUntil": "2026-08-13"}, True),
+        ("shop.example", {"availabilityEnds": "2026-08-12T23:45:00+00:00"}, True),
+        ("shop.example.co.uk", {"availabilityEnds": "2026-08-12T23:45:00+00:00"}, True),
+    ],
+)
+def test_offer_bounds_use_the_listing_calendar(host, terms, verified, monkeypatch):
+    class ReadClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 8, 12, 23, 30, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(checks, "datetime", ReadClock)
+    url = f"https://{host}/products/delta"
+    offer = {"@type": "Offer", "price": "14", "priceCurrency": "GBP", **terms}
+    result = checks.extract(url, page("Delta", url, offer))
+    assert result["status"] == "read"
+    assert (result["offer"] is not None) == verified
 
 
 @pytest.mark.parametrize(

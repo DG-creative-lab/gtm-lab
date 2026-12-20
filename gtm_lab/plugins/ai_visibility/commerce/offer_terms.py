@@ -1,7 +1,7 @@
 """Single-unit purchase checks. Currency and regional policies belong to the caller."""
 
 import re
-from datetime import UTC, datetime
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from html import unescape
 
@@ -45,9 +45,9 @@ def offer_copy(offer):
     return " ".join(offer_text.split())
 
 
-def current_offer(offer, now, *, zone=UTC):
-    # Date-only bounds include the whole supplied calendar day. Timestamped
-    # bounds retain their offset, defaulting to UTC when no local zone was supplied.
+def current_offer(offer, now, *, zone=None):
+    # A date includes the whole merchant calendar day. With no known zone,
+    # require an offset-free bound to hold at both ends of the civil time range.
     for field in (
         "validFrom",
         "availabilityStarts",
@@ -62,16 +62,16 @@ def current_offer(offer, now, *, zone=UTC):
             bound = datetime.fromisoformat(raw)
         except (TypeError, ValueError):
             return False
-        if len(raw) == 10:
-            current, bound = now.astimezone(zone).date(), bound.date()
+        starts = field in {"validFrom", "availabilityStarts"}
+        if bound.tzinfo is None:
+            local_zone = zone or timezone(timedelta(hours=-12 if starts else 14))
+            if len(raw) == 10:
+                current, bound = now.astimezone(local_zone).date(), bound.date()
+            else:
+                current, bound = now, bound.replace(tzinfo=local_zone)
         else:
             current = now
-            if bound.tzinfo is None:
-                bound = bound.replace(tzinfo=zone)
-        if field in {"validFrom", "availabilityStarts"}:
-            if current < bound:
-                return False
-        elif current > bound:
+        if (starts and current < bound) or (not starts and current > bound):
             return False
     return True
 
@@ -104,7 +104,7 @@ def pack_rate(spec):
     return True
 
 
-def public_price(spec, now, *, zone=UTC):
+def public_price(spec, now, *, zone=None):
     return (
         "validForMemberTier" not in spec and pack_rate(spec) and current_offer(spec, now, zone=zone)
     )

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from gtm_lab.campaigns.brief import from_brief
-from gtm_lab.harness.ports import Question
+from gtm_lab.harness.ports import EvidenceQuestion, Question
 from gtm_lab.knowledge_base.references import Document
 from gtm_lab.plugins.ai_visibility import discovery, planning, research_scope
 from gtm_lab.plugins.ai_visibility.domain.study import Study
@@ -78,6 +78,35 @@ def test_unconfirmed_data_cannot_enable_a_pilot_or_product_search():
         word in json.dumps(guidance, ensure_ascii=False)
         for word in ("Grind", "Torrié", "Nespresso", "MaxiCoffee")
     )
+
+
+def test_scope_recheck_uses_edited_identity():
+    intake = planning.Intake(
+        text="Brand: Field",
+        documents=[doc("Brand: Field\nMarket: Sweden\nProduct: Binoculars\nAudience: Birders")],
+    )
+    original = planning.clarify(intake)
+    scope = {k: v for k, v in original["values"].items() if isinstance(v, str)}
+    assert planning.clarify(intake, scope=scope)["document_sources"]["audience"]
+    revised = planning.clarify(intake, scope=scope | {"brand": "Orion", "market": "Norway"})
+    assert revised["document_sources"] == {}
+    assert "differs on brand, market" in revised["warnings"][0]
+
+
+@pytest.mark.parametrize(
+    ("text", "tool"),
+    [
+        ("Generate shopper questions to clarify the research scope", "generate_queries"),
+        ("Orchestrate the campaign and flag brief gaps", "orchestrate_campaign"),
+        ("Check research scope against the client notes", "resolve_research_scope"),
+    ],
+)
+def test_research_scope_preserves_explicit_offline_commands(text, tool):
+    plugin = Visibility(Study(from_brief("Field")))
+    question = Question(text=text)
+    assert plugin.route(question, []) == tool
+    pinned = question.model_copy(update={"evidence": EvidenceQuestion(slot="p", revision="0" * 64)})
+    assert plugin.route(pinned, []) == "inspect_responses"
 
 
 def test_runtime_dependencies_point_inward():

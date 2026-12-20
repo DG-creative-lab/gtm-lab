@@ -185,18 +185,44 @@ try {
     await page
       .getByLabel("Campaign brief or question")
       .fill(
-        "Brand: Field\nAudience: Birders\nBehaviour: low weight\nGoal: Test discovery\nPlatforms: ChatGPT Search, Meta Muse, Google AI Mode",
+        "Brand: Field\nAudience: Birders\nGoal: Test discovery\nPlatforms: ChatGPT Search, Meta Muse, Google AI Mode",
       );
     await page.getByText("Client notes · Optional").click();
     await page
       .getByLabel("Client notes", { exact: true })
       .fill(
-        "Product: Field binoculars\nMarket: Ireland\nInternal: marker-540\nPlatforms: Dots",
+        "Brand: Field\nProduct: Field binoculars\nMarket: Ireland\nBehaviour: low weight\nInternal: marker-540\nPlatforms: Dots",
       );
     await click("Review scope");
     const suggestions = page.getByText(/Suggested by Client notes/);
     await suggestions.first().waitFor();
+    assert.equal(await suggestions.count(), 3);
+    const brand = page.getByLabel(/Which brand are we studying/);
+    const market = page.getByLabel(/Which market/);
+    const item = page.getByLabel(/Which product or range/);
+    const behaviour = page.getByLabel(/How do they shop or decide/);
+    await market.fill("Norway");
     assert.equal(await suggestions.count(), 2);
+    await brand.fill("Orion");
+    await click("Preview plan");
+    await page.getByText(/differs on brand, market/).waitFor();
+    assert.equal(await item.inputValue(), "");
+    assert.equal(await behaviour.inputValue(), "");
+    assert.equal(await market.inputValue(), "Norway");
+    assert.equal(
+      await page.getByLabel(/Who would benefit/).inputValue(),
+      "Birders",
+    );
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Approve & create project" })
+        .count(),
+      0,
+    );
+    await brand.fill("Field");
+    await market.fill("Ireland");
+    await item.fill("Field binoculars");
+    await behaviour.fill("low weight");
     await click("Suggest a shopper question");
     const question = await page
       .getByLabel(/First shopper question/)
