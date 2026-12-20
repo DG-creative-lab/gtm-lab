@@ -12,34 +12,52 @@ def route(study, question, observations, previous=None):
         r"digital (?:coverage|footprint)|stockists?|in stock|availability|available|discussed|discussions?|where (?:can|do|is|are).*(?:buy|sold|sell|find|shop)|retailers?|where to buy|verify coverage",
         q,
     )
-    # A reference to the evidence pool can qualify a seller question.
-    # Explicit response inspection and pinned observations retain priority.
-    seller_request = re.search(
-        r"\b(?:where (?:can|could|do|is|are).*\b(?:buy|sold|sell|find|shop|order)"
-        r"|where to (?:buy|order)|(?:which|what) (?:reviewed |approved |local )*"
-        r"(?:retailers?|stockists?|sellers?)\b.*\b"
-        r"(?:carry|stocks?|sells?|ships?|delivers?|in stock|out of stock|availability|available|delivered price|order options|we (?:name|feature))"
-        r"|(?:find|identify) (?:the )?stockists?"
-        r"|who (?:stocks|sells)|(?:is|are) .*\b(?:in stock|available)"
-        r"|(?:check|verify|compare) (?:the )?(?:stock|availability|digital coverage))\b",
-        q,
-    )
-    if "campaign evidence" in q and (
-        re.search(
-            r"\b(?:inspect|show|review|open|what (?:does|did)) (?:the |saved )*campaign evidence\b"
-            r"|\b(?:what|which) [^.!?;]*?\b(?:"
-            r"(?:do|does|did) (?:the )?(?:saved |shopper |assistant )*"
-            r"(?:shoppers?|assistants?|models?|answers?|responses?) "
-            r"(?:say|mention|recommend|report|list)"
-            r"|(?:is|are|was|were) (?:first |explicitly )?(?:recommended|mentioned|reported))\b"
-            r"|\baccording to (?:the )?(?:saved |shopper |assistant )*"
-            r"(?:shoppers?|assistants?|models?|answers?|responses?)\b",
+    if getattr(question, "evidence", None):
+        return None if "inspect_responses" in used else "inspect_responses"
+    if "campaign evidence" in q:
+        # A named evidence source takes precedence over words about stock or retailers.
+        source = re.search(
+            r"\b(?:in|from|according to|based on|using|per|what (?:do|does|did)|show|review|inspect|open)"
+            r" (?:the |our |this |saved |recorded )*"
+            r"(?:(?P<coverage>digital coverage|(?:seller|retailer|merchant|listing|stock) checks?)"
+            r"|(?:shopper|consumer|assistant|model|chatbot|platform) (?:responses?|answers?))\b",
             q,
         )
-        or not seller_request
-    ):
-        return None if "inspect_responses" in used else "inspect_responses"
-    if getattr(question, "evidence", None) or re.search(
+        if source:
+            path = (
+                ["discover_sources", "verify_coverage"]
+                if source["coverage"]
+                else ["inspect_responses"]
+            )
+            return next((tool for tool in path if tool not in used), None)
+        response_request = re.search(
+            r"\b(?:inspect|show|review|open|what (?:does|did)) (?:the |our |saved )*campaign evidence\b"
+            r"|\b(?:what|which) [^.!?;]*?\b(?:"
+            r"(?:do|does|did) (?:the )?(?:saved |shopper |assistant )*"
+            r"(?:shoppers?|assistants?|models?|chatbots?|answers?|responses?) "
+            r"(?:previously )?(?:say|mention|recommend|report|list)"
+            r"|(?:is|are|was|were) (?:first |explicitly )?(?:recommended|mentioned))\b"
+            r"|\baccording to (?:the )?(?:saved |shopper |assistant )*"
+            r"(?:shoppers?|assistants?|models?|chatbots?|answers?|responses?)\b",
+            q,
+        )
+        seller_request = re.search(
+            r"\b(?:where (?:can|could|do|is|are).*\b(?:buy|sold|sell|find|shop|order)"
+            r"|where to (?:buy|order)|(?:which|what) (?:reviewed |approved |local )*"
+            r"(?:retailers?|stockists?|sellers?)\b.*\b"
+            r"(?:carry|stocks?|sells?|ships?|delivers?|in stock|out of stock|availability|available|delivered price|order options|we (?:name|feature))"
+            r"|(?:find|identify) (?:the )?stockists?"
+            r"|who (?:stocks|sells)|(?:is|are) .*\b(?:in stock|available)"
+            r"|(?:check|verify|compare) (?:the )?(?:stock|availability|digital coverage))\b",
+            q,
+        )
+        path = (
+            ["discover_sources", "verify_coverage"]
+            if seller_request and not response_request
+            else ["inspect_responses"]
+        )
+        return next((tool for tool in path if tool not in used), None)
+    if re.search(
         r"where (?:did|does|is|are) (?:this|the|our|these) (?:data|evidence|results|findings) (?:come |coming )?from|(?:openrouter|web) (?:search results?|experiment)|copy simulation",
         q,
     ):
@@ -382,7 +400,7 @@ def route(study, question, observations, previous=None):
         path = [previous["last_tool"]]
     elif re.search(r"discover sources|search queries|find sources|research queries", q):
         path = ["discover_sources"]
-    elif coverage_request or ("campaign evidence" in q and seller_request):
+    elif coverage_request:
         path = ["discover_sources", "verify_coverage"]
     elif re.search(
         r"campaign plan|plan (?:a |the |our )?(?:campaign|study|visibility)|execution plan|improve (?:ai )?visibility",
