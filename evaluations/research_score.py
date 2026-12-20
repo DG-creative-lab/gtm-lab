@@ -6,7 +6,7 @@ from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 
-from gtm_lab.plugins.ai_visibility.research import DECAF, QUESTION, REGULAR, SHARED
+from gtm_lab.plugins.ai_visibility.pilots.research import DECAF, QUESTION, REGULAR, SHARED
 
 from .research_trial import RUN
 

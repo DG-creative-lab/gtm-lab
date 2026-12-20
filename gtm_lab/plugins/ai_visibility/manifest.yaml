@@ -1,5 +1,5 @@
 id: ai_visibility
-version: 33
+version: 34
 name: AI Visibility Scan
 description: Plan visibility studies, check product fit and compare offers before retesting.
 skills:
@@ -45,12 +45,15 @@ skills:
   - id: product_identity
     label: Product identity
     description: Resolve named blends and packs across sellers with reviewed barcode evidence.
+  - id: research_scope
+    label: Research scope
+    description: Reconcile the approved brief with client documents. Identify unconfirmed requirements, conflicts and missing facts before research.
   - id: source_discovery
     label: Source discovery
     description: Find potential distribution and discussion sources for the confirmed product and market.
   - id: source_verification
     label: Source verification
-    description: Match blends, packs, merchants, availability signals and public discussion to dated evidence.
+    description: Match variants, packs, merchants, availability signals and public discussion to dated evidence.
   - id: campaign_planning
     label: Campaign planning
     description: Scope a visibility study, map digital coverage and design platform-specific tests before recommending interventions.
@@ -110,7 +113,7 @@ skills:
     description: Review a project staging brief, decision status, safeguards, evidence and operator-reported follow-up. Approval belongs to the operator.
   - id: intervention_design
     label: Intervention design
-    description: Compare interventions under paired assumptions, check wrong-blend risk, and design a staged retest.
+    description: Compare interventions under paired assumptions, check wrong-variant risk, and design a staged retest.
   - id: visibility_measurement
     label: Visibility measurement
     description: Recommendation frequency and denominators.
@@ -164,7 +167,7 @@ tools:
     skill: replication_analysis
   - id: compare_recommendations
     label: Compare recommendations
-    description: Compare reviewed shopper recommendations across platforms, including composting changes, product names, ranks, picks, seller and card discrepancies, controls and next tests.
+    description: Compare reviewed shopper recommendations across platforms, including changes in preference, product names, ranks, picks, seller and card discrepancies, controls and next tests.
     skill: recommendation_intelligence
   - id: inspect_responses
     label: Inspect responses
@@ -174,13 +177,17 @@ tools:
     label: Compare product identities
     description: Determine whether two reviewed UK decaf pod listings are the same retail item using blend, pack count and GTIN. Return the decision and remaining gaps.
     skill: product_identity
+  - id: resolve_research_scope
+    label: Check research scope
+    description: Identify confirmed research inputs, document suggestions and unanswered questions in this campaign.
+    skill: research_scope
   - id: discover_sources
     label: Discover sources
     description: Build market-specific search queries and inspect the project’s saved discovery inventory. A new web scan requires the operator.
     skill: source_discovery
   - id: verify_coverage
     label: Verify digital coverage
-    description: Report dated product availability, seller evidence, editorial coverage and community discussion. Distinguish blends, pack sizes and unverified leads.
+    description: Report dated product availability, seller evidence, editorial coverage and community discussion. Distinguish variants, pack sizes and unverified leads.
     skill: source_verification
   - id: plan_campaign
     label: Plan campaign

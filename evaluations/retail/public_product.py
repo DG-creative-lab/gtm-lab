@@ -1,30 +1,41 @@
 """Read only public product pages returned by search. No cookies, redirects or scripts."""
 
 import re
+from functools import partial
 from hashlib import sha256
 from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
-from .. import uk_scan
-from ..identity import gtin_key, validate_gtin
-from ..merchant_pages import pack_evidence
-from ..public_pages import PublicHTTPS, fetch, product_link, public_address
-from . import cross_retail, shelves, waitrose
-from .offer_terms import (
+from gtm_lab.adapters.public_pages import PublicHTTPS, public_address
+from gtm_lab.adapters.public_pages import fetch as read_page
+from gtm_lab.plugins.ai_visibility import uk_scan
+from gtm_lab.plugins.ai_visibility.commerce.links import product_link as validate_product
+from gtm_lab.plugins.ai_visibility.commerce.offer_terms import offer_copy
+from gtm_lab.plugins.ai_visibility.identity import gtin_key, validate_gtin
+from gtm_lab.plugins.ai_visibility.merchant_pages import pack_evidence
+from gtm_lab.plugins.ai_visibility.pilots.coffee import (
     CAFFEINE_EXCLUSION,
     DECAF_EXCLUSION,
+    decaf_conflict,
+    pack_text,
+)
+
+from . import cross_retail, shelves, waitrose
+from .offer_terms import (
     OTHER_EXCLUSION,
     PURCHASE_WAIVER,
-    decaf_conflict,
-    offer_copy,
     original_compatible,
     original_denied,
-    pack_text,
     restrictions,
 )
 
 __all__ = ["PublicHTTPS", "fetch", "product_link", "public_address"]
+
+product_link = partial(
+    validate_product, route=r"decaf|deca-|dek\b|coffee|capsul|nespresso|pods?|/product[s]?/|/p/"
+)
+fetch = partial(read_page, validate=product_link)
 
 REGION_FIELDS = {"eligibleRegion", "ineligibleRegion"}
 REGION_TYPES = {"Country", "DefinedRegion", "Place", "AdministrativeArea"}

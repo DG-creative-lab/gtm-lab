@@ -8,7 +8,7 @@ from hashlib import sha256
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urljoin
 
-from .. import uk_scan
+from gtm_lab.plugins.ai_visibility import uk_scan
 
 SITE = "https://www.waitrose.com"
 MAX_SEARCHES = 3

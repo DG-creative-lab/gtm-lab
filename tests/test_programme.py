@@ -13,7 +13,7 @@ from test_source_selection import product as retail
 
 from evaluations.objectives_trial import fixture
 from evaluations.programme_trial import trial
-from gtm_lab.plugins.ai_visibility import research
+from gtm_lab.plugins.ai_visibility.pilots import research
 
 
 def run(pages=4, *, blocked=(), conflict=False, moves=None, scenario=None):

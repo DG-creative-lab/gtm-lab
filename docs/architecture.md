@@ -40,7 +40,7 @@ The capture URL carries the project, task ID and platform. A mismatch blocks the
 - [domain](../gtm_lab/plugins/ai_visibility/domain) validates captures, matches observation slots and prepares the evidence shown to a shopper.
 - [experiments](../gtm_lab/plugins/ai_visibility/experiments) owns annotated wording comparisons, retest proposals and isolated shopper trials. [Evaluators](../gtm_lab/plugins/ai_visibility/evaluators) calculate fit, eligibility and reviewed coverage.
 - [Visualisations](../frontend/plugins/ai_visibility/visualisations) render the structured results in React. The [review queue](../frontend/plugins/ai_visibility/ReviewQueue.tsx) records human judgements.
-- [Fixtures](../gtm_lab/plugins/ai_visibility/fixtures) contains synthetic test input. [Example campaigns](../data/examples) are separate onboarding data. Real project data stays in the local database.
+- [Fixtures](../gtm_lab/plugins/ai_visibility/fixtures) contains synthetic test input. [Example campaigns](../data/examples) are separate onboarding data. Project data stays in the selected workspace database.
 
 ## Clarification and approval
 
@@ -49,6 +49,30 @@ The [planner](../gtm_lab/plugins/ai_visibility/planning.py) separates requests f
 Guided setup uses local Pydantic schemas and ordinary HTTP requests. Clarify and preview have no writes. Approval checks a digest of the project name, campaign snapshot and generated plan, then saves through the existing project service. This detects a stale preview. It provides no authentication or permission to collect data. The plan view is derived from the snapshot using the installed planner version. Existing advanced imports still create projects directly.
 
 The read-only `plan_campaign` tool loads the planning skill and prioritises checks using reviewed evidence. If a later live investigation needs to pause mid-turn, Pydantic AI can defer a question or tool approval, persist the scoped message history and resume with results matched to the original call IDs. The current setup has no suspended model run.
+
+## Research across client projects
+
+A product brief and its reference documents live in one campaign revision. The server resolves the signed-in reviewer and project before it loads the campaign. Each hosted reviewer has a separate PostgreSQL workspace. A local SQLite workspace belongs to one operator. The knowledge base here is the project's saved documents and source claims. There is no automatic lookup across projects, even for the same brand.
+
+| Decision | Responsible component | Boundary |
+| --- | --- | --- |
+| What is the product and whom are we studying? | [Research scope](../gtm_lab/plugins/ai_visibility/research_scope.py) and [planner](../gtm_lab/plugins/ai_visibility/planning.py) | Explicit labels in the brief take precedence. Compatible notes can suggest missing brand, product, market, objective, audience, behaviour and demographics. The user reviews editable suggestions. |
+| What needs clarification? | [Research scope skill](../gtm_lab/plugins/ai_visibility/skills/research_scope/SKILL.md) and `resolve_research_scope` | The analyst sees the approved fields, matching document titles, discrepancies and gaps. Free text stays reference material. No document can install tools, choose platforms, set fit or grant permission. |
+| Which checks can run? | [Plugin catalogue](../gtm_lab/plugins/ai_visibility/catalogue.py) and [binding](../gtm_lab/plugins/ai_visibility/plugin.py) | General campaigns get the shared tool set. The matching UK pilot also gets the archived storefront, simulation and merchant tools. The host applies further restrictions for an evidence-specific question. |
+| Which information leaves the project? | [Investigation](../gtm_lab/plugins/ai_visibility/investigation.py) and [research ports](../gtm_lab/harness/research.py) | The server binds a search, a page reader and a structured assessment to one authorised run. Only brand, product and market are selected from the brief. The question, accepted answer, citations and public page excerpts supply the other evidence. Live analyst chat is separate and can include campaign documents. |
+| What counts as evidence? | [Commerce parsers](../gtm_lab/plugins/ai_visibility/commerce) and [listing checks](../gtm_lab/plugins/ai_visibility/listing_checks.py) | Merchant facts require attributable pages. A client claim or generated search plan cannot verify availability. Missing pages, ambiguous offers and unattributed quotations remain unresolved. |
+
+For example, a team supplies a brief for Field and pastes a product sheet specifying binoculars and Ireland. The planner suggests those two fields and identifies their source. A sheet for another brand is excluded from prefill. Conflicting product sheets require clarification. Changing a document after preview invalidates approval. The unbranded shopper search uses the approved question alone. A separate investigation of an accepted result can then use the confirmed subject to look for the manufacturer and local retailers. Only provider citations can initiate page reads. A failed investigation needs explicit approval to retry.
+
+The [OpenRouter adapter](../gtm_lab/adapters/web_experiment.py) and [public HTTPS reader](../gtm_lab/adapters/public_pages.py) implement the ports. The existing limits remain one follow-up search, eight listing reads and one assessment. Without readable evidence the agent skips assessment. A saved result can be inspected offline. Planning and review do not spend provider credits.
+
+### Pilot and evaluation boundaries
+
+The [Grind pilot](../gtm_lab/plugins/ai_visibility/pilots/grind.py) recognises an approved UK Grind decaf pod brief. The original question variants, ten-pack validation criteria, reviewed pod matching rules and fixed destination and barcode missions live under [pilots](../gtm_lab/plugins/ai_visibility/pilots). The recorded scenario still depends on specialised catalogue, merchant, simulation and storefront code and its frozen evidence. Extending those studies to a new category requires an explicit policy, appropriate evidence and regression tests. A client document cannot make a fixed connector safe for new domains.
+
+The standalone [retail trials](../evaluations/retail) exercise adaptive search, source selection, compatibility and reconciliation against their original protocols. They can reuse the application parsers. The application has no dependency on those trials or their Markdown instructions. The hosted bundle retains the specific replay assets listed in [the packaging script](../scripts/package_pilot.py).
+
+[Scope tests](../tests/test_research_scope.py) cover conflicting sources, incomplete inputs and dependency direction. [Workspace tests](../tests/test_workspace.py) exercise approval, chat and project isolation. [The hosted browser scenario](../frontend/hosted.test.mjs) uses a simulated provider to verify the handoff and persistence without spending credits.
 
 ## Discovery evidence
 
@@ -68,9 +92,9 @@ The [multi-objective coordinator](../gtm_lab/plugins/ai_visibility/programme.py)
 
 [Resumption](../gtm_lab/plugins/ai_visibility/resumption.py) uses the existing run history as research state. The host reconciles per-question evidence digests and dependencies, retains historical references and exposes a fresh local tool set for changed or unfinished work. The latest report, evidence snapshot and ancestor feedback guard each new turn. [Recovery boundaries](multi-objective-research.md#recovery-boundaries) cover interruptions and stale requests.
 
-The [research mission](../gtm_lab/plugins/ai_visibility/research.py) has a separate skill index and four checks over three fixed public URLs. It validates the proposed order before each read, projects HTML into product facts and requires a decision supported by all observed checks. The server validates the project and stores the turn in the selected chat. See [research execution](autonomous-research.md) for network access, replay and the boundary between research and reviewed evidence.
+The [research mission](../gtm_lab/plugins/ai_visibility/pilots/research.py) has a separate skill index and four checks over three fixed public URLs. It validates the proposed order before each read, projects HTML into product facts and requires a decision supported by all observed checks. The server validates the project and stores the turn in the selected chat. See [research execution](autonomous-research.md) for network access, replay and the boundary between research and reviewed evidence.
 
-The [source selection mission](../gtm_lab/plugins/ai_visibility/source_selection.py) computes a reference identifier from the project’s reviewed retailer records. It builds a fresh set of tools for each turn. Directory results can introduce additional approved retailer paths. Each observation removes every path for the site just checked. A conflict or a second corroborating site ends page access. [Evaluation and evidence limits](source-selection.md) describe the difference between selecting, verifying and approving sources.
+The [source selection mission](../gtm_lab/plugins/ai_visibility/pilots/source_selection.py) computes a reference identifier from the project’s reviewed retailer records. It builds a fresh set of tools for each turn. Directory results can introduce additional approved retailer paths. Each observation removes every path for the site just checked. A conflict or a second corroborating site ends page access. [Evaluation and evidence limits](source-selection.md) describe the difference between selecting, verifying and approving sources.
 
 ## Progressive skill discovery in ordinary chat
 

@@ -22,6 +22,7 @@ ROOT = Path(catalogue.__file__).parent
 def test_installed_analyst():
     plugin = default_plugin()
     expected = {
+        "resolve_research_scope",
         "discover_sources",
         "verify_coverage",
         "generate_queries",
@@ -67,6 +68,7 @@ def test_installed_analyst():
     ]
     skills = {s.id for s in plugin.manifest.skills}
     assert skills == {
+        "research_scope",
         "source_discovery",
         "source_verification",
         "shopper_queries",

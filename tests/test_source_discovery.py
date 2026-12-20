@@ -5,9 +5,9 @@ from io import StringIO
 import pytest
 
 from evaluations import source_discovery as study
+from evaluations.retail import public_product as pp
+from evaluations.retail import source_discovery as src
 from gtm_lab.adapters import google_answers
-from gtm_lab.plugins.ai_visibility.retail import public_product as pp
-from gtm_lab.plugins.ai_visibility.retail import source_discovery as src
 from gtm_lab.plugins.ai_visibility.validation import digest
 
 URL = "https://alternative.co.uk/products/decaf-10"

@@ -3,7 +3,8 @@
 import re
 from urllib.parse import urlsplit
 
-from .collection import offer_destinations, tasks
+from .collection import tasks
+from .commerce.links import offer_destinations
 from .experiments.landing import summary
 from .feedback import destination
 from .identity import listings

@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from hashlib import sha256
 from html import unescape
 
-from ..identity import gtin_key, validate_gtin
-from ..uk_scan import Extract
+from gtm_lab.plugins.ai_visibility.identity import gtin_key, validate_gtin
+from gtm_lab.plugins.ai_visibility.uk_scan import Extract
+
 from . import shelves
 
 

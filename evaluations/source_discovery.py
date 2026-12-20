@@ -4,8 +4,8 @@ import json
 from hashlib import sha256
 
 from evaluations.blind_score import ROOT, frozen
-from gtm_lab.plugins.ai_visibility.retail import public_product as public
-from gtm_lab.plugins.ai_visibility.retail import source_discovery as discovery
+from evaluations.retail import public_product as public
+from evaluations.retail import source_discovery as discovery
 
 DIGESTS = {
     "stopped": "553e915f46600c964b23ed87bab63faaf99be239a1932e9e7acbcbd1ebd415c1",

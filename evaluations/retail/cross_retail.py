@@ -9,16 +9,14 @@ from typing import Literal
 from pydantic import Field
 
 from gtm_lab.contracts import Name, Value
+from gtm_lab.plugins.ai_visibility import uk_scan
+from gtm_lab.plugins.ai_visibility.commerce.offer_terms import SUBSCRIPTION_REQUIRED, offer_copy
+from gtm_lab.plugins.ai_visibility.identity import gtin_key, validate_gtin
+from gtm_lab.plugins.ai_visibility.pilots.coffee import DECAF, decaf_conflict
 
-from .. import uk_scan
-from ..collection import SUBSCRIPTION_REQUIRED
-from ..identity import gtin_key, validate_gtin
 from . import shelves, waitrose
 from .offer_terms import (
-    DECAF,
     OTHER_EXCLUSION,
-    decaf_conflict,
-    offer_copy,
     original_compatible,
     original_denied,
     restrictions,

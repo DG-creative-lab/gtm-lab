@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from gtm_lab.bootstrap import default_plugin
-from gtm_lab.plugins.ai_visibility.source_selection import QUESTION
+from gtm_lab.plugins.ai_visibility.pilots.source_selection import QUESTION
 
 from .selection_trial import RUN, trial
 

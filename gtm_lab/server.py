@@ -39,19 +39,18 @@ from gtm_lab.plugins.ai_visibility import (
     objectives,
     programme,
     replication,
-    research,
     resumption,
-    source_selection,
 )
 from gtm_lab.plugins.ai_visibility.autonomous import CampaignMission
 from gtm_lab.plugins.ai_visibility.discovery import Action, supported, update
 from gtm_lab.plugins.ai_visibility.domain.observation import Capture
 from gtm_lab.plugins.ai_visibility.experiments import content, storefront, variant_probe
 from gtm_lab.plugins.ai_visibility.identity import Pair, listings, selected_pair
+from gtm_lab.plugins.ai_visibility.pilots import research, source_selection
 from gtm_lab.plugins.ai_visibility.planning import (
     PLATFORMS,
     Approval,
-    Intake,
+    Clarification,
     Proposal,
     clarify,
 )
@@ -269,8 +268,8 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
         return {"text": (DATA / "examples" / "grind-discovery.md").read_text(encoding="utf-8")}
 
     @app.post("/api/planning/clarify")
-    def questions(intake: Intake):
-        return clarify(intake)
+    def questions(intake: Clarification):
+        return clarify(intake, scope=intake.scope)
 
     @app.post("/api/planning/preview")
     def preview(proposal: Proposal):
@@ -929,11 +928,11 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
                     raise HTTPException(403, "Connect OpenRouter for web search.")
                 credential = router.key(session(request), handles[0])
                 if isinstance(action, investigation.Investigate):
-                    pending = investigation.reserve(study, action, prior)
+                    pending = investigation.reserve(study, action, prior, model=ROUTER_ID)
                     reserved = {**prior, "investigation": pending}
                     await run_in_threadpool(view.save_experiment, key, reserved, prior)
                     report = await investigation.investigate(
-                        credential, study.data.brief, prior, pending
+                        web_experiment.research_ports(credential), study.data.brief, prior, pending
                     )
                     result = {**prior, "investigation": report}
                     await run_in_threadpool(view.save_experiment, key, result, reserved)

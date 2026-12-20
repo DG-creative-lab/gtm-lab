@@ -8,8 +8,8 @@ from typing import Literal
 from pydantic import AwareDatetime, Field, field_validator
 
 from gtm_lab.contracts import Key, Value
+from gtm_lab.plugins.ai_visibility.identity import gtin_key, validate_gtin
 
-from ..identity import gtin_key, validate_gtin
 from . import compatibility, shelves
 from .public_product import host, product_link, uk_route
 from .verification import GAP

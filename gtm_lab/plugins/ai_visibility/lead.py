@@ -7,7 +7,8 @@ from pathlib import Path
 
 from gtm_lab.harness.ports import Capability, Question
 
-from . import collection, planning, research, validation
+from . import collection, planning, validation
+from .pilots import research
 from .tools.registry import Tools
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "evaluations"

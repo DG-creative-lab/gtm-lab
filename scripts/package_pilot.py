@@ -52,11 +52,7 @@ def sources():
     )
     tracked = subprocess.check_output(["git", "ls-files", "-z", "gtm_lab"], cwd=ROOT)
     for name in tracked.decode().split("\0"):
-        if "/retail/" in name:
-            # Imported by source selection and merchant checks. Omit the research CLI.
-            if Path(name).name in {"__init__.py", "offer_terms.py", "shelves.py", "waitrose.py"}:
-                yield name
-        elif name.endswith((".py", "/manifest.yaml")) or (
+        if name.endswith((".py", "/manifest.yaml")) or (
             "/skills/" in name and name.endswith(("/SKILL.md", "/analyst.md"))
         ):
             yield name

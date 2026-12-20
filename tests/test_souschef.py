@@ -4,8 +4,8 @@ from html import escape
 import pytest
 
 from evaluations.blind_score import BRIEF
-from gtm_lab.plugins.ai_visibility.retail import souschef
-from gtm_lab.plugins.ai_visibility.retail.agent import Brief, admit, retailer_session
+from evaluations.retail import souschef
+from evaluations.retail.agent import Brief, admit, retailer_session
 
 BRIEF2 = Brief.model_validate_json(BRIEF.with_name("blind-crisps.json").read_text())
 SKU = "S001"

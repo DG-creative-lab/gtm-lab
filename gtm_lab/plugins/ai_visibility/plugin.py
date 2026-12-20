@@ -4,7 +4,15 @@ from hashlib import sha256
 
 from . import decisions, reassessment, replication
 from .candidate_coverage import overview as candidates_overview
-from .catalogue import INSTRUCTIONS, MANIFEST, SKILLS
+from .catalogue import (
+    INSTRUCTIONS,
+    MANIFEST,
+    PILOT_INSTRUCTIONS,
+    SHARED_MANIFEST,
+    SHARED_SKILLS,
+    SHARED_TOOLS,
+    SKILLS,
+)
 from .collection import tasks
 from .competitors import intelligence
 from .discoverability import overview as experiment_overview
@@ -28,12 +36,15 @@ from .tools.registry import bind
 
 class Visibility:
     lessons = LESSONS
-    manifest = MANIFEST
+    manifest = SHARED_MANIFEST
+    skills = SHARED_SKILLS
     instructions = INSTRUCTIONS
-    skills = SKILLS
 
     def __init__(self, study: Study):
         self.study = study
+        if study.merchant:
+            self.manifest, self.skills = MANIFEST, SKILLS
+            self.instructions = self.instructions + "\n\n" + PILOT_INSTRUCTIONS
         fingerprint = sha256(
             (
                 study.revision
@@ -53,13 +64,17 @@ class Visibility:
                     )
                 )
                 + self.instructions
-                + MANIFEST.model_dump_json()
+                + self.manifest.model_dump_json()
             ).encode()
         )
         self.version = f"{MANIFEST.id}.v{MANIFEST.version}/{fingerprint.hexdigest()}"
 
     def route(self, question, observations, previous=None):
-        return route(self.study, question, observations, previous)
+        tool = route(self.study, question, observations, previous)
+        if tool and not self.study.merchant and tool not in SHARED_TOOLS:
+            # Explain the boundary without loading an unrelated study or its guidance.
+            return None if observations else "resolve_research_scope"
+        return tool
 
     def assess_output(self, events, answer):
         return assess_output(events, answer, dataset=self.study.data.brief.get("dataset", ""))

@@ -54,3 +54,38 @@ def load(root: Path):
 
 
 MANIFEST, INSTRUCTIONS, SKILLS = load(Path(__file__).parent)
+
+
+# General campaigns receive only capabilities that can work without the recorded
+# catalogue. New specialist tools must opt into this set after cross-client tests.
+SHARED_TOOLS = frozenset(
+    {
+        "orchestrate_campaign",
+        "generate_queries",
+        "compare_recommendations",
+        "assess_replication",
+        "inspect_responses",
+        "resolve_research_scope",
+        "discover_sources",
+        "verify_coverage",
+        "plan_campaign",
+        "read_brief",
+        "inspect_coverage",
+        "check_sources",
+        "compare_offers",
+        "test_copy",
+        "next_capture",
+        "plan_retest",
+    }
+)
+if not SHARED_TOOLS <= HANDLERS.keys():
+    raise ValueError("Unknown shared capability")
+_shared = tuple(t for t in MANIFEST.tools if t.id in SHARED_TOOLS)
+_skill_ids = {t.skill for t in _shared} | {"presentation", "audience_research"}
+SHARED_SKILLS = tuple(s for s in SKILLS if s.spec.id in _skill_ids)
+SHARED_MANIFEST = MANIFEST.model_copy(
+    update={"tools": _shared, "skills": tuple(s.spec for s in SHARED_SKILLS)}
+)
+PILOT_INSTRUCTIONS = (
+    (Path(__file__).parent / "pilots/skills/analyst.md").read_text(encoding="utf-8").strip()
+)

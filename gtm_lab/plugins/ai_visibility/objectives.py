@@ -11,10 +11,12 @@ from gtm_lab.harness.planner import Move
 from gtm_lab.harness.ports import Capability
 from gtm_lab.harness.skills import Skill, index_skills
 
-from . import identity, merchant, research, source_selection
+from . import identity, merchant
 from .decisions import digest
 from .evaluators.coverage import coverage
+from .pilots import research, source_selection
 from .planning import QUESTIONS, execution_plan
+from .research_scope import suggestions
 
 QUESTION = "How can we improve AI visibility for this product? Break the campaign brief into research questions, prioritise the evidence gaps and show what to investigate first."
 SKILLS = index_skills(
@@ -158,6 +160,13 @@ class ObjectiveMission:
             missing.append(QUESTIONS["audience"])
         gaps = []
         if missing:
+            notes = suggestions(b, self.cfg.documents)
+            for field, source in notes.sources.items():
+                if field in QUESTIONS and QUESTIONS[field] in missing:
+                    missing.append(
+                        f"Unconfirmed {field} from {source} · {notes.values[field][:140]}"
+                    )
+            missing.extend(notes.warnings[:2])
             gaps.append(
                 gap(
                     "scope",

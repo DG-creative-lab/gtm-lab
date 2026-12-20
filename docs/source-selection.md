@@ -20,7 +20,7 @@ This pilot addresses one gap in a broader visibility campaign. The question is w
 
 | Decision | Evidence and authority |
 | --- | --- |
-| Establish the target | The [mission](../gtm_lab/plugins/ai_visibility/source_selection.py) uses the active UK Grind decaf ten-pack brief and [reviewed listings](../gtm_lab/plugins/ai_visibility/identity.py). It requires one unambiguous House Decaf ten-pack barcode. Missing or contradictory reference evidence prevents the run. |
+| Establish the target | The [mission](../gtm_lab/plugins/ai_visibility/pilots/source_selection.py) uses the active UK Grind decaf ten-pack brief and [reviewed listings](../gtm_lab/plugins/ai_visibility/identity.py). It requires one unambiguous House Decaf ten-pack barcode. Missing or contradictory reference evidence prevents the run. |
 | Choose a source | The model sees the public leads, prior barcode review status and the remaining gap. It proposes an order. The local policy prioritises previously matched listings, then other direct leads, then the directory. Previous matches start with zero fresh votes. |
 | Find another route | The [UK connector](../gtm_lab/plugins/ai_visibility/uk_scan.py) extracts eligible product links from All Decaf. The mission can add new Waitrose, Peeko or Ocado tools for this turn only. Directory text, comparison pages, other hosts, excluded products and arbitrary URLs cannot establish identity. |
 | Verify the page | HTTPS product reads use no cookies, redirects, scripts or search quota. The host checks product-bound barcodes, validates check digits and compares normalised identifiers. Conflicting counts or blends require reconciliation. A challenge or missing identifier supplies no positive evidence. |

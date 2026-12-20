@@ -10,6 +10,7 @@ from http.client import HTTPException
 from urllib.parse import urljoin, urlsplit
 
 from . import uk_scan
+from .commerce.product_schema import Document, nodes, objects
 from .identity import validate_gtin
 
 TORRIE = "https://www.torriecoffee.co.uk/products/decaf-biodegradable-nespresso-pods"
@@ -45,49 +46,6 @@ STATES = {
     "PreOrder": "preorder",
     "BackOrder": "backorder",
 }
-
-
-class Document(uk_scan.Extract):
-    def __init__(self):
-        super().__init__()
-        self.relations = {"canonical": set(), "buy": set(), "ucp": set()}
-        self.product_segments = []
-        self.in_script = False
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "script" and not self.skip:
-            self.in_script = True
-        if tag == "link" and not self.skip:
-            a = dict(attrs)
-            for rel in (a.get("rel") or "").lower().split():
-                if rel in self.relations and a.get("href"):
-                    self.relations[rel].add(a["href"])
-        super().handle_starttag(tag, attrs)
-
-    def handle_endtag(self, tag):
-        if tag == "script":
-            self.in_script = False
-        super().handle_endtag(tag)
-
-    def handle_data(self, data):
-        if self.in_script and data.lstrip().startswith("self.__next_f.push("):
-            self.product_segments.append(data)
-        super().handle_data(data)
-
-
-def objects(value):
-    items = value if isinstance(value, list) else [value]
-    return [x for x in items[:100] if isinstance(x, dict)]
-
-
-def nodes(schemas):
-    for raw in schemas[:20]:
-        try:
-            data = json.loads(raw)
-        except (ValueError, RecursionError):
-            continue
-        for node in objects(data):
-            yield from objects(node.get("@graph", node))
 
 
 def brand_of(node):

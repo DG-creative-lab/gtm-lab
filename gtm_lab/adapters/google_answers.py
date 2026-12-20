@@ -158,7 +158,7 @@ def sample(study, task_id, task, raw="", key=""):
         "review": "pending",
         "revision": study.revision,
         "catalogue": study.board.stamp,
-        "matches": suggest(text, listings(study.board)),
+        "matches": suggest(text, listings(study.board), study.data.brief["brand"]),
     }
     encoded = json.dumps(row)
     if any(

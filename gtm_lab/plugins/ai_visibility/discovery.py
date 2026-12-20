@@ -3,38 +3,19 @@
 import re
 from datetime import UTC, datetime
 from hashlib import sha256
-from pathlib import Path
 from typing import Literal
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlsplit
 
-from pydantic import AnyHttpUrl, Field, StrictBool, TypeAdapter, field_validator, model_validator
+from pydantic import Field, StrictBool, TypeAdapter, field_validator, model_validator
 
 from gtm_lab.contracts import Name, Value
 
+from .commerce.links import canonical
 from .identity import Variant, gtin_key, inventory, validate_gtin
+from .pilots.grind import PILOT, pilot_queries, supported
+from .research_scope import PUBLIC
 
-URL = TypeAdapter(AnyHttpUrl)
-PILOT = Path(__file__).resolve().parents[3] / "data/examples/grind-uk-sources.json"
 LIMIT = 50
-
-
-def canonical(url: str):
-    link = URL.validate_python(url)
-    if link.scheme != "https" or link.username or link.password or link.port != 443:
-        raise ValueError("Use a public HTTPS page without sign-in details.")
-    host = link.host or ""
-    if "." not in host or host.endswith((".local", ".localhost")) or re.fullmatch(r"[\d.]+", host):
-        raise ValueError("Use a public website.")
-    # Keep product selectors. Skip tracking parameters and never store search credentials.
-    params = [(k, v) for k, v in link.query_params() if k in {"variant", "sku", "product_id", "id"}]
-    return str(
-        link.build(
-            scheme="https",
-            host=host,
-            path=(link.path or "/")[1:],
-            query=None if not params else urlencode(sorted(params)),
-        )
-    )
 
 
 class Evidence(Value):
@@ -171,17 +152,6 @@ class Action(Value):
         return list(dict.fromkeys(canonical(item) for item in items))
 
 
-def supported(brief):
-    item = brief.get("item", "").casefold()
-    return (
-        brief["brand"].casefold() == "grind"
-        and brief.get("market", "").casefold()
-        in {"uk", "u.k.", "united kingdom", "gb", "great britain"}
-        and bool(re.search(r"\bdecaf(?:feinated)?\b", item))
-        and bool(re.search(r"\b(?:pods?|capsules?|ten-pack)\b", item))
-    )
-
-
 def initial(brief):
     if not supported(brief):
         return Board()
@@ -192,17 +162,20 @@ def queries(brief):
     brand = brief["brand"]
     item = brief.get("item", "")
     market = brief.get("market", "")
-    from .candidates import QUERIES
-
-    target = f'"{brand}" {item} {market}'
     if supported(brief):
-        target = '"Grind" "decaf" coffee pods UK'
+        return pilot_queries()
+    if not all(brief.get(k) for k in PUBLIC):
+        return {}
+    target = f'"{brand}" {item} {market}'
+    category = re.sub(
+        r"(?<!\w)" + re.escape(brand) + r"(?!\w)", "", item, flags=re.IGNORECASE
+    ).strip()
     return {
-        "Brand": target + " home compostable" if supported(brief) else target + " official",
+        "Brand": target + " official",
+        **({"Alternatives": f"{category} {market} compare alternatives"} if category else {}),
         "Retailers": target + " buy price stock",
         "Reviews": target + " reviewed comparison",
         "Communities": target + " experience forum OR site:reddit.com",
-        **(QUERIES if supported(brief) else {}),
     }
 
 
@@ -296,6 +269,8 @@ def caution(page):
 
 
 def pack_scope(page, brief):
+    if not supported(brief):
+        return ""
     item = brief.get("item", "").casefold()
     desired = re.search(r"\b(ten|\d+)\s*[- ]\s*(?:pack|pods?|capsules?)\b", item)
     if not desired or not page.finding or page.finding.kind not in ("Brand", "Retailer"):
@@ -324,7 +299,12 @@ def research_report(board, brief):
         origins[page.origin] = origins.get(page.origin, 0) + 1
     return {
         "title": "Digital coverage research",
-        "answer": f"{len(board.pages)} candidate pages in this project. Open Digital coverage to run public page checks or add search results.",
+        "answer": f"{len(board.pages)} candidate pages in this project. "
+        + (
+            "Open Digital coverage to run public page checks or add search results."
+            if supported(brief)
+            else "These are proposed queries. Use Campaign evidence to approve a web search and investigate an accepted answer."
+        ),
         "queries": queries(brief),
         "origins": origins,
         "sources": [

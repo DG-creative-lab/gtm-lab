@@ -3,33 +3,23 @@
 import re
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import partial
 from html import unescape
 from zoneinfo import ZoneInfo
 
-from ..collection import SUBSCRIPTION_REQUIRED
-from ..merchant_pages import pack_evidence
-
-DECAF = r"\b(?:decaf\w*|deca|dek)\b"
-DECAF_EXCLUSION = re.compile(rf"\b(?:non[\s‐‑–-]+|not\s+(?:actually\s+)?){DECAF}")
-
-CAFFEINE_EXCLUSION = re.compile(
-    r"\b(?:non[\s‐‑–-]+|(?:no|not|never|without|doesn['’]t|don['’]t|isn['’]t|aren['’]t) "
-    r"(?:actually )?(?:(?:contain|use|made (?:from|with)|include|using|containing) )?"
-    r"(?:any )?(?:(?:regular|fully) )?)caffeinated\b"
+from gtm_lab.plugins.ai_visibility.commerce import offer_terms
+from gtm_lab.plugins.ai_visibility.commerce.offer_terms import (
+    SUBSCRIPTION_REQUIRED,
+    allows_one_box,
+    entries,
+    offer_copy,
 )
-CAFFEINATED_CLAIM = re.compile(
-    r"\b(?:contains?|uses?|made (?:from|with)|(?:is|are))\s+(?:(?:regular|fully)\s+)?caffeinated\b|"
-    r"(?:^|[.;]\s*)(?:(?:regular|fully)\s+)?caffeinated(?:\s+coffee)?(?:\s+(?:capsules?|pods?))?(?=\s*(?:[.;]|$))"
-)
+from gtm_lab.plugins.ai_visibility.pilots.coffee import decaf_conflict, pack_text
 
-
-def decaf_conflict(name, description):
-    return (
-        DECAF_EXCLUSION.search(name + " " + description)
-        or re.search(r"\bcaffeinated\b", CAFFEINE_EXCLUSION.sub(" ", name))
-        or CAFFEINATED_CLAIM.search(CAFFEINE_EXCLUSION.sub(" ", description))
-    )
-
+UK_ZONE = ZoneInfo("Europe/London")
+current_offer = partial(offer_terms.current_offer, zone=UK_ZONE)
+public_price = partial(offer_terms.public_price, zone=UK_ZONE)
+from gtm_lab.plugins.ai_visibility.merchant_pages import pack_evidence
 
 UK_REGIONS = {
     "gb",
@@ -67,39 +57,6 @@ UK_EXCLUDED = re.compile(
     rf"|\b{DELIVERY} (?:is )?{BLOCKED} (?:to|in|within) {UK}"
     rf"|\b(?:excluding|except|excludes) {UK}|\b{UK} (?:is )?excluded\b{PROMOTION_SCOPE}"
 )
-
-
-def pack_text(text):
-    # Normalise a retailer's "10s" unit before parsing multipliers.
-    text = re.sub(r"(?<!\d)(\d{1,3})['’]?s(?=\b|x\s*\d)", r"\1 pods ", text)
-    text = re.sub(r"\b(\d+)\s*(?:pcs|pk)\b", r"\1 pods", text)
-    text = re.sub(
-        r"\b(?:twin|double|triple|multi)[ -]?(?:packs?|sleeves?|boxes?)\b", "two boxes", text
-    )
-    text = re.sub(r"\bsleeves\b", "boxes", text)
-    return re.sub(r"\bpacks(?=\s+of\b)", "boxes", text)
-
-
-def allows_one_box(quantity):
-    bounds = (
-        {k: quantity[k] for k in ("minValue", "maxValue", "value") if k in quantity}
-        if isinstance(quantity, dict) and not quantity.get("_conflict")
-        else {"value": quantity}
-    )
-    try:
-        amounts = {k: Decimal(str(v)) for k, v in bounds.items()}
-    except ArithmeticError:
-        return False
-    return (
-        bool(amounts)
-        and all(v.is_finite() for v in amounts.values())
-        and amounts.get("minValue", 1) <= 1 <= amounts.get("maxValue", 1)
-        and amounts.get("value", 1) == 1
-    )
-
-
-def entries(value):
-    return value if isinstance(value, list) else [value]
 
 
 def regions(value):
@@ -247,14 +204,6 @@ def original_compatible(text):
     return bool(re.search(MACHINE + r"(?! blend)", text)) and not original_denied(text)
 
 
-def offer_copy(offer):
-    offer_text = " ".join(
-        unescape(re.sub(r"<[^>]*>", " ", str(offer.get(key) or "")[:2000])).casefold()
-        for key in ("name", "description")
-    )
-    return " ".join(offer_text.split())
-
-
 MONEY = r"(?:£|gbp)\s*(\d+(?:\.\d{1,2})?)(?!\d|\.\d)"
 ONE_OFF = r"\b(?:one[ ‐‑-]off|one[ ‐‑-]time|buy (?:it )?once|single purchase|without (?:subscribing|(?:a )?subscription))\b"
 PLAN = r"\b(?:subscriptions?|subscribers?|subscribe(?: (?:and|&) save)?|(?:month|week|year|day)(?:ly)?|every (?:\d+ )?(?:days?|weeks?|months?|years?))\b"
@@ -325,75 +274,11 @@ def basket_allowed(offer, text, pence):
         return False
 
 
-def current_offer(offer, now):
-    # Date-only bounds include the whole UK calendar day. Timestamped
-    # bounds retain their offset, defaulting to the market's local time.
-    for field in (
-        "validFrom",
-        "availabilityStarts",
-        "validThrough",
-        "availabilityEnds",
-        "priceValidUntil",
-    ):
-        if field not in offer:
-            continue
-        raw = offer[field]
-        try:
-            bound = datetime.fromisoformat(raw)
-        except (TypeError, ValueError):
-            return False
-        uk = ZoneInfo("Europe/London")
-        if len(raw) == 10:
-            current, bound = now.astimezone(uk).date(), bound.date()
-        else:
-            current = now
-            if bound.tzinfo is None:
-                bound = bound.replace(tzinfo=uk)
-        if field in {"validFrom", "availabilityStarts"}:
-            if current < bound:
-                return False
-        elif current > bound:
-            return False
-    return True
-
-
 def comparison_price(spec):
     kind = spec.get("priceType")
     if isinstance(kind, dict):
         kind = kind.get("@id")
     return str(kind).rsplit("/", 1)[-1] in {"StrikethroughPrice", "ListPrice", "MSRP", "SRP"}
-
-
-def pack_rate(spec):
-    if "billingDuration" in spec or "billingIncrement" in spec:
-        return False
-    quantity = spec.get("referenceQuantity", {})
-    if not isinstance(quantity, dict) or quantity.get("_conflict"):
-        return False
-    if "referenceQuantity" in spec and not allows_one_box(quantity):
-        return False
-    for terms in (spec, quantity):
-        for key in ("unitCode", "unitText"):
-            if key in terms and str(terms[key]).lower().strip() not in {
-                "c62",
-                "ea",
-                "h87",
-                "xpk",
-                "xbx",
-                "one",
-                "each",
-                "piece",
-                "unit",
-                "pack",
-                "box",
-                "sleeve",
-            }:
-                return False
-    return True
-
-
-def public_price(spec, now):
-    return "validForMemberTier" not in spec and pack_rate(spec) and current_offer(spec, now)
 
 
 def eligible_spec(spec, pence, now):

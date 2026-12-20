@@ -367,6 +367,11 @@ def route(study, question, observations, previous=None):
         q,
     ) and any(r.get("investigation", {}).get("status") == "complete" for r in study.experiments):
         path = ["inspect_responses"]
+    elif re.search(
+        r"research (?:scope|inputs|requirements)|client (?:documents?|notes)|knowledge base|brief (?:conflicts?|gaps?)|what (?:do we|does the agent) need to (?:know|research)",
+        q,
+    ):
+        path = ["resolve_research_scope"]
     elif re.search(r"retest|measure the change|next steps?", q):
         path = ["inspect_coverage", "test_copy", "plan_retest"]
     elif re.search(r"next|collect|capture|prompt", q):

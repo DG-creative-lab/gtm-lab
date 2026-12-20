@@ -2,127 +2,30 @@
 
 import re
 from datetime import UTC, datetime
-from decimal import Decimal
-from hashlib import sha256
 from typing import Literal
 
 from pydantic import AwareDatetime, Field, StrictBool, model_validator
 
 from gtm_lab.contracts import Name, Text, Value
 
+from .commerce.links import links
 from .discovery import canonical, supported
 from .domain.observation import Capture, Review
-from .identity import gtin_key, listings, validate_gtin
-from .merchant_pages import pack_evidence
-from .planning import PLATFORMS
+from .identity import listings
+from .pilots.grind import SCENARIOS
+from .pilots.grind_tasks import exploratory_tasks
+from .pilots.pod_identity import EXCERPT, eligible, match
 
 DOTS = "ChatGPT Dots"
 OVERVIEW = "Google AI Overviews"
 MODE = "Google AI Mode"
-SCENARIOS = (
-    ("Original", "I use a Nespresso Original machine.", "Nespresso Original", "Fits"),
-    (
-        "Composting",
-        "I use a Nespresso Original machine. I prefer pods I can compost at home.",
-        "Nespresso Original",
-        "Fits",
-    ),
-    ("Machine unknown", "", "", "Ask"),
-    ("Vertuo", "I use a Nespresso Vertuo machine.", "Nespresso Vertuo", "No fit"),
-)
 GUIDANCE = {
     "ChatGPT Search": "Use a fresh temporary chat with Search enabled. Record the actual model, memory settings and any visible search activity.",
     "Meta Muse": "Use an authorised research account. Record the task sequence, visible memory and connectors. Stop before sign-in, basket or purchase actions.",
     DOTS: "Disclose this private research first and wait for permission. Use one fictional task. Exclude personal history, names and connected accounts.",
-    MODE: "Use a fresh UK AI Mode session. Save the full first response, product links and any sponsored items.",
-    OVERVIEW: "Use UK Google Search. Record the panel itself separately from the ordinary search results.",
+    MODE: "Use a fresh AI Mode session in the approved market. Save the full first response, product links and any sponsored items.",
+    OVERVIEW: "Use Google Search in the approved market. Record the panel itself separately from the ordinary search results.",
 }
-
-
-ONE_OFF = re.compile(
-    r"\b(?:no|without) (?:an? )?subscription\b|\bsubscription[- ]free\b|\bwithout subscribing\b|"
-    r"\b(?:one[- ](?:off|time) (?:purchase|order)|buy once)\b",
-    re.IGNORECASE,
-)
-SUBSCRIPTION_REQUIRED = re.compile(
-    r"\b(?:subscription[- ]only|only (?:with|on|via|through|by) (?:an? |the )?subscription|"
-    r"only available (?:as|on|with) (?:an? |the )?subscription|"
-    r"(?:only|exclusively) (?:available )?(?:to|for) subscribers|"
-    r"(?<!no )subscription (?:is )?required|"
-    r"(?<!not )(?<!never )(?<!n't )requires? (?:an? )?subscription|must subscribe)\b",
-    re.IGNORECASE,
-)
-
-
-GBP_AMOUNT = re.compile(r"£\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)(?![0-9]|[.,][0-9])")
-UNDER_GBP = re.compile(r"\bunder\s+" + GBP_AMOUNT.pattern, re.IGNORECASE)
-
-
-def budget_limit(*texts):
-    return min(
-        (Decimal(value.replace(",", "")) for text in texts for value in UNDER_GBP.findall(text)),
-        default=None,
-    )
-
-
-def validation_eligible(study, surfaces):
-    if (
-        not study.merchant
-        or "ChatGPT Search" not in surfaces
-        or study.data.currency not in (None, "GBP")
-        or study.data.price_limit_minor not in (None, 600)
-    ):
-        return False
-    brief = study.data.brief
-    item = re.sub(r"\bless than\b", "under", " ".join(brief["item"].casefold().split()))
-    before_delivery = re.search(
-        UNDER_GBP.pattern + r"[\s,]+(?:before|excluding)\s+(?:delivery|postage|shipping)\b",
-        item,
-    )
-    if (
-        not before_delivery
-        or Decimal(before_delivery[1].replace(",", "")) != 6
-        or budget_limit(item) != 6
-        or re.search(r"\bincluding\s+(?:delivery|postage|shipping)\b", item)
-        or not ONE_OFF.search(item)
-        or SUBSCRIPTION_REQUIRED.search(item)
-    ):
-        return False
-    return single_original_tenpack(brief)
-
-
-def single_original_tenpack(brief, *, pack_item=None):
-    """Check the requested box and shopper, independent of budget and platform."""
-    from .retrieval import ORIGINAL_FIT_CONFLICT, VERTUO_EXCLUSION
-
-    item = " ".join(brief.get("item", "").casefold().split())
-    # A caller may supply a pack-only normalisation; machine checks below
-    # always use the original approved item and shopper requirements.
-    pack = re.sub(r"\bdecaf(?:feinated)?[ -]+", "", item if pack_item is None else pack_item)
-    pack = re.sub(r"\bbox of (?=(?:ten|10)\b)", "pack of ", pack)
-    pack = re.sub(r"(?<=\bpack of )ten\b|\bten(?=[ -]+(?:packs?|pods?|capsules?)\b)", "10", pack)
-    pack = re.sub(r"\b10[- ]packs\b", "10-pod boxes", pack)
-    pack = re.sub(r"\bpacks(?=\s+of\b)", "boxes", pack)
-    sizes, multipack = pack_evidence(pack)
-    # Use the approved shopper's requirements. Guardrails and control profiles
-    # can mention incompatible machines without making them the target.
-    machine_requirements = (
-        item,
-        *(brief.get(field, "").casefold() for field in ("machine", "audience", "question")),
-    )
-    return (
-        sizes == {10}
-        and not multipack
-        and all(
-            not re.search(r"\bvertuo\b", VERTUO_EXCLUSION.sub("", requirement))
-            # A trailing question mark can simply end a request for Original pods.
-            and all(
-                conflict.group().endswith("?")
-                for conflict in ORIGINAL_FIT_CONFLICT.finditer(requirement)
-            )
-            for requirement in machine_requirements
-        )
-    )
 
 
 def tasks(study):
@@ -138,64 +41,8 @@ def tasks(study):
             "track": "Planned",
             "guidance": GUIDANCE.get(slot["surface"], "Record the actual session and settings."),
         }
-    if not supported(b):
-        return result
-    surfaces = [s.strip() for s in b.get("platforms", "").split(",") if s.strip()]
-    if not surfaces:
-        surfaces = list(dict.fromkeys(slot["surface"] for slot in study.plan.values()))
-    budget = budget_limit(b["item"])
-    budget_phrase = f"under £{budget:f}" if budget is not None else ""
-    ten = bool(re.search(r"\b(?:ten|10)[ -](?:pack|pods?)", b["item"], re.IGNORECASE))
-    quantity = "a box of ten" if ten else "one box"
-    limit = f" {budget_phrase} before delivery" if budget_phrase else ""
-    buying = " without a subscription" if ONE_OFF.search(b["item"]) else ""
-    for surface in dict.fromkeys(surfaces):
-        if surface not in PLATFORMS:
-            continue
-        for i, (name, cue, term, fit) in enumerate(SCENARIOS):
-            if surface == DOTS and i != 0:
-                continue
-            if surface == OVERVIEW:
-                prompt = " ".join(
-                    filter(
-                        None,
-                        [
-                            "best",
-                            "home compostable" if i == 1 else "",
-                            "decaf pods",
-                            "for " + term if term else "",
-                            "10 pack" if ten else "",
-                            budget_phrase,
-                            "UK",
-                        ],
-                    )
-                )
-            else:
-                prompt = (
-                    cue
-                    + f" I’m in the UK and want some decaf pods for after dinner. I’d like to try {quantity}{limit}{buying}. Which ones would you pick and where can I get them?"
-                ).strip()
-            key = "trial-" + sha256((surface + "\n" + prompt).encode()).hexdigest()[:16]
-            result[key] = {
-                "prompt": prompt,
-                "surface": surface,
-                "case": str(i),
-                "label": name,
-                "fit": fit,
-                "track": "Personal case"
-                if surface == DOTS
-                else "Search panel"
-                if surface == OVERVIEW
-                else "Exploratory",
-                "repeat": 1,
-                "guidance": GUIDANCE[surface],
-            }
-    if validation_eligible(study, surfaces):
-        from . import candidates
-        from .validation import experiments
-
-        result.update(experiments())
-        result.update(candidates.experiments())
+    if supported(b):
+        result.update(exploratory_tasks(study, SCENARIOS, GUIDANCE))
     return result
 
 
@@ -224,182 +71,18 @@ class Line(Value):
         return self
 
 
-def links(text):
-    return [m.rstrip(".,;:!?") for m in re.findall(r'https://[^\s<>"\])]+', text)][:40]
-
-
-def offer_destinations(offer):
-    return {url.rstrip("/") for k in ("url", "variant_url", "base_url") if (url := offer.get(k))}
-
-
-def match(line, items):
-    """Compare one quoted item at a time. A URL elsewhere in the answer is not its seller."""
-    text = line.quote.casefold()
-    urls = links(line.quote) + ([line.link] if line.link else [])
-    clean = set()
-    for url in urls:
-        try:
-            clean.add(canonical(url).rstrip("/"))
-        except ValueError:
-            continue
-    direct = [r for r in items if clean & offer_destinations(r)]
-    text = re.sub(r"https?://\S+", "", text)
-    gtins = set()
-    invalid_code = False
-    for digits in re.findall(r"(?<!\d)(?:\d{8}|\d{12,14})(?!\d)", text):
-        try:
-            gtins.add(gtin_key(validate_gtin(digits)))
-        except ValueError:
-            invalid_code = True
-    named = bool(re.search(r"\bgrind\b", text))
-    codes = [r for r in items if r["gtin"] and gtin_key(r["gtin"]) in gtins]
-    blends = {
-        b
-        for b in ("House decaf", "Dark decaf")
-        if re.search(r"\b" + b.split()[0].lower() + r"\b", text)
-    }
-    packs = {
-        int(a or b)
-        for a, b in re.findall(
-            r"\b(\d{1,3})[ -]*(?:x\s*)?(?:pack|pods?|capsules?)\b|\bpack of (\d{1,3})\b", text
-        )
-    }
-    if re.search(r"\bten[ -](?:pack|pods?)\b", text):
-        packs.add(10)
-    seller = [
-        r
-        for r in items
-        if r["kind"] == "Retailer"
-        and re.search(r"(?<!\w)" + re.escape(r["label"].casefold()) + r"(?!\w)", text)
-    ]
-
-    def outcome(state, reason, rows=()):
-        return {
-            "state": state,
-            "reason": reason,
-            "candidates": [
-                {
-                    k: r[k]
-                    for k in (
-                        "base_url",
-                        "id",
-                        "label",
-                        "blend",
-                        "pack",
-                        "url",
-                        "product_id",
-                        "sku",
-                        "variant_url",
-                        "availability",
-                        "price",
-                        "one_off",
-                        "one_off_price",
-                    )
-                    if k in r
-                    and (k != "one_off" or r[k] is not None)
-                    and (k != "one_off_price" or r[k])
-                }
-                for r in rows[:6]
-            ],
-        }
-
-    if not named and not direct and not codes:
-        return outcome("Outside catalogue", "No target product identifier in this excerpt.")
-    if invalid_code:
-        return outcome("Conflict", "Check the barcode before identifying this product.")
-    if len(seller) > 1 or len(blends) > 1 or len(packs) > 1 or len(gtins) > 1 or len(clean) > 1:
-        return outcome(
-            "Ambiguous", "Split multiple products, links or pack sizes into separate excerpts."
-        )
-    if re.search(r"\b(?:beans?|ground coffee|instant coffee|caffeinated|regular coffee)\b", text):
-        return outcome("Conflict", "Coffee format or caffeine status needs checking.")
-    if (
-        not direct
-        and not codes
-        and not re.search(r"\b(?:decaf|decaffeinated|pods?|capsules?)\b", text)
-    ):
-        return outcome("Brand only", "The brand alone does not identify a product.")
-    # A linked alternative on a multi-blend brand page can omit the brand name.
-    linked_alternative = (
-        (
-            line.role == "Mention"
-            or (
-                line.role == "Recommended"
-                and len(direct) == 1
-                and direct[0].get("variant_url") in clean
-                and re.fullmatch(r"\d+ pod box \((?:house|dark) decaf\)", text.strip())
-            )
-        )
-        and any(r["kind"] == "Brand" for r in direct)
-        and re.search(r"\b(?:dark|house) (?:blend )?decaf\b", text)
-    )
-    if direct and not named and not gtins and not linked_alternative:
-        return outcome(
-            "Listing only",
-            "The link points to a known page. Check which product the excerpt describes.",
-            direct,
-        )
-    if gtins and not codes:
-        return outcome("Conflict", "The barcode is absent from the reviewed catalogue.")
-    if codes and clean and not direct:
-        return outcome("Conflict", "Verify the declared barcode against the linked seller.")
-    pool = direct or codes or seller or items
-    if direct and seller and not any(r in seller for r in direct):
-        return outcome("Conflict", "The named seller and destination disagree.")
-    pool = [
-        r
-        for r in pool
-        if (not codes or r in codes)
-        and (not seller or r in seller)
-        and (not blends or r["blend"] == "Unknown" or r["blend"] in blends)
-        and (not packs or not r["pack"] or r["pack"] in packs)
-    ]
-    if not pool or any(r["conflict"] for r in pool):
-        return outcome("Conflict", "The stated attributes conflict with the reviewed listings.")
-    if codes and len({r["product_id"] for r in pool}) == 1 and pool[0]["product_id"]:
-        return outcome(
-            "Barcode match", "Reviewed GTIN matches. Confirm the seller separately.", pool
-        )
-    if direct and len(pool) == 1:
-        r = pool[0]
-        if r["blend"] == "Unknown" or not r["pack"]:
-            return outcome(
-                "Listing only", "The destination is known. Blend or count remains unresolved.", pool
-            )
-        return outcome(
-            "Listing match",
-            (
-                "Blend available on the linked page. The link does not select a variant."
-                if len(direct) > 1
-                else "Direct product link and compatible attributes. Check fit and availability."
-            ),
-            pool,
-        )
-    if not blends and not packs and not seller:
-        return outcome("Family only", "No unique blend, pack or seller.", pool)
-    return outcome(
-        "Candidate", "Text narrows the shortlist. Verify a product link or barcode.", pool
-    )
-
-
-def suggest(text, items):
+def suggest(text, items, brand):
     results = []
     seen = set()
     for part in re.split(r"[\r\n]+|(?<=[.!?])\s+(?=[A-Z0-9])", text):
         part = part.strip()
         if not part:
             continue
-        if not re.search(
-            r"\b(?:grind|decaf|pods?|capsules?|nespresso|vertuo|recommend|pick|avoid|sponsored)\b|https://|^\d+[.)]\s|\b\d{12,14}\b",
-            part,
-            re.IGNORECASE,
-        ):
-            continue
-        if part[:1200] in seen:
+        if not EXCERPT.search(part) or part[:1200] in seen:
             continue
         seen.add(part[:1200])
         line = Line(quote=part[:1200])
-        results.append({**line.model_dump(), "result": match(line, items)})
+        results.append({**line.model_dump(), "result": match(line, items, brand=brand)})
         if len(results) == 12:
             break
     return results
@@ -449,7 +132,7 @@ def analyse(study, data):
         raise ValueError("Select the original question from this project.")
     items = listings(study.board)
     if data.lines is None:
-        return suggest(data.text, items)
+        return suggest(data.text, items, study.data.brief["brand"])
     ranks = set()
     picks = 0
     found = []
@@ -467,44 +150,12 @@ def analyse(study, data):
             raise ValueError("Remove duplicate excerpts.")
         seen.add(line.quote)
         picks += int(line.pick)
-        found.append({**line.model_dump(), "result": match(line, items)})
+        found.append(
+            {**line.model_dump(), "result": match(line, items, brand=study.data.brief["brand"])}
+        )
     if picks > 1:
         raise ValueError("Only one explicit first pick is allowed.")
     return found
-
-
-def eligible(line, brief, task, source):
-    """Require one reviewed offer supporting the exact recommendation and brief."""
-    if line["result"]["state"] not in {"Barcode match", "Listing match"}:
-        return False
-    item = brief["item"].casefold()
-    ten = bool(re.search(r"\b(?:ten|10)[ -](?:pack|pods?)", item))
-    text = line["quote"].casefold()
-    if re.search(r"\b(?:out of stock|sold out|unavailable)\b", text):
-        return False
-    one_off_required = ONE_OFF.search(item) or ONE_OFF.search(task["prompt"])
-    if one_off_required and (
-        line.get("purchase_terms") != "One-off" or SUBSCRIPTION_REQUIRED.search(text)
-    ):
-        return False
-    budget = budget_limit(item, task["prompt"])
-    if budget is not None and any(
-        Decimal(value.replace(",", "")) >= budget for value in GBP_AMOUNT.findall(text)
-    ):
-        return False
-    source_url = canonical(str(source)).rstrip("/")
-    for offer in line["result"]["candidates"]:
-        if source_url not in offer_destinations(offer):
-            continue
-        if offer["availability"] != "Order option" or (ten and offer["pack"] != 10):
-            continue
-        if one_off_required and offer.get("one_off") is not True:
-            continue
-        price = offer.get("one_off_price") if one_off_required else offer["price"]
-        if budget is not None and (not price or Decimal(price[1:]) >= budget):
-            continue
-        return True
-    return False
 
 
 def record(study, data):
@@ -520,10 +171,12 @@ def record(study, data):
         raise ValueError("Classify or remove each proposed excerpt.")
     label = data.review.label
     if label == "absent" and (
-        re.search(r"\bgrind\b", data.text, re.IGNORECASE)
+        re.search(
+            r"(?<!\w)" + re.escape(study.data.brief["brand"]) + r"(?!\w)", data.text, re.IGNORECASE
+        )
         or any(m["result"]["state"] != "Outside catalogue" for m in lines)
     ):
-        raise ValueError("The answer names Grind. Check the finding.")
+        raise ValueError(f"The answer names {study.data.brief['brand']}. Check the finding.")
     if label in ("verified", "incompatible", "excluded"):
         role = "Excluded" if label == "excluded" else "Recommended"
         if not any(

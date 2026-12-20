@@ -4,10 +4,10 @@ import json
 from hashlib import sha256
 
 from evaluations.blind_score import ROOT, frozen
-from gtm_lab.plugins.ai_visibility.retail.public_product import host
-from gtm_lab.plugins.ai_visibility.retail.reconciliation import Evidence
-from gtm_lab.plugins.ai_visibility.retail.reconciliation_agent import SKILL, Proposal
-from gtm_lab.plugins.ai_visibility.retail.reconciliation_study import CASES, snapshot
+from evaluations.retail.public_product import host
+from evaluations.retail.reconciliation import Evidence
+from evaluations.retail.reconciliation_agent import SKILL, Proposal
+from evaluations.retail.reconciliation_study import CASES, snapshot
 
 REFERENCE = "12dd7aa0d9263a6e592571543a7ac2d943b6c31e6f3d93724fd2112958c327cc"
 TRACE = "881253c830010550e3299927506c2fa82a37ab4f1c6c3f04d15d594953ded6d8"
