@@ -8,6 +8,8 @@ from uuid import uuid4
 import pytest
 
 from gtm_lab.adapters import web_experiment as provider
+from gtm_lab.harness.ports import EvidenceQuestion, Question
+from gtm_lab.plugins.ai_visibility import generation, routing
 from gtm_lab.plugins.ai_visibility import investigation as inv
 from gtm_lab.plugins.ai_visibility import listing_checks as checks
 
@@ -83,6 +85,47 @@ def test_exact_offer_only():
         )["offer"]
         is None
     )
+
+
+@pytest.mark.parametrize(
+    "terms",
+    [
+        {"priceValidUntil": "2021-01-01", "availabilityEnds": "2021-01-01"},
+        {"validFrom": "2099-01-01"},
+        {"validForMemberTier": {"@id": "https://retailer.example/membership/gold"}},
+        {"eligibleQuantity": {"@type": "QuantitativeValue", "minValue": 6}},
+        {"priceSpecification": {"@type": "UnitPriceSpecification", "billingDuration": "P1M"}},
+    ],
+)
+def test_unverified_offer_leaves_visible_page_evidence(terms):
+    url = BASE + "delta"
+    offer = {
+        "@type": "Offer",
+        "price": "14.00",
+        "priceCurrency": "GBP",
+        "availability": "https://schema.org/InStock",
+        **terms,
+    }
+    html = page("Delta", url, offer) + "<p>Currently sold out. Current price £25.</p>"
+    captured = checks.extract(url, html)
+    assert captured["status"] == "read" and captured["offer"] is None
+    assert "Currently sold out. Current price £25." in captured["excerpt"]
+    assert "14.00" not in captured["excerpt"] and "InStock" not in captured["excerpt"]
+
+
+def test_current_offer_permitting_single_item_stays_structured():
+    url = BASE + "delta"
+    offer = {
+        "@type": "Offer",
+        "price": "14.00",
+        "priceCurrency": "GBP",
+        "availability": "https://schema.org/InStock",
+        "validFrom": "2021-01-01",
+        "priceValidUntil": "2099-01-01",
+        "eligibleQuantity": {"@type": "QuantitativeValue", "minValue": 1},
+    }
+    result = checks.extract(url, page("Delta", url, offer))
+    assert result["offer"] == {"currency": "GBP", "price": "14.00", "availability": "InStock"}
 
 
 def test_investigation_requires_acceptance_and_reconfirmation():
@@ -227,6 +270,89 @@ def test_replay_flags_off_size_target_and_preserves_provider_record():
     assert web["investigation"]["notes"] == []
     assert inv.volumes("500 ml") == inv.volumes("0.5 litres")
     assert not inv.volumes("4 person tent")
+
+
+def completed_web(prompt, name, reason, time):
+    url = BASE + name.lower()
+    quote = f"| 1 | {name} | {reason} |"
+    listing = {
+        "id": "S1",
+        "status": "read",
+        "title": name,
+        "excerpt": f"{name}: {reason}",
+        "url": url,
+        "time": time,
+    }
+    analysis = inv.validate(
+        FACT
+        | {
+            "first": name,
+            "answer_quote": quote,
+            "checks": [
+                {"source": "S1", "role": "first", "quote": listing["excerpt"], "finding": reason}
+            ],
+        },
+        quote,
+        [listing],
+    )
+    return WEB | {
+        "id": name,
+        "case": "buyer",
+        "prompt": prompt,
+        "text": quote,
+        "time": time,
+        "model": "stub",
+        "mention": False,
+        "sources": [url],
+        "investigation": {
+            "id": name + "-investigation",
+            "status": "complete",
+            "analysis": analysis,
+            "pages": [listing],
+            "notes": [],
+        },
+    }
+
+
+def test_replayed_investigations_keep_table_quotes_and_question_source_labels():
+    hiking = completed_web("Which binoculars suit hiking?", "Atlas", "light", "2026-01-01")
+    birding = completed_web("Which binoculars suit birding?", "Delta", "compact", "2026-01-02")
+    astronomy = completed_web("Which binoculars suit astronomy?", "Orion", "tripod", "2026-01-03")
+    study = SimpleNamespace(
+        data=SimpleNamespace(brief=BRIEF),
+        experiments=[birding, astronomy, hiking],
+        indexed=lambda _: {},
+        plan={},
+    )
+    report = generation.summary(study, "buyer", [])
+    astronomy_text = "Investigation I1 · Which binoculars suit astronomy?"
+    birding_text = "Investigation I2 · Which binoculars suit birding?"
+    assert report["answer"].index(astronomy_text) < report["answer"].index(birding_text)
+    assert "Investigation I3" not in report["answer"]
+    assert "“| 1 | Orion | tripod |”" in report["answer"]
+    assert "I1/S1 · tripod" in report["answer"] and "I2/S1 · compact" in report["answer"]
+    sources = [s for s in report["sources"] if s["claim"].startswith("Direct read")]
+    assert [(s["label"], s["url"]) for s in sources] == [
+        ("I1/S1 · Orion", BASE + "orion"),
+        ("I2/S1 · Delta", BASE + "delta"),
+    ]
+    scoped = generation.summary(study, "buyer", [], birding["prompt"])
+    assert "“| 1 | Delta | compact |”" in scoped["answer"] and "Orion" not in scoped["answer"]
+    assert inv.review(birding)["investigation"]["analysis"]["answer_quote"] == birding["text"]
+
+
+def test_saved_investigation_preserves_explicit_offline_commands():
+    study = SimpleNamespace(
+        data=SimpleNamespace(brief=BRIEF, replication=None),
+        experiments=[{"investigation": {"status": "complete"}}],
+    )
+    generate = Question(text="Generate shopper questions to investigate whether pack size matters")
+    inspect = Question(text="Show the saved investigation")
+    assert routing.route(study, generate, []) == "generate_queries"
+    assert routing.route(study, inspect, []) == "inspect_responses"
+    assert routing.route(study, inspect, [{"tool": "inspect_responses"}]) is None
+    pinned = generate.model_copy(update={"evidence": EvidenceQuestion(slot="p", revision="0" * 64)})
+    assert routing.route(study, pinned, []) == "inspect_responses"
 
 
 def test_structured_assessment_requests_no_tools_or_history(monkeypatch):

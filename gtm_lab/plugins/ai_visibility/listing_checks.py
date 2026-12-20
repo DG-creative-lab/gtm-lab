@@ -10,6 +10,7 @@ from urllib.parse import urljoin, urlsplit
 from . import generation, public_pages
 from .discovery import canonical
 from .merchant_pages import Document, nodes, objects
+from .retail import offer_terms
 
 
 def clean(value):
@@ -37,6 +38,23 @@ def product_data(doc, url):
     return None
 
 
+def unrestricted(terms, now):
+    return (
+        not terms.get("_conflict")
+        and offer_terms.public_price(terms, now)
+        and (
+            "eligibleQuantity" not in terms or offer_terms.allows_one_box(terms["eligibleQuantity"])
+        )
+        and not {
+            "eligibleCustomerType",
+            "eligibleTransactionVolume",
+            "eligibleRegion",
+            "ineligibleRegion",
+        }.intersection(terms)
+        and not offer_terms.SUBSCRIPTION_REQUIRED.search(offer_terms.offer_copy(terms))
+    )
+
+
 def offer_data(product, url):
     if product.get("@type") == "ProductGroup":
         variants = objects(product.get("hasVariant"))
@@ -59,6 +77,14 @@ def offer_data(product, url):
     price = str(offer.get("price", ""))
     currency = str(offer.get("priceCurrency", ""))
     if not re.fullmatch(r"\d{1,7}(?:\.\d{1,4})?", price) or not re.fullmatch("[A-Z]{3}", currency):
+        return None
+    now = datetime.now(UTC)
+    if not unrestricted(offer, now) or any(
+        not isinstance(spec, dict)
+        or (spec.get("@id") and len(spec) == 1)
+        or not unrestricted(spec, now)
+        for spec in offer_terms.entries(offer.get("priceSpecification", []))
+    ):
         return None
     availability = str(offer.get("availability", "")).rsplit("/", 1)[-1]
     if availability not in {

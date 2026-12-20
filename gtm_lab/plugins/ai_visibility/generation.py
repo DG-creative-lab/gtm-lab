@@ -262,12 +262,28 @@ def summary(study, case, entries, prompt=None):
     from .investigation import narrative, review
 
     investigations = [
-        review(r)["investigation"]
-        for r in accepted
+        r
+        for r in sorted(accepted, key=lambda r: (r["time"], r["id"]), reverse=True)
         if r.get("investigation", {}).get("status") == "complete"
-    ]
-    for report in investigations[:2]:
-        lines.append(narrative(report))
+    ][:2]
+    listing_sources = []
+    for i, row in enumerate(investigations, 1):
+        report = review(row)["investigation"]
+        prefix = f"I{i}/"
+        heading = f"Investigation I{i}"
+        if prompt is None:
+            heading += f" · {row['prompt']}"
+        lines.extend((heading, narrative(report, source_prefix=prefix)))
+        listing_sources.extend(
+            {
+                "id": report["id"] + page["id"],
+                "url": page["url"],
+                "label": prefix + page["id"] + " · " + page["title"],
+                "claim": "Direct read · " + page["time"],
+            }
+            for page in report["pages"]
+            if page["status"] == "read"
+        )
     if accepted and not investigations:
         lines.append(
             "Open campaign evidence to investigate the cited offers and design a test. This requires separate approval."
@@ -299,15 +315,5 @@ def summary(study, case, entries, prompt=None):
             }
             for i, url in enumerate(dict.fromkeys(u for r in web for u in r["citations"]))
         ]
-        + [
-            {
-                "id": report["id"] + page["id"],
-                "url": page["url"],
-                "label": page["id"] + " · " + page["title"],
-                "claim": "Direct read · " + page["time"],
-            }
-            for report in investigations[:2]
-            for page in report["pages"]
-            if page["status"] == "read"
-        ],
+        + listing_sources,
     }

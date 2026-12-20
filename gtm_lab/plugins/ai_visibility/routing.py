@@ -13,12 +13,6 @@ def route(study, question, observations, previous=None):
         q,
     ):
         return None if "inspect_responses" in used else "inspect_responses"
-    if any(
-        r.get("investigation", {}).get("status") == "complete" for r in study.experiments
-    ) and re.search(
-        r"investigat|hypothes|why .*(?:first|missing|absent|recommend|omitted)|competing offers", q
-    ):
-        return None if "inspect_responses" in used else "inspect_responses"
     compare = supported(study.data.brief)
     # Scope qualifiers come from this project's brief, never from arbitrary request text.
     scopes = [
@@ -367,6 +361,12 @@ def route(study, question, observations, previous=None):
         q,
     ):
         path = ["plan_campaign"]
+    elif re.search(
+        r"\b(?:show|open|review|summari[sz]e|explain|discuss) (?:the |our |this )?(?:saved |latest |completed |offer )?investigation\b|"
+        r"\binvestigation (?:findings|report|results|hypothesis)\b",
+        q,
+    ) and any(r.get("investigation", {}).get("status") == "complete" for r in study.experiments):
+        path = ["inspect_responses"]
     elif re.search(r"retest|measure the change|next steps?", q):
         path = ["inspect_coverage", "test_copy", "plan_retest"]
     elif re.search(r"next|collect|capture|prompt", q):

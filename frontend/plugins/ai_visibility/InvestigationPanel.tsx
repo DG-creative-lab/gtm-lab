@@ -57,7 +57,7 @@ function Listing({ page, check }: { page: Page; check?: Check }) {
               offer.price +
               " · " +
               offer.availability.replace(/([a-z])([A-Z])/g, "$1 $2")
-            : "Page read · No unambiguous structured offer"}
+            : "Page read · Price and stock unverified"}
       </p>
       {check && (
         <>
