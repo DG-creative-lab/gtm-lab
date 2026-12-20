@@ -37,7 +37,7 @@ DESCRIPTIONS = {
         "Plan the investigation and decide which sources to consult first.",
     ),
 }
-VERSION = "minilm-v2"
+VERSION = "minilm-v3"
 MINIMUM = 0.43
 MARGIN = 0.065
 
@@ -71,52 +71,96 @@ def rank(text, entries, encoder: Encoder):
         trigger, exception = scores[end - 2 : end]
         if exception >= 0.56 and exception >= trigger - 0.04:
             exclusions.add(task)
-            continue
         # Trigger evidence can independently select a client-specific procedure.
         ranked[task] = max(trigger, 0.85 * topic + 0.15 * max(0, trigger))
     return ranked, exclusions
 
 
+def stated_exception(text: str, exception: str) -> bool | None:
+    """Match direct exclusions even inside a long brief. None leaves the semantic check in charge."""
+    subject = re.fullmatch(
+        r"(?:exclude|except(?: for)?|does not apply to)\s+(.+?)[.!]?",
+        exception.strip(),
+        re.IGNORECASE,
+    )
+    if not subject:
+        return None
+    words = re.findall(r"\w+", subject[1].casefold())
+    if not words:
+        return None
+    # Accept regular singular/plural differences at the end of a category name.
+    last = words[-1]
+    if len(last) > 3 and not last.endswith(("ss", "us", "is")):
+        words[-1] = last.removesuffix("s") + "s?"
+    phrase = r"\b" + r"[\s-]+".join(words) + r"\b"
+    negated = False
+    for clause in re.split(r"[.!?;,\n]|\b(?:but|however)\b", text.casefold()):
+        for match in re.finditer(phrase, clause):
+            prefix = clause[: match.start()].rstrip()
+            if re.search(
+                r"(?:\b(?:no|not|never|without|excluding)|n['’]t)(?:\s+(?:a|an|the|any|from|for|by|sold|on)){0,4}$",
+                prefix,
+            ):
+                negated = True
+            else:
+                return True
+    return False if negated else None
+
+
 def choose(text, mode, entries, encoder: Encoder, selected=None):
+    forced = None
     if mode not in ("chat", "autonomous"):
-        # A fixed mission has already been selected and authorised by the user.
         task = {"selection": "identity", "research": "destination"}.get(mode, "research")
-        return Match("mission", task if task in entries else None)
-    if selected:
-        for task, entry in entries.items():
-            if entry["digest"] == selected:
-                return Match("selected", task)
-        return Match("unavailable")
+        if task not in entries:
+            return Match("mission")
+        forced = Match("mission", task)
+    elif selected:
+        task = next((k for k, v in entries.items() if v["digest"] == selected), None)
+        if task is None:
+            return Match("unavailable")
+        forced = Match("selected", task)
     if not entries:
         return Match("none")
+    if forced:
+        entries = {task: entries[task]}
+
     keywords = [k for k, pattern in TOPICS.items() if re.search(pattern, text, re.IGNORECASE)]
     exact = [k for k in keywords if k in entries]
+    stated = {k: stated_exception(text, e["exception"]) for k, e in entries.items()}
+    excluded = {k for k, v in stated.items() if v}
     try:
-        ranked, exclusions = rank(text, entries, encoder)
-    except Exception as exc:  # noqa: BLE001 - inference failures must not expose inputs or load arbitrary guidance
+        ranked, semantic = rank(text, entries, encoder)
+        excluded.update(k for k in semantic if stated[k] is None)
+    except Exception as exc:  # noqa: BLE001 - do not expose inputs or fail open on explicit exclusions
         logging.getLogger(__name__).warning(
             "Procedure encoder unavailable (%s)", type(exc).__name__
         )
-        if len(exact) > 1:
-            return Match("clarify", choices=tuple(exact))
-        return Match("fallback", exact[0] if exact else None)
+        ranked = {}
 
-    candidates = [k for k in exact if k not in exclusions]
-    if len(candidates) > 1:
-        return Match("clarify", choices=tuple(candidates))
-    if candidates:
-        return Match("keyword", candidates[0])
+    if forced:
+        return Match("exception") if forced.task in excluded else forced
     if exact:
-        return Match("exception")
+        candidates = tuple(k for k in exact if k not in excluded)
+        if not candidates:
+            return Match("exception")
+        if len(candidates) > 1:
+            return Match("clarify", choices=candidates)
+        return Match("keyword" if ranked else "fallback", candidates[0])
+    if not ranked:
+        return Match("exception" if excluded else "fallback")
     ordered = sorted(ranked, key=ranked.get, reverse=True)
-    if not ordered or ranked[ordered[0]] < MINIMUM:
-        return Match("exception" if exclusions else "none")
     top = ordered[0]
-    # Do not substitute a neighbouring workflow for a named task that has no record.
-    if keywords and ranked[top] < 0.65:
-        return Match("none")
+    # An excluded winner cannot redirect the user to a weaker unrelated workflow.
+    if top in excluded:
+        return Match("exception")
+    if ranked[top] < MINIMUM or (keywords and ranked[top] < 0.65):
+        return Match("exception" if excluded and ranked[top] < MINIMUM else "none")
     close = tuple(
-        k for k in ordered if ranked[k] >= MINIMUM - MARGIN / 2 and ranked[top] - ranked[k] < MARGIN
+        k
+        for k in ordered
+        if k not in excluded
+        and ranked[k] >= MINIMUM - MARGIN / 2
+        and ranked[top] - ranked[k] < MARGIN
     )
     if len(close) > 1:
         return Match("clarify", choices=close)

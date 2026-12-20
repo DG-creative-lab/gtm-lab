@@ -370,6 +370,10 @@ try {
     await click("Send message");
     await click("Review draft");
     await page.getByLabel("Procedure name").fill("Field desk check");
+    await page.getByLabel(/Responsible team/).fill("Field operations");
+    await page
+      .getByLabel("Exception", { exact: true })
+      .fill("Exclude wholesale buyers.");
     await click("Preview procedure");
     await click("Approve procedure");
     await page.getByText(/Approved · Revision 1/).waitFor();
@@ -378,12 +382,22 @@ try {
     await click("Send message");
     const guidance = page.getByText(/Operator checklist/).first();
     await guidance.waitFor();
+    await page
+      .getByText(/Responsible team · Field operations/)
+      .first()
+      .waitFor();
     await page.getByText(/Matched by meaning/).waitFor();
     await page.getByText("Review steps · offline mode").first().click();
     assert.match(
       await page.locator("article").last().innerText(),
       /Field desk/,
     );
+    await message.fill(
+      "Check the barcode. This order is for a wholesale buyer.",
+    );
+    await click("Send message");
+    await page.getByText(/This looks like an exception/).waitFor();
+    assert.equal(await page.getByText(/Operator checklist/).count(), 1);
     await message.fill(
       "Draft a procedure: Check the price with the retail desk.",
     );

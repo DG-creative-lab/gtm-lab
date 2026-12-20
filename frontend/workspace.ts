@@ -185,7 +185,12 @@ export type Run = {
     commentary?: string;
     procedure_choices?: ProcedureChoice[];
     procedure_match?: string;
-    procedure?: { title: string; revision: number; sku: string | null };
+    procedure?: {
+      title: string;
+      revision: number;
+      sku: string | null;
+      owner_team?: string;
+    };
     proposal?: import("./plugins/ai_visibility/Procedures").Proposal;
     checklist?: import("./plugins/ai_visibility/Procedures").Proposal["draft"];
     route?: Route;

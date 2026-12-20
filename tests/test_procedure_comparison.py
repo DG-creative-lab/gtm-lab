@@ -9,7 +9,7 @@ import pytest
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from evaluations.procedure_comparison import ORDER, Budget, compare
+from evaluations.procedure_comparison import ORDER, RULES, Budget, compare, follow_up
 from gtm_lab.adapters.minilm import ASSETS, ROOT
 
 
@@ -50,7 +50,8 @@ def test_request_ceiling_and_control_guard():
 @pytest.mark.skipif(
     not all((ROOT / name).is_file() for name in ASSETS), reason="Run make semantic-model"
 )
-def test_same_first_packet_except_for_workspace_guidance():
+@pytest.mark.parametrize("trial", [compare, follow_up])
+def test_same_first_packet_except_for_workspace_guidance(trial):
     packets = []
 
     def reply(messages, info):
@@ -60,17 +61,22 @@ def test_same_first_packet_except_for_workspace_guidance():
         return ModelResponse(parts=[TextPart("Checked")])
 
     buf = io.StringIO()
-    asyncio.run(compare(buf, FunctionModel(reply)))
+    asyncio.run(trial(buf, FunctionModel(reply)))
     rows = [json.loads(l) for l in buf.getvalue().splitlines()]
-    assert len(packets) == len(rows) == 12
+    assert len(packets) == len(rows) == (12 if trial is compare else 6)
     for i, row in enumerate(rows):
         assert row["status"] == "complete" and row["requests"] == 2
         guidance = packets[i].pop("workspace_procedure", None)
         if not row["enabled"]:
             assert guidance is None
-        elif (row["brand"], row["case"]) != ("Baywick", "destination"):
+        elif (row["brand"], row["case"]) == ("Baywick", "destination"):
+            assert guidance is None and row["method"] == "exception"
+            assert "Heron desk" not in str(packets[i])
+        else:
             assert guidance["task"] == row["case"]
-        if i % 2:
+            if trial is follow_up:
+                assert guidance["owner_team"] == RULES[row["brand"]][row["case"]][0]
+        if trial is compare and i % 2:
             assert packets[i - 1] == packets[i]
 
 
@@ -86,3 +92,20 @@ def test_live_pairs_are_complete_and_comparable():
             assert r["status"] == "complete" and r["origin"] == "model" and r["answer"]
             assert r["tools"] and 0 < r["requests"] <= 4
             assert r["loaded"] == (task if r["enabled"] else None)
+
+
+def test_saved_follow_up_discloses_only_eligible_teams():
+    source = Path(__file__).parents[1] / "evaluations/procedure_comparison_follow_up.jsonl"
+    rows = [json.loads(line) for line in source.read_text().splitlines()]
+    assert len(rows) == 6 and sum(r["requests"] for r in rows) <= 24
+    for (brand, task), row in zip(ORDER, rows, strict=True):
+        assert (row["brand"], row["case"]) == (brand, task)
+        assert row["enabled"] and row["origin"] == "model" and row["status"] == "complete"
+        assert row["tools"] and 0 < row["requests"] <= 4
+        team = RULES[brand][task][0]
+        if (brand, task) == ("Baywick", "destination"):
+            assert row["method"] == "exception" and row["loaded"] is row["owner_team"] is None
+            assert team not in row["answer"]
+        else:
+            assert row["loaded"] == task and row["owner_team"] == team
+            assert team in row["answer"]

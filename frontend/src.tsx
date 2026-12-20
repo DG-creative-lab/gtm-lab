@@ -322,7 +322,10 @@ function Answer({
       </div>
       <Investigation calls={r?.calls} expanded={q.view === "analyst"} />
       {r?.procedure_match === "fallback" && (
-        <p>Local matching is unavailable. Only exact terms were checked.</p>
+        <p>
+          Semantic matching is unavailable. Only keywords and explicit
+          exclusions were checked.
+        </p>
       )}
       {r?.procedure_match === "exception" && (
         <p>This looks like an exception. No procedure was loaded.</p>
@@ -332,6 +335,9 @@ function Answer({
           <b>{r.checklist ? "Operator checklist" : "Workspace guidance"}</b> ·{" "}
           {r.procedure.title} · v{r.procedure.revision} ·{" "}
           {r.procedure.sku || "All products"}
+          {r.procedure.owner_team && (
+            <span> · Responsible team · {r.procedure.owner_team}</span>
+          )}
           {r.procedure_match === "semantic" && (
             <span> · Matched by meaning</span>
           )}

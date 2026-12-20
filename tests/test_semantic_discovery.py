@@ -194,3 +194,41 @@ def test_custom_trigger_is_independent_of_the_other_candidates():
         "exception": "Only exclude wholesale transactions.",
     }
     assert choose(query, "chat", {"offers": entry}, model).method == "semantic"
+
+
+@pytest.mark.parametrize(
+    "mode,selected", [("chat", None), ("chat", "abc"), ("autonomous", None), ("research", None)]
+)
+def test_exception_applies_even_to_forced_routes_and_missing_encoder(tmp_path, mode, selected):
+    entry = {
+        "title": "Link review",
+        "digest": "abc",
+        "trigger": "Unexpected checkout selection",
+        "exception": "Exclude auction sellers.",
+    }
+    prompt = "The landing page selects another size. This is an auction seller. Can we proceed?"
+    for encoder in (Scores(), MiniLM(tmp_path)):
+        match = choose(prompt, mode, {"destination": entry}, encoder, selected)
+        assert match.method == "exception" and match.task is None
+        for replacement in ("is not an", "isn't an", "isn’t an"):
+            negated = prompt.replace("is an", replacement)
+            assert (
+                choose(negated, mode, {"destination": entry}, encoder, selected).task
+                == "destination"
+            )
+
+
+def test_excluded_winner_cannot_route_to_runner_up():
+    records = {
+        "identity": {"title": "Codes", "trigger": "Unclear", "exception": "Exclude gift sets."},
+        "offers": {"title": "Prices", "trigger": "Unclear", "exception": "Staff purchases."},
+    }
+    encoder = Scores(**{"Codes. Unclear": 0.86, "Prices. Unclear": 0.59})
+    assert choose("This is a gift set.", "chat", records, encoder).method == "exception"
+    assert (
+        choose("Check barcode and price for a gift set.", "chat", records, encoder).task == "offers"
+    )
+    assert (
+        choose("A gift set, but not a gift set for resale.", "chat", records, encoder).method
+        == "exception"
+    )

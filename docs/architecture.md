@@ -115,7 +115,7 @@ The [source selection mission](../gtm_lab/plugins/ai_visibility/pilots/source_se
 
 ## Workspace procedural memory
 
-[Workspace procedures](workspace-procedures.md) belong to one workspace, brand version, market and optional SKU. The repository filters scope and expiry before the [plugin](../gtm_lab/plugins/ai_visibility/procedure_tasks.py) ranks titles, triggers and exceptions with the [local encoder](../gtm_lab/adapters/minilm.py). Close matches pause for a user choice. The host rechecks the revision and supplies at most one advisory checklist before the first model decision. A model can draft guidance. Only a reviewer can approve it. Client procedures have no tool bindings and never enter the installed manifest.
+[Workspace procedures](workspace-procedures.md) belong to one workspace, brand version, market and optional SKU. The repository filters scope and expiry before the [plugin](../gtm_lab/plugins/ai_visibility/procedure_tasks.py) ranks titles, triggers and exceptions with the [local encoder](../gtm_lab/adapters/minilm.py). Close matches pause for a user choice. Explicit exceptions apply to selected procedures as well. An optional responsible team travels with the reviewed body and stays out of similarity scoring. The host rechecks the revision and supplies at most one advisory checklist before the first model decision. A model can draft guidance. Only a reviewer can approve it. Client procedures have no tool bindings and never enter the installed manifest.
 
 ## Progressive skill discovery in ordinary chat
 

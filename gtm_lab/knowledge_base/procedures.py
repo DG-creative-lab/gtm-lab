@@ -31,6 +31,8 @@ class Draft(Value):
     steps: list[Line] = Field(min_length=1, max_length=6)
     stop: Line
     exception: Line
+    # Omit absent teams to preserve the digest of existing previews.
+    owner_team: Name | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def guidance_only(self):
@@ -119,4 +121,6 @@ class Index:
             return None
         draft = self.repository.procedure_body(self.pin, entry)
         metadata = {k: v for k, v in entry.items() if k not in {"trigger", "exception"}}
+        if draft.owner_team:
+            metadata["owner_team"] = draft.owner_team
         return {**metadata, "guidance": draft.model_dump()}

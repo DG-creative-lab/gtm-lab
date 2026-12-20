@@ -46,7 +46,7 @@ Choose **Discuss findings** and send the drafted question. Offline analysis uses
 | [Review feedback](docs/observability.md) | Mark an answer **Needs revision** or approve a method reminder. | Matching later turns in the same chat can use approved reminders. No model retraining occurs. |
 | [Research progress](docs/multi-objective-research.md#resume-a-saved-investigation) | Resume an investigation and check changed or deferred questions. | The operator starts each run. Saved checks retain their original evidence. |
 
-In the [paired live trial](docs/workspace-procedures.md#paired-analyst-trial), the analyst reached the correct commercial decision in all six cases with and without procedures. With procedures it identified the right team and evidence for five client handoffs. Two answers remained unclear about ownership.
+In the [paired live trial](docs/workspace-procedures.md#paired-analyst-trial), the analyst reached the correct commercial decision in all six cases with and without procedures. Only two of five applicable answers made team ownership explicit. In a [follow-up with reviewed teams](docs/workspace-procedures.md#ownership-and-exception-follow-up), all five did. The matcher also withheld a procedure that excluded marketplace sellers.
 
 ## Workspaces and connections
 

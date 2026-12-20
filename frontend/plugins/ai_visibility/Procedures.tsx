@@ -16,6 +16,7 @@ type Draft = {
   steps: string[];
   stop: string;
   exception: string;
+  owner_team?: string | null;
 };
 export type Proposal = {
   brand: string;
@@ -69,6 +70,11 @@ export function Checklist({ draft }: { draft: Draft }) {
     <div className="methodText">
       <strong>{draft.title}</strong>
       <p>{draft.trigger}</p>
+      {draft.owner_team && (
+        <p>
+          <b>Responsible team</b> · {draft.owner_team}
+        </p>
+      )}
       <ol>
         {draft.steps.map((s, i) => (
           <li key={i}>{s}</li>
@@ -162,6 +168,7 @@ export function Procedures({
             ? null
             : {
                 ...draft,
+                owner_team: draft.owner_team?.trim() || undefined,
                 steps: draft.steps.map((s) => s.trim()).filter(Boolean),
               },
           expires: revoke ? null : expires || null,
@@ -309,6 +316,17 @@ export function Procedures({
                   maxLength={280}
                   value={draft.trigger}
                   onChange={(e) => set({ ...draft, trigger: e.target.value })}
+                />
+              </label>
+              <label>
+                Responsible team · optional
+                <input
+                  maxLength={140}
+                  value={draft.owner_team ?? ""}
+                  placeholder="Team or desk responsible for the next step"
+                  onChange={(e) =>
+                    set({ ...draft, owner_team: e.target.value })
+                  }
                 />
               </label>
               <label>

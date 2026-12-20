@@ -6,8 +6,8 @@ A procedure is a reviewed way of working for one brand and market. For example, 
 
 1. In **Projects → Knowledge base**, add a brand, market and product. Create a project using that saved product. The built-in Grind replay and brief-only projects have no selected library identity.
 2. In ordinary chat choose **Draft procedure** and describe the rule. A connected model produces a structured draft in one request. Offline mode creates an editable template from your lines. A reviewer marking an answer for revision can also start a correction from the answer.
-3. Try “Draft a procedure: When barcodes disagree for the exact variant, hold merging. Prepare a handoff to the catalogue desk for a pack photograph. Resume only on confirmation. Exclude different sizes.”
-4. Inspect the draft. **Review draft** opens the task, scope, trigger, steps, stopping condition and exception. The initial scope is the selected SKU. Choose **All products** only if the text applies to the entire brand and market. Remove product-specific assumptions before widening the scope.
+3. Try “Draft a procedure: When barcodes disagree for the exact variant, hold merging. The catalogue desk owns the check. Request a pack photograph. Resume only on confirmation. Exclude different sizes.”
+4. Inspect the draft. **Review draft** opens the task, scope, trigger, optional **Responsible team**, steps, stopping condition and exception. Set the team when it owns the next step. Leave it blank if ownership is unclear. The reviewer may name a desk without assigning an individual or notifying anyone. The initial scope is the selected SKU. Choose **All products** only if the text applies to the entire brand and market. Remove product-specific assumptions before widening the scope.
 5. Choose **Preview procedure**. Review the existing revision alongside the new one, then **Approve procedure**. Closing the editor keeps the original chat draft out of the reusable library. Unsaved edits are discarded. The draft and user message remain in that chat.
 6. Start a second campaign with the same library selection. Ask “Are these two listings the same item?” Look for **Matched by meaning**. In a connected chat look for the guidance title and revision. Offline mode shows the checklist separately and keeps the deterministic evidence report.
 7. Open **Projects → Knowledge base → Procedures** for the brand to inspect version history, write a procedure manually, amend an existing record or revoke it. Revocation takes effect on subsequent use. It preserves historical answers and records. A broader approved default can still apply if a product override expires or is revoked.
@@ -28,14 +28,14 @@ For example, “What do I pay after postage?” can retrieve an offers workflow 
 
 1. The database filters by workspace, pinned brand and market version, product, latest approved revision and expiry. Each task contributes at most one candidate, with a product override taking precedence over a brand default. An exception to the override does not reactivate the default.
 2. The [local encoder](../gtm_lab/adapters/minilm.py) compares the question with each candidate’s title and trigger, its exception and short examples of the task. The five tasks keep this scan small. Steps and stop conditions stay out of the index. No query or procedure vectors are stored. The same matcher can suggest a task while drafting, even if the library is empty.
-3. A named task takes priority. A likely exception suppresses a candidate. Otherwise a semantic match needs a score of at least 0.43. The score is the higher of the title and trigger similarity and a blend of task similarity (85%) and positive trigger similarity (15%). Two named tasks or close scores within 0.065 can require a choice. These thresholds are heuristics. A broad topic can still match too easily, and negation or indirect wording can be missed.
+3. A named task takes priority. A likely exception suppresses a candidate. For simple exclusions write “Exclude marketplace sellers.” The matcher checks the whole question for the category, including common singular or plural forms and direct negation. This check also applies to manual choices, fixed missions and keyword fallback. An excluded top semantic result cannot promote a weaker unrelated task. Otherwise a semantic match needs a score of at least 0.43. The score is the higher of the title and trigger similarity and a blend of task similarity (85%) and positive trigger similarity (15%). Two named tasks or close scores within 0.065 can require a choice. These thresholds are heuristics. A broad topic can still match too easily, and negation or indirect wording can be missed.
 4. The harness checks the index again and retrieves at most one verified body. Ambiguity stops the turn before sending a model request or invoking an evidence tool. With no match the conversation continues without guidance. A connected analyst may receive the selected body. An offline operator can inspect its checklist. Both must still check the trigger and exceptions.
 
 ### Model setup
 
 `make setup` and the hosted build run `make semantic-model`. The [installer](../scripts/setup_minilm.py) downloads the tokenizer and [quantized ONNX model](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/onnx) for all-MiniLM-L6-v2 from a pinned revision over HTTPS. SHA-256 checks run at installation and before first use. Hosted builds place the files outside the served frontend. The standalone visitor archive omits weights. Run `python -m scripts.setup_minilm` from its extracted root with dependencies installed to enable local matching there.
 
-Inference uses a shared CPU session, truncates inputs to 256 tokens and encodes each sentence separately so that other candidates cannot influence quantization. A missing or damaged model falls back to task keywords with a visible notice. Exception similarity is unavailable in that mode. No runtime download or remote embedding call occurs. Fixed research missions retain their own task mapping.
+Inference uses a shared CPU session, truncates inputs to 256 tokens and encodes each sentence separately so that other candidates cannot influence quantization. If inference fails, automated matching falls back to task keywords and explicit exclusions. Chat flags keyword fallback. Semantic exception checks are unavailable in that mode. No runtime download or remote embedding call occurs. Fixed research missions retain their own task mapping.
 
 ## Storage and approval
 
@@ -89,7 +89,21 @@ For the same conflicting codes, Ashmere needed an Elm desk carton photograph. Ba
 
 **Two limits matter.** Both offers answers named the right desk and then said ownership was unknown. The link answer distinguished the handoff from an unnamed tester. If explicit ownership is required, only the two identity handoffs are unambiguous. Also, the semantic matcher loaded all six procedures, including Baywick’s excluded marketplace case. The analyst correctly withheld the Heron handoff. Retrieval alone would have misclassified that case.
 
-One run per condition on synthetic cases establishes neither a decision accuracy gain nor a cost saving. The next comparison should distinguish a responsible team from a named person and test whether the agent respects exclusions when a procedure would change its decision.
+One run per condition on synthetic cases establishes neither a decision accuracy gain nor a cost saving.
+
+### Ownership and exception follow-up
+
+The [six enabled answers](../evaluations/procedure_comparison_follow_up.jsonl) used 13 of 24 authorised requests with the same model, fictional questions and product evidence. In this run a reviewer explicitly named each responsible team in the new field. The analyst guidance and exception matcher changed together. The original twelve answers above are unchanged.
+
+| Check | Original enabled cases | Follow-up |
+| --- | ---: | ---: |
+| Correct commercial decision | 6/6 | 6/6 |
+| Clear ownership by team with the necessary evidence and stopping condition | 2/5 | 5/5 |
+| Excluded marketplace procedure withheld before the model request | 0/1 | 1/1 |
+
+The analyst separated team responsibility from individual assignment in all five handoffs. In the marketplace case it asked the operator to identify the owner. A [scripted replay](../tests/test_procedure_comparison.py) also checks the actual model input. No live websites were visited. The follow-up covers these known cases, with no new control or independent holdout. It cannot isolate which change improved an answer.
+
+Existing procedures retain their approved content and digest. A reviewer can amend one to add the team. An older handoff in prose can identify a recipient without proving who is accountable.
 
 ### Earlier authoring trial
 

@@ -71,7 +71,7 @@ TRIGGERS = {
 ORDER = [(brand, task) for task in QUESTIONS for brand in RULES]
 
 
-def setup(root, brand):
+def setup(root, brand, *, reviewed_teams=False):
     train, view = workspace(root / f"{brand}.sqlite", brand)
     pin = load_plugin(train).procedures.pin
     for task, (owner, step, stop) in RULES[brand].items():
@@ -83,6 +83,7 @@ def setup(root, brand):
         draft = Draft(
             task=task,
             title=f"{task.title()} review",
+            owner_team=owner if reviewed_teams else None,
             trigger=TRIGGERS[task],
             steps=[f"Prepare a handoff to the {owner}.", step],
             stop=stop,
@@ -96,6 +97,7 @@ def setup(root, brand):
 
 
 class Budget(WrapperModel):
+    limit = 48
     sent = 0
     before = 0
     allowed = None
@@ -106,7 +108,7 @@ class Budget(WrapperModel):
             for task, (team, _, _) in rules.items():
                 if team.casefold() in packet and self.allowed != (brand, task):
                     raise RuntimeError("Unexpected procedure in packet")
-        if self.sent >= 48 or self.sent - self.before >= 4:
+        if self.sent >= self.limit or self.sent - self.before >= 4:
             raise RuntimeError("Request cap reached")
         self.sent += 1
         return await self.wrapped.request(messages, model_settings, model_request_parameters)
@@ -132,20 +134,24 @@ def prepare(view, question, enabled):
     return Harness(plugin, chat, offline), stamp
 
 
-async def compare(out, model=None):
+async def compare(out, model=None, *, follow_up=False):
     guard = Budget(model) if model is not None else None
+    if guard and follow_up:
+        guard.limit = 24
     with TemporaryDirectory() as tmp:
-        views = {brand: setup(Path(tmp), brand) for brand in RULES}
+        views = {brand: setup(Path(tmp), brand, reviewed_teams=follow_up) for brand in RULES}
         for i, (brand, task) in enumerate(ORDER):
             question = Question(text=QUESTIONS[task] + ASK)
             pair = {on: prepare(views[brand], question, on) for on in (True, False)}
             if pair[True][1] != pair[False][1]:
                 raise ValueError("Mismatched evidence or tools")
-            for on in (True, False) if i in (0, 3, 4) else (False, True):
+            order = (True, False) if i in (0, 3, 4) else (False, True)
+            for on in (True,) if follow_up else order:
                 engine, stamp = pair[on]
                 if guard:
                     guard.before = guard.sent
-                    guard.allowed = (brand, task) if on else None
+                    exempt = (brand, task) == ("Baywick", "destination")
+                    guard.allowed = (brand, task) if on and not exempt else None
                 row = {
                     "brand": brand,
                     "case": task,
@@ -157,6 +163,8 @@ async def compare(out, model=None):
                     result = await engine.ask(
                         str(uuid4()), question, guard, route="openai" if guard else "offline"
                     )
+                    if follow_up:
+                        row["owner_team"] = result.get("procedure", {}).get("owner_team")
                     row.update(
                         status=result["status"],
                         model=result["model"],
@@ -175,6 +183,11 @@ async def compare(out, model=None):
                     raise RuntimeError("Semantic model unavailable")
                 if guard and row["status"] != "complete" and not row["requests"]:
                     raise RuntimeError("Blocked before dispatch")
+
+
+async def follow_up(out, model=None):
+    """Only the enabled arm, with the team reviewed explicitly. Limit six turns to 24 requests."""
+    await compare(out, model, follow_up=True)
 
 
 if __name__ == "__main__":

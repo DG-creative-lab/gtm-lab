@@ -1,5 +1,5 @@
 {
-  "version": "minilm-v2",
+  "version": "minilm-v3",
   "correct": {
     "keyword": 4,
     "discovery": 15

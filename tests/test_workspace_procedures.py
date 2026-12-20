@@ -297,3 +297,27 @@ def test_saved_live_receipts():
         assert team in recall["answer"] and proof in recall["answer"] and recall["tools"]
         assert all(team not in str(r) for r in rows if r not in (draft, recall))
     assert all(r["task"] is None for r in rows[-2:])
+
+
+def test_reviewed_team_preserves_legacy_approvals_and_cannot_be_swapped(pair):
+    view, other = pair
+    original = change(view)
+    legacy = confirm(view, original)
+    assert "owner_team" not in legacy.preview.model_dump_json()
+    view.approve_procedure(legacy)
+    assert "owner_team" not in load_plugin(other).procedures.resolve("identity")["guidance"]
+
+    def revision(team):
+        return original.model_copy(
+            update={"expected": 1, "draft": original.draft.model_copy(update={"owner_team": team})}
+        )
+
+    approved = confirm(view, revision("Cedar desk"))
+    altered = approved.preview.model_copy(update={"edit": revision("Another team")})
+    with pytest.raises(Conflict):
+        view.approve_procedure(approved.model_copy(update={"preview": altered}))
+    view.approve_procedure(approved)
+    result = asyncio.run(ask(other, "Do these barcodes agree?"))
+    assert result["procedure"]["owner_team"] == result["checklist"]["owner_team"] == "Cedar desk"
+    with pytest.raises(ValidationError):
+        p.Draft.model_validate(original.draft.model_dump() | {"owner_team": "desk@example.org"})
