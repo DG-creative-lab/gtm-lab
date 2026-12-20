@@ -442,51 +442,43 @@ function Answer({
               )}
             </>
           ) : r?.commentary ? (
-            <>
-              {guided && ruleCheck?.action && ruleCheck.state === "screened" ? (
-                <>
-                  <h2>{decisionEvidence?.title}</h2>
-                  <p>{ruleCheck.action}</p>
-                </>
-              ) : (
-                guided &&
-                (ruleCheck?.rules || decisionEvidence) && (
-                  <div className="decisionWarning" role="note">
-                    {!!ruleCheck?.notes.length && (
-                      <>
-                        <strong>Check this recommendation before acting</strong>
-                        {ruleCheck.notes.map((note) => (
-                          <p key={note}>{note}</p>
-                        ))}
-                      </>
-                    )}
-                    {ruleCheck?.action && <p>{ruleCheck.action}</p>}
-                    <b>Agreed staging rule</b>
-                    {ruleCheck?.rules ? (
-                      <>
-                        <p>{ruleCheck.rules.setup}</p>
-                        <p>{ruleCheck.rules.stop}</p>
-                        <p>{ruleCheck.rules.review}</p>
-                      </>
-                    ) : (
-                      <p>{decisionEvidence?.answer}</p>
-                    )}
-                  </div>
-                )
-              )}
+            guided && (ruleCheck?.rules || decisionEvidence) ? (
+              <>
+                <div
+                  className={
+                    ruleCheck?.notes.length ? "decisionWarning" : undefined
+                  }
+                  role={ruleCheck?.notes.length ? "note" : undefined}
+                >
+                  <h2>{decisionEvidence?.title ?? "Recorded staging plan"}</h2>
+                  {!!ruleCheck?.notes.length && (
+                    <>
+                      <strong>Check this recommendation before acting</strong>
+                      {ruleCheck.notes.map((note) => (
+                        <p key={note}>{note}</p>
+                      ))}
+                    </>
+                  )}
+                  {ruleCheck?.action && <p>{ruleCheck.action}</p>}
+                  <b>Agreed staging rule</b>
+                  {ruleCheck?.rules ? (
+                    <>
+                      <p>{ruleCheck.rules.setup}</p>
+                      <p>{ruleCheck.rules.stop}</p>
+                      <p>{ruleCheck.rules.review}</p>
+                    </>
+                  ) : (
+                    <p>{decisionEvidence?.answer}</p>
+                  )}
+                </div>
+                <details className="guidedSources">
+                  <summary>Model explanation · Unverified</summary>
+                  <Prose text={r.commentary} />
+                </details>
+              </>
+            ) : (
               <Prose text={r.commentary} />
-              {guided &&
-                ruleCheck?.action &&
-                ruleCheck.rules &&
-                ruleCheck.state === "screened" && (
-                  <details className="guidedSources">
-                    <summary>How to run the six staging checks</summary>
-                    <p>{ruleCheck.rules.setup}</p>
-                    <p>{ruleCheck.rules.stop}</p>
-                    <p>{ruleCheck.rules.review}</p>
-                  </details>
-                )}
-            </>
+            )
           ) : (
             <>
               <h2>{a.title}</h2>

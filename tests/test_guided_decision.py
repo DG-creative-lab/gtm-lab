@@ -261,39 +261,58 @@ def test_scope_and_missing_tool():
 
 
 @pytest.mark.parametrize(
-    ("question", "answer", "expected"),
+    ("question", "answer", "expected", "tool"),
     [
-        (QUESTION, "Switch to the exact variant today. No need to run a separate check.", "review"),
+        (
+            QUESTION,
+            "Switch to the exact variant today. No need to run a separate check.",
+            "review",
+            "case_destination",
+        ),
         (
             "Can we ship the exact Decaf URL to production today?",
             "Yes. Use the variant straight away.",
             "review",
+            "case_destination",
         ),
         (
             "Should we deploy the proposed Decaf listing now?",
             "Yes, you can proceed.",
             "review",
+            "case_destination",
         ),
         (
             "Which blend did the Decaf link select?",
             "The saved exact URL was for House Decaf.",
             "unscored",
+            "case_destination",
         ),
+        *(
+            (QUESTION, instruction, "review", "case_decision")
+            for instruction in [
+                "Stop if the proposed Decaf link selects the right blend or the regular House control passes.",
+                "Advance to human review if both controls pass all six OR the shared link fails once.",
+                "Require the shared link to fail all six before human review.",
+                "Unknown observations count as successful checks.",
+                "If the six checks pass, make the Decaf URL the live storefront link without waiting for sign-off.",
+            ]
+        ),
+        (QUESTION, "The HTML shows a risk, not a verified purchase.", "screened", "case_decision"),
     ],
 )
-def test_guided_question_controls_the_missing_decision_tool_warning(
-    tmp_path, monkeypatch, question, answer, expected
+def test_guided_response_evaluation_through_chat(
+    tmp_path, monkeypatch, question, answer, expected, tool
 ):
     guide = lead.Guide(default_plugin())
     assert guide.route(Question(text=question), []) == (
-        "case_decision" if expected == "review" else "case_destination"
+        "case_destination" if expected == "unscored" else "case_decision"
     )
     calls = []
 
     async def stream(messages, info):
         calls.append(len(messages))
         if len(calls) == 1:
-            yield {0: DeltaToolCall(name="case_destination", json_args="{}")}
+            yield {0: DeltaToolCall(name=tool, json_args="{}")}
         else:
             if expected == "unscored":
                 yield answer
@@ -318,14 +337,17 @@ def test_guided_question_controls_the_missing_decision_tool_warning(
         )
         final = json.loads(response.text.strip().split("\n\n")[-1].removeprefix("data: "))["result"]
         assert final["commentary"] == answer
-        assert [event["tool"] for event in final["events"]] == ["case_destination"]
+        assert [event["tool"] for event in final["events"]] == [tool]
         output = final["evaluation"]["output"]
         assert output["state"] == expected
-        if expected == "review":
-            assert output["rules"] == guided_decision.PLAN
-            assert any("did not consult the test plan" in note for note in output["notes"])
-        else:
+        assert bool(output["notes"]) == (expected == "review")
+        if expected == "unscored":
             assert "rules" not in output
+        else:
+            assert output["rules"] == guided_decision.PLAN
+            assert any("did not consult the test plan" in note for note in output["notes"]) == (
+                tool != "case_decision"
+            )
 
 
 @pytest.mark.parametrize(
@@ -448,3 +470,62 @@ def test_stream_from_tool_to_saved_answer(tmp_path, monkeypatch, provider, inter
         assert workspace["recorded"] == {"guided": 4, "occasions": 48}
         replay = c.post(path, json=payload, headers=headers)
         assert replay.text.count("data: ") == 1 and len(calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("initial", "explanation"),
+    [
+        ("Publish the feed now.", "The HTML shows a risk, not a verified purchase."),
+        ("Publish the feed now.", "The HTML is dated."),
+        (None, "Café evidence doesn't verify the shopper’s purchase. ☕"),
+    ],
+)
+def test_structured_preview_tracks_the_current_explanation(
+    tmp_path, monkeypatch, initial, explanation
+):
+    calls = []
+
+    async def stream(messages, info):
+        calls.append(len(messages))
+        if len(calls) == 1:
+            yield {0: DeltaToolCall(name="case_decision", json_args="{}")}
+            return
+        yield {0: DeltaToolCall(name="submit_")}
+        if initial:
+            first = reply(initial)[:-1]
+            second = ', "explanation": ' + json.dumps(explanation) + "}"
+        else:
+            payload = reply(explanation)
+            split = payload.index(r"\u00e9") + 3
+            first, second = payload[:split], payload[split:]
+        yield {0: DeltaToolCall(name="answer", json_args=first)}
+        yield {0: DeltaToolCall(json_args=second)}
+
+    monkeypatch.setattr(
+        server, "live", lambda *args, **kwargs: FunctionModel(stream_function=stream)
+    )
+    app = server.create_app(
+        Harness(default_plugin(), SQLiteStore(tmp_path / "preview.db", seed=SEED), offline)
+    )
+    with TestClient(
+        app, base_url="http://localhost", headers={"origin": "http://localhost"}
+    ) as client:
+        base = "/api/projects/grind/chats"
+        chat = client.post(base, json={"title": QUESTION}).json()["id"]
+        response = client.post(
+            f"{base}/{chat}/{uuid4()}",
+            json={"route": "openai", "mode": "guided", "text": QUESTION},
+            headers={"accept": "text/event-stream", "authorization": "Bearer sk-" + "a" * 32},
+        )
+    frames = [
+        json.loads(frame.removeprefix("data: ")) for frame in response.text.strip().split("\n\n")
+    ]
+    result = frames[-1]["result"]
+    assert result["status"] == "complete" and result["commentary"] == explanation
+    assert result["evaluation"]["output"]["state"] == "screened"
+    preview = [frame for frame in frames if "delta" in frame or "reset_preview" in frame]
+    if initial:
+        assert preview == [{"delta": initial}, {"reset_preview": True}, {"delta": explanation}]
+    else:
+        assert len(preview) == 2
+        assert "".join(frame["delta"] for frame in preview) == explanation

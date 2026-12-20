@@ -96,10 +96,8 @@ try {
       assert(await model.isDisabled());
       const history = await savedHistory();
       assert.equal(await preview.count(), 0);
-      const warning = page
-        .locator("article")
-        .last()
-        .locator(".decisionWarning");
+      const article = page.locator("article").last();
+      const warning = article.locator(".decisionWarning");
       if (provider === "openai") {
         await warning.getByText(/Stop if the proposed Decaf link/).waitFor();
         assert.match(
@@ -108,18 +106,25 @@ try {
         );
       } else {
         assert.equal(await warning.count(), 0);
-        const article = page.locator("article").last();
         await article.getByText("Hold the listing edit").waitFor();
-        await article.getByText("How to run the six staging checks").click();
-        assert.match(
-          await article.innerText(),
-          /shared link fails at least once/,
-        );
-        assert.doesNotMatch(
-          await article.innerText(),
-          /publish_now|shared_only_misses_once/,
-        );
       }
+      await article.getByText(/Advance to human review only if/).waitFor();
+      const interpretation = article.getByText(
+        "Model explanation · Unverified",
+        {
+          exact: true,
+        },
+      );
+      const modelText = article.getByText(
+        /The saved buy link pointed to regular House/,
+      );
+      assert.equal(await modelText.isVisible(), false);
+      await interpretation.click();
+      await modelText.waitFor();
+      assert.doesNotMatch(
+        await article.innerText(),
+        /publish_now|shared_only_misses_once/,
+      );
       assert(
         history.some(
           (r) =>
@@ -217,10 +222,16 @@ try {
     assert.equal(await model.innerText(), "Offline");
     const savedDecision = page
       .locator("article")
-      .filter({ hasText: "How to run the six staging checks" })
+      .filter({ hasText: "Hold the listing edit" })
       .first();
-    await savedDecision.getByText("Hold the listing edit").waitFor();
+    await savedDecision.getByText(/Advance to human review only if/).waitFor();
     assert.equal(await savedDecision.locator(".decisionWarning").count(), 0);
+    assert.equal(
+      await savedDecision
+        .getByText(/The saved buy link pointed to regular House/)
+        .isVisible(),
+      false,
+    );
     await page.goto(base + "/?new=1");
     await page.locator("header .breadcrumb").click();
     await page

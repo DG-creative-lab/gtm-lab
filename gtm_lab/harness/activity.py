@@ -21,12 +21,12 @@ class AnswerPreview:
         self.structured = structured
         self.emit = emit
         self.evidence = evidence
-        self.length = 0
+        self.text = ""
 
     def clear(self):
-        if self.length:
+        if self.text:
             self.emit({"reset_preview": True})
-            self.length = 0
+            self.text = ""
 
     def structured_text(self, part):
         # Decode only the public explanation of the designated final output.
@@ -38,7 +38,10 @@ class AnswerPreview:
             except ValueError:
                 return ""
         value = args.get("explanation") if isinstance(args, dict) else None
-        return value[self.length :] if isinstance(value, str) else ""
+        value = value[:5000] if isinstance(value, str) else ""
+        if not value.startswith(self.text):
+            self.clear()
+        return value[len(self.text) :]
 
     async def stream(self, ctx, events):
         output = None
@@ -47,11 +50,9 @@ class AnswerPreview:
                 continue
             if isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
                 self.clear()
-                if not self.structured or event.part.tool_name != "submit_answer":
-                    output = None
+                if not self.structured:
                     continue
                 index, output = event.index, event.part
-                text = self.structured_text(output)
             elif self.structured:
                 if (
                     output is None
@@ -61,20 +62,24 @@ class AnswerPreview:
                 ):
                     continue
                 output = event.delta.apply(output)
-                if output.tool_name != "submit_answer":
-                    output = None
-                    continue
-                text = self.structured_text(output)
             elif isinstance(event, PartStartEvent) and isinstance(event.part, TextPart):
                 text = event.part.content
             elif isinstance(event, PartDeltaEvent) and isinstance(event.delta, TextPartDelta):
                 text = event.delta.content_delta
             else:
                 continue
-            chunk = text[: 5000 - self.length]
+            if self.structured:
+                if not "submit_answer".startswith(output.tool_name):
+                    self.clear()
+                    output = None
+                    continue
+                if output.tool_name != "submit_answer":
+                    continue
+                text = self.structured_text(output)
+            chunk = text[: 5000 - len(self.text)]
             if chunk:
                 self.emit({"delta": chunk})
-                self.length += len(chunk)
+                self.text += chunk
 
 
 def activity_hook(calls, emit, *, summaries=False):
