@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowRight, Globe, ClipboardCheck, FlaskConical } from "lucide-react";
 import { workspaceFetch, type Workspace } from "../../workspace";
 import { Queue } from "./ReviewQueue";
+import { InvestigationPanel, type Investigation } from "./InvestigationPanel";
 
 type Run = {
   id: string;
@@ -19,6 +20,7 @@ export type Trial = Run &
         sources: string[];
         model: string;
         engine: string;
+        investigation?: Investigation;
         searches?: number | null;
         mention: boolean;
       }
@@ -188,7 +190,7 @@ export function CampaignEvidence({
     notify("");
     try {
       const headers = new Headers({ "Content-Type": "application/json" });
-      if (action === "search" && handle)
+      if ((action === "search" || action === "investigate") && handle)
         headers.set("X-GTM-Connection", handle);
       const response = await workspaceFetch(
         "/api/projects/" + data.project.id + "/evidence",
@@ -387,11 +389,23 @@ export function CampaignEvidence({
                 </div>
               )}
               {web.status === "accepted" && (
-                <p>
-                  I can now analyse this result. For a comparison, record the
-                  first answer from each selected platform using the same
-                  question.
-                </p>
+                <InvestigationPanel
+                  report={web.investigation}
+                  connected={!!handle}
+                  busy={busy}
+                  refresh={refresh}
+                  connect={connect}
+                  brand={data.knowledge.brief.brand}
+                  item={data.knowledge.brief.item}
+                  market={data.knowledge.brief.market}
+                  run={() =>
+                    submit("investigate", {
+                      run: web.id,
+                      approved: true,
+                      retry_of: web.investigation?.id || "",
+                    })
+                  }
+                />
               )}
               {web.status === "rejected" && (
                 <p>

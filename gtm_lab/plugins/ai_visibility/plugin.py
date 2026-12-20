@@ -16,6 +16,7 @@ from .experiments.interventions import overview as intervention_overview
 from .feedback import workspace_board
 from .holdout import overview as validation_overview
 from .intent import overview as intent_overview
+from .investigation import review as review_investigation
 from .merchant import readiness, revision
 from .planning import execution_plan
 from .protocols import overview as protocol_overview
@@ -42,6 +43,11 @@ class Visibility:
                 + "".join(
                     sorted(
                         row["id"]
+                        + (
+                            row["investigation"]["id"]
+                            if row.get("investigation", {}).get("status") == "complete"
+                            else ""
+                        )
                         for row in study.experiments
                         if row["status"] in {"accepted", "complete"}
                     )
@@ -102,7 +108,7 @@ class Visibility:
                 self.study, entries, comparison["observations"] if comparison else []
             ),
             "tasks": tasks(self.study),
-            "experiments": self.study.experiments,
+            "experiments": [review_investigation(row) for row in self.study.experiments],
             "discovery": board,
             "protocols": protocol_overview(self.study.merchant),
             "merchant": readiness(self.study),

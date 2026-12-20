@@ -3103,3 +3103,40 @@ dialog:has(.planner) {
 .campaignEvidence textarea {
   width: 100%;
 }
+
+.offerInvestigation,
+.offerInvestigation article,
+.offerInvestigation .proposedTest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.offerInvestigation {
+  border-top: 1px solid var(--edge);
+  padding-top: 18px;
+}
+.offerInvestigation article,
+.offerInvestigation .proposedTest {
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.offerInvestigation article a {
+  color: var(--em);
+  font-weight: 600;
+  text-decoration: none;
+}
+.offerInvestigation article a:hover {
+  text-decoration: underline;
+}
+.offerInvestigation article blockquote {
+  font-size: 14px;
+  color: var(--quiet);
+}
+.offerInvestigation .proposedTest {
+  border-color: var(--em);
+}
+.offerInvestigation button {
+  justify-self: start;
+}

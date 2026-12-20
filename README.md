@@ -22,6 +22,8 @@ Start a new project and enter the brand, product, market, audience, buying behav
 | Observed answer | Use the exact question on the chosen platform. Paste the redacted first answer, record session details and review the finding. | Only this step adds an observation to the planned consumer baseline. |
 | Copy simulation | Compare two drafts against one required phrase locally. | A literal wording check. It cannot estimate ranking or sales. |
 
+Once you accept a web answer, **Run paid investigation** checks its cited listings, seeks the target product separately and proposes a controlled test. The report distinguishes direct merchant reads from model interpretation and highlights unresolved offers. It does not change the baseline or publish any intervention. See the [investigation guide](docs/evidence-investigation.md) for the budget, safeguards and first evaluation.
+
 Choose **Discuss findings** and send the drafted question. Offline analysis uses saved findings at no cost. A connected live analyst uses separate paid requests. Ask “Where does this data come from?” to return to the evidence. The recorded Grind study and its specialist catalogue rules remain separate.
 
 ## Plan a visibility campaign

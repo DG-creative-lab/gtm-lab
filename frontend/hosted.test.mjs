@@ -207,7 +207,18 @@ try {
     await page
       .getByText(/0 platform answers · 1 accepted web result/)
       .waitFor();
+    await click("Run paid investigation");
+    const study = page.getByRole("region", { name: "Offer investigation" });
+    await study.getByText("A hypothesis to test").waitFor();
     await page.reload();
+    await study.getByText("A hypothesis to test").waitFor();
+    await study.getByText("Weight is listed.").waitFor();
+    assert.equal(
+      await study
+        .getByRole("button", { name: "Run paid investigation" })
+        .count(),
+      0,
+    );
     await click("Observed answer");
     assert.equal(
       await page.getByLabel("Planned observation").locator("option").count(),
@@ -222,6 +233,10 @@ try {
     await page
       .locator("p.response")
       .filter({ hasText: /Field appeared by name in 0 of 1/ })
+      .waitFor();
+    await page
+      .locator("p.response")
+      .filter({ hasText: /Listing specifications influence inclusion/ })
       .waitFor();
     await click("Open campaign evidence →");
     await page

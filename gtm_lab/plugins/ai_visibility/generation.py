@@ -259,6 +259,35 @@ def summary(study, case, entries, prompt=None):
         lines.append(
             "I have no reviewed findings yet. In the project brief, choose Observed answer to measure a platform, Web search for a separate paid experiment, or Copy simulation to test wording locally."
         )
+    from .investigation import narrative, review
+
+    investigations = sorted(
+        (r for r in accepted if r.get("investigation", {}).get("status") == "complete"),
+        key=lambda r: (r["time"], r["id"]),
+        reverse=True,
+    )[:2]
+    listing_sources = []
+    for i, row in enumerate(investigations, 1):
+        report = review(row)["investigation"]
+        prefix = f"I{i}/"
+        heading = f"Investigation I{i}"
+        if prompt is None:
+            heading += f" · {row['prompt']}"
+        lines.extend((heading, narrative(report, source_prefix=prefix)))
+        listing_sources.extend(
+            {
+                "id": report["id"] + page["id"],
+                "url": page["url"],
+                "label": prefix + page["id"] + " · " + page["title"],
+                "claim": "Direct read · " + page["time"],
+            }
+            for page in report["pages"]
+            if page["status"] == "read"
+        )
+    if accepted and not investigations:
+        lines.append(
+            "Open campaign evidence to investigate the cited offers and design a test. This requires separate approval."
+        )
     remaining = [
         task
         for key, task in study.plan.items()
@@ -279,11 +308,12 @@ def summary(study, case, entries, prompt=None):
         "experiments": rows,
         "sources": [
             {
-                "id": str(i),
+                "id": f"web-search-{i}",
                 "url": url,
                 "label": url,
                 "claim": "OpenRouter search citation · unverified offer",
             }
             for i, url in enumerate(dict.fromkeys(u for r in web for u in r["citations"]))
-        ],
+        ]
+        + listing_sources,
     }

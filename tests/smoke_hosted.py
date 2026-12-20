@@ -46,12 +46,27 @@ def finish(self, operation, result):
     return save(self, operation, result)
 
 async def web_search(key,prompt):
-    assert key == "sk-or-v1-" + "b" * 64 and "Field" not in prompt
+    assert key == "sk-or-v1-" + "b" * 64
+    if "Field" in prompt:
+        return {"sources":["https://example.com/products/field"]}
+    assert "Field" not in prompt
     return {
         "text": "See [the retailer](https://example.com/offer(v2)/Field) for details.",
         "model": "test", "engine": "Exa", "searches": 1, "sources": ["https://example.com/optics"],
     }
 
+from gtm_lab.plugins.ai_visibility import public_pages
+
+def page(url):
+    assert url == "https://example.com/products/field"
+    return "<title>Field binoculars</title><h1>Field binoculars</h1>Weight 225 g"
+
+async def assess(key,skill,facts,schema):
+    assert len(facts["page_checks"])==1
+    return {"first":"","answer_quote":"","explanation":"No explicit first pick.","gap":"No product was named.","alternative":"Incomplete search results","hypothesis":"Listing specifications influence inclusion.","test":"Hold product cards fixed and vary only weight disclosure.","metric":"Share of mentions","falsifier":"No difference between arms","checks":[{"source":"F1","role":"target","quote":"Weight 225 g","finding":"Weight is listed."}]}
+
+public_pages.fetch=page
+server.web_experiment.assess=assess
 server.web_experiment.search = web_search
 openrouter.exchange = exchange
 server.live = live

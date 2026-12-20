@@ -5305,9 +5305,29 @@ def test_fresh_evidence_with_review_and_real_baseline(client, monkeypatch):
     assert trial["status"] == "review" and trial["mention"]
     assert client.post(path, json=search_body | {"slot": other}, headers=headers).status_code == 422
     assert len(calls) == 2 and report()["experiments"] == []
+    investigate = {**base, "action": "investigate", "approved": True, "run": trial["id"]}
+    assert client.post(path, json=investigate, headers=headers).status_code == 422
     decision = {**base, "action": "accept", "run": trial["id"]}
     assert client.post(path, json=decision).json()["status"] == "accepted"
     assert client.post(path, json=decision).status_code == 409
+    assert client.post(path, json=investigate).status_code == 403
+    assert (
+        client.post(path, json=investigate | {"run": str(uuid4())}, headers=headers).status_code
+        == 422
+    )
+    assert (
+        client.post(path, json=investigate | {"approved": False}, headers=headers).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            path,
+            json=investigate | {"sources": ["https://example.org/products/test"]},
+            headers=headers,
+        ).status_code
+        == 422
+    )
+    assert len(calls) == 2
     accepted = report()
     assert (
         "1 of 1" in accepted["answer"]
