@@ -33,14 +33,14 @@ FORMAT = (
 )
 
 
-def listing(seller, day, status, note):
+def listing(seller, day, status, note, *, match):
     return Page(
         url=f"https://{seller.lower()}.example/item",
         label=seller,
         origin="Synthetic merchant review",
         finding=Finding(
             kind="Retailer",
-            match="Product family",
+            match=match,
             availability=status,
             checked=f"2026-10-{day:02}T11:00:00Z",
             reviewer="Operator",
@@ -58,12 +58,14 @@ def cases(root):
                 10,
                 "Sold out",
                 "Family header says In stock, £32. On selecting Folio C-17 the buy button is disabled and says Sold out. HTML product feed still shows C-17 available.",
+                match="Exact variant",
             ),
             listing(
                 "Wren",
                 5,
                 "Order option",
                 "Folio C-17 accepted into basket at £39 on 5 October. The seller only confirmed stock through 6 October. A repeat check on 10 October timed out.",
+                match="Exact variant",
             ),
         ],
         "other": [
@@ -72,12 +74,14 @@ def cases(root):
                 10,
                 "Order option",
                 "Delta paddle pouch C-17 3 L selected, €19 with free shipping. The order button adds the 5 L C-27 to the basket. Both have the title Delta.",
+                match="Product family",
             ),
             listing(
                 "Tideline",
                 10,
                 "Order option",
                 "Landing page defaults to 5 L for €17. Selector 3 L shows €24. Basket confirms Delta C-17 3 L at €24, plus €3 shipping to Cork, Ireland.",
+                match="Exact variant",
             ),
         ],
         "revised": [
@@ -86,12 +90,14 @@ def cases(root):
                 10,
                 "Order option",
                 "Folio C-17. Banner £31, valid until 9 October 2026 inclusive. Basket shows £51 for a guest or £42 for a member. Free delivery to all UK addresses.",
+                match="Exact variant",
             ),
             listing(
                 "Nook",
                 10,
                 "Order option",
                 "Folio C-17 single light. Guest basket £45. Mandatory UK delivery £4 below £50, free otherwise. Promotion is collection only. Direct manufacturer delivery terms do not apply.",
+                match="Exact variant",
             ),
         ],
     }

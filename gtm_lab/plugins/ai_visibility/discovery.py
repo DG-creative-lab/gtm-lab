@@ -20,7 +20,7 @@ LIMIT = 50
 
 class Evidence(Value):
     kind: Literal["Brand", "Retailer", "Comparison", "Editorial", "Community"]
-    match: Literal["Named blend", "Product family", "Different product"]
+    match: Literal["Exact variant", "Named blend", "Product family", "Different product"]
     pack: int | None = Field(default=None, ge=1, le=10000, strict=True)
     availability: Literal["Order option", "Sold out", "Listing only", "Unknown"] = "Unknown"
     price: str = Field(default="", pattern=r"^(?:£\d{1,5}\.\d{2})?$")
@@ -34,6 +34,8 @@ class Evidence(Value):
     @model_validator(mode="after")
     def direct_only(self):
         if self.variants:
+            if self.match == "Exact variant":
+                raise ValueError("Record pilot variants with a blend or family match.")
             if self.kind not in ("Brand", "Retailer") or self.match == "Different product":
                 raise ValueError("Only a reviewed seller can identify a matching pack.")
             blends = {v.blend for v in self.variants}
@@ -225,6 +227,12 @@ def update(board, action, brief, *, key=""):
     elif action.action == "review":
         if len(action.urls) != 1 or action.urls[0] not in pages or not action.evidence:
             raise ValueError("Select an existing page and record the evidence.")
+        if supported(brief) and action.evidence.match == "Exact variant":
+            raise ValueError("Use blend and pack evidence for the pilot.")
+        if not supported(brief) and (
+            action.evidence.match == "Named blend" or action.evidence.variants
+        ):
+            raise ValueError("Review the exact campaign variant or select the product family.")
         page = pages[action.urls[0]]
         finding = Finding(
             **action.evidence.model_dump(),
@@ -237,7 +245,7 @@ def update(board, action, brief, *, key=""):
     return Board(pages=list(pages.values()), indexes=board.indexes)
 
 
-def caution(page):
+def caution(page, brief):
     f = page.finding
     if not f:
         return "Review the link before counting it."
@@ -263,8 +271,11 @@ def caution(page):
                 return "Order wording changed. Recheck stock."
             if not flags:
                 return "No clear product signals. Recheck this page."
-    if f.kind in {"Brand", "Retailer"} and f.match == "Product family":
-        return "Confirm the blend and pack identifier."
+    if f.kind in {"Brand", "Retailer"}:
+        if not supported(brief) and f.match != "Exact variant":
+            return "Confirm the exact variant and order target."
+        if f.match == "Product family":
+            return "Confirm the blend and pack identifier."
     return ""
 
 
@@ -285,7 +296,7 @@ def overview(board, brief):
     return {
         **board.model_dump(),
         "scope_notes": {p.url: pack_scope(p, brief) for p in board.pages if pack_scope(p, brief)},
-        "cautions": {page.url: caution(page) for page in board.pages if caution(page)},
+        "cautions": {p.url: warning for p in board.pages if (warning := caution(p, brief))},
         "revision": board.stamp,
         "supported": supported(brief),
         "identity": inventory(board) if supported(brief) else None,
@@ -313,7 +324,10 @@ def research_report(board, brief):
                 "url": p.url,
                 "label": p.label,
                 "claim": " · ".join(
-                    filter(None, [p.origin, p.via, p.check.status if p.check else "", caution(p)])
+                    filter(
+                        None,
+                        [p.origin, p.via, p.check.status if p.check else "", caution(p, brief)],
+                    )
                 ),
             }
             for i, p in enumerate(board.pages, 1)
@@ -327,6 +341,7 @@ def verification_report(board, brief):
     mentions = []
     uncertain = 0
     unavailable = []
+    pilot = supported(brief)
     for page in board.pages:
         f = page.finding
         if f and f.match == "Different product":
@@ -345,17 +360,19 @@ def verification_report(board, brief):
             uncertain += 1
             continue
         date = f.checked[:10]
-        identity = f.match + (f" · {f.pack} pods" if f.pack else "")
+        unit = "pods" if pilot else "units"
+        identity = f.match + (f" · {f.pack} {unit}" if f.pack else "")
         details = [date, f.kind, identity]
         if f.kind in {"Brand", "Retailer"}:
             details.extend([f.availability, f.price])
-            if f.availability == "Order option" and not pack_scope(page, brief):
+            in_scope = not pack_scope(page, brief) if pilot else f.match == "Exact variant"
+            if f.availability == "Order option" and in_scope:
                 sellers.append(page.label)
-            if f.availability == "Sold out" and not pack_scope(page, brief):
+            if f.availability == "Sold out" and in_scope:
                 unavailable.append(page.label)
         elif f.kind in {"Community", "Editorial"}:
             mentions.append(page.label)
-        details.extend([f.note, caution(page), pack_scope(page, brief)])
+        details.extend([f.note, caution(page, brief), pack_scope(page, brief)])
         if page.check:
             details.append(f"Automated check {page.check.at[:10]} · {page.check.status}.")
             if page.check.offers:
@@ -379,12 +396,14 @@ def verification_report(board, brief):
         lines.append("Product discussion · " + ", ".join(mentions) + ".")
     if not any(p.finding and p.finding.match != "Different product" for p in board.pages):
         lines.append("No matching pages have been reviewed. Start with Digital coverage.")
-    flagged = [p.label for p in board.pages if p.finding and caution(p)]
+    flagged = [p.label for p in board.pages if p.finding and caution(p, brief)]
     if flagged:
         lines.append("Recheck before comparing offers · " + ", ".join(flagged) + ".")
     if uncertain:
         lines.append(f"{uncertain} unreviewed links.")
     lines.append(
         "See the dates below. Current delivery, exact pack equivalence and assistant visibility remain unverified."
+        if pilot
+        else "These are dated observations. Distinguish recorded checkout terms from current stock, fulfilment and AI visibility."
     )
     return {"title": "Where the product appears", "answer": " ".join(lines), "sources": sources}

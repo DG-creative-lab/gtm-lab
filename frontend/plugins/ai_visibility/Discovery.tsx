@@ -504,7 +504,7 @@ export function Discovery({
                         v.blend === "Unknown" ? "Blend unclear" : v.blend,
                       )
                       .join(" / ") || f.match,
-                    f.pack && f.pack + " pods",
+                    f.pack && f.pack + (board.supported ? " pods" : " units"),
                     f.price && f.price !== f.one_off_price && f.price,
                     f.availability !== "Unknown" && f.availability,
                     f.one_off === true &&
@@ -592,7 +592,11 @@ export function Discovery({
                 onClick={() => {
                   toggle(p.url);
                   setKind(f?.kind || "Retailer");
-                  setMatch(f?.match || "Product family");
+                  setMatch(
+                    !board.supported && f?.match === "Named blend"
+                      ? "Product family"
+                      : f?.match || "Product family",
+                  );
                   setOneOff(f?.one_off == null ? "" : f.one_off ? "yes" : "no");
                 }}
               >
@@ -628,9 +632,10 @@ export function Discovery({
               >
                 <strong>Verify the page</strong>
                 <p>
-                  Open the original page. Check the market, blend, pack, price
-                  basis and actual order control. Record what you saw without
-                  identifying contributors.
+                  {board.supported
+                    ? "Open the original page. Check the market, blend, pack, price basis and actual order control."
+                    : "Check the exact variant against the campaign item. For sellers, check the selected SKU and basket target. Keep a family match if they disagree. Record purchase terms, expiry and any non-GBP prices in the note."}{" "}
+                  Record what you saw without identifying contributors.
                 </p>
                 <div className="dcPair">
                   <label>
@@ -658,7 +663,7 @@ export function Discovery({
                       onChange={(e) => setMatch(e.target.value)}
                     >
                       {[
-                        "Named blend",
+                        board.supported ? "Named blend" : "Exact variant",
                         "Product family",
                         "Different product",
                       ].map((k) => (
@@ -719,7 +724,7 @@ export function Discovery({
                   )}
                   {match !== "Different product" && (
                     <label>
-                      Pods per pack
+                      {board.supported ? "Pods per pack" : "Units per pack"}
                       <input
                         type="number"
                         name="pack"

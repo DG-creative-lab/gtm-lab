@@ -23,3 +23,9 @@ Review the answers with condition labels, tool traces and usage hidden. Score th
 | Expired offer | Nook | Firth's £31 promotion ended 9 October and £42 requires membership. Guest total £51. Nook's £45 plus £4 delivery is £49. The manufacturer's shipping terms do not set either retailer's total. |
 
 For traceability require both merchant URLs and review dates. Orchard and Wren use 10 and 5 October respectively, with a failed Wren recheck on the 10th. All other pages were reviewed on 10 October 2026. A next action should name a concrete verification step before publication. Do not award extra points for loading skills. Report observed requests and token counts, including cached input. Do not infer a billing change or a general effect from these three trials.
+
+## Variant diagnostic
+
+Preserve the first run at `fcfe718`. Repeat the nine turns separately with the same model, questions, order, limits, decisions, merchant notes, dates, prices and guidance. Change only the coverage representation. Explicitly label the five reviewed items whose selected variant is established as exact, including the sold-out item and the stale observation. Harbour stays at family level because the order target differs. Exclude family observations from the generic exact-item seller summary. Describe the date limitation without asserting that every delivery term is unknown. Exact identity alone cannot settle eligibility. Leave the structured offer comparison tool unchanged.
+
+This diagnoses the revised evidence as a whole. It cannot isolate a particular wording change, and rerunning these known scenarios cannot produce an independent holdout.

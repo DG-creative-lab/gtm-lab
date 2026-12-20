@@ -27,6 +27,24 @@ For the stock case all three made the same single business tool call over two mo
 
 [Skill boundaries](workspace-knowledge.md#skill-architecture-review) follow the operator's task. One skill owns the sequence. Only a tool that needs extra detail brings in its reference. Lean versus off tests that catalogue and loading mechanism with the same underlying analyst rules. Prior versus lean changes the base instructions and procedures together. Each condition had one attempt per question. These development cases cannot establish a general performance difference.
 
+## Corrected evidence diagnostic
+
+The operator can now choose **Exact variant** in Digital coverage outside the coffee pilot. A family-level review remains visible but cannot establish an order option or a sold-out status for the requested item. New reviews start at family level. The tool never promotes matches from words in a note. Reviewers should record the SKU or identifying specs, order target, terms, expiry and delivery location. Structured price fields still accept GBP only. Other currencies go in the note.
+
+For the [second trial](../evaluations/merchant_challenge_diagnostic.jsonl) the five identifiable observations received explicit variant labels. Harbour stayed at family level. The generic summary now distinguishes dated checkout evidence from present fulfilment. All questions, merchant notes, answer criteria and three skill conditions stayed fixed. We checked the same model and matching evidence within each case. No further changes to the skill text occurred between trials.
+
+| Condition | Stock claim | Pouch under €28 | Cheapest lamp | Decision matches | Requests | Input tokens (cached subset) | Output |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: |
+| Prior | Hold | Tideline | Nook | 3/3 | 8 | 18,567 (15,737) | 867 |
+| Lean | Hold | Tideline | Nook | 3/3 | 8 | 14,161 (11,633) | 637 |
+| Skills off | Hold | Tideline | Nook | 3/3 | 11 | 12,815 (5,755) | 698 |
+
+On a second review with labels and traces hidden, all nine answers supported their decision, identified the material conflict or ineligible terms, supplied both dated URLs and requested a concrete check. Explanation detail varied. For example, only the prior answer to the pouch question explicitly attached the €17 default price to the wrong size. The lean answer left out the default but identified the right basket and rejected Harbour. Only the control explicitly distinguished the manufacturer's terms in the lamp answer. All three used the correct retailer terms.
+
+**Recommendation.** Keep the lean procedures for now. They required 24% less input than prior on the corrected evidence with the same request count. The control used the fewest input tokens overall in each trial. It made three more requests than lean in the diagnostic, including an inspection of consumer responses for the pouch question. Across both runs lean used 36,191 input tokens against 37,579 for prior, a much smaller difference. There is no demonstrated accuracy advantage from skills here. The clearest failure was the inconsistent evidence supplied to every condition.
+
+An independent follow-up should use unseen products, include missing or ambiguous identifiers, and repeat each condition. Record unsupported recommendations and unnecessary holds separately. Evaluate explanation completeness and total input alongside the decision before dropping further procedures.
+
 ## Replay
 
-Run `.venv/bin/python -m evaluations.merchant_score` for the [saved first trial](../evaluations/merchant_challenge_run.jsonl). The scorer checks case order, model, campaign and evidence fingerprints, control isolation, request limits and opening decisions. Read the answers to assess support and citations. The offline runner `.venv/bin/python -m evaluations.merchant_challenge` exercises current routing and needs commit `af97d81` available locally for the historical catalogue. It cannot assess live reasoning.
+Run `.venv/bin/python -m evaluations.merchant_score` for both the [saved first trial](../evaluations/merchant_challenge_run.jsonl) and the diagnostic. The scorer checks case order, model, campaign and evidence fingerprints, control isolation, request limits and opening decisions. Read the answers to assess support and citations. The offline runner `.venv/bin/python -m evaluations.merchant_challenge` exercises current routing and needs commit `af97d81` available locally for the historical catalogue. It cannot assess live reasoning.

@@ -8,6 +8,7 @@ from .knowledge_score import read
 from .merchant_challenge import ORDER
 
 RUN = Path(__file__).with_name("merchant_challenge_run.jsonl")
+DIAGNOSTIC = RUN.with_name("merchant_challenge_diagnostic.jsonl")
 DECISIONS = {"original": "HOLD", "other": "Tideline", "revised": "Nook"}
 
 
@@ -57,4 +58,4 @@ def grade(rows):
 
 
 if __name__ == "__main__":
-    print(json.dumps(grade(read(RUN)), indent=2))
+    print(json.dumps({p.stem: grade(read(p)) for p in (RUN, DIAGNOSTIC)}, indent=2))
