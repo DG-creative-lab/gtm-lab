@@ -86,8 +86,9 @@ export default function EvaluationHub({
           </div>
           <h1>Agent evaluation</h1>
           <p className="sub">
-            Every new turn gets workflow checks and an answer review panel. The
-            saved Terra studies are separate from your project.
+            Workflow checks cover completion and tool use. Review the answer
+            separately for accuracy. Saved Terra studies stay separate from your
+            project.
           </p>
           <div className="evalTotals">
             {[
@@ -132,7 +133,7 @@ export default function EvaluationHub({
                     ? "Ready"
                     : row.verdict === "revise"
                       ? "Revise"
-                      : row.state === "unscored"
+                      : row.state === "unscored" || row.state === "screened"
                         ? "Awaiting review"
                         : "Check answer"}{" "}
                 →

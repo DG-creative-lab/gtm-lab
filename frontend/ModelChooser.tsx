@@ -178,6 +178,10 @@ export function ModelChooser({
   if (!data.pilot || data.hosted) options.push("openrouter", "openai");
   return (
     <div className="modelChoices">
+      <p className="sub">
+        The analyst explains saved evidence. Connecting a model does not collect
+        shopper answers. Use Shopper platforms to see what is measured.
+      </p>
       {options.map((id) => (
         <button
           key={id}

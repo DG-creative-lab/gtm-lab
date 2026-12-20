@@ -11,7 +11,7 @@ from gtm_lab.adapters.openrouter import OPENROUTER_SPENDING, model_key_limit
 from gtm_lab.knowledge_base.procedures import Changed
 
 from . import procedures
-from .activity import activity_hook
+from .activity import AnswerPreview, activity_hook
 from .evaluation import Trace, reminders
 from .memory import recall
 from .ports import Plugin, Question, Store
@@ -32,6 +32,7 @@ class Harness:
         model=None,
         *,
         emit=None,
+        stream_text=False,
         route=None,
         confirm_new_paid=False,
     ):
@@ -55,6 +56,11 @@ class Harness:
             return prior
         trace = Trace(emit)
         events = []
+        preview = (
+            AnswerPreview(emit, events)
+            if stream_text and emit and model is not None and route
+            else None
+        )
         result = {
             "id": key,
             "model": name,
@@ -97,6 +103,8 @@ class Harness:
                 async def call(ctx: RunContext) -> dict:
                     if advisory:
                         index.check()
+                    if preview:
+                        preview.clear()
                     value = cap.call()
                     events.append({"tool": cap.name, "result": value})
                     trace({"tool": cap.name})
@@ -182,6 +190,7 @@ class Harness:
                         else None,
                     }
                 ),
+                event_stream_handler=preview.stream if preview else None,
                 usage_limits=UsageLimits(request_limit=5, tool_calls_limit=4),
                 timeout=65,
             )

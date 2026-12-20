@@ -237,6 +237,9 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
         return {
             **project_context(store, view, spec, thread),
             **plugin.overview(entries),
+            "recorded": lead.recorded_counts(plugin.study)
+            if spec["active"] and project == store.default_project and spec["template"] == "grind"
+            else None,
             "platforms": list(PLATFORMS),
             "recent_research": view.recent_research() if spec["active"] else None,
             "continuation": resumption.inspect_head(plugin, entries, view.research_head())
@@ -738,6 +741,8 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
                 raise Conflict("The recorded case is unavailable.") from exc
         updates = asyncio.Queue()
 
+        sse = "text/event-stream" in request.headers.get("accept", "")
+
         async def run_turn(emit):
             turn_model = model
             try:
@@ -823,6 +828,7 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
                             str(operation),
                             question,
                             turn_model,
+                            stream_text=sse,
                             emit=emit,
                             route=turn.route,
                             confirm_new_paid=turn.confirm_new_paid,
@@ -865,13 +871,18 @@ def create_app(harness, *, personal=False, pilot_origin=None, hosted=False, rout
 
         async def stream():
             while (event := await updates.get()) is not None:
-                yield json.dumps(event) + "\n"
+                line = json.dumps(event)
+                yield f"data: {line}\n\n" if sse else line + "\n"
 
         running.add(thread)
         task = asyncio.create_task(run())
         tasks.add(task)
         task.add_done_callback(tasks.discard)
-        return StreamingResponse(stream(), media_type="application/x-ndjson")
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream" if sse else "application/x-ndjson",
+            headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"},
+        )
 
     @app.post("/api/projects/{project}/chats/{thread}/resume/{operation}/abandon")
     def abandon_resume(project: str, thread: str, operation: UUID):

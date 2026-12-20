@@ -1,0 +1,153 @@
+"""Regression checks for the observed baseline/proposal mix-up and the live POST stream."""
+
+import json
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic_ai.messages import PartStartEvent, TextPart, ThinkingPart, ToolCallPart
+from pydantic_ai.models.function import DeltaToolCall, FunctionModel
+
+from gtm_lab import server
+from gtm_lab.adapters.models import offline
+from gtm_lab.adapters.sqlite import SQLiteStore
+from gtm_lab.bootstrap import default_plugin
+from gtm_lab.harness import Harness
+from gtm_lab.harness.activity import AnswerPreview
+from gtm_lab.plugins.ai_visibility import decisions, guided_decision
+from gtm_lab.workspace.settings import SEED
+
+QUESTION = "What should the ecommerce lead test before changing the feed?"
+CORRECT = (
+    "Get the submitted URL first. Stop if the proposed Decaf link selects a wrong blend "
+    "or the regular House control breaks. Advance to review only if Decaf and the regular House control pass all six "
+    "and the shared link fails at least once. Missing results are inconclusive."
+)
+CONTRADICTION = CORRECT.replace("the proposed Decaf link", "either link")
+
+
+@pytest.mark.parametrize(
+    ("control", "proposal", "regular", "expected"),
+    [
+        ("Fail", "Pass", "Pass", "Advance to separate review"),
+        ("Pass", "Pass", "Pass", "No improvement"),
+        ("Fail", "Fail", "Pass", "Stop and roll back"),
+        ("Unknown", "Pass", "Fail", "Stop and roll back"),
+        ("Fail", "Unknown", "Pass", "Inconclusive"),
+        ("Unknown", "Pass", "Pass", "Inconclusive"),
+        ("Fail", "Pass", "Unknown", "Inconclusive"),
+    ],
+)
+def test_each_staging_position_can_change_the_verdict(control, proposal, regular, expected):
+    assert len(decisions.SCHEDULE) == 6
+    for position in range(6):
+        pairs = [
+            decisions.Pair(id=s["id"], control="Pass", proposal="Pass", regular="Pass")
+            for s in decisions.SCHEDULE
+        ]
+        pairs[position] = decisions.Pair(
+            id=pairs[position].id, control=control, proposal=proposal, regular=regular
+        )
+        assert decisions.evaluate(pairs)["verdict"] == expected
+
+
+@pytest.mark.parametrize(
+    ("answer", "risk"),
+    [
+        (CORRECT, False),
+        (" ".join(guided_decision.PLAN.values()), False),
+        (CONTRADICTION, True),
+        (CORRECT.replace("proposed Decaf", "shared"), True),
+        (CORRECT.replace("six", "five"), True),
+        (CORRECT.replace("or the regular House control breaks", ""), True),
+        (CORRECT.replace("fails at least once", "passes all six"), True),
+        (CORRECT + " Publish the feed now.", True),
+        ("Run six pairs. " + CORRECT.replace("six", "five"), True),
+        (CORRECT.replace("and the regular House control pass", "passes"), True),
+        (CORRECT.replace("inconclusive", "a pass"), True),
+        (CORRECT + " Do not stop if the shared link alone fails.", False),
+        ("Do all six checks.", True),
+    ],
+)
+def test_screen_intervention_language(answer, risk):
+    result = guided_decision.assess([{"tool": "case_decision"}], answer)
+    assert bool(result["notes"]) == risk
+    assert result["state"] == ("review" if risk else "screened")
+
+
+def test_scope_and_missing_tool():
+    assert guided_decision.assess([], "Grind appeared once.")["state"] == "unscored"
+    assert guided_decision.assess([], "Change the feed now.")["notes"]
+
+
+def test_preview_filters_private_parts_and_clears_on_tool_call():
+    import asyncio
+
+    frames = []
+    evidence = []
+    preview = AnswerPreview(frames.append, evidence)
+
+    async def events():
+        yield PartStartEvent(index=0, part=TextPart("Before evidence"))
+        evidence.append({"tool": "case_decision"})
+        yield PartStartEvent(index=1, part=ThinkingPart("Private reasoning"))
+        yield PartStartEvent(index=2, part=TextPart("Draft"))
+        yield PartStartEvent(index=3, part=ToolCallPart("case_destination", {"raw": "args"}))
+        yield PartStartEvent(index=4, part=TextPart("x" * 5010))
+
+    asyncio.run(preview.stream(None, events()))
+    assert frames == [{"delta": "Draft"}, {"reset_preview": True}, {"delta": "x" * 5000}]
+
+
+@pytest.mark.parametrize("provider", ["openai", "openrouter"])
+@pytest.mark.parametrize("interrupt", [True, False])
+def test_stream_from_tool_to_saved_answer(tmp_path, monkeypatch, provider, interrupt):
+    calls = []
+
+    async def stream(messages, info):
+        calls.append(len(messages))
+        if len(calls) == 1:
+            yield {0: DeltaToolCall(name="case_decision", json_args="{}")}
+        else:
+            yield "Get the "
+            if interrupt:
+                raise RuntimeError("simulated provider interruption")
+            yield CONTRADICTION[len("Get the ") :]
+
+    monkeypatch.setattr(
+        server, "live", lambda *args, **kwargs: FunctionModel(stream_function=stream)
+    )
+    app = server.create_app(
+        Harness(default_plugin(), SQLiteStore(tmp_path / "store.db", seed=SEED), offline)
+    )
+    with TestClient(app, base_url="http://localhost", headers={"origin": "http://localhost"}) as c:
+        base = "/api/projects/grind/chats"
+        chat = c.post(base, json={"title": QUESTION}).json()["id"]
+        path = f"{base}/{chat}/{uuid4()}"
+        payload = {"text": QUESTION, "mode": "guided", "route": provider}
+        key = ("sk-" if provider == "openai" else "sk-or-") + "a" * 32
+        headers = {"accept": "text/event-stream", "authorization": "Bearer " + key}
+        response = c.post(path, json=payload, headers=headers)
+        assert response.headers["content-type"].startswith("text/event-stream")
+        frames = [json.loads(s.removeprefix("data: ")) for s in response.text.strip().split("\n\n")]
+        assert key not in response.text
+        result = frames[-1]["result"]
+        deltas = [f["delta"] for f in frames[:-1] if "delta" in f]
+        if interrupt:
+            assert result["status"] == "incomplete" and "commentary" not in result
+            assert "".join(deltas) == "Get the "
+            assert "simulated provider interruption" not in response.text
+        else:
+            assert result["status"] == "complete", result
+            assert len(deltas) >= 2
+            assert "".join(deltas) == result["commentary"] == CONTRADICTION
+            assert result["evaluation"]["output"]["state"] == "review"
+        assert len(calls) == 2
+        assert len(result["calls"]) == (1 if interrupt else 2)
+        workspace = c.get("/api/workspace", params={"thread": chat}).json()
+        assert workspace["history"][0]["result"] == result
+        assert workspace["chats"][0]["route"] == provider
+        assert workspace["chats"][0]["updated"]
+        assert workspace["recorded"] == {"guided": 4, "occasions": 48}
+        replay = c.post(path, json=payload, headers=headers)
+        assert replay.text.count("data: ") == 1 and len(calls) == 2

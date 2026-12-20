@@ -49,11 +49,11 @@ try {
         body: `<script>location.replace(${JSON.stringify(target.href)})</script>`,
       });
     });
-    const chooser = page.getByRole("dialog", { name: "Choose model" });
+    const chooser = page.getByRole("dialog", { name: "Choose analyst model" });
     const select = (name) =>
       chooser.locator("button.choice").filter({ hasText: name }).click();
     const model = page.getByRole("button", {
-      name: "Choose model",
+      name: "Choose analyst model",
       exact: true,
     });
     const message = page.getByLabel("Message", { exact: true });
@@ -82,6 +82,7 @@ try {
       await click("Send message");
       const response = await result;
       assert.equal(response.status(), 200);
+      assert.match(response.headers()["content-type"], /text\/event-stream/);
       const headers = await response.request().allHeaders();
       assert.equal(
         Boolean(headers["x-gtm-connection"]),
@@ -90,12 +91,30 @@ try {
       assert.equal(Boolean(headers.authorization), provider === "openai");
       assert(!JSON.stringify(headers).includes("sk-or-v1-"));
       assert(!response.request().postData().includes("sk-"));
+      const preview = page.locator(".answerPreview");
+      await preview.filter({ hasText: /^The saved buy link$/ }).waitFor();
+      assert(await model.isDisabled());
       const history = await savedHistory();
+      assert.equal(await preview.count(), 0);
+      const warning = page
+        .locator("article")
+        .last()
+        .locator(".decisionWarning");
+      if (provider === "openai") {
+        await warning.getByText(/Stop if the proposed Decaf link/).waitFor();
+        assert.match(
+          await warning.innerText(),
+          /shared link alone must not stop/,
+        );
+      } else assert.equal(await warning.count(), 0);
       assert(
         history.some(
           (r) =>
             r.result?.route === provider &&
             r.result?.status === "complete" &&
+            r.result.commentary.startsWith(
+              "The saved buy link pointed to regular House.",
+            ) &&
             r.result.events[0].tool === "case_destination",
         ),
       );
@@ -108,7 +127,7 @@ try {
         !stored.includes(headers["x-gtm-connection"] || "sk-" + "a".repeat(32)),
       );
     };
-    await click("Connect AI");
+    await click("Analyst model");
     await select("OpenRouter");
     assert.equal(await chooser.locator("input[type=password]").count(), 0);
     await click("Connect OpenRouter");
@@ -119,12 +138,12 @@ try {
     assert.equal(await model.innerText(), "OpenRouter");
     await message.fill("What did the Decaf link show?");
     await send("openrouter");
-    await click("Choose model");
+    await click("Choose analyst model");
     const discard = page.waitForResponse(base + "/api/openrouter/disconnect");
     await click("Disconnect OpenRouter");
     assert.equal((await discard).status(), 200);
     assert.equal(await model.innerText(), "Offline");
-    await click("Choose model");
+    await click("Choose analyst model");
     await select("OpenAI · BYOK");
     const key = chooser.getByLabel("Session API key");
     await key.fill("sk-or-v1-" + "b".repeat(64));
@@ -155,6 +174,7 @@ try {
     await message.fill(draft);
     const interrupted = await attempt("Send message");
     await page.getByText(/Unable to confirm completion/).waitFor();
+    assert.equal(await page.locator(".answerPreview").count(), 0);
     const recovered = await attempt("Send message");
     assert.equal(recovered.url(), interrupted.url());
     const confirm = "Confirm new paid turn";

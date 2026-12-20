@@ -14,13 +14,17 @@ The PostgreSQL path is for a small invited group using public or fictional mater
 
 ## Connect a model
 
-Sign in with a personal access code. Select **Connect AI** in the sidebar or **Choose model** in chat. A provider connection is optional and separate from workspace access.
+Sign in with a personal access code. Select **Analyst model** in the sidebar or **Choose analyst model** in chat. A provider connection is optional and separate from workspace access.
 
 - **Offline** runs the saved evidence tools for free. The shared-password pilot always uses this mode.
 - **OpenRouter** opens the [OpenRouter approval screen](https://openrouter.ai/docs/guides/overview/auth/oauth). Choose the account and check the spending limit and expiry. GTM Lab suggests $1 and one hour. The reviewer can change both. No password or API key needs to be copied into GTM Lab. Allow pop-ups for the site. If the window closes before approval, cancel in the dialog and try again.
 - **OpenAI** accepts a reviewer’s API key in the password field. The tab sends it in the Authorization header on each live turn. The provider checks the key on the first request. Never paste credentials in a chat or brief.
 
 Connecting alone sends no shopper prompt. A live turn can make up to five paid model requests and four tool calls. The [model input](architecture.md#what-a-live-model-receives) can include the question, campaign materials, product policy, one matched procedure, tool results and up to four recent turns. OpenRouter routes to OpenAI. Use only public or fictional inputs. The chat saves the answer, tool results and any displayed reasoning summary. The request count is a per-turn limit. Set a spending limit with the provider. Live analysis covers saved evidence in project chat, the guided case, platform reviews and objective planning. It cannot initiate new shopper searches or merchant visits.
+
+Use **Shopper platforms** to see which services supplied the recorded answers and which project observations still need review. Choosing an analyst changes who interprets that evidence.
+
+Live analyst chat requests a server-sent event stream over POST. Once an evidence tool has returned, the browser shows provisional text as it arrives. A new tool call clears the draft. Only a completed answer appears as commentary in saved history. Reload the chat after an interruption to check whether the server finished. Keep response buffering disabled on the chat route. Clients that omit `Accept: text/event-stream` still receive newline-delimited JSON.
 
 **Campaign evidence** in the project brief has its own paid action. Connect with the OpenRouter popup and approve an unbranded shopper question. The server sends only the question and fixed instructions to OpenRouter using the configured OpenAI model and the [web search tool](https://openrouter.ai/docs/guides/features/server-tools/web-search) with Exa. The limit is one tool use and five results. The app saves the returned answer, model, time, provider citations and review status in the project. It never signs in to consumer platforms. Only accepted results enter analysis. The names of brands in an answer and the order of search citations cannot establish an organic rank.
 

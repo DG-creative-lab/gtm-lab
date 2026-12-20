@@ -257,7 +257,7 @@ export function Responses({
       <div className="rcTitle">
         <h1>AI responses</h1>
         <button onClick={platforms}>
-          AI platforms <ArrowUpRight />
+          Shopper platforms <ArrowUpRight />
         </button>
         <button
           title="Export all project responses"

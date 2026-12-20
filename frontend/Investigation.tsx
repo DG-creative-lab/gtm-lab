@@ -247,6 +247,13 @@ export function TurnChecks({
       <summary>Evaluation · {verdict}</summary>
       <Trace record={record} />
       <b>Answer checks</b>
+      {result.plugin?.startsWith("guided-case-") && (
+        <p className="sub">
+          {record.output.rules
+            ? "The wording was screened against the staging rule. Verify the decision before acting."
+            : "Decision accuracy was not checked. The workflow checks above cover tool use and completion."}
+        </p>
+      )}
       {record.output.notes.map((note, i) => (
         <p key={i}>{note}</p>
       ))}
