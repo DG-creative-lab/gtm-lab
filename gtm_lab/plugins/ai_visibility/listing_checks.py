@@ -12,6 +12,23 @@ from .discovery import canonical
 from .merchant_pages import Document, nodes, objects
 from .retail import offer_terms
 
+MONEY = r"(?:[£€$]|GBP|EUR|USD)\s*\d+(?:[.,]\d+)?"
+MEMBERS = r"(?:[\w-]+\s+){0,3}(?:members|subscribers)\b(?!\s+and\s+non[- ]members\b)"
+RESTRICTED_PRICE = re.compile(
+    rf"{MONEY}\s+(?:only\s+)?for\s+{MEMBERS}|"
+    rf"\b(?:price|offer)\s+(?:is\s+)?(?:for|exclusive to)\s+{MEMBERS}|"
+    r"\b(?<!non-)(?:member|subscriber|subscription)\s+(?:price|rate)\b|"
+    r"\b(?<!non-)(?:members?|subscribers?)[ -]only\s+(?:price|offer)\b|"
+    rf"^\s*{MEMBERS}\s+only\b",
+    re.IGNORECASE,
+)
+MINIMUM_ORDER = re.compile(
+    rf"(?<!no )\bmin(?:imum)?\.?\s+(?:order|basket|spend|purchase|cart)"
+    rf"(?:\s+(?:value|amount|total))?\s*(?:of\s+|[:=]\s*)?{MONEY}"
+    r"(?!\d|[.,]\d|\s+(?:is\s+)?(?:for|to get)\s+free[- ](?:shipping|delivery|postage))",
+    re.IGNORECASE,
+)
+
 
 def clean(value):
     return " ".join(unescape(re.sub(r"<[^>]{1,350}>", " ", str(value or ""))).split())
@@ -39,6 +56,7 @@ def product_data(doc, url):
 
 
 def unrestricted(terms, now):
+    text = offer_terms.offer_copy(terms)
     return (
         not terms.get("_conflict")
         and offer_terms.public_price(terms, now)
@@ -51,29 +69,52 @@ def unrestricted(terms, now):
             "eligibleRegion",
             "ineligibleRegion",
         }.intersection(terms)
-        and not offer_terms.SUBSCRIPTION_REQUIRED.search(offer_terms.offer_copy(terms))
+        and not offer_terms.SUBSCRIPTION_REQUIRED.search(text)
+        and not RESTRICTED_PRICE.search(text)
+        and not MINIMUM_ORDER.search(text)
     )
 
 
-def offer_data(product, url):
+def matches_offer_url(url, value):
+    if matches(url, value):
+        return True
+    try:
+        linked = canonical(urljoin(url, value))
+    except (TypeError, ValueError):
+        return False
+    # A base page may advertise its only variant. A selected variant must match exactly.
+    return (
+        not urlsplit(url).query
+        and linked.split("?")[0] == url
+        and bool(re.fullmatch(r"variant=\d+", urlsplit(linked).query))
+    )
+
+
+def selected_offer(product, url):
+    variant_url = None
     if product.get("@type") == "ProductGroup":
         variants = objects(product.get("hasVariant"))
         if len(variants) != 1:
             return None
         product = variants[0]
+        variant_url = product.get("url")
     offers = objects(product.get("offers"))
     if len(offers) != 1 or offers[0].get("@type") != "Offer":
         return None
     offer = offers[0]
-    if offer.get("url") and not matches(url, offer["url"]):
-        # Shopify often gives a single variant selector on the offer itself.
-        variant = canonical(urljoin(url, offer["url"]))
-        if (
-            urlsplit(url).query
-            or variant.split("?")[0] != url
-            or not re.fullmatch(r"variant=\d+", urlsplit(variant).query)
-        ):
+    identities = (
+        variant_url,
+        offer.get("url"),
+        *(item.get("url") for item in objects(offer.get("itemOffered"))),
+    )
+    for identity in filter(None, identities):
+        if not matches_offer_url(url, identity):
             return None
+        url = canonical(urljoin(url, identity))
+    return offer
+
+
+def offer_data(offer):
     price = str(offer.get("price", ""))
     currency = str(offer.get("priceCurrency", ""))
     if not re.fullmatch(r"\d{1,7}(?:\.\d{1,4})?", price) or not re.fullmatch("[A-Z]{3}", currency):
@@ -111,10 +152,17 @@ def extract(url, html):
         re.IGNORECASE,
     ):
         raise ValueError("No product title")
-    offer = offer_data(product, url)
+    identified_offer = selected_offer(product, url)
+    offer = offer_data(identified_offer) if identified_offer else None
     parts = [title]
     if offer:
         parts.append(" ".join(offer.values()))
+    if identified_offer:
+        terms = " ".join(
+            clean(identified_offer.get(key)) for key in ("name", "description")
+        ).strip()
+        if terms:
+            parts.append("Offer terms · " + terms[:600])
     brand = product.get("brand")
     if isinstance(brand, dict):
         parts.append(clean(brand.get("name"))[:100])

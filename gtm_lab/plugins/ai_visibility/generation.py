@@ -261,11 +261,11 @@ def summary(study, case, entries, prompt=None):
         )
     from .investigation import narrative, review
 
-    investigations = [
-        r
-        for r in sorted(accepted, key=lambda r: (r["time"], r["id"]), reverse=True)
-        if r.get("investigation", {}).get("status") == "complete"
-    ][:2]
+    investigations = sorted(
+        (r for r in accepted if r.get("investigation", {}).get("status") == "complete"),
+        key=lambda r: (r["time"], r["id"]),
+        reverse=True,
+    )[:2]
     listing_sources = []
     for i, row in enumerate(investigations, 1):
         report = review(row)["investigation"]
@@ -308,7 +308,7 @@ def summary(study, case, entries, prompt=None):
         "experiments": rows,
         "sources": [
             {
-                "id": str(i),
+                "id": f"web-search-{i}",
                 "url": url,
                 "label": url,
                 "claim": "OpenRouter search citation · unverified offer",

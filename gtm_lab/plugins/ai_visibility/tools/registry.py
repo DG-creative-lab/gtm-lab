@@ -127,6 +127,8 @@ class Tools:
             more = summary(self.study, self.case, self.reviewed)
             report["answer"] += "\n" + more["answer"]
             report["experiments"] = more["experiments"]
+            report["sources"].extend(more["sources"])
+            report["campaign_evidence"] = more["campaign_evidence"]
         return report
 
     def plan_campaign(self):

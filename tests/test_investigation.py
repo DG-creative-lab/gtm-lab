@@ -8,10 +8,12 @@ from uuid import uuid4
 import pytest
 
 from gtm_lab.adapters import web_experiment as provider
+from gtm_lab.bootstrap import default_plugin
 from gtm_lab.harness.ports import EvidenceQuestion, Question
 from gtm_lab.plugins.ai_visibility import generation, routing
 from gtm_lab.plugins.ai_visibility import investigation as inv
 from gtm_lab.plugins.ai_visibility import listing_checks as checks
+from gtm_lab.plugins.ai_visibility.tools import registry
 
 BASE = "https://retailer.example/products/"
 BRIEF = {
@@ -126,6 +128,93 @@ def test_current_offer_permitting_single_item_stays_structured():
     }
     result = checks.extract(url, page("Delta", url, offer))
     assert result["offer"] == {"currency": "GBP", "price": "14.00", "availability": "InStock"}
+
+
+@pytest.mark.parametrize("variant_id", ["101", "202"])
+def test_structured_offer_matches_selected_variant(variant_id):
+    url = BASE + "kettle?variant=202"
+    schema = {
+        "@type": "ProductGroup",
+        "url": url,
+        "name": "Field kettle 1.1 L",
+        "hasVariant": {
+            "@type": "Product",
+            "url": f"?variant={variant_id}",
+            "offers": {
+                "@type": "Offer",
+                "price": "22",
+                "priceCurrency": "GBP",
+                "availability": "https://schema.org/InStock",
+            },
+        },
+    }
+    snapshot = checks.extract(
+        url,
+        f'<link rel="canonical" href="{url}"><script type="application/ld+json">'
+        + json.dumps(schema)
+        + "</script><h1>Field kettle 1.1 L</h1>",
+    )
+    assert snapshot["status"] == "read" and "Field kettle 1.1 L" in snapshot["excerpt"]
+    if variant_id == "202":
+        assert snapshot["offer"] == {"currency": "GBP", "price": "22", "availability": "InStock"}
+    else:
+        assert snapshot["offer"] is None and "GBP 22" not in snapshot["excerpt"]
+
+
+def test_base_page_checks_variant_and_offer_selectors_together():
+    url = BASE + "kettle"
+    selected = "?variant=101"
+    offer = {"@type": "Offer", "price": "22", "priceCurrency": "GBP", "url": selected}
+    schema = {
+        "@type": "ProductGroup",
+        "url": url,
+        "name": "Field kettle",
+        "hasVariant": {"@type": "Product", "url": selected, "offers": offer},
+    }
+    html = '<script type="application/ld+json">{}</script><h1>Field kettle</h1>'
+    assert checks.extract(url, html.format(json.dumps(schema)))["offer"]["price"] == "22"
+    offer["url"] = "?variant=202"
+    assert checks.extract(url, html.format(json.dumps(schema)))["offer"] is None
+
+
+@pytest.mark.parametrize("item", ["delta", "other"])
+def test_offer_explicit_item_matches_page(item):
+    url = BASE + "delta"
+    offer = {
+        "@type": "Offer",
+        "price": "22",
+        "priceCurrency": "GBP",
+        "itemOffered": {"@type": "Product", "url": BASE + item},
+    }
+    result = checks.extract(url, page("Delta", url, offer))
+    assert result["status"] == "read"
+    assert (result["offer"] is not None) is (item == "delta")
+
+
+@pytest.mark.parametrize(
+    ("description", "public"),
+    [
+        ("£22 for Gold members only. £32 for non-members.", False),
+        ("Minimum order £50.", False),
+        ("Minimum order €50.20.", False),
+        ("£22 for subscribers. £32 as a one-off.", False),
+        ("£22 for members and non-members.", True),
+        ("£22 for a one-off order. No minimum order £50.", True),
+        ("£22 for a one-off order. Minimum order £50 for free shipping.", True),
+    ],
+)
+def test_offer_description_preserves_explicit_purchase_terms(description, public):
+    url = BASE + "delta"
+    offer = {
+        "@type": "Offer",
+        "price": "22",
+        "priceCurrency": "GBP",
+        "availability": "https://schema.org/InStock",
+        "description": description,
+    }
+    result = checks.extract(url, page("Delta", url, offer))
+    assert f"Offer terms · {description}" in result["excerpt"]
+    assert (result["offer"] is not None) is public
 
 
 def test_investigation_requires_acceptance_and_reconfirmation():
@@ -353,6 +442,29 @@ def test_saved_investigation_preserves_explicit_offline_commands():
     assert routing.route(study, inspect, [{"tool": "inspect_responses"}]) is None
     pinned = generate.model_copy(update={"evidence": EvidenceQuestion(slot="p", revision="0" * 64)})
     assert routing.route(study, pinned, []) == "inspect_responses"
+
+
+def test_merchant_response_report_retains_feedback_and_investigation_sources(monkeypatch):
+    study = default_plugin().study
+    assert study.merchant
+    case = study.data.default_case
+    trial = completed_web("Which binoculars suit birding?", "Delta", "compact", "2026-01-02")
+    study.experiments = [trial | {"case": case}]
+    feedback = {
+        "id": "1",
+        "label": "Catalogue feedback",
+        "claim": "Reviewed catalogue",
+        "url": BASE + "catalogue",
+    }
+    monkeypatch.setattr(
+        registry, "response_report", lambda *_: {"answer": "Reviewed.", "sources": [feedback]}
+    )
+    tools = registry.Tools(study, Question(text="Show the saved investigation", case=case), [])
+    result = tools.inspect_responses()
+    assert result["campaign_evidence"]
+    assert result["sources"][0] == feedback
+    assert result["sources"][-1]["label"] == "I1/S1 · Delta"
+    assert len({source["id"] for source in result["sources"]}) == len(result["sources"])
 
 
 def test_structured_assessment_requests_no_tools_or_history(monkeypatch):
