@@ -9,7 +9,7 @@ from pydantic import Field, StrictBool, model_validator
 
 from gtm_lab.campaigns.brief import Campaign, Profile, Slot
 from gtm_lab.contracts import Name, Text, Value
-from gtm_lab.knowledge_base.library import Selection, Snapshot, normal
+from gtm_lab.knowledge_base.library import Selection, Snapshot
 from gtm_lab.knowledge_base.references import Document
 
 from . import research_scope
@@ -94,11 +94,12 @@ def clarify(intake: Intake, selected: Snapshot | None = None, *, scope=None):
             fields[key] = value
     if not fields:
         fields["goal"] = text if len(text) <= 2000 else ""
-        match = re.search(r"\bvisibility (?:for|of) ([\w&'’.-]+)", text, re.IGNORECASE)
-        if match and not (selected and normal(match[1]) == normal(selected.brand.split()[0])):
-            fields["brand"] = match[1].strip(".")
-        if re.search(r"\b(?:UK|United Kingdom)\b", text, re.IGNORECASE):
-            fields["market"] = "UK"
+        if selected is None:
+            match = re.search(r"\bvisibility (?:for|of) ([\w&'’.-]+)", text, re.IGNORECASE)
+            if match:
+                fields["brand"] = match[1].strip(".")
+            if re.search(r"\b(?:UK|United Kingdom)\b", text, re.IGNORECASE):
+                fields["market"] = "UK"
     borrowed = {}
     if selected:
         if selected.conflicts(fields):

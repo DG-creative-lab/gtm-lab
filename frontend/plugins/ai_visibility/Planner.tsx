@@ -436,6 +436,7 @@ export function Planner({
           </p>
           <ProductPicker
             pin={pin}
+            disabled={busy}
             select={select}
             manage={() => {
               select(undefined);

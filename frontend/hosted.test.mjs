@@ -269,7 +269,35 @@ try {
     await page
       .getByLabel("Client notes", { exact: true })
       .fill("Behaviour: low weight\nInternal: marker-540\nPlatforms: Dots");
+    const clarifyUrl = base + "/api/planning/clarify";
+    let resumeClarification;
+    const holdClarification = new Promise((resolve) => {
+      resumeClarification = resolve;
+    });
+    await page.route(
+      clarifyUrl,
+      async (route) => {
+        await holdClarification;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const clarification = page.waitForRequest(clarifyUrl);
     await click("Review scope");
+    const selection = (await clarification).postDataJSON().selection;
+    try {
+      assert.equal(selection.sku, "F1");
+      for (const control of [
+        page.getByLabel("Saved brand"),
+        page.getByLabel("Catalogue product"),
+        page.getByRole("button", { name: "Clear selection" }),
+        page.getByRole("button", { name: "Manage library" }),
+      ]) {
+        assert(await control.isDisabled());
+      }
+    } finally {
+      resumeClarification();
+    }
     await page
       .getByText(/Suggested by Field/)
       .first()
@@ -278,8 +306,18 @@ try {
     assert.equal(await suggestions.count(), 1);
     await click("Suggest a shopper question");
     assert.equal(await shopperQuestion.inputValue(), question);
+    const pinnedPreview = page.waitForRequest(base + "/api/planning/preview");
     await click("Preview plan");
+    assert.deepEqual(
+      (await pinnedPreview).postDataJSON().intake.selection,
+      selection,
+    );
+    const pinnedApproval = page.waitForRequest(base + "/api/planning/approve");
     await click("Approve & create project");
+    assert.deepEqual(
+      (await pinnedApproval).postDataJSON().intake.selection,
+      selection,
+    );
     await click("Set up OpenRouter");
     await select("OpenRouter");
     await click("Connect OpenRouter");

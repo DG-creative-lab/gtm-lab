@@ -5608,7 +5608,23 @@ def test_workspace_knowledge_reuse_and_pinning(client):
         "text": "Goal: Find alternatives\nAudience: Campers\nBehaviour: Low weight\nPlatforms: Meta Muse\nQuestion: Which tent for a hike?",
     }
     planning = "/api/planning/"
+    natural_drafts = (
+        "How can we improve AI visibility for this product in Norway?",
+        "How does our visibility for camping compare between Norway and the UK?",
+    )
+    for text in natural_drafts:
+        clarified = client.post(planning + "clarify", json=intake | {"text": text})
+        assert clarified.status_code == 200, clarified.text
+        values = clarified.json()["values"]
+        assert values["goal"] == text
+        assert (values["brand"], values["item"], values["market"]) == (
+            "North Wind",
+            "Trail tent",
+            "Norway",
+        )
     for invalid in (
+        {"text": "Brand: Other\nGoal: Improve visibility"},
+        {"text": "Product: Sleeping bag"},
         {"text": "Market: UK"},
         {"selection": {**first, "sku": "bad"}},
         {"selection": {**first, "sku": "TE-1", "policies": "Overridden"}},

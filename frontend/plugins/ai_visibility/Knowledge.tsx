@@ -112,10 +112,12 @@ export function ProductPicker({
   pin,
   select,
   manage,
+  disabled,
 }: {
   pin?: Pin;
   select: (pin?: Pin) => void;
   manage: () => void;
+  disabled: boolean;
 }) {
   const { entries, error, refresh } = useLibrary();
   const [id, choose] = useState(pin?.id || "");
@@ -126,14 +128,14 @@ export function ProductPicker({
         <strong>
           <BookOpen size={16} /> Workspace knowledge
         </strong>
-        <button type="button" onClick={manage}>
+        <button type="button" disabled={disabled} onClick={manage}>
           Manage library
         </button>
       </div>
       {error ? (
         <p role="alert">
           {error}{" "}
-          <button type="button" onClick={refresh}>
+          <button type="button" disabled={disabled} onClick={refresh}>
             Refresh
           </button>
         </p>
@@ -149,6 +151,7 @@ export function ProductPicker({
           <label>
             Saved brand
             <select
+              disabled={disabled}
               value={id}
               onChange={(e) => {
                 choose(e.target.value);
@@ -168,6 +171,7 @@ export function ProductPicker({
               Catalogue product
               <select
                 required
+                disabled={disabled}
                 value={pin?.sku || ""}
                 onChange={(e) => {
                   const { products, ...brand } = current.data;
@@ -202,6 +206,7 @@ export function ProductPicker({
         <>
           <button
             type="button"
+            disabled={disabled}
             onClick={() => {
               choose("");
               select();
