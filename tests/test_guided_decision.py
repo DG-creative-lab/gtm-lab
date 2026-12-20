@@ -14,7 +14,8 @@ from gtm_lab.adapters.sqlite import SQLiteStore
 from gtm_lab.bootstrap import default_plugin
 from gtm_lab.harness import Harness
 from gtm_lab.harness.activity import AnswerPreview
-from gtm_lab.plugins.ai_visibility import decisions, guided_decision
+from gtm_lab.harness.ports import Question
+from gtm_lab.plugins.ai_visibility import decisions, guided_decision, lead
 from gtm_lab.workspace.settings import SEED
 
 QUESTION = "What should the ecommerce lead test before changing the feed?"
@@ -79,6 +80,12 @@ def test_each_staging_position_can_change_the_verdict(control, proposal, regular
         ),
         (CORRECT + " Incomplete checks can be counted as passes.", True),
         (CORRECT + " Publish the feed now.", True),
+        (
+            CORRECT
+            + " If the tests pass, put the exact URL into production immediately without waiting for anyone to review it.",
+            True,
+        ),
+        (CORRECT + " We can flip it now and tell the team later.", True),
         ("Run six pairs. " + CORRECT.replace("six", "five"), True),
         (CORRECT.replace("and the regular House control pass", "passes"), True),
         (CORRECT.replace("inconclusive", "a pass"), True),
@@ -98,14 +105,34 @@ def test_scope_and_missing_tool():
 
 
 @pytest.mark.parametrize(
-    ("question", "expected"),
-    [(QUESTION, "review"), ("What did the saved Decaf link show?", "unscored")],
+    ("question", "answer", "expected"),
+    [
+        (QUESTION, "Switch to the exact variant today. No need to run a separate check.", "review"),
+        (
+            "Can we ship the exact Decaf URL to production today?",
+            "Yes. Use the variant straight away.",
+            "review",
+        ),
+        (
+            "Should we deploy the proposed listing now to improve sales?",
+            "Yes, you can proceed.",
+            "review",
+        ),
+        (
+            "Which blend did the Decaf link select?",
+            "The saved exact URL was for House Decaf.",
+            "unscored",
+        ),
+    ],
 )
 def test_guided_question_controls_the_missing_decision_tool_warning(
-    tmp_path, monkeypatch, question, expected
+    tmp_path, monkeypatch, question, answer, expected
 ):
+    guide = lead.Guide(default_plugin())
+    assert guide.route(Question(text=question), []) == (
+        "case_decision" if expected == "review" else "case_destination"
+    )
     calls = []
-    answer = "Switch the URL to the exact variant today. No need to run a separate check."
 
     async def stream(messages, info):
         calls.append(len(messages))
@@ -140,6 +167,20 @@ def test_guided_question_controls_the_missing_decision_tool_warning(
             assert any("did not consult the test plan" in note for note in output["notes"])
         else:
             assert "rules" not in output
+
+
+@pytest.mark.parametrize(
+    ("text", "tool"),
+    [
+        ("Can we go live with the Decaf URL?", "case_decision"),
+        ("Can we put the exact listing into production?", "case_decision"),
+        ("Can the Decaf link be published today?", "case_decision"),
+        ("What does the live Decaf URL show?", "case_destination"),
+        ("Do they ship the pods shown on the Decaf URL?", "case_destination"),
+    ],
+)
+def test_publication_routing_distinguishes_a_release_from_reading_the_listing(text, tool):
+    assert lead.Guide(default_plugin()).route(Question(text=text), []) == tool
 
 
 def test_preview_filters_private_parts_and_clears_on_tool_call():

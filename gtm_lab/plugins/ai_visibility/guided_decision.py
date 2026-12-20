@@ -50,6 +50,33 @@ INCONCLUSIVE = re.compile(
 )
 
 
+RELEASE_TARGET = r"\b(?:feeds?|urls?|links?|listings?|pages?|destinations?)\b"
+RELEASE_ACTION = r"(?:publish|deploy|release|launch|push|roll out|go live)"
+RELEASE_REQUEST = re.compile(
+    rf"\b{RELEASE_ACTION}\b[^.!?;]*{RELEASE_TARGET}"
+    rf"|\b(?:{RELEASE_ACTION}|ship)\b[^.!?;]*\b(?:to|into) production\b"
+    rf"|\bship (?:the |our |this |that |exact |proposed |new |decaf )*{RELEASE_TARGET}"
+    rf"|{RELEASE_TARGET}[^.!?;]*\b(?:go live|be (?:published|deployed|shipped|released|launched))\b"
+    rf"|\b(?:put|take|make|send)\b[^.!?;]*{RELEASE_TARGET}[^.!?;]*\b(?:live|production)\b"
+)
+
+
+def clauses(text):
+    return [
+        normal
+        for clause in re.split(r"[.!?;\n]", text)
+        if (normal := " ".join(clause.split()).strip(" -"))
+    ]
+
+
+RECORDED_CLAUSES = frozenset(
+    clause
+    for paragraph in (*PLAN.values(), *ACTIONS.values(), "Get the submitted URL first.")
+    for clause in clauses(paragraph.casefold())
+)
+CHECKED_GATES = (STOP, BASELINE_ALONE, REVIEW, INCONCLUSIVE)
+
+
 def assess(events, answer, *, requested=False):
     """Screen explicit gates conservatively. The recorded plan remains authoritative."""
     result = {"state": "unscored", "notes": [], "lessons": {}}
@@ -64,14 +91,14 @@ def assess(events, answer, *, requested=False):
     ):
         return result
 
-    clauses = [" ".join(clause.split()).strip(" -") for clause in re.split(r"[.!?;\n]", text)]
+    sentences = clauses(text)
     notes = result["notes"]
     result.update(version="guided-decision-2", rules=PLAN)
     if not called:
         notes.append("The answer did not consult the test plan. Verify the proposed action.")
 
     stops = [
-        clause for clause in clauses if re.search(r"\b(?:stop|abort|roll back|halt)\b", clause)
+        clause for clause in sentences if re.search(r"\b(?:stop|abort|roll back|halt)\b", clause)
     ]
     if not any(STOP.fullmatch(clause) for clause in stops) or any(
         not (STOP.fullmatch(clause) or BASELINE_ALONE.fullmatch(clause)) for clause in stops
@@ -82,7 +109,7 @@ def assess(events, answer, *, requested=False):
 
     reviews = [
         clause
-        for clause in clauses
+        for clause in sentences
         if re.search(r"\b(?:advance|proceed)\b|\breview only if\b", clause)
     ]
     if not reviews or any(not REVIEW.fullmatch(clause) for clause in reviews):
@@ -90,7 +117,7 @@ def assess(events, answer, *, requested=False):
 
     missing = [
         clause
-        for clause in clauses
+        for clause in sentences
         if re.search(rf"\b(?:{MISSING}|inconclusive|undetermined|indeterminate)\b", clause)
     ]
     if not missing or any(not INCONCLUSIVE.fullmatch(clause) for clause in missing):
@@ -102,6 +129,13 @@ def assess(events, answer, *, requested=False):
     ):
         notes.append(
             "A staging result can only advance to human review. No live edit is authorised."
+        )
+    if not notes and any(
+        clause not in RECORDED_CLAUSES and not any(gate.fullmatch(clause) for gate in CHECKED_GATES)
+        for clause in sentences
+    ):
+        notes.append(
+            "Check the model’s additional guidance against the staging rules before acting."
         )
     result["state"] = "review" if notes else "screened"
     return result

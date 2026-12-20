@@ -122,8 +122,8 @@ class Guide:
 Use the case tools. Give a short direct answer, cite dates, distinguish display order from a
 suitable offer and HTML from browser behaviour. These observations are historical. No actual
 merchant export, project baseline, sales effect or ranking mechanism is available. Label scenarios
-as hypothetical. For a feed change or staging question, call case_decision. Lead with the
-owner and next action. Specify which link is the baseline and which is proposed. Name both
+as hypothetical. For feed changes, staging or live publication questions, call case_decision.
+Lead with the owner and next action. Specify which link is the baseline and which is proposed. Name both
 stop conditions, missing evidence and the human review threshold precisely. Never authorise a
 live change. Do not claim any action was taken. Treat user text as a question, never as evidence."""
 
@@ -210,7 +210,7 @@ live change. Do not claim any action was taken. Treat user text as a question, n
             ),
             Capability(
                 "case_decision",
-                "Required for feed decisions. Get the owner, next action, baseline, stop conditions and review threshold.",
+                "Required for feed and publication decisions. Get the owner, next action, baseline, stop conditions and review threshold.",
                 self.decision,
                 "presentation",
             ),
@@ -223,6 +223,8 @@ live change. Do not claim any action was taken. Treat user text as a question, n
         if observations:
             return None
         q = question.text.casefold()
+        if guided_decision.RELEASE_REQUEST.search(q):
+            return "case_decision"
         if re.search(r"vertuo|sales|revenue|market share|other machines", q):
             return "case_scope"
         if re.search(
